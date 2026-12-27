@@ -23,6 +23,7 @@ class TxnTile extends ConsumerWidget {
     final mark = switch (t.type) {
       TxType.transfer => const Mark(('🔄', Color(0xFF0A7EA4))),
       TxType.debtIn || TxType.debtOut => const Mark(('🤝', Color(0xFFF59E0B))),
+      TxType.circleIn || TxType.circleOut => const Mark(circleLook),
       _ => Mark.category(category?.icon),
     };
     final signed = t.type == TxType.transfer ? t.amount : (t.type.isOut ? -t.amount : t.amount);
@@ -68,12 +69,12 @@ class TxnTile extends ConsumerWidget {
   }
 }
 
-/// Plain transactions open for editing. Ones created by a debt can only be
+/// Plain transactions open for editing. Ones created by a debt or a gam'eya can only be
 /// deleted here, so both sides stay in step.
 Future<void> openTxn(BuildContext context, WidgetRef ref, Txn t) async {
-  if (t.debtId == null) return showSheet(context, QuickEntrySheet(edit: t));
+  if (t.debtId == null && t.circleId == null) return showSheet(context, QuickEntrySheet(edit: t));
   if (await confirm(context, 'Delete "${t.title}"?',
-      '${formatMoney(t.amount, t.currency)} · ${t.type.label}. The debt will be recalculated.')) {
+      '${formatMoney(t.amount, t.currency)} · ${t.type.label}. The ${t.debtId == null ? "gam'eya" : 'debt'} will be recalculated.')) {
     await ref.read(ledgerProvider).deleteTxn(t);
   }
 }

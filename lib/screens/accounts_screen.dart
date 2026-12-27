@@ -17,6 +17,7 @@ import 'plan_sheets.dart';
 import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
 import 'transactions_screen.dart';
+import 'zakat_page.dart';
 
 class AccountsScreen extends ConsumerStatefulWidget {
   const AccountsScreen({super.key});
@@ -29,7 +30,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final base = ref.watch(settingsProvider).baseCurrency;
+    final settings = ref.watch(settingsProvider);
+    final base = settings.baseCurrency;
+    final zakat = ref.watch(zakatProvider);
     final rates = ref.watch(ratesProvider);
     final today = ref.watch(todayProvider);
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
@@ -151,6 +154,19 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 trailing: RowMoney(formatMoney(assetValue(a), a.currency)),
                 onTap: () => showSheet(context, AssetSheet(edit: a)),
               ),
+          ]),
+          Section('Zakat', children: [
+            ListTile(
+              leading: const Mark(zakatLook),
+              title: Text(zakat.nisab == null
+                  ? 'Work out your zakat'
+                  : zakat.reached
+                      ? 'Zakat due'
+                      : 'Below nisab, nothing due'),
+              subtitle: settings.zakatDue == null ? null : Text(relativeDay(settings.zakatDue!, today)),
+              trailing: zakat.reached ? RowMoney(formatMoney(zakat.due, base)) : const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ZakatPage())),
+            ),
           ]),
           if (accounts.any((a) => a.archived))
             Section('Archived', children: [for (final a in accounts) if (a.archived) tile(a)]),

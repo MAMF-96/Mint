@@ -5,7 +5,10 @@ import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
+import '../screens/circle_sheets.dart';
 import '../screens/plan_sheets.dart';
+import '../screens/warranty_sheet.dart';
+import '../screens/zakat_page.dart';
 import 'common.dart';
 import 'theme.dart';
 
@@ -24,6 +27,9 @@ class UpcomingTile extends ConsumerWidget {
         UpcomingKind.debt => ('📅', const Color(0xFF6366F1)),
         UpcomingKind.card => ('💳', const Color(0xFF0A7EA4)),
         UpcomingKind.maturity => ('📜', const Color(0xFF10B981)),
+        UpcomingKind.circle => circleLook,
+        UpcomingKind.zakat => zakatLook,
+        UpcomingKind.warranty => warrantyLook,
       }),
       title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Align(
@@ -40,7 +46,9 @@ class UpcomingTile extends ConsumerWidget {
                   fontSize: 12, color: late ? scheme.onErrorContainer : scheme.onSecondaryContainer))),
         ),
       ),
-      trailing: RowMoney(formatMoney(item.incoming ? item.amount : -item.amount, item.currency, sign: true),
+      trailing: item.amount == 0
+          ? null
+          : RowMoney(formatMoney(item.incoming ? item.amount : -item.amount, item.currency, sign: true),
           color: item.incoming ? context.gain : null),
       onTap: switch (item.kind) {
         UpcomingKind.debt => () {
@@ -49,6 +57,11 @@ class UpcomingTile extends ConsumerWidget {
           },
         UpcomingKind.recurring => () => showSheet(
             context, RuleSheet((ref.read(rulesProvider).value ?? const []).firstWhere((r) => r.id == item.id))),
+        UpcomingKind.circle => () => showSheet(context, CircleDetailSheet(item.id)),
+        UpcomingKind.zakat => () =>
+            Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ZakatPage())),
+        UpcomingKind.warranty => () => openWarranty(context, ref,
+            (ref.read(warrantiesProvider).value ?? const []).firstWhere((w) => w.id == item.id)),
         _ => null,
       },
     );

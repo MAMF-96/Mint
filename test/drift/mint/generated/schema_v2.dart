@@ -1449,6 +1449,418 @@ class DebtsCompanion extends UpdateCompanion<DebtsData> {
   }
 }
 
+class Circles extends Table with TableInfo<Circles, CirclesData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Circles(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> share = GeneratedColumn<int>(
+    'share',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> members = GeneratedColumn<int>(
+    'members',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> myTurn = GeneratedColumn<int>(
+    'my_turn',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> startDate = GeneratedColumn<int>(
+    'start_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    name,
+    share,
+    currency,
+    members,
+    myTurn,
+    startDate,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'circles';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CirclesData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CirclesData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      share: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}share'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      members: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}members'],
+      )!,
+      myTurn: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}my_turn'],
+      )!,
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_date'],
+      )!,
+    );
+  }
+
+  @override
+  Circles createAlias(String alias) {
+    return Circles(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class CirclesData extends DataClass implements Insertable<CirclesData> {
+  final int id;
+  final int workspaceId;
+  final String name;
+  final int share;
+  final String currency;
+  final int members;
+  final int myTurn;
+  final int startDate;
+  const CirclesData({
+    required this.id,
+    required this.workspaceId,
+    required this.name,
+    required this.share,
+    required this.currency,
+    required this.members,
+    required this.myTurn,
+    required this.startDate,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['workspace_id'] = Variable<int>(workspaceId);
+    map['name'] = Variable<String>(name);
+    map['share'] = Variable<int>(share);
+    map['currency'] = Variable<String>(currency);
+    map['members'] = Variable<int>(members);
+    map['my_turn'] = Variable<int>(myTurn);
+    map['start_date'] = Variable<int>(startDate);
+    return map;
+  }
+
+  CirclesCompanion toCompanion(bool nullToAbsent) {
+    return CirclesCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      name: Value(name),
+      share: Value(share),
+      currency: Value(currency),
+      members: Value(members),
+      myTurn: Value(myTurn),
+      startDate: Value(startDate),
+    );
+  }
+
+  factory CirclesData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CirclesData(
+      id: serializer.fromJson<int>(json['id']),
+      workspaceId: serializer.fromJson<int>(json['workspaceId']),
+      name: serializer.fromJson<String>(json['name']),
+      share: serializer.fromJson<int>(json['share']),
+      currency: serializer.fromJson<String>(json['currency']),
+      members: serializer.fromJson<int>(json['members']),
+      myTurn: serializer.fromJson<int>(json['myTurn']),
+      startDate: serializer.fromJson<int>(json['startDate']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'workspaceId': serializer.toJson<int>(workspaceId),
+      'name': serializer.toJson<String>(name),
+      'share': serializer.toJson<int>(share),
+      'currency': serializer.toJson<String>(currency),
+      'members': serializer.toJson<int>(members),
+      'myTurn': serializer.toJson<int>(myTurn),
+      'startDate': serializer.toJson<int>(startDate),
+    };
+  }
+
+  CirclesData copyWith({
+    int? id,
+    int? workspaceId,
+    String? name,
+    int? share,
+    String? currency,
+    int? members,
+    int? myTurn,
+    int? startDate,
+  }) => CirclesData(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    name: name ?? this.name,
+    share: share ?? this.share,
+    currency: currency ?? this.currency,
+    members: members ?? this.members,
+    myTurn: myTurn ?? this.myTurn,
+    startDate: startDate ?? this.startDate,
+  );
+  CirclesData copyWithCompanion(CirclesCompanion data) {
+    return CirclesData(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      name: data.name.present ? data.name.value : this.name,
+      share: data.share.present ? data.share.value : this.share,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      members: data.members.present ? data.members.value : this.members,
+      myTurn: data.myTurn.present ? data.myTurn.value : this.myTurn,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CirclesData(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('share: $share, ')
+          ..write('currency: $currency, ')
+          ..write('members: $members, ')
+          ..write('myTurn: $myTurn, ')
+          ..write('startDate: $startDate')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    name,
+    share,
+    currency,
+    members,
+    myTurn,
+    startDate,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CirclesData &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.name == this.name &&
+          other.share == this.share &&
+          other.currency == this.currency &&
+          other.members == this.members &&
+          other.myTurn == this.myTurn &&
+          other.startDate == this.startDate);
+}
+
+class CirclesCompanion extends UpdateCompanion<CirclesData> {
+  final Value<int> id;
+  final Value<int> workspaceId;
+  final Value<String> name;
+  final Value<int> share;
+  final Value<String> currency;
+  final Value<int> members;
+  final Value<int> myTurn;
+  final Value<int> startDate;
+  const CirclesCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.share = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.members = const Value.absent(),
+    this.myTurn = const Value.absent(),
+    this.startDate = const Value.absent(),
+  });
+  CirclesCompanion.insert({
+    this.id = const Value.absent(),
+    required int workspaceId,
+    required String name,
+    required int share,
+    required String currency,
+    required int members,
+    required int myTurn,
+    required int startDate,
+  }) : workspaceId = Value(workspaceId),
+       name = Value(name),
+       share = Value(share),
+       currency = Value(currency),
+       members = Value(members),
+       myTurn = Value(myTurn),
+       startDate = Value(startDate);
+  static Insertable<CirclesData> custom({
+    Expression<int>? id,
+    Expression<int>? workspaceId,
+    Expression<String>? name,
+    Expression<int>? share,
+    Expression<String>? currency,
+    Expression<int>? members,
+    Expression<int>? myTurn,
+    Expression<int>? startDate,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (name != null) 'name': name,
+      if (share != null) 'share': share,
+      if (currency != null) 'currency': currency,
+      if (members != null) 'members': members,
+      if (myTurn != null) 'my_turn': myTurn,
+      if (startDate != null) 'start_date': startDate,
+    });
+  }
+
+  CirclesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? workspaceId,
+    Value<String>? name,
+    Value<int>? share,
+    Value<String>? currency,
+    Value<int>? members,
+    Value<int>? myTurn,
+    Value<int>? startDate,
+  }) {
+    return CirclesCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      name: name ?? this.name,
+      share: share ?? this.share,
+      currency: currency ?? this.currency,
+      members: members ?? this.members,
+      myTurn: myTurn ?? this.myTurn,
+      startDate: startDate ?? this.startDate,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<int>(workspaceId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (share.present) {
+      map['share'] = Variable<int>(share.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (members.present) {
+      map['members'] = Variable<int>(members.value);
+    }
+    if (myTurn.present) {
+      map['my_turn'] = Variable<int>(myTurn.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<int>(startDate.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CirclesCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('share: $share, ')
+          ..write('currency: $currency, ')
+          ..write('members: $members, ')
+          ..write('myTurn: $myTurn, ')
+          ..write('startDate: $startDate')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class RecurringRules extends Table
     with TableInfo<RecurringRules, RecurringRulesData> {
   @override
@@ -2294,6 +2706,14 @@ class Transactions extends Table
     requiredDuringInsert: false,
     $customConstraints: 'NULL REFERENCES debts(id) ON DELETE CASCADE',
   );
+  late final GeneratedColumn<int> circleId = GeneratedColumn<int>(
+    'circle_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL REFERENCES circles(id) ON DELETE CASCADE',
+  );
   late final GeneratedColumn<int> recurringId = GeneratedColumn<int>(
     'recurring_id',
     aliasedName,
@@ -2319,6 +2739,7 @@ class Transactions extends Table
     title,
     note,
     debtId,
+    circleId,
     recurringId,
   ];
   @override
@@ -2388,6 +2809,10 @@ class Transactions extends Table
         DriftSqlType.int,
         data['${effectivePrefix}debt_id'],
       ),
+      circleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}circle_id'],
+      ),
       recurringId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}recurring_id'],
@@ -2420,6 +2845,7 @@ class TransactionsData extends DataClass
   final String title;
   final String note;
   final int? debtId;
+  final int? circleId;
   final int? recurringId;
   const TransactionsData({
     required this.id,
@@ -2436,6 +2862,7 @@ class TransactionsData extends DataClass
     required this.title,
     required this.note,
     this.debtId,
+    this.circleId,
     this.recurringId,
   });
   @override
@@ -2464,6 +2891,9 @@ class TransactionsData extends DataClass
     map['note'] = Variable<String>(note);
     if (!nullToAbsent || debtId != null) {
       map['debt_id'] = Variable<int>(debtId);
+    }
+    if (!nullToAbsent || circleId != null) {
+      map['circle_id'] = Variable<int>(circleId);
     }
     if (!nullToAbsent || recurringId != null) {
       map['recurring_id'] = Variable<int>(recurringId);
@@ -2497,6 +2927,9 @@ class TransactionsData extends DataClass
       debtId: debtId == null && nullToAbsent
           ? const Value.absent()
           : Value(debtId),
+      circleId: circleId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(circleId),
       recurringId: recurringId == null && nullToAbsent
           ? const Value.absent()
           : Value(recurringId),
@@ -2523,6 +2956,7 @@ class TransactionsData extends DataClass
       title: serializer.fromJson<String>(json['title']),
       note: serializer.fromJson<String>(json['note']),
       debtId: serializer.fromJson<int?>(json['debtId']),
+      circleId: serializer.fromJson<int?>(json['circleId']),
       recurringId: serializer.fromJson<int?>(json['recurringId']),
     );
   }
@@ -2544,6 +2978,7 @@ class TransactionsData extends DataClass
       'title': serializer.toJson<String>(title),
       'note': serializer.toJson<String>(note),
       'debtId': serializer.toJson<int?>(debtId),
+      'circleId': serializer.toJson<int?>(circleId),
       'recurringId': serializer.toJson<int?>(recurringId),
     };
   }
@@ -2563,6 +2998,7 @@ class TransactionsData extends DataClass
     String? title,
     String? note,
     Value<int?> debtId = const Value.absent(),
+    Value<int?> circleId = const Value.absent(),
     Value<int?> recurringId = const Value.absent(),
   }) => TransactionsData(
     id: id ?? this.id,
@@ -2579,6 +3015,7 @@ class TransactionsData extends DataClass
     title: title ?? this.title,
     note: note ?? this.note,
     debtId: debtId.present ? debtId.value : this.debtId,
+    circleId: circleId.present ? circleId.value : this.circleId,
     recurringId: recurringId.present ? recurringId.value : this.recurringId,
   );
   TransactionsData copyWithCompanion(TransactionsCompanion data) {
@@ -2605,6 +3042,7 @@ class TransactionsData extends DataClass
       title: data.title.present ? data.title.value : this.title,
       note: data.note.present ? data.note.value : this.note,
       debtId: data.debtId.present ? data.debtId.value : this.debtId,
+      circleId: data.circleId.present ? data.circleId.value : this.circleId,
       recurringId: data.recurringId.present
           ? data.recurringId.value
           : this.recurringId,
@@ -2628,6 +3066,7 @@ class TransactionsData extends DataClass
           ..write('title: $title, ')
           ..write('note: $note, ')
           ..write('debtId: $debtId, ')
+          ..write('circleId: $circleId, ')
           ..write('recurringId: $recurringId')
           ..write(')'))
         .toString();
@@ -2649,6 +3088,7 @@ class TransactionsData extends DataClass
     title,
     note,
     debtId,
+    circleId,
     recurringId,
   );
   @override
@@ -2669,6 +3109,7 @@ class TransactionsData extends DataClass
           other.title == this.title &&
           other.note == this.note &&
           other.debtId == this.debtId &&
+          other.circleId == this.circleId &&
           other.recurringId == this.recurringId);
 }
 
@@ -2687,6 +3128,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
   final Value<String> title;
   final Value<String> note;
   final Value<int?> debtId;
+  final Value<int?> circleId;
   final Value<int?> recurringId;
   const TransactionsCompanion({
     this.id = const Value.absent(),
@@ -2703,6 +3145,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
     this.title = const Value.absent(),
     this.note = const Value.absent(),
     this.debtId = const Value.absent(),
+    this.circleId = const Value.absent(),
     this.recurringId = const Value.absent(),
   });
   TransactionsCompanion.insert({
@@ -2720,6 +3163,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
     this.title = const Value.absent(),
     this.note = const Value.absent(),
     this.debtId = const Value.absent(),
+    this.circleId = const Value.absent(),
     this.recurringId = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        type = Value(type),
@@ -2742,6 +3186,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
     Expression<String>? title,
     Expression<String>? note,
     Expression<int>? debtId,
+    Expression<int>? circleId,
     Expression<int>? recurringId,
   }) {
     return RawValuesInsertable({
@@ -2759,6 +3204,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
       if (title != null) 'title': title,
       if (note != null) 'note': note,
       if (debtId != null) 'debt_id': debtId,
+      if (circleId != null) 'circle_id': circleId,
       if (recurringId != null) 'recurring_id': recurringId,
     });
   }
@@ -2778,6 +3224,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
     Value<String>? title,
     Value<String>? note,
     Value<int?>? debtId,
+    Value<int?>? circleId,
     Value<int?>? recurringId,
   }) {
     return TransactionsCompanion(
@@ -2795,6 +3242,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
       title: title ?? this.title,
       note: note ?? this.note,
       debtId: debtId ?? this.debtId,
+      circleId: circleId ?? this.circleId,
       recurringId: recurringId ?? this.recurringId,
     );
   }
@@ -2844,6 +3292,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
     if (debtId.present) {
       map['debt_id'] = Variable<int>(debtId.value);
     }
+    if (circleId.present) {
+      map['circle_id'] = Variable<int>(circleId.value);
+    }
     if (recurringId.present) {
       map['recurring_id'] = Variable<int>(recurringId.value);
     }
@@ -2867,6 +3318,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
           ..write('title: $title, ')
           ..write('note: $note, ')
           ..write('debtId: $debtId, ')
+          ..write('circleId: $circleId, ')
           ..write('recurringId: $recurringId')
           ..write(')'))
         .toString();
@@ -3682,6 +4134,14 @@ class Goals extends Table with TableInfo<Goals, GoalsData> {
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
+  late final GeneratedColumn<String> season = GeneratedColumn<String>(
+    'season',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
   late final GeneratedColumn<int> assetId = GeneratedColumn<int>(
     'asset_id',
     aliasedName,
@@ -3698,6 +4158,7 @@ class Goals extends Table with TableInfo<Goals, GoalsData> {
     target,
     currency,
     deadline,
+    season,
     assetId,
   ];
   @override
@@ -3735,6 +4196,10 @@ class Goals extends Table with TableInfo<Goals, GoalsData> {
         DriftSqlType.int,
         data['${effectivePrefix}deadline'],
       ),
+      season: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}season'],
+      ),
       assetId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}asset_id'],
@@ -3758,6 +4223,7 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
   final int target;
   final String currency;
   final int? deadline;
+  final String? season;
   final int? assetId;
   const GoalsData({
     required this.id,
@@ -3766,6 +4232,7 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
     required this.target,
     required this.currency,
     this.deadline,
+    this.season,
     this.assetId,
   });
   @override
@@ -3778,6 +4245,9 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
     map['currency'] = Variable<String>(currency);
     if (!nullToAbsent || deadline != null) {
       map['deadline'] = Variable<int>(deadline);
+    }
+    if (!nullToAbsent || season != null) {
+      map['season'] = Variable<String>(season);
     }
     if (!nullToAbsent || assetId != null) {
       map['asset_id'] = Variable<int>(assetId);
@@ -3795,6 +4265,9 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
       deadline: deadline == null && nullToAbsent
           ? const Value.absent()
           : Value(deadline),
+      season: season == null && nullToAbsent
+          ? const Value.absent()
+          : Value(season),
       assetId: assetId == null && nullToAbsent
           ? const Value.absent()
           : Value(assetId),
@@ -3813,6 +4286,7 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
       target: serializer.fromJson<int>(json['target']),
       currency: serializer.fromJson<String>(json['currency']),
       deadline: serializer.fromJson<int?>(json['deadline']),
+      season: serializer.fromJson<String?>(json['season']),
       assetId: serializer.fromJson<int?>(json['assetId']),
     );
   }
@@ -3826,6 +4300,7 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
       'target': serializer.toJson<int>(target),
       'currency': serializer.toJson<String>(currency),
       'deadline': serializer.toJson<int?>(deadline),
+      'season': serializer.toJson<String?>(season),
       'assetId': serializer.toJson<int?>(assetId),
     };
   }
@@ -3837,6 +4312,7 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
     int? target,
     String? currency,
     Value<int?> deadline = const Value.absent(),
+    Value<String?> season = const Value.absent(),
     Value<int?> assetId = const Value.absent(),
   }) => GoalsData(
     id: id ?? this.id,
@@ -3845,6 +4321,7 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
     target: target ?? this.target,
     currency: currency ?? this.currency,
     deadline: deadline.present ? deadline.value : this.deadline,
+    season: season.present ? season.value : this.season,
     assetId: assetId.present ? assetId.value : this.assetId,
   );
   GoalsData copyWithCompanion(GoalsCompanion data) {
@@ -3857,6 +4334,7 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
       target: data.target.present ? data.target.value : this.target,
       currency: data.currency.present ? data.currency.value : this.currency,
       deadline: data.deadline.present ? data.deadline.value : this.deadline,
+      season: data.season.present ? data.season.value : this.season,
       assetId: data.assetId.present ? data.assetId.value : this.assetId,
     );
   }
@@ -3870,14 +4348,23 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
           ..write('target: $target, ')
           ..write('currency: $currency, ')
           ..write('deadline: $deadline, ')
+          ..write('season: $season, ')
           ..write('assetId: $assetId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, workspaceId, name, target, currency, deadline, assetId);
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    name,
+    target,
+    currency,
+    deadline,
+    season,
+    assetId,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3888,6 +4375,7 @@ class GoalsData extends DataClass implements Insertable<GoalsData> {
           other.target == this.target &&
           other.currency == this.currency &&
           other.deadline == this.deadline &&
+          other.season == this.season &&
           other.assetId == this.assetId);
 }
 
@@ -3898,6 +4386,7 @@ class GoalsCompanion extends UpdateCompanion<GoalsData> {
   final Value<int> target;
   final Value<String> currency;
   final Value<int?> deadline;
+  final Value<String?> season;
   final Value<int?> assetId;
   const GoalsCompanion({
     this.id = const Value.absent(),
@@ -3906,6 +4395,7 @@ class GoalsCompanion extends UpdateCompanion<GoalsData> {
     this.target = const Value.absent(),
     this.currency = const Value.absent(),
     this.deadline = const Value.absent(),
+    this.season = const Value.absent(),
     this.assetId = const Value.absent(),
   });
   GoalsCompanion.insert({
@@ -3915,6 +4405,7 @@ class GoalsCompanion extends UpdateCompanion<GoalsData> {
     required int target,
     required String currency,
     this.deadline = const Value.absent(),
+    this.season = const Value.absent(),
     this.assetId = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        name = Value(name),
@@ -3927,6 +4418,7 @@ class GoalsCompanion extends UpdateCompanion<GoalsData> {
     Expression<int>? target,
     Expression<String>? currency,
     Expression<int>? deadline,
+    Expression<String>? season,
     Expression<int>? assetId,
   }) {
     return RawValuesInsertable({
@@ -3936,6 +4428,7 @@ class GoalsCompanion extends UpdateCompanion<GoalsData> {
       if (target != null) 'target': target,
       if (currency != null) 'currency': currency,
       if (deadline != null) 'deadline': deadline,
+      if (season != null) 'season': season,
       if (assetId != null) 'asset_id': assetId,
     });
   }
@@ -3947,6 +4440,7 @@ class GoalsCompanion extends UpdateCompanion<GoalsData> {
     Value<int>? target,
     Value<String>? currency,
     Value<int?>? deadline,
+    Value<String?>? season,
     Value<int?>? assetId,
   }) {
     return GoalsCompanion(
@@ -3956,6 +4450,7 @@ class GoalsCompanion extends UpdateCompanion<GoalsData> {
       target: target ?? this.target,
       currency: currency ?? this.currency,
       deadline: deadline ?? this.deadline,
+      season: season ?? this.season,
       assetId: assetId ?? this.assetId,
     );
   }
@@ -3981,6 +4476,9 @@ class GoalsCompanion extends UpdateCompanion<GoalsData> {
     if (deadline.present) {
       map['deadline'] = Variable<int>(deadline.value);
     }
+    if (season.present) {
+      map['season'] = Variable<String>(season.value);
+    }
     if (assetId.present) {
       map['asset_id'] = Variable<int>(assetId.value);
     }
@@ -3996,6 +4494,7 @@ class GoalsCompanion extends UpdateCompanion<GoalsData> {
           ..write('target: $target, ')
           ..write('currency: $currency, ')
           ..write('deadline: $deadline, ')
+          ..write('season: $season, ')
           ..write('assetId: $assetId')
           ..write(')'))
         .toString();
@@ -4252,6 +4751,1061 @@ class GoalContributionsCompanion
           ..write('goalId: $goalId, ')
           ..write('amount: $amount, ')
           ..write('date: $date')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class PriceItems extends Table with TableInfo<PriceItems, PriceItemsData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  PriceItems(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, workspaceId, name, currency];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'price_items';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PriceItemsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PriceItemsData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+    );
+  }
+
+  @override
+  PriceItems createAlias(String alias) {
+    return PriceItems(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class PriceItemsData extends DataClass implements Insertable<PriceItemsData> {
+  final int id;
+  final int workspaceId;
+  final String name;
+  final String currency;
+  const PriceItemsData({
+    required this.id,
+    required this.workspaceId,
+    required this.name,
+    required this.currency,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['workspace_id'] = Variable<int>(workspaceId);
+    map['name'] = Variable<String>(name);
+    map['currency'] = Variable<String>(currency);
+    return map;
+  }
+
+  PriceItemsCompanion toCompanion(bool nullToAbsent) {
+    return PriceItemsCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      name: Value(name),
+      currency: Value(currency),
+    );
+  }
+
+  factory PriceItemsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PriceItemsData(
+      id: serializer.fromJson<int>(json['id']),
+      workspaceId: serializer.fromJson<int>(json['workspaceId']),
+      name: serializer.fromJson<String>(json['name']),
+      currency: serializer.fromJson<String>(json['currency']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'workspaceId': serializer.toJson<int>(workspaceId),
+      'name': serializer.toJson<String>(name),
+      'currency': serializer.toJson<String>(currency),
+    };
+  }
+
+  PriceItemsData copyWith({
+    int? id,
+    int? workspaceId,
+    String? name,
+    String? currency,
+  }) => PriceItemsData(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    name: name ?? this.name,
+    currency: currency ?? this.currency,
+  );
+  PriceItemsData copyWithCompanion(PriceItemsCompanion data) {
+    return PriceItemsData(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      name: data.name.present ? data.name.value : this.name,
+      currency: data.currency.present ? data.currency.value : this.currency,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PriceItemsData(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('currency: $currency')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, workspaceId, name, currency);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PriceItemsData &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.name == this.name &&
+          other.currency == this.currency);
+}
+
+class PriceItemsCompanion extends UpdateCompanion<PriceItemsData> {
+  final Value<int> id;
+  final Value<int> workspaceId;
+  final Value<String> name;
+  final Value<String> currency;
+  const PriceItemsCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.currency = const Value.absent(),
+  });
+  PriceItemsCompanion.insert({
+    this.id = const Value.absent(),
+    required int workspaceId,
+    required String name,
+    required String currency,
+  }) : workspaceId = Value(workspaceId),
+       name = Value(name),
+       currency = Value(currency);
+  static Insertable<PriceItemsData> custom({
+    Expression<int>? id,
+    Expression<int>? workspaceId,
+    Expression<String>? name,
+    Expression<String>? currency,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (name != null) 'name': name,
+      if (currency != null) 'currency': currency,
+    });
+  }
+
+  PriceItemsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? workspaceId,
+    Value<String>? name,
+    Value<String>? currency,
+  }) {
+    return PriceItemsCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      name: name ?? this.name,
+      currency: currency ?? this.currency,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<int>(workspaceId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PriceItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('currency: $currency')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class PricePoints extends Table with TableInfo<PricePoints, PricePointsData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  PricePoints(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  late final GeneratedColumn<int> itemId = GeneratedColumn<int>(
+    'item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES price_items(id) ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> date = GeneratedColumn<int>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> place = GeneratedColumn<String>(
+    'place',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, itemId, amount, date, place];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'price_points';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PricePointsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PricePointsData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}item_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}date'],
+      )!,
+      place: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}place'],
+      )!,
+    );
+  }
+
+  @override
+  PricePoints createAlias(String alias) {
+    return PricePoints(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class PricePointsData extends DataClass implements Insertable<PricePointsData> {
+  final int id;
+  final int itemId;
+  final int amount;
+  final int date;
+  final String place;
+  const PricePointsData({
+    required this.id,
+    required this.itemId,
+    required this.amount,
+    required this.date,
+    required this.place,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['item_id'] = Variable<int>(itemId);
+    map['amount'] = Variable<int>(amount);
+    map['date'] = Variable<int>(date);
+    map['place'] = Variable<String>(place);
+    return map;
+  }
+
+  PricePointsCompanion toCompanion(bool nullToAbsent) {
+    return PricePointsCompanion(
+      id: Value(id),
+      itemId: Value(itemId),
+      amount: Value(amount),
+      date: Value(date),
+      place: Value(place),
+    );
+  }
+
+  factory PricePointsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PricePointsData(
+      id: serializer.fromJson<int>(json['id']),
+      itemId: serializer.fromJson<int>(json['itemId']),
+      amount: serializer.fromJson<int>(json['amount']),
+      date: serializer.fromJson<int>(json['date']),
+      place: serializer.fromJson<String>(json['place']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'itemId': serializer.toJson<int>(itemId),
+      'amount': serializer.toJson<int>(amount),
+      'date': serializer.toJson<int>(date),
+      'place': serializer.toJson<String>(place),
+    };
+  }
+
+  PricePointsData copyWith({
+    int? id,
+    int? itemId,
+    int? amount,
+    int? date,
+    String? place,
+  }) => PricePointsData(
+    id: id ?? this.id,
+    itemId: itemId ?? this.itemId,
+    amount: amount ?? this.amount,
+    date: date ?? this.date,
+    place: place ?? this.place,
+  );
+  PricePointsData copyWithCompanion(PricePointsCompanion data) {
+    return PricePointsData(
+      id: data.id.present ? data.id.value : this.id,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      date: data.date.present ? data.date.value : this.date,
+      place: data.place.present ? data.place.value : this.place,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PricePointsData(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('amount: $amount, ')
+          ..write('date: $date, ')
+          ..write('place: $place')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, itemId, amount, date, place);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PricePointsData &&
+          other.id == this.id &&
+          other.itemId == this.itemId &&
+          other.amount == this.amount &&
+          other.date == this.date &&
+          other.place == this.place);
+}
+
+class PricePointsCompanion extends UpdateCompanion<PricePointsData> {
+  final Value<int> id;
+  final Value<int> itemId;
+  final Value<int> amount;
+  final Value<int> date;
+  final Value<String> place;
+  const PricePointsCompanion({
+    this.id = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.date = const Value.absent(),
+    this.place = const Value.absent(),
+  });
+  PricePointsCompanion.insert({
+    this.id = const Value.absent(),
+    required int itemId,
+    required int amount,
+    required int date,
+    this.place = const Value.absent(),
+  }) : itemId = Value(itemId),
+       amount = Value(amount),
+       date = Value(date);
+  static Insertable<PricePointsData> custom({
+    Expression<int>? id,
+    Expression<int>? itemId,
+    Expression<int>? amount,
+    Expression<int>? date,
+    Expression<String>? place,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (itemId != null) 'item_id': itemId,
+      if (amount != null) 'amount': amount,
+      if (date != null) 'date': date,
+      if (place != null) 'place': place,
+    });
+  }
+
+  PricePointsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? itemId,
+    Value<int>? amount,
+    Value<int>? date,
+    Value<String>? place,
+  }) {
+    return PricePointsCompanion(
+      id: id ?? this.id,
+      itemId: itemId ?? this.itemId,
+      amount: amount ?? this.amount,
+      date: date ?? this.date,
+      place: place ?? this.place,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<int>(itemId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<int>(date.value);
+    }
+    if (place.present) {
+      map['place'] = Variable<String>(place.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PricePointsCompanion(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('amount: $amount, ')
+          ..write('date: $date, ')
+          ..write('place: $place')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Warranties extends Table with TableInfo<Warranties, WarrantiesData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Warranties(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> store = GeneratedColumn<String>(
+    'store',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
+  late final GeneratedColumn<int> bought = GeneratedColumn<int>(
+    'bought',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> expires = GeneratedColumn<int>(
+    'expires',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    name,
+    store,
+    bought,
+    expires,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'warranties';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  WarrantiesData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WarrantiesData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      store: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store'],
+      )!,
+      bought: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bought'],
+      )!,
+      expires: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expires'],
+      )!,
+    );
+  }
+
+  @override
+  Warranties createAlias(String alias) {
+    return Warranties(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class WarrantiesData extends DataClass implements Insertable<WarrantiesData> {
+  final int id;
+  final int workspaceId;
+  final String name;
+  final String store;
+  final int bought;
+  final int expires;
+  const WarrantiesData({
+    required this.id,
+    required this.workspaceId,
+    required this.name,
+    required this.store,
+    required this.bought,
+    required this.expires,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['workspace_id'] = Variable<int>(workspaceId);
+    map['name'] = Variable<String>(name);
+    map['store'] = Variable<String>(store);
+    map['bought'] = Variable<int>(bought);
+    map['expires'] = Variable<int>(expires);
+    return map;
+  }
+
+  WarrantiesCompanion toCompanion(bool nullToAbsent) {
+    return WarrantiesCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      name: Value(name),
+      store: Value(store),
+      bought: Value(bought),
+      expires: Value(expires),
+    );
+  }
+
+  factory WarrantiesData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WarrantiesData(
+      id: serializer.fromJson<int>(json['id']),
+      workspaceId: serializer.fromJson<int>(json['workspaceId']),
+      name: serializer.fromJson<String>(json['name']),
+      store: serializer.fromJson<String>(json['store']),
+      bought: serializer.fromJson<int>(json['bought']),
+      expires: serializer.fromJson<int>(json['expires']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'workspaceId': serializer.toJson<int>(workspaceId),
+      'name': serializer.toJson<String>(name),
+      'store': serializer.toJson<String>(store),
+      'bought': serializer.toJson<int>(bought),
+      'expires': serializer.toJson<int>(expires),
+    };
+  }
+
+  WarrantiesData copyWith({
+    int? id,
+    int? workspaceId,
+    String? name,
+    String? store,
+    int? bought,
+    int? expires,
+  }) => WarrantiesData(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    name: name ?? this.name,
+    store: store ?? this.store,
+    bought: bought ?? this.bought,
+    expires: expires ?? this.expires,
+  );
+  WarrantiesData copyWithCompanion(WarrantiesCompanion data) {
+    return WarrantiesData(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      name: data.name.present ? data.name.value : this.name,
+      store: data.store.present ? data.store.value : this.store,
+      bought: data.bought.present ? data.bought.value : this.bought,
+      expires: data.expires.present ? data.expires.value : this.expires,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WarrantiesData(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('store: $store, ')
+          ..write('bought: $bought, ')
+          ..write('expires: $expires')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, workspaceId, name, store, bought, expires);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WarrantiesData &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.name == this.name &&
+          other.store == this.store &&
+          other.bought == this.bought &&
+          other.expires == this.expires);
+}
+
+class WarrantiesCompanion extends UpdateCompanion<WarrantiesData> {
+  final Value<int> id;
+  final Value<int> workspaceId;
+  final Value<String> name;
+  final Value<String> store;
+  final Value<int> bought;
+  final Value<int> expires;
+  const WarrantiesCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.store = const Value.absent(),
+    this.bought = const Value.absent(),
+    this.expires = const Value.absent(),
+  });
+  WarrantiesCompanion.insert({
+    this.id = const Value.absent(),
+    required int workspaceId,
+    required String name,
+    this.store = const Value.absent(),
+    required int bought,
+    required int expires,
+  }) : workspaceId = Value(workspaceId),
+       name = Value(name),
+       bought = Value(bought),
+       expires = Value(expires);
+  static Insertable<WarrantiesData> custom({
+    Expression<int>? id,
+    Expression<int>? workspaceId,
+    Expression<String>? name,
+    Expression<String>? store,
+    Expression<int>? bought,
+    Expression<int>? expires,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (name != null) 'name': name,
+      if (store != null) 'store': store,
+      if (bought != null) 'bought': bought,
+      if (expires != null) 'expires': expires,
+    });
+  }
+
+  WarrantiesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? workspaceId,
+    Value<String>? name,
+    Value<String>? store,
+    Value<int>? bought,
+    Value<int>? expires,
+  }) {
+    return WarrantiesCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      name: name ?? this.name,
+      store: store ?? this.store,
+      bought: bought ?? this.bought,
+      expires: expires ?? this.expires,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<int>(workspaceId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (store.present) {
+      map['store'] = Variable<String>(store.value);
+    }
+    if (bought.present) {
+      map['bought'] = Variable<int>(bought.value);
+    }
+    if (expires.present) {
+      map['expires'] = Variable<int>(expires.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WarrantiesCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('store: $store, ')
+          ..write('bought: $bought, ')
+          ..write('expires: $expires')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class WarrantyPhotos extends Table
+    with TableInfo<WarrantyPhotos, WarrantyPhotosData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  WarrantyPhotos(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> warrantyId = GeneratedColumn<int>(
+    'warranty_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL REFERENCES warranties(id) ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<String> jpeg = GeneratedColumn<String>(
+    'jpeg',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [warrantyId, jpeg];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'warranty_photos';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {warrantyId};
+  @override
+  WarrantyPhotosData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WarrantyPhotosData(
+      warrantyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}warranty_id'],
+      )!,
+      jpeg: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}jpeg'],
+      )!,
+    );
+  }
+
+  @override
+  WarrantyPhotos createAlias(String alias) {
+    return WarrantyPhotos(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const ['PRIMARY KEY (warranty_id)'];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class WarrantyPhotosData extends DataClass
+    implements Insertable<WarrantyPhotosData> {
+  final int warrantyId;
+  final String jpeg;
+  const WarrantyPhotosData({required this.warrantyId, required this.jpeg});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['warranty_id'] = Variable<int>(warrantyId);
+    map['jpeg'] = Variable<String>(jpeg);
+    return map;
+  }
+
+  WarrantyPhotosCompanion toCompanion(bool nullToAbsent) {
+    return WarrantyPhotosCompanion(
+      warrantyId: Value(warrantyId),
+      jpeg: Value(jpeg),
+    );
+  }
+
+  factory WarrantyPhotosData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WarrantyPhotosData(
+      warrantyId: serializer.fromJson<int>(json['warrantyId']),
+      jpeg: serializer.fromJson<String>(json['jpeg']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'warrantyId': serializer.toJson<int>(warrantyId),
+      'jpeg': serializer.toJson<String>(jpeg),
+    };
+  }
+
+  WarrantyPhotosData copyWith({int? warrantyId, String? jpeg}) =>
+      WarrantyPhotosData(
+        warrantyId: warrantyId ?? this.warrantyId,
+        jpeg: jpeg ?? this.jpeg,
+      );
+  WarrantyPhotosData copyWithCompanion(WarrantyPhotosCompanion data) {
+    return WarrantyPhotosData(
+      warrantyId: data.warrantyId.present
+          ? data.warrantyId.value
+          : this.warrantyId,
+      jpeg: data.jpeg.present ? data.jpeg.value : this.jpeg,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WarrantyPhotosData(')
+          ..write('warrantyId: $warrantyId, ')
+          ..write('jpeg: $jpeg')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(warrantyId, jpeg);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WarrantyPhotosData &&
+          other.warrantyId == this.warrantyId &&
+          other.jpeg == this.jpeg);
+}
+
+class WarrantyPhotosCompanion extends UpdateCompanion<WarrantyPhotosData> {
+  final Value<int> warrantyId;
+  final Value<String> jpeg;
+  const WarrantyPhotosCompanion({
+    this.warrantyId = const Value.absent(),
+    this.jpeg = const Value.absent(),
+  });
+  WarrantyPhotosCompanion.insert({
+    this.warrantyId = const Value.absent(),
+    required String jpeg,
+  }) : jpeg = Value(jpeg);
+  static Insertable<WarrantyPhotosData> custom({
+    Expression<int>? warrantyId,
+    Expression<String>? jpeg,
+  }) {
+    return RawValuesInsertable({
+      if (warrantyId != null) 'warranty_id': warrantyId,
+      if (jpeg != null) 'jpeg': jpeg,
+    });
+  }
+
+  WarrantyPhotosCompanion copyWith({
+    Value<int>? warrantyId,
+    Value<String>? jpeg,
+  }) {
+    return WarrantyPhotosCompanion(
+      warrantyId: warrantyId ?? this.warrantyId,
+      jpeg: jpeg ?? this.jpeg,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (warrantyId.present) {
+      map['warranty_id'] = Variable<int>(warrantyId.value);
+    }
+    if (jpeg.present) {
+      map['jpeg'] = Variable<String>(jpeg.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WarrantyPhotosCompanion(')
+          ..write('warrantyId: $warrantyId, ')
+          ..write('jpeg: $jpeg')
           ..write(')'))
         .toString();
   }
@@ -4936,12 +6490,17 @@ class DatabaseAtV2 extends GeneratedDatabase {
   late final Accounts accounts = Accounts(this);
   late final Categories categories = Categories(this);
   late final Debts debts = Debts(this);
+  late final Circles circles = Circles(this);
   late final RecurringRules recurringRules = RecurringRules(this);
   late final Transactions transactions = Transactions(this);
   late final Budgets budgets = Budgets(this);
   late final Assets assets = Assets(this);
   late final Goals goals = Goals(this);
   late final GoalContributions goalContributions = GoalContributions(this);
+  late final PriceItems priceItems = PriceItems(this);
+  late final PricePoints pricePoints = PricePoints(this);
+  late final Warranties warranties = Warranties(this);
+  late final WarrantyPhotos warrantyPhotos = WarrantyPhotos(this);
   late final ExchangeRates exchangeRates = ExchangeRates(this);
   late final Settings settings = Settings(this);
   late final SmsItems smsItems = SmsItems(this);
@@ -4966,12 +6525,17 @@ class DatabaseAtV2 extends GeneratedDatabase {
     accounts,
     categories,
     debts,
+    circles,
     recurringRules,
     transactions,
     budgets,
     assets,
     goals,
     goalContributions,
+    priceItems,
+    pricePoints,
+    warranties,
+    warrantyPhotos,
     exchangeRates,
     settings,
     smsItems,
@@ -5001,6 +6565,13 @@ class DatabaseAtV2 extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('debts', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('circles', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -5053,6 +6624,13 @@ class DatabaseAtV2 extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'circles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('transactions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'recurring_rules',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -5099,6 +6677,34 @@ class DatabaseAtV2 extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('goal_contributions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('price_items', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'price_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('price_points', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('warranties', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'warranties',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('warranty_photos', kind: UpdateKind.delete)],
     ),
   ]);
   @override

@@ -5,8 +5,8 @@ import '../tables.dart';
 
 part 'planning_dao.g.dart';
 
-/// Budgets, recurring rules, debts, assets and goals.
-@DriftAccessor(tables: [Budgets, RecurringRules, Debts, Assets, Goals, GoalContributions, Transactions])
+/// Budgets, recurring rules, debts, assets, goals and what else is tracked.
+@DriftAccessor(tables: [Budgets, RecurringRules, Debts, Assets, Goals, GoalContributions, Transactions, Circles, PriceItems, PricePoints, Warranties, WarrantyPhotos])
 class PlanningDao extends DatabaseAccessor<MintDatabase> with _$PlanningDaoMixin {
   PlanningDao(super.db);
 
@@ -37,4 +37,40 @@ class PlanningDao extends DatabaseAccessor<MintDatabase> with _$PlanningDaoMixin
 
   Stream<List<GoalContribution>> watchContributions() =>
       (select(goalContributions)..orderBy([(c) => OrderingTerm.desc(c.date), (c) => OrderingTerm.desc(c.id)])).watch();
+
+  Stream<List<Circle>> watchCircles(int ws) => (select(circles)..where((c) => c.workspaceId.equals(ws))).watch();
+
+  Stream<List<Txn>> watchCircleTransactions(int ws) => (select(transactions)
+        ..where((t) => t.workspaceId.equals(ws) & t.circleId.isNotNull())
+        ..orderBy([(t) => OrderingTerm.desc(t.date), (t) => OrderingTerm.desc(t.id)]))
+      .watch();
+
+  Stream<List<PriceItem>> watchPriceItems(int ws) =>
+      (select(priceItems)..where((p) => p.workspaceId.equals(ws))).watch();
+
+  Stream<List<PricePoint>> watchPricePoints() =>
+      (select(pricePoints)..orderBy([(p) => OrderingTerm(expression: p.date), (p) => OrderingTerm(expression: p.id)])).watch();
+
+  Stream<List<Warranty>> watchWarranties(int ws) => (select(warranties)
+        ..where((w) => w.workspaceId.equals(ws))
+        ..orderBy([(w) => OrderingTerm(expression: w.expires)]))
+      .watch();
+
+  Future<String?> warrantyPhoto(int id) async =>
+      (await (select(warrantyPhotos)..where((p) => p.warrantyId.equals(id))).getSingleOrNull())?.jpeg;
+
+  /// Adds or updates a warranty. A null [photo] removes the one it had.
+  Future<void> saveWarranty(WarrantiesCompanion row, String? photo) => transaction(() async {
+        final int id;
+        if (row.id.present) {
+          id = row.id.value;
+          await (update(warranties)..where((w) => w.id.equals(id))).write(row);
+        } else {
+          id = await into(warranties).insert(row);
+        }
+        await (delete(warrantyPhotos)..where((p) => p.warrantyId.equals(id))).go();
+        if (photo != null) {
+          await into(warrantyPhotos).insert(WarrantyPhotosCompanion.insert(warrantyId: Value(id), jpeg: photo));
+        }
+      });
 }

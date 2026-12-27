@@ -130,7 +130,7 @@ class ShareRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final color = switch (state) {
       BudgetState.over => scheme.error,
-      BudgetState.near => Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFBB315) : const Color(0xFF9A6700),
+      BudgetState.near => context.near,
       _ => chartColors(context).income,
     };
     return InkWell(
@@ -278,13 +278,14 @@ class BalanceLine extends StatelessWidget {
     final color = context.series[0];
     final values = [for (final p in points) p.$2];
     final low = values.reduce((a, b) => a < b ? a : b), high = values.reduce((a, b) => a > b ? a : b);
+    final today = DateTime.now();
     final room = high == low ? 1.0 : (high - low) * 0.12;
     return Column(children: [
       SizedBox(
         height: 170,
         child: Semantics(
           label: 'Money in accounts, from ${formatMoney(values.first, currency)} on ${shortDate(points.first.$1)} '
-              'to ${formatMoney(values.last, currency)} today',
+              'to ${formatMoney(values.last, currency)} on ${shortDate(points.last.$1)}',
           child: LineChart(
             duration: Duration.zero,
             LineChartData(
@@ -293,6 +294,9 @@ class BalanceLine extends StatelessWidget {
               gridData: const FlGridData(show: false),
               titlesData: const FlTitlesData(show: false),
               borderData: FlBorderData(show: false),
+              extraLinesData: ExtraLinesData(horizontalLines: [
+                if (low < 0 && high > 0) HorizontalLine(y: 0, color: scheme.error, strokeWidth: 1, dashArray: [4, 4]),
+              ]),
               lineTouchData: LineTouchData(
                 getTouchedSpotIndicator: (_, spots) => [
                   for (final _ in spots)
@@ -335,8 +339,8 @@ class BalanceLine extends StatelessWidget {
       ),
       const SizedBox(height: 4),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(shortDate(points.first.$1), style: text.bodySmall),
-        Text('Today', style: text.bodySmall),
+        Text(pastDay(points.first.$1, today), style: text.bodySmall),
+        Text(pastDay(points.last.$1, today), style: text.bodySmall),
       ]),
     ]);
   }
@@ -396,7 +400,7 @@ class RingMark extends StatelessWidget {
 }
 
 /// The budget month as an open dial on a coloured header. Spending fills it,
-/// bills still to come sit after that, and the white mark is today: a fill
+/// bills still to come sit after that, and the dark mark is today: a fill
 /// short of the mark is a month on track.
 class MonthArc extends StatelessWidget {
   const MonthArc({super.key, required this.spent, required this.bills, required this.elapsed, required this.child});
@@ -411,7 +415,7 @@ class MonthArc extends StatelessWidget {
             width: 264,
             height: 206,
             child: CustomPaint(
-              painter: _MonthArcPainter(spent.clamp(0, 1), (spent + bills).clamp(0, 1), elapsed.clamp(0, 1)),
+              painter: _MonthArcPainter(spent.clamp(0, 1), (spent + bills).clamp(0, 1), elapsed.clamp(0, 1), context.hero),
               child: Padding(
                   padding: const EdgeInsets.fromLTRB(36, 40, 36, 10), child: FittedBox(fit: BoxFit.scaleDown, child: child)),
             ),
@@ -421,8 +425,9 @@ class MonthArc extends StatelessWidget {
 }
 
 class _MonthArcPainter extends CustomPainter {
-  _MonthArcPainter(this.spent, this.committed, this.elapsed);
+  _MonthArcPainter(this.spent, this.committed, this.elapsed, this.colors);
   final double spent, committed, elapsed;
+  final ({Color fill, Color ink, Color soft, Color button, Color accent, Color warm, Color warning, Color track}) colors;
 
   static const _start = math.pi * 0.86, _sweep = math.pi * 1.28, _stroke = 16.0;
 
@@ -444,20 +449,20 @@ class _MonthArcPainter extends CustomPainter {
             ..color = color);
     }
 
-    arc(1, Colors.white.withValues(alpha: 0.16));
-    if (committed > spent) arc(committed, marigold);
-    arc(spent, mintAccent);
+    arc(1, colors.track);
+    if (committed > spent) arc(committed, colors.warm);
+    arc(spent, colors.accent);
     final direction = Offset.fromDirection(_start + _sweep * elapsed);
     canvas.drawLine(
         center + direction * (radius - _stroke * 0.8),
         center + direction * (radius + _stroke * 0.8),
         Paint()
-          ..color = Colors.white
+          ..color = colors.ink
           ..strokeWidth = 4
           ..strokeCap = StrokeCap.round);
   }
 
   @override
   bool shouldRepaint(_MonthArcPainter old) =>
-      old.spent != spent || old.committed != committed || old.elapsed != elapsed;
+      old.spent != spent || old.committed != committed || old.elapsed != elapsed || old.colors != colors;
 }

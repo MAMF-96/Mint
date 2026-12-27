@@ -37,7 +37,7 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 
 - Amounts are whole numbers of the smallest unit (piastres), never decimals.
 - Each account has its own currency. Exchange rates are typed in by hand. A currency without a rate is left out of totals, and the app says so.
-- Transfers and loans move balances but are not income or spending.
+- Transfers, loans and gam'eyas move balances but are not income or spending.
 - Installment payments are spending. Loan repayments are not.
 
 ## Say features
@@ -52,12 +52,20 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 | Multi-currency accounts, transfers, balance fixes | Yes, with rates typed in by hand |
 | Net worth, gold, silver, certificates, owned items | Yes, with prices typed in by hand |
 | Goals, backed by gold | Yes |
+| Gam'eya (rotating savings) | Yes. Shares, your turn, the pot and reminders |
 | Insights | Yes |
 | Spreadsheet import, Excel export | Yes, as CSV |
 | Widget, app lock | Yes. The widget opens the entry sheet |
 | AI assistant, shopping agent, offers, household sharing, referrals | No. They need AI or a server |
 
-Beyond Say, Home shows what is safe to spend today: the monthly budget, less what is spent and the bills still due this month, over the days left.
+## More than Say
+
+- **Safe to spend today** (Home): the monthly budget, less what is spent and the bills still due this month, over the days left.
+- **Next 45 days** (Insights): the expected balance at month end and the first day below zero. It adds bills and income in your plan to your usual spending over the last 60 days. Home warns you when money runs out.
+- **Zakat** (Wealth): 2.5% of what you choose to count, once it reaches 85 grams of gold at the price you type in. It reminds you one lunar year later. Scholars differ on some items, so each can be switched off.
+- **Prices** (Insights): what the same item cost before and now, and your own inflation.
+- **Seasons** (Plan, Goals): save each month for Ramadan, the two Eids or school. Islamic dates are calculated and can be a day or two off.
+- **Warranties** (Plan): expiry date, a reminder two weeks before, and a photo of the receipt.
 
 ## Offline verification
 
@@ -81,5 +89,6 @@ Beyond Say, Home shows what is safe to spend today: the monthly budget, less wha
 ## Limits
 
 - The database is protected by the lock screen and Android's storage encryption. It has no encryption of its own.
+- Receipt photos are shrunk, kept in the database and included in backups, so many photos make the file large. Mint picks a photo from the phone and does not open the camera.
 - Backups are plain text. Anyone with the file can read it.
 - Google Play restricts `READ_SMS`. Remove it from the manifest if you publish there.

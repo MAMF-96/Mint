@@ -305,6 +305,14 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
   late final _target = TextEditingController(text: g == null ? '' : moneyToInput(g!.target, g!.currency));
   late DateTime? _deadline = g?.deadline;
   late int? _asset = g?.assetId;
+  late Season? _season = g?.season;
+
+  void _pick(Season? season) => setState(() {
+        final old = _season?.label ?? '';
+        if (_name.text.trim().isEmpty || _name.text == old) _name.text = season?.label ?? '';
+        if (season != null) _deadline = nextSeason(season, dayOf(DateTime.now()));
+        _season = season;
+      });
 
   @override
   void dispose() {
@@ -326,12 +334,22 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
           currency: Value(_currency),
           deadline: Value(_deadline),
           assetId: Value(_asset),
+          season: Value(_season),
         );
         g == null
             ? await db.into(db.goals).insert(row)
             : await (db.update(db.goals)..where((x) => x.id.equals(g!.id))).write(row);
       },
       children: [
+        Wrap(spacing: 8, children: [
+          for (final v in Season.values)
+            ChoiceChip(
+                showCheckmark: false,
+                avatar: ExcludeSemantics(child: Text(v.emoji, textScaler: TextScaler.noScaling)),
+                label: Text(v.label),
+                selected: v == _season,
+                onSelected: (on) => _pick(on ? v : null)),
+        ]),
         TextInput(_name, 'Name', hint: 'New car'),
         Row(children: [
           Expanded(child: MoneyField(_target, _currency, label: 'Target')),
@@ -342,6 +360,9 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
         ]),
         DateField(_deadline, (d) => setState(() => _deadline = d),
             label: 'Target date (optional)', onClear: () => setState(() => _deadline = null)),
+        if (_season != null && _season != Season.school)
+          Text('Worked out from the Islamic calendar. The moon sighting can move it by a day or two.',
+              style: Theme.of(context).textTheme.bodySmall),
         Picker<int?>(
             label: 'Backed by asset (optional)',
             value: _asset,
@@ -403,6 +424,15 @@ class _GoalDetailSheetState extends ConsumerState<GoalDetailSheet> {
                 icon: const Icon(Icons.close, size: 20),
                 onPressed: () => (db.delete(db.goalContributions)..where((x) => x.id.equals(c.id))).go()),
           ]),
+        if (g.season != null && g.deadline != null && g.deadline!.isBefore(ref.watch(todayProvider)))
+          FilledButton.tonal(
+              onPressed: () async {
+                if (await confirm(context, 'Start again for next year?',
+                    'The saved amount goes back to zero. Your account balances do not change.', action: 'Start again')) {
+                  await ref.read(planningProvider).restartSeason(g, DateTime.now());
+                }
+              },
+              child: const Text('Start again for next year')),
         OutlinedButton(
             onPressed: () {
               Navigator.pop(context);

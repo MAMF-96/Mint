@@ -15,9 +15,9 @@ part 'database.g.dart';
 @DriftDatabase(
   // Parents before children: restore inserts in this order.
   tables: [
-    Workspaces, Accounts, Categories, Debts, //
-    RecurringRules, Transactions, Budgets, Assets, Goals, GoalContributions, //
-    ExchangeRates, Settings, SmsItems,
+    Workspaces, Accounts, Categories, Debts, Circles, //
+    RecurringRules, Transactions, Budgets, Assets, Goals, GoalContributions, PriceItems, PricePoints, //
+    Warranties, WarrantyPhotos, ExchangeRates, Settings, SmsItems,
   ],
   daos: [LedgerDao, PlanningDao, SettingsDao],
 )
@@ -35,7 +35,13 @@ class MintDatabase extends _$MintDatabase {
           await m.createAll();
           await _seed();
         },
-        onUpgrade: stepByStep(from1To2: (m, schema) => transaction(() => _dropStaffLedger(m, schema))),
+        onUpgrade: stepByStep(from1To2: (m, schema) => transaction(() async {
+              for (final t in [schema.circles, schema.priceItems, schema.pricePoints, schema.warranties, schema.warrantyPhotos]) {
+                await m.createTable(t);
+              }
+              await m.addColumn(schema.goals, schema.goals.season);
+              await _dropStaffLedger(m, schema);
+            })),
         beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
       );
 
@@ -52,7 +58,7 @@ class MintDatabase extends _$MintDatabase {
     }
     await customStatement("DELETE FROM workspaces WHERE kind = 'hr'");
     await customStatement("DELETE FROM settings WHERE key = 'workspaceId'");
-    await m.alterTable(TableMigration(schema.transactions));
+    await m.alterTable(TableMigration(schema.transactions, newColumns: [schema.transactions.circleId]));
     await m.alterTable(TableMigration(schema.workspaces));
     for (final t in ['settlements', 'staff_entries', 'employees']) {
       await m.deleteTable(t);

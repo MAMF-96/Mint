@@ -143,7 +143,155 @@ class DebtStatus {
   DateTime? get nextDue => isSettled || debt.firstDue == null ? null : addMonths(debt.firstDue!, paidInstallments);
 }
 
-enum UpcomingKind { recurring, debt, card, maturity }
+/// Where a gam'eya stands, derived from the transactions linked to it.
+class CircleStatus {
+  CircleStatus(this.circle, Iterable<Txn> linked) : moves = [for (final t in linked) if (t.circleId == circle.id) t];
+  final Circle circle;
+  final List<Txn> moves;
+
+  int get pot => circle.share * circle.members;
+  int get paid => moves.fold(0, (s, t) => t.type == TxType.circleOut ? s + t.amount : s);
+  int get received => moves.fold(0, (s, t) => t.type == TxType.circleIn ? s + t.amount : s);
+  int get sharesPaid => paid ~/ circle.share;
+  bool get isPaid => paid >= pot;
+  bool get isReceived => received >= pot;
+  bool get isDone => isPaid && isReceived;
+
+  /// Positive: the group holds my money. Negative: I took the pot and still owe shares.
+  int get balance => paid - received;
+
+  int get nextAmount => circle.share * (sharesPaid + 1) - paid;
+  DateTime? get nextDue => isPaid ? null : addMonths(circle.startDate, sharesPaid);
+  DateTime get payoutDate => addMonths(circle.startDate, circle.myTurn - 1);
+}
+
+/// Zakat at 2.5% of [total] once it reaches [nisab]: the value of 85 grams of
+/// 24 karat gold. Amounts are in the base currency.
+class Zakat {
+  Zakat({
+    required Iterable<Account> accounts,
+    required Map<int, int> balances,
+    required Iterable<Asset> assets,
+    required Iterable<DebtStatus> debts,
+    required Iterable<CircleStatus> circles,
+    required Rates rates,
+    required int? goldPrice,
+    required Set<ZakatPart> skip,
+  }) : nisab = goldPrice == null ? null : goldPrice * 85 {
+    void add(ZakatPart part, int amount, String currency) {
+      if (amount <= 0) return;
+      final v = rates.toBase(amount, currency);
+      v == null ? missing.add(currency) : parts[part] = (parts[part] ?? 0) + v;
+    }
+
+    for (final a in accounts) {
+      final balance = balances[a.id] ?? 0;
+      add(ZakatPart.accounts, balance, a.currency);
+      add(ZakatPart.owedByMe, -balance, a.currency);
+    }
+    for (final a in assets) {
+      final part = switch (a.kind) {
+        AssetKind.gold => ZakatPart.gold,
+        AssetKind.silver => ZakatPart.silver,
+        AssetKind.certificate => ZakatPart.certificates,
+        AssetKind.investment => ZakatPart.investments,
+        // Things for personal use are not counted.
+        AssetKind.item => null,
+      };
+      if (part != null) add(part, assetValue(a), a.currency);
+    }
+    for (final d in debts) {
+      add(d.debt.direction == DebtDirection.owedToMe ? ZakatPart.owedToMe : ZakatPart.owedByMe, d.remaining,
+          d.debt.currency);
+    }
+    for (final c in circles) {
+      add(ZakatPart.owedToMe, c.balance, c.circle.currency);
+      add(ZakatPart.owedByMe, -c.balance, c.circle.currency);
+    }
+    for (final e in parts.entries) {
+      if (!skip.contains(e.key)) total += e.key == ZakatPart.owedByMe ? -e.value : e.value;
+    }
+  }
+
+  final Map<ZakatPart, int> parts = {};
+  final Set<String> missing = {};
+  final int? nisab;
+  int total = 0;
+
+  bool get reached => nisab != null && total >= nisab!;
+  int get due => reached ? (total / 40).round() : 0;
+}
+
+/// Prices noted for one item, oldest first.
+class PriceStatus {
+  PriceStatus(this.item, Iterable<PricePoint> all, DateTime today)
+      : points = [for (final p in all) if (p.itemId == item.id) p] {
+    final yearAgo = DateTime(today.year - 1, today.month, today.day);
+    from = points.where((p) => !p.date.isBefore(yearAgo)).firstOrNull;
+  }
+  final PriceItem item;
+  final List<PricePoint> points;
+
+  /// The oldest price of the last 12 months, which [change] compares with.
+  late final PricePoint? from;
+
+  /// 0.25 is 25% dearer. Null until there are two prices to compare.
+  double? get change => from == null || from == points.last ? null : points.last.amount / from!.amount - 1;
+}
+
+/// How much dearer the tracked items got on average. Null with nothing to compare.
+double? averageChange(Iterable<PriceStatus> prices) {
+  final changes = [for (final p in prices) ?p.change];
+  return changes.isEmpty ? null : changes.reduce((a, b) => a + b) / changes.length;
+}
+
+/// Expected money in cash, bank and wallet accounts for each day from [today]
+/// until [until]: known bills and income, plus everyday spending at the pace of
+/// the last 60 days. Null with under two weeks of history.
+({List<(DateTime, int)> line, int daily})? forecast({
+  required Iterable<Account> accounts,
+  required Map<int, int> balances,
+  required Iterable<Upcoming> upcoming,
+  required Iterable<Txn> txns,
+  required Rates rates,
+  required DateTime today,
+  required DateTime until,
+}) {
+  final liquid = {for (final a in accounts) if (a.type != AccountType.card && !a.archived) a.id: a.currency};
+  final start = DateTime(today.year, today.month, today.day - 60);
+  final recent = txns.where((t) => liquid.containsKey(t.accountId) && !t.date.isBefore(start) && t.date.isBefore(today));
+  if (recent.isEmpty) return null;
+  final first = recent.map((t) => t.date).reduce((a, b) => a.isBefore(b) ? a : b);
+  final days = daysBetween(first, today);
+  if (days < 14) return null;
+  final everyday = sumInBase([
+    for (final t in recent)
+      if (t.type.isExpense && t.recurringId == null && t.debtId == null) (t.amount, t.currency),
+  ], rates).total;
+  final daily = everyday ~/ days;
+
+  final change = <DateTime, int>{};
+  for (final u in upcoming) {
+    final late = u.date.isBefore(today);
+    // Late income may never come. A repeating transfer stays in the accounts.
+    // shortcut: a subscription paid by card is taken out on its own date, not
+    // with the card's bill; carry the account in Upcoming if that matters.
+    if (late && u.incoming || u.kind == UpcomingKind.recurring && !u.incoming && !u.isSpending) continue;
+    final day = late ? today : dayOf(u.date);
+    final amount = rates.toBase(u.amount, u.currency) ?? 0;
+    change[day] = (change[day] ?? 0) + (u.incoming ? amount : -amount);
+  }
+  var balance = sumInBase([for (final a in liquid.entries) (balances[a.key] ?? 0, a.value)], rates).total;
+  final line = <(DateTime, int)>[];
+  for (var d = today; d.isBefore(until); d = DateTime(d.year, d.month, d.day + 1)) {
+    if (d != today) balance -= daily;
+    balance += change[d] ?? 0;
+    line.add((d, balance));
+  }
+  return (line: line, daily: daily);
+}
+
+enum UpcomingKind { recurring, debt, card, maturity, circle, zakat, warranty }
 
 class Upcoming {
   Upcoming(this.kind, this.id, this.title, this.date, this.amount, this.currency, {this.incoming = false, this.isSpending = false});
@@ -151,6 +299,8 @@ class Upcoming {
   final int id;
   final String title;
   final DateTime date;
+
+  /// Zero when there is nothing to pay, as when a warranty ends.
   final int amount;
   final String currency;
   final bool incoming;
@@ -171,8 +321,30 @@ List<Upcoming> upcomingItems({
   required List<Account> accounts,
   required Map<int, int> balances,
   required List<Asset> assets,
+  List<CircleStatus> circles = const [],
+  List<Warranty> warranties = const [],
+  ({DateTime date, int amount, String currency})? zakat,
 }) {
   final out = <Upcoming>[];
+  for (final c in circles) {
+    final Circle(:id, :name, :share, :members, :startDate, :currency) = c.circle;
+    for (var n = c.sharesPaid; n < members; n++) {
+      final due = addMonths(startDate, n);
+      if (!due.isBefore(until)) break;
+      out.add(Upcoming(UpcomingKind.circle, id, name, due, n == c.sharesPaid ? c.nextAmount : share, currency));
+    }
+    if (!c.isReceived && c.payoutDate.isBefore(until)) {
+      out.add(Upcoming(UpcomingKind.circle, id, '$name payout', c.payoutDate, c.pot - c.received, currency, incoming: true));
+    }
+  }
+  for (final w in warranties) {
+    if (!w.expires.isBefore(dayOf(now)) && w.expires.isBefore(until)) {
+      out.add(Upcoming(UpcomingKind.warranty, w.id, '${w.name} warranty ends', w.expires, 0, ''));
+    }
+  }
+  if (zakat != null && zakat.date.isBefore(until)) {
+    out.add(Upcoming(UpcomingKind.zakat, 0, 'Zakat', zakat.date, zakat.amount, zakat.currency, isSpending: true));
+  }
   for (final r in rules.where((r) => r.active)) {
     for (var n = r.occurrence;; n++) {
       final date = occurrenceDate(r.startDate, r.frequency, n);

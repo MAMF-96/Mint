@@ -14,7 +14,12 @@ mixin _$PlanningDaoMixin on DatabaseAccessor<MintDatabase> {
   $GoalsTable get goals => attachedDatabase.goals;
   $GoalContributionsTable get goalContributions =>
       attachedDatabase.goalContributions;
+  $CirclesTable get circles => attachedDatabase.circles;
   $TransactionsTable get transactions => attachedDatabase.transactions;
+  $PriceItemsTable get priceItems => attachedDatabase.priceItems;
+  $PricePointsTable get pricePoints => attachedDatabase.pricePoints;
+  $WarrantiesTable get warranties => attachedDatabase.warranties;
+  $WarrantyPhotosTable get warrantyPhotos => attachedDatabase.warrantyPhotos;
   PlanningDaoManager get managers => PlanningDaoManager(this);
 }
 
@@ -45,6 +50,19 @@ class PlanningDaoManager {
         _db.attachedDatabase,
         _db.goalContributions,
       );
+  $$CirclesTableTableManager get circles =>
+      $$CirclesTableTableManager(_db.attachedDatabase, _db.circles);
   $$TransactionsTableTableManager get transactions =>
       $$TransactionsTableTableManager(_db.attachedDatabase, _db.transactions);
+  $$PriceItemsTableTableManager get priceItems =>
+      $$PriceItemsTableTableManager(_db.attachedDatabase, _db.priceItems);
+  $$PricePointsTableTableManager get pricePoints =>
+      $$PricePointsTableTableManager(_db.attachedDatabase, _db.pricePoints);
+  $$WarrantiesTableTableManager get warranties =>
+      $$WarrantiesTableTableManager(_db.attachedDatabase, _db.warranties);
+  $$WarrantyPhotosTableTableManager get warrantyPhotos =>
+      $$WarrantyPhotosTableTableManager(
+        _db.attachedDatabase,
+        _db.warrantyPhotos,
+      );
 }

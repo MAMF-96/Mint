@@ -175,6 +175,114 @@ void main() {
     expect(Summary(await db.ledgerDao.watchTransactions(ws).first, egp).expense, 100000);
   });
 
+  test("a gam'eya moves balances, counts in net worth and is never spending", () async {
+    final planning = PlanningRepository(db, LedgerRepository(db));
+    final cash = await db.cash(ws);
+    final before = await db.balance(cash);
+    final start = DateTime(2026, 1, 31);
+    await expectLater(
+        planning.addCircle(
+            CirclesCompanion.insert(workspaceId: ws, name: 'Bad', share: 1, currency: 'EGP', members: 5, myTurn: 6, startDate: start),
+            rates: egp),
+        throwsA(isA<RuleException>()));
+    await planning.addCircle(
+        CirclesCompanion.insert(workspaceId: ws, name: 'Work', share: 100000, currency: 'EGP', members: 5, myTurn: 3, startDate: start),
+        sharesPaid: 2, rates: egp);
+    Future<CircleStatus> status() async => CircleStatus(
+        (await db.planningDao.watchCircles(ws).first).single, await db.planningDao.watchCircleTransactions(ws).first);
+    var c = await status();
+    expect((c.sharesPaid, c.nextDue, c.payoutDate, c.balance), (2, DateTime(2026, 3, 31), DateTime(2026, 3, 31), 200000));
+    expect(await db.balance(cash), before, reason: 'shares paid before Mint change no balance');
+
+    await planning.moveCircle(c.circle, TxType.circleOut, 100000, account: cash, date: DateTime(2026, 3, 31), rates: egp);
+    await planning.moveCircle(c.circle, TxType.circleIn, 500000, account: cash, date: DateTime(2026, 3, 31), rates: egp);
+    c = await status();
+    expect((c.balance, c.isReceived, c.isDone), (-200000, true, false));
+    expect(await db.balance(cash), before + 400000);
+    final upcoming = await planning.upcoming(DateTime(2026, 4, 1));
+    expect([for (final u in upcoming) (u.kind, u.date, u.amount, u.incoming, u.isSpending)],
+        [(UpcomingKind.circle, DateTime(2026, 4, 30), 100000, false, false)]);
+    final month = Summary(await db.ledgerDao.watchTransactions(ws).first, egp);
+    expect((month.income, month.expense), (0, 0));
+  });
+
+  test('zakat counts what was chosen, against 85 grams of gold', () async {
+    final cash = await db.cash(ws);
+    Asset asset(AssetKind kind, int price) =>
+        Asset(id: 1, workspaceId: ws, name: '', kind: kind, quantity: 10, unitPrice: price, cost: 0, currency: 'EGP');
+    Zakat zakat({int? gold = 600000, int balance = 40000000, Set<ZakatPart> skip = const {ZakatPart.owedByMe}}) => Zakat(
+        accounts: [cash], balances: {cash.id: balance}, assets: [asset(AssetKind.gold, 2000000), asset(AssetKind.item, 9000000)],
+        debts: const [], circles: const [], rates: egp, goldPrice: gold, skip: skip);
+    final z = zakat();
+    expect((z.nisab, z.total, z.reached, z.due), (51000000, 60000000, true, 1500000));
+    expect(zakat(skip: {ZakatPart.gold}).due, 0, reason: 'below nisab');
+    expect((zakat(gold: null).due, zakat(gold: null).nisab), (0, null));
+    final overdrawn = zakat(balance: -1000000, skip: const {});
+    expect(overdrawn.total, 20000000 - 1000000);
+  });
+
+  test('paying zakat is spending and moves the date a lunar year', () async {
+    final planning = PlanningRepository(db, LedgerRepository(db));
+    final cash = await db.cash(ws);
+    final due = DateTime(2026, 5, 1);
+    await planning.payZakat(ws, 1500000, 'EGP', cash, date: DateTime(2026, 5, 3), yearDone: true, due: due, rates: egp);
+    expect(AppSettings(await db.settingsDao.readSettings()).zakatDue, DateTime(2027, 4, 20));
+    expect(Summary(await db.ledgerDao.watchTransactions(ws).first, egp).expense, 1500000);
+    final upcoming = await planning.upcoming(DateTime(2027, 4, 1));
+    expect(upcoming.single.kind, UpcomingKind.zakat);
+  });
+
+  test('forecast takes out bills and everyday spending and finds the day money runs out', () async {
+    final ledger = LedgerRepository(db);
+    final cash = await db.cash(ws);
+    final today = DateTime(2026, 6, 30);
+    for (var d = 1; d <= 30; d++) {
+      await ledger.saveTxn(workspaceId: ws, type: TxType.expense, amount: 10000, currency: 'EGP', account: cash,
+          date: DateTime(2026, 5, 30 + d, 12), title: 'x', rates: egp);
+    }
+    final txns = await db.ledgerDao.watchTransactions(ws).first;
+    ({List<(DateTime, int)> line, int daily})? run(int balance, {DateTime? from}) => forecast(
+        accounts: [cash], balances: {cash.id: balance}, txns: txns, rates: egp, today: from ?? today,
+        until: (from ?? today).add(const Duration(days: 10)),
+        upcoming: [
+          Upcoming(UpcomingKind.debt, 1, 'Late', DateTime(2026, 6, 1), 5000, 'EGP', isSpending: true),
+          Upcoming(UpcomingKind.debt, 2, 'Owed to me', DateTime(2026, 6, 1), 99999, 'EGP', incoming: true),
+          Upcoming(UpcomingKind.recurring, 3, 'Rent', DateTime(2026, 7, 3), 30000, 'EGP', isSpending: true),
+          Upcoming(UpcomingKind.recurring, 4, 'To savings', DateTime(2026, 7, 3), 70000, 'EGP'),
+        ]);
+    final f = run(60000)!;
+    expect(f.daily, 10000);
+    expect([for (final (_, v) in f.line.take(4)) v], [55000, 45000, 35000, -5000]);
+    expect(f.line.firstWhere((d) => d.$2 < 0).$1, DateTime(2026, 7, 3));
+    expect(f.line, hasLength(10));
+    expect(run(60000, from: DateTime(2026, 6, 5)), isNull, reason: 'too little history');
+  });
+
+  test('a season starts over with nothing saved', () async {
+    final planning = PlanningRepository(db, LedgerRepository(db));
+    final id = await db.into(db.goals).insert(GoalsCompanion.insert(
+        workspaceId: ws, name: 'Ramadan', target: 100, currency: 'EGP',
+        season: const Value(Season.ramadan), deadline: Value(DateTime(2026, 2, 18))));
+    await db.into(db.goalContributions).insert(
+        GoalContributionsCompanion.insert(goalId: id, amount: 100, date: DateTime(2026)));
+    await planning.restartSeason((await db.planningDao.watchGoals(ws).first).single, DateTime(2026, 4, 1));
+    expect((await db.planningDao.watchGoals(ws).first).single.deadline!.year, 2027);
+    expect(await db.select(db.goalContributions).get(), isEmpty);
+  });
+
+  test('a warranty keeps, changes and drops its photo', () async {
+    final dao = db.planningDao;
+    final day = DateTime(2026);
+    await dao.saveWarranty(WarrantiesCompanion.insert(workspaceId: ws, name: 'TV', bought: day, expires: day), 'abc');
+    final w = (await dao.watchWarranties(ws).first).single;
+    expect(await dao.warrantyPhoto(w.id), 'abc');
+    await dao.saveWarranty(w.toCompanion(false), null);
+    expect(await dao.warrantyPhoto(w.id), isNull);
+    await dao.saveWarranty(w.toCompanion(false), 'def');
+    await (db.delete(db.warranties)..where((x) => x.id.equals(w.id))).go();
+    expect(await db.select(db.warrantyPhotos).get(), isEmpty);
+  });
+
   test('changing the main currency converts rates and budgets', () async {
     await db.settingsDao.setRate('USD', 50);
     await db.settingsDao.setRate('SAR', 10);
@@ -187,6 +295,17 @@ void main() {
   group('backup', () {
     test('restores every table exactly', () async {
       await add(TxType.expense, 1234, title: 'قهوة');
+      await planning.addCircle(
+          CirclesCompanion.insert(
+              workspaceId: ws, name: 'Work', share: 100, currency: 'EGP', members: 5, myTurn: 1, startDate: day),
+          sharesPaid: 1, rates: egp);
+      await db.into(db.goals).insert(GoalsCompanion.insert(
+          workspaceId: ws, name: 'Eid', target: 100, currency: 'EGP', season: const Value(Season.eidAdha)));
+      final item = await db.into(db.priceItems).insert(
+          PriceItemsCompanion.insert(workspaceId: ws, name: 'Oil', currency: 'EGP'));
+      await db.into(db.pricePoints).insert(PricePointsCompanion.insert(itemId: item, amount: 60, date: day));
+      await db.planningDao.saveWarranty(
+          WarrantiesCompanion.insert(workspaceId: ws, name: 'TV', bought: day, expires: day), 'abc');
       final text = await backup.exportJson();
       final tables = jsonDecode(text)['tables'];
 

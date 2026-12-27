@@ -10,9 +10,11 @@ import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
+import 'circle_sheets.dart';
 import 'plan_sheets.dart';
+import 'warranty_sheet.dart';
 
-/// Bills, subscriptions, debts, installments and goals.
+/// Bills, subscriptions, debts, gam'eyas, goals and warranties.
 class PlanScreen extends ConsumerWidget {
   const PlanScreen({super.key});
 
@@ -40,6 +42,10 @@ class PlanScreen extends ConsumerWidget {
     final debts = [...ref.watch(debtsProvider)]..sort((a, b) => a.isSettled == b.isSettled ? 0 : (a.isSettled ? 1 : -1));
     final goals = ref.watch(goalsProvider).value ?? const [];
     final saved = goalTotals(ref);
+    final circles = [...ref.watch(circlesProvider)]..sort((a, b) => a.isDone == b.isDone ? 0 : (a.isDone ? 1 : -1));
+    // Ended ones go last.
+    final (ended, valid) = _split(ref.watch(warrantiesProvider).value ?? const [], today);
+    final warranties = [...valid, ...ended];
 
     final owed = sumInBase([
       for (final d in debts)
@@ -52,23 +58,23 @@ class PlanScreen extends ConsumerWidget {
       header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
-              child: Semantics(header: true, child: Text('Plan', style: text.headlineMedium?.copyWith(color: Colors.white)))),
-          HeroButton(Icons.add, 'New debt or installment plan', () => showSheet(context, const DebtSheet())),
+              child: Semantics(header: true, child: Text('Plan', style: text.headlineMedium?.copyWith(color: context.hero.ink)))),
+          HeroButton(Icons.add, 'Add to your plan', () => _add(context, ref)),
         ]),
         const SizedBox(height: 16),
-        Text('To pay in the next 45 days', style: text.bodyMedium?.copyWith(color: heroSoft)),
-        BigMoney(formatMoney(due.total, base), style: text.displaySmall?.copyWith(color: Colors.white)),
+        Text('To pay in the next 45 days', style: text.bodyMedium?.copyWith(color: context.hero.soft)),
+        BigMoney(formatMoney(due.total, base), style: text.displaySmall?.copyWith(color: context.hero.ink)),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(color: context.hero.button, borderRadius: BorderRadius.circular(16)),
           child: Row(spacing: 12, children: [
             for (final (label, amount) in [('Subscriptions a month', monthly.total), ('Left to pay off', owed.total)])
               Expanded(
                 child: Column(children: [
                   BigMoney(formatMoney(amount, base),
-                      alignment: Alignment.center, style: text.titleMedium?.copyWith(color: Colors.white)),
-                  Text(label, textAlign: TextAlign.center, style: text.bodySmall?.copyWith(color: heroSoft)),
+                      alignment: Alignment.center, style: text.titleMedium?.copyWith(color: context.hero.ink)),
+                  Text(label, textAlign: TextAlign.center, style: text.bodySmall?.copyWith(color: context.hero.soft)),
                 ]),
               ),
           ]),
@@ -129,19 +135,31 @@ class PlanScreen extends ConsumerWidget {
                     detail: [
                       d.debt.direction.label,
                       if (d.debt.installments > 1) '${d.paidInstallments} of ${d.debt.installments} paid',
-                      if (d.nextDue case final n?) 'next ${relativeDay(n, today).toLowerCase()}',
+                      if (d.nextDue case final n?) nextDay(n, today),
                     ].join(' · '),
                     onTap: () => showSheet(context, DebtDetailSheet(d.debt.id)),
                   ),
                 ),
               ),
           ]),
+      Section("Gam'eya", action: 'Add', onAction: () => showSheet(context, const CircleSheet()), children: [
+        if (circles.isEmpty) const EmptyHint('Track the shares you pay and the month you take the pot.'),
+        for (final c in circles)
+          ShareRow(
+            leading: const Mark(circleLook),
+            label: c.circle.name,
+            value: formatMoney(c.circle.share, c.circle.currency),
+            fraction: c.paid / c.pot,
+            detail: circleDetail(c, today),
+            onTap: () => showSheet(context, CircleDetailSheet(c.circle.id)),
+          ),
+      ]),
       Section('Goals', action: 'Add', onAction: () => showSheet(context, const GoalSheet()), children: [
-        if (goals.isEmpty) const EmptyHint('Save toward something. You can back a goal with gold you own.'),
+        if (goals.isEmpty) const EmptyHint('Save toward something, or for Ramadan, Eid and school before they come.'),
         for (final g in goals)
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            leading: RingMark('🎯', saved[g.id]! / g.target),
+            leading: RingMark(g.season?.emoji ?? '🎯', saved[g.id]! / g.target),
             title: Text(g.name),
             subtitle: Text('${formatMoney(saved[g.id]!, g.currency)} of ${formatMoney(g.target, g.currency)}\n'
                 '${_goalDetail(g, saved[g.id]!, today)}'),
@@ -149,8 +167,43 @@ class PlanScreen extends ConsumerWidget {
             onTap: () => showSheet(context, GoalDetailSheet(g.id)),
           ),
       ]),
+      Section('Warranties', action: 'Add', onAction: () => showSheet(context, const WarrantySheet()), children: [
+        if (warranties.isEmpty) const EmptyHint('Keep the receipt photo here and know before the warranty ends.'),
+        for (final w in warranties)
+          ListTile(
+            leading: const Mark(warrantyLook),
+            title: Text(w.name),
+            subtitle: Text(w.expires.isBefore(today) ? 'Ended ${shortDate(w.expires)}' : 'Until ${shortDate(w.expires)}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openWarranty(context, ref, w),
+          ),
+      ]),
       ],
     );
+  }
+
+  static (List<Warranty>, List<Warranty>) _split(List<Warranty> all, DateTime today) => (
+        [for (final w in all) if (w.expires.isBefore(today)) w],
+        [for (final w in all) if (!w.expires.isBefore(today)) w],
+      );
+
+  static Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final sheet = await showSheet<Widget>(
+      context,
+      SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final (look, label, sheet) in const [
+            (('📅', Color(0xFF6366F1)), 'Debt or installments', DebtSheet()),
+            (circleLook, "Gam'eya", CircleSheet()),
+            (('🎯', Color(0xFF10B981)), 'Goal', GoalSheet()),
+            (warrantyLook, 'Warranty', WarrantySheet()),
+          ])
+            ListTile(leading: Mark(look), title: Text(label), onTap: () => Navigator.pop(context, sheet)),
+          const SizedBox(height: 12),
+        ]),
+      ),
+    );
+    if (sheet != null && context.mounted) await showSheet(context, sheet);
   }
 
   static String _goalDetail(Goal g, int saved, DateTime today) {

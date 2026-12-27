@@ -104,6 +104,28 @@ Future<void> _seed(MintDatabase db) async {
   await db.into(db.goals).insert(GoalsCompanion.insert(
       workspaceId: ws, name: 'New car', target: 40000000, currency: 'EGP', assetId: Value(gold),
       deadline: Value(DateTime(now.year + 2))));
+  await db.into(db.goals).insert(GoalsCompanion.insert(
+      workspaceId: ws, name: 'Ramadan', target: 1500000, currency: 'EGP', season: const Value(Season.ramadan),
+      deadline: Value(nextSeason(Season.ramadan, now))));
+  await planning.addCircle(
+      CirclesCompanion.insert(
+          workspaceId: ws, name: "Work gam'eya", share: 200000, currency: 'EGP', members: 10, myTurn: 6,
+          startDate: DateTime(now.year, now.month - 3, 5)),
+      sharesPaid: 3, rates: egp);
+  await db.settingsDao.put('goldPrice', '620000');
+  await db.settingsDao.put('zakatDue', DateTime(now.year, now.month, now.day + 20).toIso8601String());
+  await db.planningDao.saveWarranty(
+      WarrantiesCompanion.insert(
+          workspaceId: ws, name: 'Washing machine', store: const Value('B.TECH'),
+          bought: DateTime(now.year - 1, now.month, now.day), expires: DateTime(now.year, now.month, now.day + 12)),
+      // One pixel.
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+  for (final (name, old, price) in [('Cooking oil, 1 litre', 6000, 8500), ('Rice, 1 kg', 3000, 3300)]) {
+    final item = await db.into(db.priceItems).insert(PriceItemsCompanion.insert(workspaceId: ws, name: name, currency: 'EGP'));
+    await db.into(db.pricePoints).insert(PricePointsCompanion.insert(
+        itemId: item, amount: old, date: DateTime(now.year, now.month - 8, 1)));
+    await db.into(db.pricePoints).insert(PricePointsCompanion.insert(itemId: item, amount: price, date: now));
+  }
 }
 
 void main() {
@@ -182,6 +204,34 @@ void main() {
         await shot(tester, '$label-1$i-$t');
         await scrollDown(tester);
         await shot(tester, '$label-1$i-${t}2');
+        // The rest of the page, sheets included.
+        Future<void> open(String text, String name, {bool page = false}) async {
+          for (var i = 0; i < 40 && find.text(text).evaluate().isEmpty; i++) {
+            await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+            await tester.pumpAndSettle();
+          }
+          // Clear of the bar at the bottom.
+          await Scrollable.ensureVisible(tester.element(find.text(text).last), alignment: 0.4);
+          await tester.pumpAndSettle();
+          await shot(tester, '$label-3$i-$name-row');
+          await tester.tap(find.text(text).last);
+          // Reads the receipt photo outside the fake clock.
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await shot(tester, '$label-3$i-$name');
+          page ? await tester.pageBack() : await tester.tap(find.byTooltip('Close'));
+          await tester.pumpAndSettle();
+        }
+
+        switch (t) {
+          case 'Wealth':
+            await open('Zakat due', 'zakat', page: true);
+          case 'Plan':
+            await open("Work gam'eya", 'circle');
+            await open('Ramadan', 'season');
+            await open('Washing machine', 'warranty');
+          case 'Insights':
+            await open('Cooking oil, 1 litre', 'price');
+        }
       }
       await tester.tap(find.byTooltip('Add transaction'));
       await shot(tester, '$label-20-add');

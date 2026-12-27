@@ -39,6 +39,7 @@ class DashboardScreen extends ConsumerWidget {
     final sms = ref.watch(pendingSmsProvider).value?.length ?? 0;
     final upcoming = ref.watch(upcomingProvider);
     final categories = categoryMap(ref);
+    final forecast = ref.watch(forecastProvider);
     final daysLeft = daysBetween(today, period.end);
 
     return HeroPage(
@@ -69,6 +70,10 @@ class DashboardScreen extends ConsumerWidget {
       ),
       children: [
         MissingRates({...worth.missing, ...month.missingRates}, onTap: () => openRates(context)),
+        if (forecast != null && forecast.line.first.$2 >= 0)
+          if (forecast.line.where((d) => d.$2 < 0).firstOrNull case (final day, _))
+            Notice(
+                icon: Icons.trending_down, warning: true, text: 'At this pace your money runs out on ${shortDate(day)}'),
         if (sms > 0)
           Notice(
               icon: Icons.sms_outlined,
@@ -106,8 +111,8 @@ class WalletHeader extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(spacing: 12, children: [
-        const Icon(Icons.eco, color: mintAccent, size: 28),
-        Expanded(child: Text('Mint', style: text.titleLarge?.copyWith(color: Colors.white))),
+        Icon(Icons.eco, color: context.hero.accent, size: 28),
+        Expanded(child: Text('Mint', style: text.titleLarge?.copyWith(color: context.hero.ink))),
         HeroButton(Icons.search, 'Search transactions', () => push(context, const ActivityPage())),
         HeroButton(Icons.settings_outlined, 'Settings', () => push(context, const SettingsScreen())),
       ]),
@@ -118,8 +123,8 @@ class WalletHeader extends StatelessWidget {
         for (final (name, amount) in stats)
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: text.bodySmall?.copyWith(color: heroSoft)),
-              BigMoney(amount, style: text.titleSmall?.copyWith(color: Colors.white)),
+              Text(name, style: text.bodySmall?.copyWith(color: context.hero.soft)),
+              BigMoney(amount, style: text.titleSmall?.copyWith(color: context.hero.ink)),
             ]),
           ),
       ]),
@@ -140,11 +145,11 @@ class _HeroNumber extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: text.bodyMedium?.copyWith(color: heroSoft)),
-      BigMoney(value, style: text.displaySmall?.copyWith(color: Colors.white)),
+      Text(label, style: text.bodyMedium?.copyWith(color: context.hero.soft)),
+      BigMoney(value, style: text.displaySmall?.copyWith(color: context.hero.ink)),
       if (action case (final label, final onTap))
         TextButton(
-            style: TextButton.styleFrom(foregroundColor: mintAccent, padding: EdgeInsets.zero),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary, padding: EdgeInsets.zero),
             onPressed: onTap,
             child: Text(label)),
     ]);
@@ -170,7 +175,7 @@ class _SafeToSpend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final soft = text.bodyMedium?.copyWith(color: heroSoft);
+    final soft = text.bodyMedium?.copyWith(color: context.hero.soft);
     final free = overall.remaining - bills;
     final days = '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} left';
     return Column(children: [
@@ -181,20 +186,20 @@ class _SafeToSpend extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(free < 0 ? 'Over your plan by' : 'Safe to spend today', style: soft),
           Text(formatMoney(free < 0 ? -free : safe, currency),
-              style: text.displaySmall?.copyWith(color: free < 0 ? marigold : Colors.white)),
+              style: text.displaySmall?.copyWith(color: free < 0 ? context.hero.warning : context.hero.ink)),
           Text(days, style: soft),
         ]),
       ),
       const SizedBox(height: 12),
       Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 4, children: [
         for (final (color, label) in [
-          (mintAccent, '${(overall.ratio * 100).round()}% spent'),
-          if (bills > 0) (marigold, '${formatMoney(bills, currency)} for bills'),
-          if (free > 0) (Colors.white38, '${formatMoney(free, currency)} free'),
+          (context.hero.accent, '${(overall.ratio * 100).round()}% spent'),
+          if (bills > 0) (context.hero.warm, '${formatMoney(bills, currency)} for bills'),
+          if (free > 0) (context.hero.track, '${formatMoney(free, currency)} free'),
         ])
           Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
             Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-            Text(label, style: text.bodySmall?.copyWith(color: heroSoft)),
+            Text(label, style: text.bodySmall?.copyWith(color: context.hero.soft)),
           ]),
       ]),
     ]);

@@ -1774,6 +1774,513 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
   }
 }
 
+class $CirclesTable extends Circles with TableInfo<$CirclesTable, Circle> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CirclesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workspaces (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _shareMeta = const VerificationMeta('share');
+  @override
+  late final GeneratedColumn<int> share = GeneratedColumn<int>(
+    'share',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _membersMeta = const VerificationMeta(
+    'members',
+  );
+  @override
+  late final GeneratedColumn<int> members = GeneratedColumn<int>(
+    'members',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _myTurnMeta = const VerificationMeta('myTurn');
+  @override
+  late final GeneratedColumn<int> myTurn = GeneratedColumn<int>(
+    'my_turn',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startDate = GeneratedColumn<DateTime>(
+    'start_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    name,
+    share,
+    currency,
+    members,
+    myTurn,
+    startDate,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'circles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Circle> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('share')) {
+      context.handle(
+        _shareMeta,
+        share.isAcceptableOrUnknown(data['share']!, _shareMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shareMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('members')) {
+      context.handle(
+        _membersMeta,
+        members.isAcceptableOrUnknown(data['members']!, _membersMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_membersMeta);
+    }
+    if (data.containsKey('my_turn')) {
+      context.handle(
+        _myTurnMeta,
+        myTurn.isAcceptableOrUnknown(data['my_turn']!, _myTurnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_myTurnMeta);
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDateMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Circle map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Circle(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      share: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}share'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      members: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}members'],
+      )!,
+      myTurn: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}my_turn'],
+      )!,
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}start_date'],
+      )!,
+    );
+  }
+
+  @override
+  $CirclesTable createAlias(String alias) {
+    return $CirclesTable(attachedDatabase, alias);
+  }
+}
+
+class Circle extends DataClass implements Insertable<Circle> {
+  final int id;
+  final int workspaceId;
+  final String name;
+  final int share;
+  final String currency;
+
+  /// Also how many months it runs.
+  final int members;
+
+  /// The month I take the pot, from 1.
+  final int myTurn;
+  final DateTime startDate;
+  const Circle({
+    required this.id,
+    required this.workspaceId,
+    required this.name,
+    required this.share,
+    required this.currency,
+    required this.members,
+    required this.myTurn,
+    required this.startDate,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['workspace_id'] = Variable<int>(workspaceId);
+    map['name'] = Variable<String>(name);
+    map['share'] = Variable<int>(share);
+    map['currency'] = Variable<String>(currency);
+    map['members'] = Variable<int>(members);
+    map['my_turn'] = Variable<int>(myTurn);
+    map['start_date'] = Variable<DateTime>(startDate);
+    return map;
+  }
+
+  CirclesCompanion toCompanion(bool nullToAbsent) {
+    return CirclesCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      name: Value(name),
+      share: Value(share),
+      currency: Value(currency),
+      members: Value(members),
+      myTurn: Value(myTurn),
+      startDate: Value(startDate),
+    );
+  }
+
+  factory Circle.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Circle(
+      id: serializer.fromJson<int>(json['id']),
+      workspaceId: serializer.fromJson<int>(json['workspaceId']),
+      name: serializer.fromJson<String>(json['name']),
+      share: serializer.fromJson<int>(json['share']),
+      currency: serializer.fromJson<String>(json['currency']),
+      members: serializer.fromJson<int>(json['members']),
+      myTurn: serializer.fromJson<int>(json['myTurn']),
+      startDate: serializer.fromJson<DateTime>(json['startDate']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'workspaceId': serializer.toJson<int>(workspaceId),
+      'name': serializer.toJson<String>(name),
+      'share': serializer.toJson<int>(share),
+      'currency': serializer.toJson<String>(currency),
+      'members': serializer.toJson<int>(members),
+      'myTurn': serializer.toJson<int>(myTurn),
+      'startDate': serializer.toJson<DateTime>(startDate),
+    };
+  }
+
+  Circle copyWith({
+    int? id,
+    int? workspaceId,
+    String? name,
+    int? share,
+    String? currency,
+    int? members,
+    int? myTurn,
+    DateTime? startDate,
+  }) => Circle(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    name: name ?? this.name,
+    share: share ?? this.share,
+    currency: currency ?? this.currency,
+    members: members ?? this.members,
+    myTurn: myTurn ?? this.myTurn,
+    startDate: startDate ?? this.startDate,
+  );
+  Circle copyWithCompanion(CirclesCompanion data) {
+    return Circle(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      name: data.name.present ? data.name.value : this.name,
+      share: data.share.present ? data.share.value : this.share,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      members: data.members.present ? data.members.value : this.members,
+      myTurn: data.myTurn.present ? data.myTurn.value : this.myTurn,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Circle(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('share: $share, ')
+          ..write('currency: $currency, ')
+          ..write('members: $members, ')
+          ..write('myTurn: $myTurn, ')
+          ..write('startDate: $startDate')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    name,
+    share,
+    currency,
+    members,
+    myTurn,
+    startDate,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Circle &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.name == this.name &&
+          other.share == this.share &&
+          other.currency == this.currency &&
+          other.members == this.members &&
+          other.myTurn == this.myTurn &&
+          other.startDate == this.startDate);
+}
+
+class CirclesCompanion extends UpdateCompanion<Circle> {
+  final Value<int> id;
+  final Value<int> workspaceId;
+  final Value<String> name;
+  final Value<int> share;
+  final Value<String> currency;
+  final Value<int> members;
+  final Value<int> myTurn;
+  final Value<DateTime> startDate;
+  const CirclesCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.share = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.members = const Value.absent(),
+    this.myTurn = const Value.absent(),
+    this.startDate = const Value.absent(),
+  });
+  CirclesCompanion.insert({
+    this.id = const Value.absent(),
+    required int workspaceId,
+    required String name,
+    required int share,
+    required String currency,
+    required int members,
+    required int myTurn,
+    required DateTime startDate,
+  }) : workspaceId = Value(workspaceId),
+       name = Value(name),
+       share = Value(share),
+       currency = Value(currency),
+       members = Value(members),
+       myTurn = Value(myTurn),
+       startDate = Value(startDate);
+  static Insertable<Circle> custom({
+    Expression<int>? id,
+    Expression<int>? workspaceId,
+    Expression<String>? name,
+    Expression<int>? share,
+    Expression<String>? currency,
+    Expression<int>? members,
+    Expression<int>? myTurn,
+    Expression<DateTime>? startDate,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (name != null) 'name': name,
+      if (share != null) 'share': share,
+      if (currency != null) 'currency': currency,
+      if (members != null) 'members': members,
+      if (myTurn != null) 'my_turn': myTurn,
+      if (startDate != null) 'start_date': startDate,
+    });
+  }
+
+  CirclesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? workspaceId,
+    Value<String>? name,
+    Value<int>? share,
+    Value<String>? currency,
+    Value<int>? members,
+    Value<int>? myTurn,
+    Value<DateTime>? startDate,
+  }) {
+    return CirclesCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      name: name ?? this.name,
+      share: share ?? this.share,
+      currency: currency ?? this.currency,
+      members: members ?? this.members,
+      myTurn: myTurn ?? this.myTurn,
+      startDate: startDate ?? this.startDate,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<int>(workspaceId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (share.present) {
+      map['share'] = Variable<int>(share.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (members.present) {
+      map['members'] = Variable<int>(members.value);
+    }
+    if (myTurn.present) {
+      map['my_turn'] = Variable<int>(myTurn.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<DateTime>(startDate.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CirclesCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('share: $share, ')
+          ..write('currency: $currency, ')
+          ..write('members: $members, ')
+          ..write('myTurn: $myTurn, ')
+          ..write('startDate: $startDate')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $RecurringRulesTable extends RecurringRules
     with TableInfo<$RecurringRulesTable, RecurringRule> {
   @override
@@ -2863,6 +3370,20 @@ class $TransactionsTable extends Transactions
       'REFERENCES debts (id) ON DELETE CASCADE',
     ),
   );
+  static const VerificationMeta _circleIdMeta = const VerificationMeta(
+    'circleId',
+  );
+  @override
+  late final GeneratedColumn<int> circleId = GeneratedColumn<int>(
+    'circle_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES circles (id) ON DELETE CASCADE',
+    ),
+  );
   static const VerificationMeta _recurringIdMeta = const VerificationMeta(
     'recurringId',
   );
@@ -2893,6 +3414,7 @@ class $TransactionsTable extends Transactions
     title,
     note,
     debtId,
+    circleId,
     recurringId,
   ];
   @override
@@ -3001,6 +3523,12 @@ class $TransactionsTable extends Transactions
         debtId.isAcceptableOrUnknown(data['debt_id']!, _debtIdMeta),
       );
     }
+    if (data.containsKey('circle_id')) {
+      context.handle(
+        _circleIdMeta,
+        circleId.isAcceptableOrUnknown(data['circle_id']!, _circleIdMeta),
+      );
+    }
     if (data.containsKey('recurring_id')) {
       context.handle(
         _recurringIdMeta,
@@ -3077,6 +3605,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.int,
         data['${effectivePrefix}debt_id'],
       ),
+      circleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}circle_id'],
+      ),
       recurringId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}recurring_id'],
@@ -3112,6 +3644,7 @@ class Txn extends DataClass implements Insertable<Txn> {
   final String title;
   final String note;
   final int? debtId;
+  final int? circleId;
   final int? recurringId;
   const Txn({
     required this.id,
@@ -3128,6 +3661,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     required this.title,
     required this.note,
     this.debtId,
+    this.circleId,
     this.recurringId,
   });
   @override
@@ -3161,6 +3695,9 @@ class Txn extends DataClass implements Insertable<Txn> {
     if (!nullToAbsent || debtId != null) {
       map['debt_id'] = Variable<int>(debtId);
     }
+    if (!nullToAbsent || circleId != null) {
+      map['circle_id'] = Variable<int>(circleId);
+    }
     if (!nullToAbsent || recurringId != null) {
       map['recurring_id'] = Variable<int>(recurringId);
     }
@@ -3193,6 +3730,9 @@ class Txn extends DataClass implements Insertable<Txn> {
       debtId: debtId == null && nullToAbsent
           ? const Value.absent()
           : Value(debtId),
+      circleId: circleId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(circleId),
       recurringId: recurringId == null && nullToAbsent
           ? const Value.absent()
           : Value(recurringId),
@@ -3221,6 +3761,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       title: serializer.fromJson<String>(json['title']),
       note: serializer.fromJson<String>(json['note']),
       debtId: serializer.fromJson<int?>(json['debtId']),
+      circleId: serializer.fromJson<int?>(json['circleId']),
       recurringId: serializer.fromJson<int?>(json['recurringId']),
     );
   }
@@ -3244,6 +3785,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       'title': serializer.toJson<String>(title),
       'note': serializer.toJson<String>(note),
       'debtId': serializer.toJson<int?>(debtId),
+      'circleId': serializer.toJson<int?>(circleId),
       'recurringId': serializer.toJson<int?>(recurringId),
     };
   }
@@ -3263,6 +3805,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     String? title,
     String? note,
     Value<int?> debtId = const Value.absent(),
+    Value<int?> circleId = const Value.absent(),
     Value<int?> recurringId = const Value.absent(),
   }) => Txn(
     id: id ?? this.id,
@@ -3279,6 +3822,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     title: title ?? this.title,
     note: note ?? this.note,
     debtId: debtId.present ? debtId.value : this.debtId,
+    circleId: circleId.present ? circleId.value : this.circleId,
     recurringId: recurringId.present ? recurringId.value : this.recurringId,
   );
   Txn copyWithCompanion(TransactionsCompanion data) {
@@ -3305,6 +3849,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       title: data.title.present ? data.title.value : this.title,
       note: data.note.present ? data.note.value : this.note,
       debtId: data.debtId.present ? data.debtId.value : this.debtId,
+      circleId: data.circleId.present ? data.circleId.value : this.circleId,
       recurringId: data.recurringId.present
           ? data.recurringId.value
           : this.recurringId,
@@ -3328,6 +3873,7 @@ class Txn extends DataClass implements Insertable<Txn> {
           ..write('title: $title, ')
           ..write('note: $note, ')
           ..write('debtId: $debtId, ')
+          ..write('circleId: $circleId, ')
           ..write('recurringId: $recurringId')
           ..write(')'))
         .toString();
@@ -3349,6 +3895,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     title,
     note,
     debtId,
+    circleId,
     recurringId,
   );
   @override
@@ -3369,6 +3916,7 @@ class Txn extends DataClass implements Insertable<Txn> {
           other.title == this.title &&
           other.note == this.note &&
           other.debtId == this.debtId &&
+          other.circleId == this.circleId &&
           other.recurringId == this.recurringId);
 }
 
@@ -3387,6 +3935,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
   final Value<String> title;
   final Value<String> note;
   final Value<int?> debtId;
+  final Value<int?> circleId;
   final Value<int?> recurringId;
   const TransactionsCompanion({
     this.id = const Value.absent(),
@@ -3403,6 +3952,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.title = const Value.absent(),
     this.note = const Value.absent(),
     this.debtId = const Value.absent(),
+    this.circleId = const Value.absent(),
     this.recurringId = const Value.absent(),
   });
   TransactionsCompanion.insert({
@@ -3420,6 +3970,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.title = const Value.absent(),
     this.note = const Value.absent(),
     this.debtId = const Value.absent(),
+    this.circleId = const Value.absent(),
     this.recurringId = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        type = Value(type),
@@ -3442,6 +3993,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Expression<String>? title,
     Expression<String>? note,
     Expression<int>? debtId,
+    Expression<int>? circleId,
     Expression<int>? recurringId,
   }) {
     return RawValuesInsertable({
@@ -3459,6 +4011,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       if (title != null) 'title': title,
       if (note != null) 'note': note,
       if (debtId != null) 'debt_id': debtId,
+      if (circleId != null) 'circle_id': circleId,
       if (recurringId != null) 'recurring_id': recurringId,
     });
   }
@@ -3478,6 +4031,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Value<String>? title,
     Value<String>? note,
     Value<int?>? debtId,
+    Value<int?>? circleId,
     Value<int?>? recurringId,
   }) {
     return TransactionsCompanion(
@@ -3495,6 +4049,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       title: title ?? this.title,
       note: note ?? this.note,
       debtId: debtId ?? this.debtId,
+      circleId: circleId ?? this.circleId,
       recurringId: recurringId ?? this.recurringId,
     );
   }
@@ -3546,6 +4101,9 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     if (debtId.present) {
       map['debt_id'] = Variable<int>(debtId.value);
     }
+    if (circleId.present) {
+      map['circle_id'] = Variable<int>(circleId.value);
+    }
     if (recurringId.present) {
       map['recurring_id'] = Variable<int>(recurringId.value);
     }
@@ -3569,6 +4127,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
           ..write('title: $title, ')
           ..write('note: $note, ')
           ..write('debtId: $debtId, ')
+          ..write('circleId: $circleId, ')
           ..write('recurringId: $recurringId')
           ..write(')'))
         .toString();
@@ -4571,6 +5130,15 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<Season?, String> season =
+      GeneratedColumn<String>(
+        'season',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Season?>($GoalsTable.$converterseasonn);
   static const VerificationMeta _assetIdMeta = const VerificationMeta(
     'assetId',
   );
@@ -4593,6 +5161,7 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
     target,
     currency,
     deadline,
+    season,
     assetId,
   ];
   @override
@@ -4690,6 +5259,12 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}deadline'],
       ),
+      season: $GoalsTable.$converterseasonn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}season'],
+        ),
+      ),
       assetId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}asset_id'],
@@ -4701,6 +5276,11 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
   $GoalsTable createAlias(String alias) {
     return $GoalsTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<Season, String, String> $converterseason =
+      const EnumNameConverter<Season>(Season.values);
+  static JsonTypeConverter2<Season?, String?, String?> $converterseasonn =
+      JsonTypeConverter2.asNullable($converterseason);
 }
 
 class Goal extends DataClass implements Insertable<Goal> {
@@ -4711,6 +5291,9 @@ class Goal extends DataClass implements Insertable<Goal> {
   final String currency;
   final DateTime? deadline;
 
+  /// Set when the goal is for a time of year, so it can start again.
+  final Season? season;
+
   /// An asset whose value counts toward the goal.
   final int? assetId;
   const Goal({
@@ -4720,6 +5303,7 @@ class Goal extends DataClass implements Insertable<Goal> {
     required this.target,
     required this.currency,
     this.deadline,
+    this.season,
     this.assetId,
   });
   @override
@@ -4732,6 +5316,11 @@ class Goal extends DataClass implements Insertable<Goal> {
     map['currency'] = Variable<String>(currency);
     if (!nullToAbsent || deadline != null) {
       map['deadline'] = Variable<DateTime>(deadline);
+    }
+    if (!nullToAbsent || season != null) {
+      map['season'] = Variable<String>(
+        $GoalsTable.$converterseasonn.toSql(season),
+      );
     }
     if (!nullToAbsent || assetId != null) {
       map['asset_id'] = Variable<int>(assetId);
@@ -4749,6 +5338,9 @@ class Goal extends DataClass implements Insertable<Goal> {
       deadline: deadline == null && nullToAbsent
           ? const Value.absent()
           : Value(deadline),
+      season: season == null && nullToAbsent
+          ? const Value.absent()
+          : Value(season),
       assetId: assetId == null && nullToAbsent
           ? const Value.absent()
           : Value(assetId),
@@ -4767,6 +5359,9 @@ class Goal extends DataClass implements Insertable<Goal> {
       target: serializer.fromJson<int>(json['target']),
       currency: serializer.fromJson<String>(json['currency']),
       deadline: serializer.fromJson<DateTime?>(json['deadline']),
+      season: $GoalsTable.$converterseasonn.fromJson(
+        serializer.fromJson<String?>(json['season']),
+      ),
       assetId: serializer.fromJson<int?>(json['assetId']),
     );
   }
@@ -4780,6 +5375,9 @@ class Goal extends DataClass implements Insertable<Goal> {
       'target': serializer.toJson<int>(target),
       'currency': serializer.toJson<String>(currency),
       'deadline': serializer.toJson<DateTime?>(deadline),
+      'season': serializer.toJson<String?>(
+        $GoalsTable.$converterseasonn.toJson(season),
+      ),
       'assetId': serializer.toJson<int?>(assetId),
     };
   }
@@ -4791,6 +5389,7 @@ class Goal extends DataClass implements Insertable<Goal> {
     int? target,
     String? currency,
     Value<DateTime?> deadline = const Value.absent(),
+    Value<Season?> season = const Value.absent(),
     Value<int?> assetId = const Value.absent(),
   }) => Goal(
     id: id ?? this.id,
@@ -4799,6 +5398,7 @@ class Goal extends DataClass implements Insertable<Goal> {
     target: target ?? this.target,
     currency: currency ?? this.currency,
     deadline: deadline.present ? deadline.value : this.deadline,
+    season: season.present ? season.value : this.season,
     assetId: assetId.present ? assetId.value : this.assetId,
   );
   Goal copyWithCompanion(GoalsCompanion data) {
@@ -4811,6 +5411,7 @@ class Goal extends DataClass implements Insertable<Goal> {
       target: data.target.present ? data.target.value : this.target,
       currency: data.currency.present ? data.currency.value : this.currency,
       deadline: data.deadline.present ? data.deadline.value : this.deadline,
+      season: data.season.present ? data.season.value : this.season,
       assetId: data.assetId.present ? data.assetId.value : this.assetId,
     );
   }
@@ -4824,14 +5425,23 @@ class Goal extends DataClass implements Insertable<Goal> {
           ..write('target: $target, ')
           ..write('currency: $currency, ')
           ..write('deadline: $deadline, ')
+          ..write('season: $season, ')
           ..write('assetId: $assetId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, workspaceId, name, target, currency, deadline, assetId);
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    name,
+    target,
+    currency,
+    deadline,
+    season,
+    assetId,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4842,6 +5452,7 @@ class Goal extends DataClass implements Insertable<Goal> {
           other.target == this.target &&
           other.currency == this.currency &&
           other.deadline == this.deadline &&
+          other.season == this.season &&
           other.assetId == this.assetId);
 }
 
@@ -4852,6 +5463,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
   final Value<int> target;
   final Value<String> currency;
   final Value<DateTime?> deadline;
+  final Value<Season?> season;
   final Value<int?> assetId;
   const GoalsCompanion({
     this.id = const Value.absent(),
@@ -4860,6 +5472,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     this.target = const Value.absent(),
     this.currency = const Value.absent(),
     this.deadline = const Value.absent(),
+    this.season = const Value.absent(),
     this.assetId = const Value.absent(),
   });
   GoalsCompanion.insert({
@@ -4869,6 +5482,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     required int target,
     required String currency,
     this.deadline = const Value.absent(),
+    this.season = const Value.absent(),
     this.assetId = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        name = Value(name),
@@ -4881,6 +5495,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     Expression<int>? target,
     Expression<String>? currency,
     Expression<DateTime>? deadline,
+    Expression<String>? season,
     Expression<int>? assetId,
   }) {
     return RawValuesInsertable({
@@ -4890,6 +5505,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
       if (target != null) 'target': target,
       if (currency != null) 'currency': currency,
       if (deadline != null) 'deadline': deadline,
+      if (season != null) 'season': season,
       if (assetId != null) 'asset_id': assetId,
     });
   }
@@ -4901,6 +5517,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     Value<int>? target,
     Value<String>? currency,
     Value<DateTime?>? deadline,
+    Value<Season?>? season,
     Value<int?>? assetId,
   }) {
     return GoalsCompanion(
@@ -4910,6 +5527,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
       target: target ?? this.target,
       currency: currency ?? this.currency,
       deadline: deadline ?? this.deadline,
+      season: season ?? this.season,
       assetId: assetId ?? this.assetId,
     );
   }
@@ -4935,6 +5553,11 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     if (deadline.present) {
       map['deadline'] = Variable<DateTime>(deadline.value);
     }
+    if (season.present) {
+      map['season'] = Variable<String>(
+        $GoalsTable.$converterseasonn.toSql(season.value),
+      );
+    }
     if (assetId.present) {
       map['asset_id'] = Variable<int>(assetId.value);
     }
@@ -4950,6 +5573,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
           ..write('target: $target, ')
           ..write('currency: $currency, ')
           ..write('deadline: $deadline, ')
+          ..write('season: $season, ')
           ..write('assetId: $assetId')
           ..write(')'))
         .toString();
@@ -5249,6 +5873,1259 @@ class GoalContributionsCompanion extends UpdateCompanion<GoalContribution> {
           ..write('goalId: $goalId, ')
           ..write('amount: $amount, ')
           ..write('date: $date')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PriceItemsTable extends PriceItems
+    with TableInfo<$PriceItemsTable, PriceItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PriceItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workspaces (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, workspaceId, name, currency];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'price_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PriceItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PriceItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PriceItem(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+    );
+  }
+
+  @override
+  $PriceItemsTable createAlias(String alias) {
+    return $PriceItemsTable(attachedDatabase, alias);
+  }
+}
+
+class PriceItem extends DataClass implements Insertable<PriceItem> {
+  final int id;
+  final int workspaceId;
+  final String name;
+  final String currency;
+  const PriceItem({
+    required this.id,
+    required this.workspaceId,
+    required this.name,
+    required this.currency,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['workspace_id'] = Variable<int>(workspaceId);
+    map['name'] = Variable<String>(name);
+    map['currency'] = Variable<String>(currency);
+    return map;
+  }
+
+  PriceItemsCompanion toCompanion(bool nullToAbsent) {
+    return PriceItemsCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      name: Value(name),
+      currency: Value(currency),
+    );
+  }
+
+  factory PriceItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PriceItem(
+      id: serializer.fromJson<int>(json['id']),
+      workspaceId: serializer.fromJson<int>(json['workspaceId']),
+      name: serializer.fromJson<String>(json['name']),
+      currency: serializer.fromJson<String>(json['currency']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'workspaceId': serializer.toJson<int>(workspaceId),
+      'name': serializer.toJson<String>(name),
+      'currency': serializer.toJson<String>(currency),
+    };
+  }
+
+  PriceItem copyWith({
+    int? id,
+    int? workspaceId,
+    String? name,
+    String? currency,
+  }) => PriceItem(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    name: name ?? this.name,
+    currency: currency ?? this.currency,
+  );
+  PriceItem copyWithCompanion(PriceItemsCompanion data) {
+    return PriceItem(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      name: data.name.present ? data.name.value : this.name,
+      currency: data.currency.present ? data.currency.value : this.currency,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PriceItem(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('currency: $currency')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, workspaceId, name, currency);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PriceItem &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.name == this.name &&
+          other.currency == this.currency);
+}
+
+class PriceItemsCompanion extends UpdateCompanion<PriceItem> {
+  final Value<int> id;
+  final Value<int> workspaceId;
+  final Value<String> name;
+  final Value<String> currency;
+  const PriceItemsCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.currency = const Value.absent(),
+  });
+  PriceItemsCompanion.insert({
+    this.id = const Value.absent(),
+    required int workspaceId,
+    required String name,
+    required String currency,
+  }) : workspaceId = Value(workspaceId),
+       name = Value(name),
+       currency = Value(currency);
+  static Insertable<PriceItem> custom({
+    Expression<int>? id,
+    Expression<int>? workspaceId,
+    Expression<String>? name,
+    Expression<String>? currency,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (name != null) 'name': name,
+      if (currency != null) 'currency': currency,
+    });
+  }
+
+  PriceItemsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? workspaceId,
+    Value<String>? name,
+    Value<String>? currency,
+  }) {
+    return PriceItemsCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      name: name ?? this.name,
+      currency: currency ?? this.currency,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<int>(workspaceId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PriceItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('currency: $currency')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PricePointsTable extends PricePoints
+    with TableInfo<$PricePointsTable, PricePoint> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PricePointsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<int> itemId = GeneratedColumn<int>(
+    'item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES price_items (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _placeMeta = const VerificationMeta('place');
+  @override
+  late final GeneratedColumn<String> place = GeneratedColumn<String>(
+    'place',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, itemId, amount, date, place];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'price_points';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PricePoint> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('place')) {
+      context.handle(
+        _placeMeta,
+        place.isAcceptableOrUnknown(data['place']!, _placeMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PricePoint map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PricePoint(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}item_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      place: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}place'],
+      )!,
+    );
+  }
+
+  @override
+  $PricePointsTable createAlias(String alias) {
+    return $PricePointsTable(attachedDatabase, alias);
+  }
+}
+
+class PricePoint extends DataClass implements Insertable<PricePoint> {
+  final int id;
+  final int itemId;
+  final int amount;
+  final DateTime date;
+  final String place;
+  const PricePoint({
+    required this.id,
+    required this.itemId,
+    required this.amount,
+    required this.date,
+    required this.place,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['item_id'] = Variable<int>(itemId);
+    map['amount'] = Variable<int>(amount);
+    map['date'] = Variable<DateTime>(date);
+    map['place'] = Variable<String>(place);
+    return map;
+  }
+
+  PricePointsCompanion toCompanion(bool nullToAbsent) {
+    return PricePointsCompanion(
+      id: Value(id),
+      itemId: Value(itemId),
+      amount: Value(amount),
+      date: Value(date),
+      place: Value(place),
+    );
+  }
+
+  factory PricePoint.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PricePoint(
+      id: serializer.fromJson<int>(json['id']),
+      itemId: serializer.fromJson<int>(json['itemId']),
+      amount: serializer.fromJson<int>(json['amount']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      place: serializer.fromJson<String>(json['place']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'itemId': serializer.toJson<int>(itemId),
+      'amount': serializer.toJson<int>(amount),
+      'date': serializer.toJson<DateTime>(date),
+      'place': serializer.toJson<String>(place),
+    };
+  }
+
+  PricePoint copyWith({
+    int? id,
+    int? itemId,
+    int? amount,
+    DateTime? date,
+    String? place,
+  }) => PricePoint(
+    id: id ?? this.id,
+    itemId: itemId ?? this.itemId,
+    amount: amount ?? this.amount,
+    date: date ?? this.date,
+    place: place ?? this.place,
+  );
+  PricePoint copyWithCompanion(PricePointsCompanion data) {
+    return PricePoint(
+      id: data.id.present ? data.id.value : this.id,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      date: data.date.present ? data.date.value : this.date,
+      place: data.place.present ? data.place.value : this.place,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PricePoint(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('amount: $amount, ')
+          ..write('date: $date, ')
+          ..write('place: $place')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, itemId, amount, date, place);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PricePoint &&
+          other.id == this.id &&
+          other.itemId == this.itemId &&
+          other.amount == this.amount &&
+          other.date == this.date &&
+          other.place == this.place);
+}
+
+class PricePointsCompanion extends UpdateCompanion<PricePoint> {
+  final Value<int> id;
+  final Value<int> itemId;
+  final Value<int> amount;
+  final Value<DateTime> date;
+  final Value<String> place;
+  const PricePointsCompanion({
+    this.id = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.date = const Value.absent(),
+    this.place = const Value.absent(),
+  });
+  PricePointsCompanion.insert({
+    this.id = const Value.absent(),
+    required int itemId,
+    required int amount,
+    required DateTime date,
+    this.place = const Value.absent(),
+  }) : itemId = Value(itemId),
+       amount = Value(amount),
+       date = Value(date);
+  static Insertable<PricePoint> custom({
+    Expression<int>? id,
+    Expression<int>? itemId,
+    Expression<int>? amount,
+    Expression<DateTime>? date,
+    Expression<String>? place,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (itemId != null) 'item_id': itemId,
+      if (amount != null) 'amount': amount,
+      if (date != null) 'date': date,
+      if (place != null) 'place': place,
+    });
+  }
+
+  PricePointsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? itemId,
+    Value<int>? amount,
+    Value<DateTime>? date,
+    Value<String>? place,
+  }) {
+    return PricePointsCompanion(
+      id: id ?? this.id,
+      itemId: itemId ?? this.itemId,
+      amount: amount ?? this.amount,
+      date: date ?? this.date,
+      place: place ?? this.place,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<int>(itemId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (place.present) {
+      map['place'] = Variable<String>(place.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PricePointsCompanion(')
+          ..write('id: $id, ')
+          ..write('itemId: $itemId, ')
+          ..write('amount: $amount, ')
+          ..write('date: $date, ')
+          ..write('place: $place')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WarrantiesTable extends Warranties
+    with TableInfo<$WarrantiesTable, Warranty> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WarrantiesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
+    'workspaceId',
+  );
+  @override
+  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
+    'workspace_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES workspaces (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _storeMeta = const VerificationMeta('store');
+  @override
+  late final GeneratedColumn<String> store = GeneratedColumn<String>(
+    'store',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _boughtMeta = const VerificationMeta('bought');
+  @override
+  late final GeneratedColumn<DateTime> bought = GeneratedColumn<DateTime>(
+    'bought',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _expiresMeta = const VerificationMeta(
+    'expires',
+  );
+  @override
+  late final GeneratedColumn<DateTime> expires = GeneratedColumn<DateTime>(
+    'expires',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    name,
+    store,
+    bought,
+    expires,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'warranties';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Warranty> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('workspace_id')) {
+      context.handle(
+        _workspaceIdMeta,
+        workspaceId.isAcceptableOrUnknown(
+          data['workspace_id']!,
+          _workspaceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_workspaceIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('store')) {
+      context.handle(
+        _storeMeta,
+        store.isAcceptableOrUnknown(data['store']!, _storeMeta),
+      );
+    }
+    if (data.containsKey('bought')) {
+      context.handle(
+        _boughtMeta,
+        bought.isAcceptableOrUnknown(data['bought']!, _boughtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_boughtMeta);
+    }
+    if (data.containsKey('expires')) {
+      context.handle(
+        _expiresMeta,
+        expires.isAcceptableOrUnknown(data['expires']!, _expiresMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expiresMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Warranty map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Warranty(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      workspaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}workspace_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      store: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}store'],
+      )!,
+      bought: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}bought'],
+      )!,
+      expires: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}expires'],
+      )!,
+    );
+  }
+
+  @override
+  $WarrantiesTable createAlias(String alias) {
+    return $WarrantiesTable(attachedDatabase, alias);
+  }
+}
+
+class Warranty extends DataClass implements Insertable<Warranty> {
+  final int id;
+  final int workspaceId;
+  final String name;
+  final String store;
+  final DateTime bought;
+  final DateTime expires;
+  const Warranty({
+    required this.id,
+    required this.workspaceId,
+    required this.name,
+    required this.store,
+    required this.bought,
+    required this.expires,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['workspace_id'] = Variable<int>(workspaceId);
+    map['name'] = Variable<String>(name);
+    map['store'] = Variable<String>(store);
+    map['bought'] = Variable<DateTime>(bought);
+    map['expires'] = Variable<DateTime>(expires);
+    return map;
+  }
+
+  WarrantiesCompanion toCompanion(bool nullToAbsent) {
+    return WarrantiesCompanion(
+      id: Value(id),
+      workspaceId: Value(workspaceId),
+      name: Value(name),
+      store: Value(store),
+      bought: Value(bought),
+      expires: Value(expires),
+    );
+  }
+
+  factory Warranty.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Warranty(
+      id: serializer.fromJson<int>(json['id']),
+      workspaceId: serializer.fromJson<int>(json['workspaceId']),
+      name: serializer.fromJson<String>(json['name']),
+      store: serializer.fromJson<String>(json['store']),
+      bought: serializer.fromJson<DateTime>(json['bought']),
+      expires: serializer.fromJson<DateTime>(json['expires']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'workspaceId': serializer.toJson<int>(workspaceId),
+      'name': serializer.toJson<String>(name),
+      'store': serializer.toJson<String>(store),
+      'bought': serializer.toJson<DateTime>(bought),
+      'expires': serializer.toJson<DateTime>(expires),
+    };
+  }
+
+  Warranty copyWith({
+    int? id,
+    int? workspaceId,
+    String? name,
+    String? store,
+    DateTime? bought,
+    DateTime? expires,
+  }) => Warranty(
+    id: id ?? this.id,
+    workspaceId: workspaceId ?? this.workspaceId,
+    name: name ?? this.name,
+    store: store ?? this.store,
+    bought: bought ?? this.bought,
+    expires: expires ?? this.expires,
+  );
+  Warranty copyWithCompanion(WarrantiesCompanion data) {
+    return Warranty(
+      id: data.id.present ? data.id.value : this.id,
+      workspaceId: data.workspaceId.present
+          ? data.workspaceId.value
+          : this.workspaceId,
+      name: data.name.present ? data.name.value : this.name,
+      store: data.store.present ? data.store.value : this.store,
+      bought: data.bought.present ? data.bought.value : this.bought,
+      expires: data.expires.present ? data.expires.value : this.expires,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Warranty(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('store: $store, ')
+          ..write('bought: $bought, ')
+          ..write('expires: $expires')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, workspaceId, name, store, bought, expires);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Warranty &&
+          other.id == this.id &&
+          other.workspaceId == this.workspaceId &&
+          other.name == this.name &&
+          other.store == this.store &&
+          other.bought == this.bought &&
+          other.expires == this.expires);
+}
+
+class WarrantiesCompanion extends UpdateCompanion<Warranty> {
+  final Value<int> id;
+  final Value<int> workspaceId;
+  final Value<String> name;
+  final Value<String> store;
+  final Value<DateTime> bought;
+  final Value<DateTime> expires;
+  const WarrantiesCompanion({
+    this.id = const Value.absent(),
+    this.workspaceId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.store = const Value.absent(),
+    this.bought = const Value.absent(),
+    this.expires = const Value.absent(),
+  });
+  WarrantiesCompanion.insert({
+    this.id = const Value.absent(),
+    required int workspaceId,
+    required String name,
+    this.store = const Value.absent(),
+    required DateTime bought,
+    required DateTime expires,
+  }) : workspaceId = Value(workspaceId),
+       name = Value(name),
+       bought = Value(bought),
+       expires = Value(expires);
+  static Insertable<Warranty> custom({
+    Expression<int>? id,
+    Expression<int>? workspaceId,
+    Expression<String>? name,
+    Expression<String>? store,
+    Expression<DateTime>? bought,
+    Expression<DateTime>? expires,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (workspaceId != null) 'workspace_id': workspaceId,
+      if (name != null) 'name': name,
+      if (store != null) 'store': store,
+      if (bought != null) 'bought': bought,
+      if (expires != null) 'expires': expires,
+    });
+  }
+
+  WarrantiesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? workspaceId,
+    Value<String>? name,
+    Value<String>? store,
+    Value<DateTime>? bought,
+    Value<DateTime>? expires,
+  }) {
+    return WarrantiesCompanion(
+      id: id ?? this.id,
+      workspaceId: workspaceId ?? this.workspaceId,
+      name: name ?? this.name,
+      store: store ?? this.store,
+      bought: bought ?? this.bought,
+      expires: expires ?? this.expires,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (workspaceId.present) {
+      map['workspace_id'] = Variable<int>(workspaceId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (store.present) {
+      map['store'] = Variable<String>(store.value);
+    }
+    if (bought.present) {
+      map['bought'] = Variable<DateTime>(bought.value);
+    }
+    if (expires.present) {
+      map['expires'] = Variable<DateTime>(expires.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WarrantiesCompanion(')
+          ..write('id: $id, ')
+          ..write('workspaceId: $workspaceId, ')
+          ..write('name: $name, ')
+          ..write('store: $store, ')
+          ..write('bought: $bought, ')
+          ..write('expires: $expires')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WarrantyPhotosTable extends WarrantyPhotos
+    with TableInfo<$WarrantyPhotosTable, WarrantyPhoto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WarrantyPhotosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _warrantyIdMeta = const VerificationMeta(
+    'warrantyId',
+  );
+  @override
+  late final GeneratedColumn<int> warrantyId = GeneratedColumn<int>(
+    'warranty_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES warranties (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _jpegMeta = const VerificationMeta('jpeg');
+  @override
+  late final GeneratedColumn<String> jpeg = GeneratedColumn<String>(
+    'jpeg',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [warrantyId, jpeg];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'warranty_photos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WarrantyPhoto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('warranty_id')) {
+      context.handle(
+        _warrantyIdMeta,
+        warrantyId.isAcceptableOrUnknown(data['warranty_id']!, _warrantyIdMeta),
+      );
+    }
+    if (data.containsKey('jpeg')) {
+      context.handle(
+        _jpegMeta,
+        jpeg.isAcceptableOrUnknown(data['jpeg']!, _jpegMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jpegMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {warrantyId};
+  @override
+  WarrantyPhoto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WarrantyPhoto(
+      warrantyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}warranty_id'],
+      )!,
+      jpeg: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}jpeg'],
+      )!,
+    );
+  }
+
+  @override
+  $WarrantyPhotosTable createAlias(String alias) {
+    return $WarrantyPhotosTable(attachedDatabase, alias);
+  }
+}
+
+class WarrantyPhoto extends DataClass implements Insertable<WarrantyPhoto> {
+  final int warrantyId;
+
+  /// Base64, so JSON backups carry it as it is.
+  final String jpeg;
+  const WarrantyPhoto({required this.warrantyId, required this.jpeg});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['warranty_id'] = Variable<int>(warrantyId);
+    map['jpeg'] = Variable<String>(jpeg);
+    return map;
+  }
+
+  WarrantyPhotosCompanion toCompanion(bool nullToAbsent) {
+    return WarrantyPhotosCompanion(
+      warrantyId: Value(warrantyId),
+      jpeg: Value(jpeg),
+    );
+  }
+
+  factory WarrantyPhoto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WarrantyPhoto(
+      warrantyId: serializer.fromJson<int>(json['warrantyId']),
+      jpeg: serializer.fromJson<String>(json['jpeg']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'warrantyId': serializer.toJson<int>(warrantyId),
+      'jpeg': serializer.toJson<String>(jpeg),
+    };
+  }
+
+  WarrantyPhoto copyWith({int? warrantyId, String? jpeg}) => WarrantyPhoto(
+    warrantyId: warrantyId ?? this.warrantyId,
+    jpeg: jpeg ?? this.jpeg,
+  );
+  WarrantyPhoto copyWithCompanion(WarrantyPhotosCompanion data) {
+    return WarrantyPhoto(
+      warrantyId: data.warrantyId.present
+          ? data.warrantyId.value
+          : this.warrantyId,
+      jpeg: data.jpeg.present ? data.jpeg.value : this.jpeg,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WarrantyPhoto(')
+          ..write('warrantyId: $warrantyId, ')
+          ..write('jpeg: $jpeg')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(warrantyId, jpeg);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WarrantyPhoto &&
+          other.warrantyId == this.warrantyId &&
+          other.jpeg == this.jpeg);
+}
+
+class WarrantyPhotosCompanion extends UpdateCompanion<WarrantyPhoto> {
+  final Value<int> warrantyId;
+  final Value<String> jpeg;
+  const WarrantyPhotosCompanion({
+    this.warrantyId = const Value.absent(),
+    this.jpeg = const Value.absent(),
+  });
+  WarrantyPhotosCompanion.insert({
+    this.warrantyId = const Value.absent(),
+    required String jpeg,
+  }) : jpeg = Value(jpeg);
+  static Insertable<WarrantyPhoto> custom({
+    Expression<int>? warrantyId,
+    Expression<String>? jpeg,
+  }) {
+    return RawValuesInsertable({
+      if (warrantyId != null) 'warranty_id': warrantyId,
+      if (jpeg != null) 'jpeg': jpeg,
+    });
+  }
+
+  WarrantyPhotosCompanion copyWith({
+    Value<int>? warrantyId,
+    Value<String>? jpeg,
+  }) {
+    return WarrantyPhotosCompanion(
+      warrantyId: warrantyId ?? this.warrantyId,
+      jpeg: jpeg ?? this.jpeg,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (warrantyId.present) {
+      map['warranty_id'] = Variable<int>(warrantyId.value);
+    }
+    if (jpeg.present) {
+      map['jpeg'] = Variable<String>(jpeg.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WarrantyPhotosCompanion(')
+          ..write('warrantyId: $warrantyId, ')
+          ..write('jpeg: $jpeg')
           ..write(')'))
         .toString();
   }
@@ -6036,6 +7913,7 @@ abstract class _$MintDatabase extends GeneratedDatabase {
   late final $AccountsTable accounts = $AccountsTable(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $DebtsTable debts = $DebtsTable(this);
+  late final $CirclesTable circles = $CirclesTable(this);
   late final $RecurringRulesTable recurringRules = $RecurringRulesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $BudgetsTable budgets = $BudgetsTable(this);
@@ -6043,6 +7921,10 @@ abstract class _$MintDatabase extends GeneratedDatabase {
   late final $GoalsTable goals = $GoalsTable(this);
   late final $GoalContributionsTable goalContributions =
       $GoalContributionsTable(this);
+  late final $PriceItemsTable priceItems = $PriceItemsTable(this);
+  late final $PricePointsTable pricePoints = $PricePointsTable(this);
+  late final $WarrantiesTable warranties = $WarrantiesTable(this);
+  late final $WarrantyPhotosTable warrantyPhotos = $WarrantyPhotosTable(this);
   late final $ExchangeRatesTable exchangeRates = $ExchangeRatesTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   late final $SmsItemsTable smsItems = $SmsItemsTable(this);
@@ -6070,12 +7952,17 @@ abstract class _$MintDatabase extends GeneratedDatabase {
     accounts,
     categories,
     debts,
+    circles,
     recurringRules,
     transactions,
     budgets,
     assets,
     goals,
     goalContributions,
+    priceItems,
+    pricePoints,
+    warranties,
+    warrantyPhotos,
     exchangeRates,
     settings,
     smsItems,
@@ -6105,6 +7992,13 @@ abstract class _$MintDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('debts', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('circles', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -6157,6 +8051,13 @@ abstract class _$MintDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'circles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('transactions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'recurring_rules',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -6203,6 +8104,34 @@ abstract class _$MintDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('goal_contributions', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('price_items', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'price_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('price_points', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'workspaces',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('warranties', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'warranties',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('warranty_photos', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -6271,6 +8200,25 @@ final class $$WorkspacesTableReferences
     ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_debtsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$CirclesTable, List<Circle>> _circlesRefsTable(
+    _$MintDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.circles,
+    aliasName: 'workspaces__id__circles__workspace_id',
+  );
+
+  $$CirclesTableProcessedTableManager get circlesRefs {
+    final manager = $$CirclesTableTableManager(
+      $_db,
+      $_db.circles,
+    ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_circlesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -6368,6 +8316,42 @@ final class $$WorkspacesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$PriceItemsTable, List<PriceItem>>
+  _priceItemsRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
+    db.priceItems,
+    aliasName: 'workspaces__id__price_items__workspace_id',
+  );
+
+  $$PriceItemsTableProcessedTableManager get priceItemsRefs {
+    final manager = $$PriceItemsTableTableManager(
+      $_db,
+      $_db.priceItems,
+    ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_priceItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$WarrantiesTable, List<Warranty>>
+  _warrantiesRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
+    db.warranties,
+    aliasName: 'workspaces__id__warranties__workspace_id',
+  );
+
+  $$WarrantiesTableProcessedTableManager get warrantiesRefs {
+    final manager = $$WarrantiesTableTableManager(
+      $_db,
+      $_db.warranties,
+    ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_warrantiesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$WorkspacesTableFilterComposer
@@ -6455,6 +8439,31 @@ class $$WorkspacesTableFilterComposer
           }) => $$DebtsTableFilterComposer(
             $db: $db,
             $table: $db.debts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> circlesRefs(
+    Expression<bool> Function($$CirclesTableFilterComposer f) f,
+  ) {
+    final $$CirclesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.circles,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CirclesTableFilterComposer(
+            $db: $db,
+            $table: $db.circles,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6588,6 +8597,56 @@ class $$WorkspacesTableFilterComposer
     );
     return f(composer);
   }
+
+  Expression<bool> priceItemsRefs(
+    Expression<bool> Function($$PriceItemsTableFilterComposer f) f,
+  ) {
+    final $$PriceItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.priceItems,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PriceItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.priceItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> warrantiesRefs(
+    Expression<bool> Function($$WarrantiesTableFilterComposer f) f,
+  ) {
+    final $$WarrantiesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.warranties,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WarrantiesTableFilterComposer(
+            $db: $db,
+            $table: $db.warranties,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$WorkspacesTableOrderingComposer
@@ -6691,6 +8750,31 @@ class $$WorkspacesTableAnnotationComposer
           }) => $$DebtsTableAnnotationComposer(
             $db: $db,
             $table: $db.debts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> circlesRefs<T extends Object>(
+    Expression<T> Function($$CirclesTableAnnotationComposer a) f,
+  ) {
+    final $$CirclesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.circles,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CirclesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.circles,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6824,6 +8908,56 @@ class $$WorkspacesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> priceItemsRefs<T extends Object>(
+    Expression<T> Function($$PriceItemsTableAnnotationComposer a) f,
+  ) {
+    final $$PriceItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.priceItems,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PriceItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.priceItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> warrantiesRefs<T extends Object>(
+    Expression<T> Function($$WarrantiesTableAnnotationComposer a) f,
+  ) {
+    final $$WarrantiesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.warranties,
+      getReferencedColumn: (t) => t.workspaceId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WarrantiesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.warranties,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$WorkspacesTableTableManager
@@ -6843,11 +8977,14 @@ class $$WorkspacesTableTableManager
             bool accountsRefs,
             bool categoriesRefs,
             bool debtsRefs,
+            bool circlesRefs,
             bool recurringRulesRefs,
             bool transactionsRefs,
             bool budgetsRefs,
             bool assetsRefs,
             bool goalsRefs,
+            bool priceItemsRefs,
+            bool warrantiesRefs,
           })
         > {
   $$WorkspacesTableTableManager(_$MintDatabase db, $WorkspacesTable table)
@@ -6882,11 +9019,14 @@ class $$WorkspacesTableTableManager
                 accountsRefs = false,
                 categoriesRefs = false,
                 debtsRefs = false,
+                circlesRefs = false,
                 recurringRulesRefs = false,
                 transactionsRefs = false,
                 budgetsRefs = false,
                 assetsRefs = false,
                 goalsRefs = false,
+                priceItemsRefs = false,
+                warrantiesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -6894,11 +9034,14 @@ class $$WorkspacesTableTableManager
                     if (accountsRefs) db.accounts,
                     if (categoriesRefs) db.categories,
                     if (debtsRefs) db.debts,
+                    if (circlesRefs) db.circles,
                     if (recurringRulesRefs) db.recurringRules,
                     if (transactionsRefs) db.transactions,
                     if (budgetsRefs) db.budgets,
                     if (assetsRefs) db.assets,
                     if (goalsRefs) db.goals,
+                    if (priceItemsRefs) db.priceItems,
+                    if (warrantiesRefs) db.warranties,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -6959,6 +9102,26 @@ class $$WorkspacesTableTableManager
                                 table,
                                 p0,
                               ).debtsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'workspace_id',
+                          typedResults: items,
+                        ),
+                      if (circlesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Workspace,
+                          $WorkspacesTable,
+                          Circle,
+                          $CirclesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkspacesTableReferences
+                              ._circlesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkspacesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).circlesRefs,
                           currentColumn: 'id',
                           referencedColumn: 'workspace_id',
                           typedResults: items,
@@ -7063,6 +9226,46 @@ class $$WorkspacesTableTableManager
                           referencedColumn: 'workspace_id',
                           typedResults: items,
                         ),
+                      if (priceItemsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Workspace,
+                          $WorkspacesTable,
+                          PriceItem,
+                          $PriceItemsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkspacesTableReferences
+                              ._priceItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkspacesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).priceItemsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'workspace_id',
+                          typedResults: items,
+                        ),
+                      if (warrantiesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Workspace,
+                          $WorkspacesTable,
+                          Warranty,
+                          $WarrantiesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WorkspacesTableReferences
+                              ._warrantiesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WorkspacesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).warrantiesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'workspace_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -7087,11 +9290,14 @@ typedef $$WorkspacesTableProcessedTableManager =
         bool accountsRefs,
         bool categoriesRefs,
         bool debtsRefs,
+        bool circlesRefs,
         bool recurringRulesRefs,
         bool transactionsRefs,
         bool budgetsRefs,
         bool assetsRefs,
         bool goalsRefs,
+        bool priceItemsRefs,
+        bool warrantiesRefs,
       })
     >;
 typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
@@ -8975,6 +11181,462 @@ typedef $$DebtsTableProcessedTableManager =
       Debt,
       PrefetchHooks Function({bool workspaceId, bool transactionsRefs})
     >;
+typedef $$CirclesTableCreateCompanionBuilder = CirclesCompanion Function({
+  Value<int> id,
+  required int workspaceId,
+  required String name,
+  required int share,
+  required String currency,
+  required int members,
+  required int myTurn,
+  required DateTime startDate,
+});
+typedef $$CirclesTableUpdateCompanionBuilder = CirclesCompanion Function({
+  Value<int> id,
+  Value<int> workspaceId,
+  Value<String> name,
+  Value<int> share,
+  Value<String> currency,
+  Value<int> members,
+  Value<int> myTurn,
+  Value<DateTime> startDate,
+});
+
+final class $$CirclesTableReferences
+    extends BaseReferences<_$MintDatabase, $CirclesTable, Circle> {
+  $$CirclesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WorkspacesTable _workspaceIdTable(_$MintDatabase db) =>
+      db.workspaces.createAlias('circles__workspace_id__workspaces__id');
+
+  $$WorkspacesTableProcessedTableManager get workspaceId {
+    final $_column = $_itemColumn<int>('workspace_id')!;
+
+    final manager = $$WorkspacesTableTableManager(
+      $_db,
+      $_db.workspaces,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$TransactionsTable, List<Txn>>
+  _transactionsRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
+    db.transactions,
+    aliasName: 'circles__id__transactions__circle_id',
+  );
+
+  $$TransactionsTableProcessedTableManager get transactionsRefs {
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.circleId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_transactionsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$CirclesTableFilterComposer
+    extends Composer<_$MintDatabase, $CirclesTable> {
+  $$CirclesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get share => $composableBuilder(
+    column: $table.share,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get members => $composableBuilder(
+    column: $table.members,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get myTurn => $composableBuilder(
+    column: $table.myTurn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WorkspacesTableFilterComposer get workspaceId {
+    final $$WorkspacesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableFilterComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> transactionsRefs(
+    Expression<bool> Function($$TransactionsTableFilterComposer f) f,
+  ) {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.circleId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CirclesTableOrderingComposer
+    extends Composer<_$MintDatabase, $CirclesTable> {
+  $$CirclesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get share => $composableBuilder(
+    column: $table.share,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get members => $composableBuilder(
+    column: $table.members,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get myTurn => $composableBuilder(
+    column: $table.myTurn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WorkspacesTableOrderingComposer get workspaceId {
+    final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableOrderingComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CirclesTableAnnotationComposer
+    extends Composer<_$MintDatabase, $CirclesTable> {
+  $$CirclesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get share =>
+      $composableBuilder(column: $table.share, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<int> get members =>
+      $composableBuilder(column: $table.members, builder: (column) => column);
+
+  GeneratedColumn<int> get myTurn =>
+      $composableBuilder(column: $table.myTurn, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  $$WorkspacesTableAnnotationComposer get workspaceId {
+    final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> transactionsRefs<T extends Object>(
+    Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
+  ) {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.circleId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CirclesTableTableManager
+    extends
+        RootTableManager<
+          _$MintDatabase,
+          $CirclesTable,
+          Circle,
+          $$CirclesTableFilterComposer,
+          $$CirclesTableOrderingComposer,
+          $$CirclesTableAnnotationComposer,
+          $$CirclesTableCreateCompanionBuilder,
+          $$CirclesTableUpdateCompanionBuilder,
+          (Circle, $$CirclesTableReferences),
+          Circle,
+          PrefetchHooks Function({bool workspaceId, bool transactionsRefs})
+        > {
+  $$CirclesTableTableManager(_$MintDatabase db, $CirclesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CirclesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CirclesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CirclesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> workspaceId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> share = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<int> members = const Value.absent(),
+                Value<int> myTurn = const Value.absent(),
+                Value<DateTime> startDate = const Value.absent(),
+              }) => CirclesCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                name: name,
+                share: share,
+                currency: currency,
+                members: members,
+                myTurn: myTurn,
+                startDate: startDate,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int workspaceId,
+                required String name,
+                required int share,
+                required String currency,
+                required int members,
+                required int myTurn,
+                required DateTime startDate,
+              }) => CirclesCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                name: name,
+                share: share,
+                currency: currency,
+                members: members,
+                myTurn: myTurn,
+                startDate: startDate,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CirclesTable, Circle>(table),
+                  $$CirclesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({workspaceId = false, transactionsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (transactionsRefs) db.transactions,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (workspaceId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.workspaceId,
+                            referencedTable: $$CirclesTableReferences
+                                ._workspaceIdTable(db),
+                            referencedColumn: $$CirclesTableReferences
+                                ._workspaceIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (transactionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Circle,
+                          $CirclesTable,
+                          Txn,
+                          $TransactionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CirclesTableReferences
+                              ._transactionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CirclesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).transactionsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'circle_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$CirclesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MintDatabase,
+      $CirclesTable,
+      Circle,
+      $$CirclesTableFilterComposer,
+      $$CirclesTableOrderingComposer,
+      $$CirclesTableAnnotationComposer,
+      $$CirclesTableCreateCompanionBuilder,
+      $$CirclesTableUpdateCompanionBuilder,
+      (Circle, $$CirclesTableReferences),
+      Circle,
+      PrefetchHooks Function({bool workspaceId, bool transactionsRefs})
+    >;
 typedef $$RecurringRulesTableCreateCompanionBuilder =
     RecurringRulesCompanion Function({
       Value<int> id,
@@ -9884,6 +12546,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<String> title,
       Value<String> note,
       Value<int?> debtId,
+      Value<int?> circleId,
       Value<int?> recurringId,
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
@@ -9902,6 +12565,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String> title,
       Value<String> note,
       Value<int?> debtId,
+      Value<int?> circleId,
       Value<int?> recurringId,
     });
 
@@ -9988,6 +12652,23 @@ final class $$TransactionsTableReferences
       $_db.debts,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_debtIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CirclesTable _circleIdTable(_$MintDatabase db) =>
+      db.circles.createAlias('transactions__circle_id__circles__id');
+
+  $$CirclesTableProcessedTableManager? get circleId {
+    final $_column = $_itemColumn<int>('circle_id');
+    if ($_column == null) return null;
+    final manager = $$CirclesTableTableManager(
+      $_db,
+      $_db.circles,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_circleIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -10174,6 +12855,29 @@ class $$TransactionsTableFilterComposer
           }) => $$DebtsTableFilterComposer(
             $db: $db,
             $table: $db.debts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CirclesTableFilterComposer get circleId {
+    final $$CirclesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circleId,
+      referencedTable: $db.circles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CirclesTableFilterComposer(
+            $db: $db,
+            $table: $db.circles,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -10376,6 +13080,29 @@ class $$TransactionsTableOrderingComposer
     return composer;
   }
 
+  $$CirclesTableOrderingComposer get circleId {
+    final $$CirclesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circleId,
+      referencedTable: $db.circles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CirclesTableOrderingComposer(
+            $db: $db,
+            $table: $db.circles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   $$RecurringRulesTableOrderingComposer get recurringId {
     final $$RecurringRulesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10553,6 +13280,29 @@ class $$TransactionsTableAnnotationComposer
     return composer;
   }
 
+  $$CirclesTableAnnotationComposer get circleId {
+    final $$CirclesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circleId,
+      referencedTable: $db.circles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CirclesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.circles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   $$RecurringRulesTableAnnotationComposer get recurringId {
     final $$RecurringRulesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -10596,6 +13346,7 @@ class $$TransactionsTableTableManager
             bool toAccountId,
             bool categoryId,
             bool debtId,
+            bool circleId,
             bool recurringId,
           })
         > {
@@ -10626,6 +13377,7 @@ class $$TransactionsTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<int?> debtId = const Value.absent(),
+                Value<int?> circleId = const Value.absent(),
                 Value<int?> recurringId = const Value.absent(),
               }) => TransactionsCompanion(
                 id: id,
@@ -10642,6 +13394,7 @@ class $$TransactionsTableTableManager
                 title: title,
                 note: note,
                 debtId: debtId,
+                circleId: circleId,
                 recurringId: recurringId,
               ),
           createCompanionCallback:
@@ -10660,6 +13413,7 @@ class $$TransactionsTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<int?> debtId = const Value.absent(),
+                Value<int?> circleId = const Value.absent(),
                 Value<int?> recurringId = const Value.absent(),
               }) => TransactionsCompanion.insert(
                 id: id,
@@ -10676,6 +13430,7 @@ class $$TransactionsTableTableManager
                 title: title,
                 note: note,
                 debtId: debtId,
+                circleId: circleId,
                 recurringId: recurringId,
               ),
           withReferenceMapper: (p0) => p0
@@ -10693,6 +13448,7 @@ class $$TransactionsTableTableManager
                 toAccountId = false,
                 categoryId = false,
                 debtId = false,
+                circleId = false,
                 recurringId = false,
               }) {
                 return PrefetchHooks(
@@ -10769,6 +13525,17 @@ class $$TransactionsTableTableManager
                                 .id,
                           ) as T;
                         }
+                        if (circleId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.circleId,
+                            referencedTable: $$TransactionsTableReferences
+                                ._circleIdTable(db),
+                            referencedColumn: $$TransactionsTableReferences
+                                ._circleIdTable(db)
+                                .id,
+                          ) as T;
+                        }
                         if (recurringId) {
                           state = state.withJoin(
                             currentTable: table,
@@ -10810,6 +13577,7 @@ typedef $$TransactionsTableProcessedTableManager =
         bool toAccountId,
         bool categoryId,
         bool debtId,
+        bool circleId,
         bool recurringId,
       })
     >;
@@ -11684,6 +14452,7 @@ typedef $$GoalsTableCreateCompanionBuilder = GoalsCompanion Function({
   required int target,
   required String currency,
   Value<DateTime?> deadline,
+  Value<Season?> season,
   Value<int?> assetId,
 });
 typedef $$GoalsTableUpdateCompanionBuilder = GoalsCompanion Function({
@@ -11693,6 +14462,7 @@ typedef $$GoalsTableUpdateCompanionBuilder = GoalsCompanion Function({
   Value<int> target,
   Value<String> currency,
   Value<DateTime?> deadline,
+  Value<Season?> season,
   Value<int?> assetId,
 });
 
@@ -11788,6 +14558,12 @@ class $$GoalsTableFilterComposer extends Composer<_$MintDatabase, $GoalsTable> {
     column: $table.deadline,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<Season?, Season, String> get season =>
+      $composableBuilder(
+        column: $table.season,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   $$WorkspacesTableFilterComposer get workspaceId {
     final $$WorkspacesTableFilterComposer composer = $composerBuilder(
@@ -11895,6 +14671,11 @@ class $$GoalsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get season => $composableBuilder(
+    column: $table.season,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkspacesTableOrderingComposer get workspaceId {
     final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -11965,6 +14746,9 @@ class $$GoalsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deadline =>
       $composableBuilder(column: $table.deadline, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Season?, String> get season =>
+      $composableBuilder(column: $table.season, builder: (column) => column);
 
   $$WorkspacesTableAnnotationComposer get workspaceId {
     final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
@@ -12077,6 +14861,7 @@ class $$GoalsTableTableManager
                 Value<int> target = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<DateTime?> deadline = const Value.absent(),
+                Value<Season?> season = const Value.absent(),
                 Value<int?> assetId = const Value.absent(),
               }) => GoalsCompanion(
                 id: id,
@@ -12085,6 +14870,7 @@ class $$GoalsTableTableManager
                 target: target,
                 currency: currency,
                 deadline: deadline,
+                season: season,
                 assetId: assetId,
               ),
           createCompanionCallback:
@@ -12095,6 +14881,7 @@ class $$GoalsTableTableManager
                 required int target,
                 required String currency,
                 Value<DateTime?> deadline = const Value.absent(),
+                Value<Season?> season = const Value.absent(),
                 Value<int?> assetId = const Value.absent(),
               }) => GoalsCompanion.insert(
                 id: id,
@@ -12103,6 +14890,7 @@ class $$GoalsTableTableManager
                 target: target,
                 currency: currency,
                 deadline: deadline,
+                season: season,
                 assetId: assetId,
               ),
           withReferenceMapper: (p0) => p0
@@ -12516,6 +15304,1368 @@ typedef $$GoalContributionsTableProcessedTableManager =
       (GoalContribution, $$GoalContributionsTableReferences),
       GoalContribution,
       PrefetchHooks Function({bool goalId})
+    >;
+typedef $$PriceItemsTableCreateCompanionBuilder = PriceItemsCompanion Function({
+  Value<int> id,
+  required int workspaceId,
+  required String name,
+  required String currency,
+});
+typedef $$PriceItemsTableUpdateCompanionBuilder = PriceItemsCompanion Function({
+  Value<int> id,
+  Value<int> workspaceId,
+  Value<String> name,
+  Value<String> currency,
+});
+
+final class $$PriceItemsTableReferences
+    extends BaseReferences<_$MintDatabase, $PriceItemsTable, PriceItem> {
+  $$PriceItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WorkspacesTable _workspaceIdTable(_$MintDatabase db) =>
+      db.workspaces.createAlias('price_items__workspace_id__workspaces__id');
+
+  $$WorkspacesTableProcessedTableManager get workspaceId {
+    final $_column = $_itemColumn<int>('workspace_id')!;
+
+    final manager = $$WorkspacesTableTableManager(
+      $_db,
+      $_db.workspaces,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$PricePointsTable, List<PricePoint>>
+  _pricePointsRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
+    db.pricePoints,
+    aliasName: 'price_items__id__price_points__item_id',
+  );
+
+  $$PricePointsTableProcessedTableManager get pricePointsRefs {
+    final manager = $$PricePointsTableTableManager(
+      $_db,
+      $_db.pricePoints,
+    ).filter((f) => f.itemId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pricePointsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$PriceItemsTableFilterComposer
+    extends Composer<_$MintDatabase, $PriceItemsTable> {
+  $$PriceItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WorkspacesTableFilterComposer get workspaceId {
+    final $$WorkspacesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableFilterComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> pricePointsRefs(
+    Expression<bool> Function($$PricePointsTableFilterComposer f) f,
+  ) {
+    final $$PricePointsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pricePoints,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PricePointsTableFilterComposer(
+            $db: $db,
+            $table: $db.pricePoints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PriceItemsTableOrderingComposer
+    extends Composer<_$MintDatabase, $PriceItemsTable> {
+  $$PriceItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WorkspacesTableOrderingComposer get workspaceId {
+    final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableOrderingComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PriceItemsTableAnnotationComposer
+    extends Composer<_$MintDatabase, $PriceItemsTable> {
+  $$PriceItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  $$WorkspacesTableAnnotationComposer get workspaceId {
+    final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> pricePointsRefs<T extends Object>(
+    Expression<T> Function($$PricePointsTableAnnotationComposer a) f,
+  ) {
+    final $$PricePointsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pricePoints,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PricePointsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pricePoints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$PriceItemsTableTableManager
+    extends
+        RootTableManager<
+          _$MintDatabase,
+          $PriceItemsTable,
+          PriceItem,
+          $$PriceItemsTableFilterComposer,
+          $$PriceItemsTableOrderingComposer,
+          $$PriceItemsTableAnnotationComposer,
+          $$PriceItemsTableCreateCompanionBuilder,
+          $$PriceItemsTableUpdateCompanionBuilder,
+          (PriceItem, $$PriceItemsTableReferences),
+          PriceItem,
+          PrefetchHooks Function({bool workspaceId, bool pricePointsRefs})
+        > {
+  $$PriceItemsTableTableManager(_$MintDatabase db, $PriceItemsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PriceItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PriceItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PriceItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> workspaceId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+              }) => PriceItemsCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                name: name,
+                currency: currency,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int workspaceId,
+                required String name,
+                required String currency,
+              }) => PriceItemsCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                name: name,
+                currency: currency,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PriceItemsTable, PriceItem>(table),
+                  $$PriceItemsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({workspaceId = false, pricePointsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (pricePointsRefs) db.pricePoints,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (workspaceId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.workspaceId,
+                            referencedTable: $$PriceItemsTableReferences
+                                ._workspaceIdTable(db),
+                            referencedColumn: $$PriceItemsTableReferences
+                                ._workspaceIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (pricePointsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          PriceItem,
+                          $PriceItemsTable,
+                          PricePoint,
+                          $PricePointsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PriceItemsTableReferences
+                              ._pricePointsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PriceItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pricePointsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'item_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$PriceItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MintDatabase,
+      $PriceItemsTable,
+      PriceItem,
+      $$PriceItemsTableFilterComposer,
+      $$PriceItemsTableOrderingComposer,
+      $$PriceItemsTableAnnotationComposer,
+      $$PriceItemsTableCreateCompanionBuilder,
+      $$PriceItemsTableUpdateCompanionBuilder,
+      (PriceItem, $$PriceItemsTableReferences),
+      PriceItem,
+      PrefetchHooks Function({bool workspaceId, bool pricePointsRefs})
+    >;
+typedef $$PricePointsTableCreateCompanionBuilder =
+    PricePointsCompanion Function({
+      Value<int> id,
+      required int itemId,
+      required int amount,
+      required DateTime date,
+      Value<String> place,
+    });
+typedef $$PricePointsTableUpdateCompanionBuilder =
+    PricePointsCompanion Function({
+      Value<int> id,
+      Value<int> itemId,
+      Value<int> amount,
+      Value<DateTime> date,
+      Value<String> place,
+    });
+
+final class $$PricePointsTableReferences
+    extends BaseReferences<_$MintDatabase, $PricePointsTable, PricePoint> {
+  $$PricePointsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $PriceItemsTable _itemIdTable(_$MintDatabase db) =>
+      db.priceItems.createAlias('price_points__item_id__price_items__id');
+
+  $$PriceItemsTableProcessedTableManager get itemId {
+    final $_column = $_itemColumn<int>('item_id')!;
+
+    final manager = $$PriceItemsTableTableManager(
+      $_db,
+      $_db.priceItems,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_itemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PricePointsTableFilterComposer
+    extends Composer<_$MintDatabase, $PricePointsTable> {
+  $$PricePointsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$PriceItemsTableFilterComposer get itemId {
+    final $$PriceItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.priceItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PriceItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.priceItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PricePointsTableOrderingComposer
+    extends Composer<_$MintDatabase, $PricePointsTable> {
+  $$PricePointsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$PriceItemsTableOrderingComposer get itemId {
+    final $$PriceItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.priceItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PriceItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.priceItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PricePointsTableAnnotationComposer
+    extends Composer<_$MintDatabase, $PricePointsTable> {
+  $$PricePointsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => column);
+
+  $$PriceItemsTableAnnotationComposer get itemId {
+    final $$PriceItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.priceItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PriceItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.priceItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PricePointsTableTableManager
+    extends
+        RootTableManager<
+          _$MintDatabase,
+          $PricePointsTable,
+          PricePoint,
+          $$PricePointsTableFilterComposer,
+          $$PricePointsTableOrderingComposer,
+          $$PricePointsTableAnnotationComposer,
+          $$PricePointsTableCreateCompanionBuilder,
+          $$PricePointsTableUpdateCompanionBuilder,
+          (PricePoint, $$PricePointsTableReferences),
+          PricePoint,
+          PrefetchHooks Function({bool itemId})
+        > {
+  $$PricePointsTableTableManager(_$MintDatabase db, $PricePointsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PricePointsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PricePointsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PricePointsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> itemId = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<String> place = const Value.absent(),
+              }) => PricePointsCompanion(
+                id: id,
+                itemId: itemId,
+                amount: amount,
+                date: date,
+                place: place,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int itemId,
+                required int amount,
+                required DateTime date,
+                Value<String> place = const Value.absent(),
+              }) => PricePointsCompanion.insert(
+                id: id,
+                itemId: itemId,
+                amount: amount,
+                date: date,
+                place: place,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PricePointsTable, PricePoint>(table),
+                  $$PricePointsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({itemId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (itemId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.itemId,
+                        referencedTable: $$PricePointsTableReferences
+                            ._itemIdTable(db),
+                        referencedColumn: $$PricePointsTableReferences
+                            ._itemIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PricePointsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MintDatabase,
+      $PricePointsTable,
+      PricePoint,
+      $$PricePointsTableFilterComposer,
+      $$PricePointsTableOrderingComposer,
+      $$PricePointsTableAnnotationComposer,
+      $$PricePointsTableCreateCompanionBuilder,
+      $$PricePointsTableUpdateCompanionBuilder,
+      (PricePoint, $$PricePointsTableReferences),
+      PricePoint,
+      PrefetchHooks Function({bool itemId})
+    >;
+typedef $$WarrantiesTableCreateCompanionBuilder = WarrantiesCompanion Function({
+  Value<int> id,
+  required int workspaceId,
+  required String name,
+  Value<String> store,
+  required DateTime bought,
+  required DateTime expires,
+});
+typedef $$WarrantiesTableUpdateCompanionBuilder = WarrantiesCompanion Function({
+  Value<int> id,
+  Value<int> workspaceId,
+  Value<String> name,
+  Value<String> store,
+  Value<DateTime> bought,
+  Value<DateTime> expires,
+});
+
+final class $$WarrantiesTableReferences
+    extends BaseReferences<_$MintDatabase, $WarrantiesTable, Warranty> {
+  $$WarrantiesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WorkspacesTable _workspaceIdTable(_$MintDatabase db) =>
+      db.workspaces.createAlias('warranties__workspace_id__workspaces__id');
+
+  $$WorkspacesTableProcessedTableManager get workspaceId {
+    final $_column = $_itemColumn<int>('workspace_id')!;
+
+    final manager = $$WorkspacesTableTableManager(
+      $_db,
+      $_db.workspaces,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$WarrantyPhotosTable, List<WarrantyPhoto>>
+  _warrantyPhotosRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
+    db.warrantyPhotos,
+    aliasName: 'warranties__id__warranty_photos__warranty_id',
+  );
+
+  $$WarrantyPhotosTableProcessedTableManager get warrantyPhotosRefs {
+    final manager = $$WarrantyPhotosTableTableManager(
+      $_db,
+      $_db.warrantyPhotos,
+    ).filter((f) => f.warrantyId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_warrantyPhotosRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$WarrantiesTableFilterComposer
+    extends Composer<_$MintDatabase, $WarrantiesTable> {
+  $$WarrantiesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get store => $composableBuilder(
+    column: $table.store,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get bought => $composableBuilder(
+    column: $table.bought,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get expires => $composableBuilder(
+    column: $table.expires,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WorkspacesTableFilterComposer get workspaceId {
+    final $$WorkspacesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableFilterComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> warrantyPhotosRefs(
+    Expression<bool> Function($$WarrantyPhotosTableFilterComposer f) f,
+  ) {
+    final $$WarrantyPhotosTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.warrantyPhotos,
+      getReferencedColumn: (t) => t.warrantyId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WarrantyPhotosTableFilterComposer(
+            $db: $db,
+            $table: $db.warrantyPhotos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WarrantiesTableOrderingComposer
+    extends Composer<_$MintDatabase, $WarrantiesTable> {
+  $$WarrantiesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get store => $composableBuilder(
+    column: $table.store,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get bought => $composableBuilder(
+    column: $table.bought,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get expires => $composableBuilder(
+    column: $table.expires,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WorkspacesTableOrderingComposer get workspaceId {
+    final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableOrderingComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WarrantiesTableAnnotationComposer
+    extends Composer<_$MintDatabase, $WarrantiesTable> {
+  $$WarrantiesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get store =>
+      $composableBuilder(column: $table.store, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get bought =>
+      $composableBuilder(column: $table.bought, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get expires =>
+      $composableBuilder(column: $table.expires, builder: (column) => column);
+
+  $$WorkspacesTableAnnotationComposer get workspaceId {
+    final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.workspaceId,
+      referencedTable: $db.workspaces,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WorkspacesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> warrantyPhotosRefs<T extends Object>(
+    Expression<T> Function($$WarrantyPhotosTableAnnotationComposer a) f,
+  ) {
+    final $$WarrantyPhotosTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.warrantyPhotos,
+      getReferencedColumn: (t) => t.warrantyId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WarrantyPhotosTableAnnotationComposer(
+            $db: $db,
+            $table: $db.warrantyPhotos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WarrantiesTableTableManager
+    extends
+        RootTableManager<
+          _$MintDatabase,
+          $WarrantiesTable,
+          Warranty,
+          $$WarrantiesTableFilterComposer,
+          $$WarrantiesTableOrderingComposer,
+          $$WarrantiesTableAnnotationComposer,
+          $$WarrantiesTableCreateCompanionBuilder,
+          $$WarrantiesTableUpdateCompanionBuilder,
+          (Warranty, $$WarrantiesTableReferences),
+          Warranty,
+          PrefetchHooks Function({bool workspaceId, bool warrantyPhotosRefs})
+        > {
+  $$WarrantiesTableTableManager(_$MintDatabase db, $WarrantiesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WarrantiesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WarrantiesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WarrantiesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> workspaceId = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> store = const Value.absent(),
+                Value<DateTime> bought = const Value.absent(),
+                Value<DateTime> expires = const Value.absent(),
+              }) => WarrantiesCompanion(
+                id: id,
+                workspaceId: workspaceId,
+                name: name,
+                store: store,
+                bought: bought,
+                expires: expires,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int workspaceId,
+                required String name,
+                Value<String> store = const Value.absent(),
+                required DateTime bought,
+                required DateTime expires,
+              }) => WarrantiesCompanion.insert(
+                id: id,
+                workspaceId: workspaceId,
+                name: name,
+                store: store,
+                bought: bought,
+                expires: expires,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WarrantiesTable, Warranty>(table),
+                  $$WarrantiesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({workspaceId = false, warrantyPhotosRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (warrantyPhotosRefs) db.warrantyPhotos,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (workspaceId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.workspaceId,
+                            referencedTable: $$WarrantiesTableReferences
+                                ._workspaceIdTable(db),
+                            referencedColumn: $$WarrantiesTableReferences
+                                ._workspaceIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (warrantyPhotosRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Warranty,
+                          $WarrantiesTable,
+                          WarrantyPhoto,
+                          $WarrantyPhotosTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$WarrantiesTableReferences
+                              ._warrantyPhotosRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$WarrantiesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).warrantyPhotosRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'warranty_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$WarrantiesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MintDatabase,
+      $WarrantiesTable,
+      Warranty,
+      $$WarrantiesTableFilterComposer,
+      $$WarrantiesTableOrderingComposer,
+      $$WarrantiesTableAnnotationComposer,
+      $$WarrantiesTableCreateCompanionBuilder,
+      $$WarrantiesTableUpdateCompanionBuilder,
+      (Warranty, $$WarrantiesTableReferences),
+      Warranty,
+      PrefetchHooks Function({bool workspaceId, bool warrantyPhotosRefs})
+    >;
+typedef $$WarrantyPhotosTableCreateCompanionBuilder =
+    WarrantyPhotosCompanion Function({
+      Value<int> warrantyId,
+      required String jpeg,
+    });
+typedef $$WarrantyPhotosTableUpdateCompanionBuilder =
+    WarrantyPhotosCompanion Function({
+      Value<int> warrantyId,
+      Value<String> jpeg,
+    });
+
+final class $$WarrantyPhotosTableReferences
+    extends
+        BaseReferences<_$MintDatabase, $WarrantyPhotosTable, WarrantyPhoto> {
+  $$WarrantyPhotosTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $WarrantiesTable _warrantyIdTable(_$MintDatabase db) =>
+      db.warranties.createAlias('warranty_photos__warranty_id__warranties__id');
+
+  $$WarrantiesTableProcessedTableManager get warrantyId {
+    final $_column = $_itemColumn<int>('warranty_id')!;
+
+    final manager = $$WarrantiesTableTableManager(
+      $_db,
+      $_db.warranties,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_warrantyIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WarrantyPhotosTableFilterComposer
+    extends Composer<_$MintDatabase, $WarrantyPhotosTable> {
+  $$WarrantyPhotosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get jpeg => $composableBuilder(
+    column: $table.jpeg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WarrantiesTableFilterComposer get warrantyId {
+    final $$WarrantiesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.warrantyId,
+      referencedTable: $db.warranties,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WarrantiesTableFilterComposer(
+            $db: $db,
+            $table: $db.warranties,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WarrantyPhotosTableOrderingComposer
+    extends Composer<_$MintDatabase, $WarrantyPhotosTable> {
+  $$WarrantyPhotosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get jpeg => $composableBuilder(
+    column: $table.jpeg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WarrantiesTableOrderingComposer get warrantyId {
+    final $$WarrantiesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.warrantyId,
+      referencedTable: $db.warranties,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WarrantiesTableOrderingComposer(
+            $db: $db,
+            $table: $db.warranties,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WarrantyPhotosTableAnnotationComposer
+    extends Composer<_$MintDatabase, $WarrantyPhotosTable> {
+  $$WarrantyPhotosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get jpeg =>
+      $composableBuilder(column: $table.jpeg, builder: (column) => column);
+
+  $$WarrantiesTableAnnotationComposer get warrantyId {
+    final $$WarrantiesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.warrantyId,
+      referencedTable: $db.warranties,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WarrantiesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.warranties,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WarrantyPhotosTableTableManager
+    extends
+        RootTableManager<
+          _$MintDatabase,
+          $WarrantyPhotosTable,
+          WarrantyPhoto,
+          $$WarrantyPhotosTableFilterComposer,
+          $$WarrantyPhotosTableOrderingComposer,
+          $$WarrantyPhotosTableAnnotationComposer,
+          $$WarrantyPhotosTableCreateCompanionBuilder,
+          $$WarrantyPhotosTableUpdateCompanionBuilder,
+          (WarrantyPhoto, $$WarrantyPhotosTableReferences),
+          WarrantyPhoto,
+          PrefetchHooks Function({bool warrantyId})
+        > {
+  $$WarrantyPhotosTableTableManager(
+    _$MintDatabase db,
+    $WarrantyPhotosTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WarrantyPhotosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WarrantyPhotosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WarrantyPhotosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> warrantyId = const Value.absent(),
+            Value<String> jpeg = const Value.absent(),
+          }) => WarrantyPhotosCompanion(warrantyId: warrantyId, jpeg: jpeg),
+          createCompanionCallback:
+              ({
+                Value<int> warrantyId = const Value.absent(),
+                required String jpeg,
+              }) => WarrantyPhotosCompanion.insert(
+                warrantyId: warrantyId,
+                jpeg: jpeg,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WarrantyPhotosTable, WarrantyPhoto>(table),
+                  $$WarrantyPhotosTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({warrantyId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (warrantyId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.warrantyId,
+                        referencedTable: $$WarrantyPhotosTableReferences
+                            ._warrantyIdTable(db),
+                        referencedColumn: $$WarrantyPhotosTableReferences
+                            ._warrantyIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WarrantyPhotosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MintDatabase,
+      $WarrantyPhotosTable,
+      WarrantyPhoto,
+      $$WarrantyPhotosTableFilterComposer,
+      $$WarrantyPhotosTableOrderingComposer,
+      $$WarrantyPhotosTableAnnotationComposer,
+      $$WarrantyPhotosTableCreateCompanionBuilder,
+      $$WarrantyPhotosTableUpdateCompanionBuilder,
+      (WarrantyPhoto, $$WarrantyPhotosTableReferences),
+      WarrantyPhoto,
+      PrefetchHooks Function({bool warrantyId})
     >;
 typedef $$ExchangeRatesTableCreateCompanionBuilder =
     ExchangeRatesCompanion Function({
@@ -13017,6 +17167,8 @@ class $MintDatabaseManager {
       $$CategoriesTableTableManager(_db, _db.categories);
   $$DebtsTableTableManager get debts =>
       $$DebtsTableTableManager(_db, _db.debts);
+  $$CirclesTableTableManager get circles =>
+      $$CirclesTableTableManager(_db, _db.circles);
   $$RecurringRulesTableTableManager get recurringRules =>
       $$RecurringRulesTableTableManager(_db, _db.recurringRules);
   $$TransactionsTableTableManager get transactions =>
@@ -13029,6 +17181,14 @@ class $MintDatabaseManager {
       $$GoalsTableTableManager(_db, _db.goals);
   $$GoalContributionsTableTableManager get goalContributions =>
       $$GoalContributionsTableTableManager(_db, _db.goalContributions);
+  $$PriceItemsTableTableManager get priceItems =>
+      $$PriceItemsTableTableManager(_db, _db.priceItems);
+  $$PricePointsTableTableManager get pricePoints =>
+      $$PricePointsTableTableManager(_db, _db.pricePoints);
+  $$WarrantiesTableTableManager get warranties =>
+      $$WarrantiesTableTableManager(_db, _db.warranties);
+  $$WarrantyPhotosTableTableManager get warrantyPhotos =>
+      $$WarrantyPhotosTableTableManager(_db, _db.warrantyPhotos);
   $$ExchangeRatesTableTableManager get exchangeRates =>
       $$ExchangeRatesTableTableManager(_db, _db.exchangeRates);
   $$SettingsTableTableManager get settings =>

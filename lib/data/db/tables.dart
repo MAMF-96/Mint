@@ -51,6 +51,21 @@ class Debts extends Table with InWorkspace {
   TextColumn get note => text().withDefault(const Constant(''))();
 }
 
+/// A gam'eya: everyone pays [share] each month and one member takes the pot.
+@DataClassName('Circle')
+class Circles extends Table with InWorkspace {
+  TextColumn get name => text()();
+  IntColumn get share => integer()();
+  TextColumn get currency => text()();
+
+  /// Also how many months it runs.
+  IntColumn get members => integer()();
+
+  /// The month I take the pot, from 1.
+  IntColumn get myTurn => integer()();
+  DateTimeColumn get startDate => dateTime()();
+}
+
 @DataClassName('RecurringRule')
 class RecurringRules extends Table with InWorkspace {
   TextColumn get title => text()();
@@ -95,6 +110,7 @@ class Transactions extends Table with InWorkspace {
   TextColumn get title => text().withDefault(const Constant(''))();
   TextColumn get note => text().withDefault(const Constant(''))();
   IntColumn get debtId => integer().nullable().references(Debts, #id, onDelete: KeyAction.cascade)();
+  IntColumn get circleId => integer().nullable().references(Circles, #id, onDelete: KeyAction.cascade)();
   IntColumn get recurringId => integer().nullable().references(RecurringRules, #id, onDelete: KeyAction.setNull)();
 }
 
@@ -123,6 +139,9 @@ class Goals extends Table with InWorkspace {
   TextColumn get currency => text()();
   DateTimeColumn get deadline => dateTime().nullable()();
 
+  /// Set when the goal is for a time of year, so it can start again.
+  TextColumn get season => textEnum<Season>().nullable()();
+
   /// An asset whose value counts toward the goal.
   IntColumn get assetId => integer().nullable().references(Assets, #id, onDelete: KeyAction.setNull)();
 }
@@ -133,6 +152,38 @@ class GoalContributions extends Table {
   IntColumn get goalId => integer().references(Goals, #id, onDelete: KeyAction.cascade)();
   IntColumn get amount => integer()();
   DateTimeColumn get date => dateTime()();
+}
+
+/// Something bought often, to follow what it costs.
+class PriceItems extends Table with InWorkspace {
+  TextColumn get name => text()();
+  TextColumn get currency => text()();
+}
+
+class PricePoints extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get itemId => integer().references(PriceItems, #id, onDelete: KeyAction.cascade)();
+  IntColumn get amount => integer()();
+  DateTimeColumn get date => dateTime()();
+  TextColumn get place => text().withDefault(const Constant(''))();
+}
+
+@DataClassName('Warranty')
+class Warranties extends Table with InWorkspace {
+  TextColumn get name => text()();
+  TextColumn get store => text().withDefault(const Constant(''))();
+  DateTimeColumn get bought => dateTime()();
+  DateTimeColumn get expires => dateTime()();
+}
+
+/// Apart from [Warranties] so lists do not load every picture.
+class WarrantyPhotos extends Table {
+  IntColumn get warrantyId => integer().references(Warranties, #id, onDelete: KeyAction.cascade)();
+
+  /// Base64, so JSON backups carry it as it is.
+  TextColumn get jpeg => text()();
+  @override
+  Set<Column> get primaryKey => {warrantyId};
 }
 
 /// Value of one unit of [currency] in the base currency, set by hand.

@@ -20,6 +20,17 @@ class AppSettings {
   String get themeMode => _v['themeMode'] ?? 'system';
   bool get reminders => _v['reminders'] == 'true';
   bool get smsImport => _v['smsImport'] == 'true';
+
+  DateTime? get zakatDue => DateTime.tryParse(_v['zakatDue'] ?? '');
+
+  /// One gram of 24 karat gold in the base currency.
+  int? get goldPrice => int.tryParse(_v['goldPrice'] ?? '');
+
+  /// Debts are left out unless asked for: whether they lower zakat is disputed.
+  Set<ZakatPart> get zakatSkip => switch (_v['zakatSkip']) {
+        null => {ZakatPart.owedByMe},
+        final s => {for (final p in ZakatPart.values) if (s.split(',').contains(p.name)) p},
+      };
   DateTime? get smsScannedTo => switch (int.tryParse(_v['smsScannedTo'] ?? '')) {
         final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
         null => null,
@@ -30,7 +41,7 @@ class SettingsRepository {
   SettingsRepository(this.db);
   final MintDatabase db;
 
-  /// Re-expresses exchange rates and budgets in the new base currency.
+  /// Re-expresses exchange rates, budgets and the gold price in the new base currency.
   Future<void> changeBaseCurrency(Rates old, String base) async {
     if (base == old.base) return;
     final unit = old.rateOf(base) ?? (throw RuleException('Set the $base exchange rate first.'));
@@ -38,6 +49,9 @@ class SettingsRepository {
       for (final b in await db.select(db.budgets).get()) {
         await (db.update(db.budgets)..where((x) => x.id.equals(b.id)))
             .write(BudgetsCompanion(amount: Value(old.convert(b.amount, old.base, base)!)));
+      }
+      if (AppSettings(await db.settingsDao.readSettings()).goldPrice case final price?) {
+        await db.settingsDao.put('goldPrice', '${old.convert(price, old.base, base)}');
       }
       await db.delete(db.exchangeRates).go();
       for (final e in {...old.perUnit, old.base: 1.0}.entries) {

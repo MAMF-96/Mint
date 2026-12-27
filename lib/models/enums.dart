@@ -12,14 +12,16 @@ enum AccountType {
 /// How a transaction moves money.
 ///
 /// [isOut] is the effect on `accountId`; [isExpense]/[isIncome] decide whether
-/// it counts in reports. Loan movements change a balance but are not
+/// it counts in reports. Loan and gam'eya movements change a balance but are not
 /// spending.
 enum TxType {
   expense('Expense', isOut: true, isExpense: true),
   income('Income', isOut: false, isIncome: true),
   transfer('Transfer', isOut: true),
   debtOut('Loan money out', isOut: true),
-  debtIn('Loan money in', isOut: false);
+  debtIn('Loan money in', isOut: false),
+  circleOut("Gam'eya share", isOut: true),
+  circleIn("Gam'eya payout", isOut: false);
 
   const TxType(this.label, {required this.isOut, this.isExpense = false, this.isIncome = false});
   final String label;
@@ -40,6 +42,31 @@ enum DebtDirection {
   owedByMe('Owed by me');
 
   const DebtDirection(this.label);
+  final String label;
+}
+
+/// Times of year that cost more than usual.
+enum Season {
+  ramadan('Ramadan', '🌙'),
+  eidFitr('Eid al-Fitr', '🎉'),
+  eidAdha('Eid al-Adha', '🐑'),
+  school('Back to school', '🎒');
+
+  const Season(this.label, this.emoji);
+  final String label, emoji;
+}
+
+/// What zakat is counted on.
+enum ZakatPart {
+  accounts('Money in accounts'),
+  gold('Gold'),
+  silver('Silver'),
+  certificates('Certificates'),
+  investments('Investments'),
+  owedToMe('Owed to you'),
+  owedByMe('Less what you owe');
+
+  const ZakatPart(this.label);
   final String label;
 }
 

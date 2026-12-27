@@ -20,6 +20,14 @@ String relativeDay(DateTime d, DateTime today) => switch (daysBetween(today, d))
       _ => shortDate(d),
     };
 
+/// The next due date inside a sentence, like "next in 3 days" or "2 days late".
+String nextDay(DateTime d, DateTime today) => d.isBefore(today) ? _inline(d, today) : 'next ${_inline(d, today)}';
+
+String _inline(DateTime d, DateTime today) {
+  final s = relativeDay(d, today);
+  return s[0].toLowerCase() + s.substring(1);
+}
+
 /// For things that already happened: nothing is late.
 String pastDay(DateTime d, DateTime today) => daysBetween(today, d).abs() > 1 ? shortDate(d) : relativeDay(d, today);
 
@@ -82,9 +90,9 @@ class HeroPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shade = context.isDark ? Color.lerp(evergreen, Theme.of(context).scaffoldBackgroundColor, 0.35)! : evergreen;
+    final shade = context.hero.fill;
     return AnnotatedRegion(
-      value: barsOn(Brightness.dark),
+      value: barsOn(Theme.of(context).brightness),
       child: Column(children: [
         // Stays put, so the status bar is readable at any scroll position.
         Container(height: MediaQuery.paddingOf(context).top, color: shade),
@@ -148,7 +156,7 @@ class PillTabs<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final style = Theme.of(context).textTheme.labelLarge;
-    final thumb = context.isDark ? const Color(0xFF3B4C43) : Colors.white;
+    final thumb = context.isDark ? const Color(0xFF45544C) : Colors.white;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: ShapeDecoration(
@@ -196,13 +204,13 @@ class HeroButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fill = Colors.white.withValues(alpha: 0.14);
+    final hero = context.hero;
     if (label == null) {
       return IconButton(
           tooltip: tooltip,
           onPressed: onTap,
           style: IconButton.styleFrom(
-              fixedSize: const Size.square(48), backgroundColor: fill, foregroundColor: Colors.white),
+              fixedSize: const Size.square(48), backgroundColor: hero.button, foregroundColor: hero.ink),
           icon: Icon(icon));
     }
     return Tooltip(
@@ -212,9 +220,9 @@ class HeroButton extends StatelessWidget {
         style: TextButton.styleFrom(
             minimumSize: const Size(48, 48),
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            backgroundColor: fill,
-            foregroundColor: Colors.white,
-            iconColor: mintAccent),
+            backgroundColor: hero.button,
+            foregroundColor: hero.ink,
+            iconColor: hero.accent),
         icon: Badge(isLabelVisible: badge > 0, label: Text('$badge'), child: Icon(icon, size: 20)),
         label: Text(label!),
       ),

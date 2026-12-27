@@ -3,11 +3,16 @@ package com.local.mint
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 
 // FlutterFragmentActivity is required by local_auth.
 class MainActivity : FlutterFragmentActivity() {
@@ -21,6 +26,7 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "requestSms" -> requestSms(result)
                 "readSms" -> readSms((call.arguments as Number).toLong(), result)
+                "shrinkPhoto" -> shrinkPhoto(call.arguments as String, result)
                 "setSecure" -> {
                     if (call.arguments == true) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -82,7 +88,35 @@ class MainActivity : FlutterFragmentActivity() {
         }.start()
     }
 
+    private fun shrinkPhoto(path: String, result: MethodChannel.Result) {
+        Thread {
+            try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                val longest = maxOf(bounds.outWidth, bounds.outHeight)
+                if (longest <= 0) throw IllegalArgumentException("not a picture")
+                // Powers of two here, so a huge photo never fills memory; the exact size below.
+                val options = BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit(maxOf(1, longest / MAX_PHOTO)) }
+                val raw = BitmapFactory.decodeFile(path, options) ?: throw IllegalArgumentException("not a picture")
+                val turn = when (ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                    else -> 0f
+                }
+                val scale = minOf(1f, MAX_PHOTO.toFloat() / maxOf(raw.width, raw.height))
+                val matrix = Matrix().apply { postScale(scale, scale); postRotate(turn) }
+                val out = ByteArrayOutputStream()
+                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).compress(Bitmap.CompressFormat.JPEG, 80, out)
+                runOnUiThread { result.success(out.toByteArray()) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("bad_photo", e.message, null) }
+            }
+        }.start()
+    }
+
     companion object {
+        private const val MAX_PHOTO = 1600
         const val ACTION_ADD = "com.local.mint.ADD"
         private const val SMS_REQUEST = 4301
     }

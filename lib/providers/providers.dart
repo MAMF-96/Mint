@@ -72,6 +72,20 @@ final debtsProvider = Provider((ref) {
   final linked = ref.watch(_debtTxns).value ?? const [];
   return [for (final d in ref.watch(_debtsStream).value ?? const <Debt>[]) DebtStatus(d, linked)];
 });
+final _circlesStream = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchCircles(ref.watch(_ws)));
+final _circleTxns = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchCircleTransactions(ref.watch(_ws)));
+final circlesProvider = Provider((ref) {
+  final linked = ref.watch(_circleTxns).value ?? const [];
+  return [for (final c in ref.watch(_circlesStream).value ?? const <Circle>[]) CircleStatus(c, linked)];
+});
+final _priceItems = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchPriceItems(ref.watch(_ws)));
+final _pricePoints = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchPricePoints());
+final pricesProvider = Provider((ref) {
+  final points = ref.watch(_pricePoints).value ?? const [];
+  final today = ref.watch(todayProvider);
+  return [for (final i in ref.watch(_priceItems).value ?? const <PriceItem>[]) PriceStatus(i, points, today)];
+});
+final warrantiesProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchWarranties(ref.watch(_ws)));
 final assetsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchAssets(ref.watch(_ws)));
 final goalsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchGoals(ref.watch(_ws)));
 final contributionsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchContributions());
@@ -105,6 +119,39 @@ final upcomingProvider = Provider((ref) {
     accounts: ref.watch(accountsProvider).value ?? const [],
     balances: ref.watch(balancesProvider).value ?? const {},
     assets: ref.watch(assetsProvider).value ?? const [],
+    circles: ref.watch(circlesProvider),
+    warranties: ref.watch(warrantiesProvider).value ?? const [],
+    zakat: switch (ref.watch(settingsProvider.select((s) => (s.zakatDue, s.baseCurrency)))) {
+      (final due?, final base) => (date: due, amount: ref.watch(zakatProvider).due, currency: base),
+      _ => null,
+    },
+  );
+});
+
+final zakatProvider = Provider((ref) {
+  final s = ref.watch(settingsProvider);
+  return Zakat(
+    accounts: ref.watch(accountsProvider).value ?? const [],
+    balances: ref.watch(balancesProvider).value ?? const {},
+    assets: ref.watch(assetsProvider).value ?? const [],
+    debts: ref.watch(debtsProvider),
+    circles: ref.watch(circlesProvider),
+    rates: ref.watch(ratesProvider),
+    goldPrice: s.goldPrice,
+    skip: s.zakatSkip,
+  );
+});
+
+final forecastProvider = Provider((ref) {
+  final today = ref.watch(todayProvider);
+  return forecast(
+    accounts: ref.watch(accountsProvider).value ?? const [],
+    balances: ref.watch(balancesProvider).value ?? const {},
+    upcoming: ref.watch(upcomingProvider),
+    txns: ref.watch(historyProvider).value ?? const [],
+    rates: ref.watch(ratesProvider),
+    today: today,
+    until: today.add(upcomingWindow),
   );
 });
 
@@ -120,7 +167,9 @@ final remindersProvider = StreamProvider<List<Upcoming>?>((ref) async* {
   final today = ref.watch(todayProvider);
   yield await planning.upcoming(today);
   final changes = db.tableUpdates(
-      TableUpdateQuery.onAllTables([db.recurringRules, db.debts, db.transactions, db.accounts, db.assets]));
+      TableUpdateQuery.onAllTables([
+    db.recurringRules, db.debts, db.transactions, db.accounts, db.assets, db.circles, db.warranties, db.settings, //
+  ]));
   await for (final _ in changes) {
     yield await planning.upcoming(today);
   }
@@ -143,6 +192,7 @@ final netWorthProvider = Provider((ref) {
     for (final d in ref.watch(debtsProvider))
       if (!d.isSettled)
         (d.debt.direction == DebtDirection.owedToMe ? d.remaining : -d.remaining, d.debt.currency),
+    for (final c in ref.watch(circlesProvider)) (c.balance, c.circle.currency),
   ], rates);
   return (
     cash: cash.total,

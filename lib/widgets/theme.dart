@@ -3,14 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/enums.dart';
 
-/// Page headers. White text on them passes 4.5:1, including at [heroSoft].
-const evergreen = Color(0xFF0E5A45);
-const heroSoft = Color(0xFFD3E8DF);
-
-/// Fresh mint: progress on dark headers and the add button.
-const mintAccent = Color(0xFF8FE3BE);
-const marigold = Color(0xFFFFC65C);
-
 /// The house shape: a leaf, with two soft and two tight corners.
 BorderRadius leaf(double size) => BorderRadius.only(
     topLeft: Radius.circular(size * 0.5),
@@ -20,14 +12,14 @@ BorderRadius leaf(double size) => BorderRadius.only(
 
 ThemeData mintTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final ink = dark ? const Color(0xFFEAF1ED) : const Color(0xFF14211B);
-  final muted = dark ? const Color(0xFF9DB0A7) : const Color(0xFF5A6A62);
-  final surface = dark ? const Color(0xFF0C1310) : const Color(0xFFF7F5EE);
-  final card = dark ? const Color(0xFF16201B) : Colors.white;
-  final track = dark ? const Color(0xFF25322B) : const Color(0xFFE9E7DD);
-  final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF0F8A66), brightness: brightness).copyWith(
-    primary: dark ? const Color(0xFF6FDBB0) : const Color(0xFF0B6B50),
-    onPrimary: dark ? const Color(0xFF06281D) : Colors.white,
+  final ink = dark ? const Color(0xFFDDE6E1) : const Color(0xFF26332D);
+  final muted = dark ? const Color(0xFFA0AFA7) : const Color(0xFF5A6861);
+  final surface = dark ? const Color(0xFF151B18) : const Color(0xFFF6F6F1);
+  final card = dark ? const Color(0xFF1D2521) : Colors.white;
+  final track = dark ? const Color(0xFF2D3732) : const Color(0xFFE9EBE4);
+  final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF3C7D67), brightness: brightness).copyWith(
+    primary: dark ? const Color(0xFF8CC9B1) : const Color(0xFF2F6F5A),
+    onPrimary: dark ? const Color(0xFF16302A) : Colors.white,
     surface: surface,
     onSurface: ink,
     onSurfaceVariant: muted,
@@ -35,11 +27,11 @@ ThemeData mintTheme(Brightness brightness) {
     surfaceContainerLow: surface,
     surfaceContainerHigh: card,
     surfaceContainerHighest: track,
-    secondaryContainer: dark ? const Color(0xFF1B4435) : const Color(0xFFDCEFE3),
-    onSecondaryContainer: dark ? const Color(0xFFC9F0DD) : const Color(0xFF0A4A37),
-    error: dark ? const Color(0xFFFF7B7B) : null,
-    errorContainer: dark ? const Color(0xFF4A1F22) : null,
-    onErrorContainer: dark ? const Color(0xFFFFD9D6) : null,
+    secondaryContainer: dark ? const Color(0xFF2B4238) : const Color(0xFFE1EEE7),
+    onSecondaryContainer: dark ? const Color(0xFFC9E4D8) : const Color(0xFF2A5A49),
+    error: dark ? const Color(0xFFF0A196) : const Color(0xFFA8483F),
+    errorContainer: dark ? const Color(0xFF4A2F2B) : const Color(0xFFF8E6E2),
+    onErrorContainer: dark ? const Color(0xFFF6D5CF) : const Color(0xFF7A322B),
     outlineVariant: track,
     surfaceTint: Colors.transparent,
   );
@@ -61,8 +53,8 @@ ThemeData mintTheme(Brightness brightness) {
     labelMedium: strong(plain.labelMedium)?.copyWith(color: muted, letterSpacing: 0.6),
   );
   const pill = StadiumBorder();
-  final action = dark ? mintAccent : evergreen;
-  final onAction = dark ? const Color(0xFF06281D) : Colors.white;
+  final action = dark ? scheme.primary : const Color(0xFF3C7D67);
+  final onAction = scheme.onPrimary;
   final button = WidgetStatePropertyAll(text.labelLarge?.copyWith(fontSize: 15));
   return ThemeData(
     colorScheme: scheme,
@@ -89,7 +81,7 @@ ThemeData mintTheme(Brightness brightness) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: dark ? const Color(0xFF1D2923) : const Color(0xFFEFEDE4),
+      fillColor: dark ? const Color(0xFF26302B) : const Color(0xFFEEF0EA),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: scheme.primary, width: 1.5)),
@@ -138,12 +130,39 @@ extension MintColors on BuildContext {
   /// Slots in fixed order. Neighbours were checked for colour-blind separation
   /// on the card surface; keep the order.
   List<Color> get series => isDark
-      ? const [Color(0xFF23A37C), Color(0xFFC98A17), Color(0xFFB865A5), Color(0xFF4D8DE0), Color(0xFFE0694B)]
-      : const [Color(0xFF0F8A66), Color(0xFFE59A1C), Color(0xFFA34D8F), Color(0xFF3B7DD8), Color(0xFFE4603F)];
+      ? const [Color(0xFF3AA582), Color(0xFFC08F35), Color(0xFF6496DC), Color(0xFFD5735B), Color(0xFFB06CB8)]
+      : const [Color(0xFF36A37F), Color(0xFFD9982F), Color(0xFF5F92DC), Color(0xFFDC7660), Color(0xFFA862B0)];
   Color get otherSeries => isDark ? const Color(0xFF66737B) : const Color(0xFFB4BEC5);
 
+  /// Page headers: a pale wash, not a block of strong colour.
+  ({Color fill, Color ink, Color soft, Color button, Color accent, Color warm, Color warning, Color track}) get hero =>
+      isDark
+          ? const (
+              fill: Color(0xFF22332C),
+              ink: Color(0xFFDDE6E1),
+              soft: Color(0xFFA9BEB4),
+              button: Color(0xFF30443B),
+              accent: Color(0xFF7CC0A6),
+              warm: Color(0xFFD9AE62),
+              warning: Color(0xFFE5B566),
+              track: Color(0xFF3A4F45),
+            )
+          : const (
+              fill: Color(0xFFDFEDE6),
+              ink: Color(0xFF24443A),
+              soft: Color(0xFF4B6459),
+              button: Color(0xFFF3F9F6),
+              accent: Color(0xFF3F8F74),
+              warm: Color(0xFFB9791F),
+              warning: Color(0xFF8A5A12),
+              track: Color(0xFFC6DAD0),
+            );
+
+  /// A budget close to its limit.
+  Color get near => isDark ? const Color(0xFFE0B35C) : const Color(0xFF8F661A);
+
   /// Money in, as text.
-  Color get gain => isDark ? const Color(0xFF3DD6A0) : const Color(0xFF0A7D56);
+  Color get gain => isDark ? const Color(0xFF7CC7A8) : const Color(0xFF2F7A60);
 }
 
 ({Color income, Color expense}) chartColors(BuildContext context) =>
@@ -169,7 +188,6 @@ const categoryEmoji = <String, (String, Color)>{
   'salary': ('💰', Color(0xFF10B981)),
   'business': ('💼', Color(0xFFA16207)),
   'gift': ('🎁', Color(0xFFEC4899)),
-  'staff': ('👥', Color(0xFF6366F1)),
   'office': ('🏢', Color(0xFF0A7EA4)),
   'other': ('🧾', Color(0xFF64748B)),
 };
@@ -188,6 +206,10 @@ const assetEmoji = <AssetKind, (String, Color)>{
   AssetKind.investment: ('📈', Color(0xFF10B981)),
   AssetKind.item: ('🔑', Color(0xFFEC4899)),
 };
+
+const circleLook = ('🔗', Color(0xFFF59E0B));
+const zakatLook = ('🕌', Color(0xFF10B981));
+const warrantyLook = ('🧰', Color(0xFF3B82F6));
 
 /// The tinted leaf at the start of a row. Decoration: the row's text says
 /// what it is, so screen readers skip it.

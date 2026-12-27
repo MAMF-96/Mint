@@ -24,6 +24,9 @@ abstract final class Native {
   /// Hides the app from screenshots and the recent-apps preview.
   static Future<void> setSecure(bool on) => _channel.invokeMethod('setSecure', on);
 
+  /// The picture at [path] as an upright JPEG, at most 1600 pixels a side.
+  static Future<Uint8List> shrinkPhoto(String path) async => (await _channel.invokeMethod<Uint8List>('shrinkPhoto', path))!;
+
   /// True once if the app was opened from the widget or the "Add" shortcut.
   static Future<bool> takeAddRequest() async => await _channel.invokeMethod<bool>('takeAddRequest') ?? false;
 }

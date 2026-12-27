@@ -56,6 +56,34 @@ void main() {
     expect(safe(950000, [bill(100000, DateTime(2026, 1, 25))]), lessThan(0));
   });
 
+  test('Islamic dates and seasons', () {
+    // 1 Ramadan 1446 and 10 Dhu al-Hijja 1445, as the tabular calendar gives them.
+    expect(daysBetween(hijriToDate(1446, 9, 1), DateTime(2025, 3, 1)).abs(), lessThan(2));
+    expect(daysBetween(hijriToDate(1445, 12, 10), DateTime(2024, 6, 16)).abs(), lessThan(2));
+    final ramadan = nextSeason(Season.ramadan, DateTime(2026, 12, 27));
+    expect(daysBetween(ramadan, DateTime(2027, 2, 8)).abs(), lessThan(2));
+    // On the day itself the next one is a lunar year away.
+    expect(daysBetween(ramadan, nextSeason(Season.ramadan, ramadan)), inInclusiveRange(354, 355));
+    expect(nextSeason(Season.school, DateTime(2026, 9, 20)), DateTime(2027, 9, 20));
+    for (var y = 2020; y < 2060; y++) {
+      for (final s in Season.values) {
+        final day = DateTime(y, 6, 15), next = nextSeason(s, day);
+        expect(daysBetween(day, next), inInclusiveRange(1, 366), reason: '$s $y');
+      }
+    }
+  });
+
+  test('prices compare with the oldest of the last 12 months', () {
+    const item = PriceItem(id: 1, workspaceId: 1, name: 'Oil', currency: 'EGP');
+    PricePoint point(int id, int amount, DateTime date) => PricePoint(id: id, itemId: 1, amount: amount, date: date, place: '');
+    final today = DateTime(2026, 12, 27);
+    final all = [point(1, 4000, DateTime(2025, 1, 1)), point(2, 6000, DateTime(2026, 2, 1)), point(3, 8500, DateTime(2026, 12, 1))];
+    expect(PriceStatus(item, all, today).change, closeTo(0.4167, 0.001));
+    expect(PriceStatus(item, all.take(1), today).change, isNull);
+    expect(averageChange([PriceStatus(item, all, today), PriceStatus(item, const [], today)]), closeTo(0.4167, 0.001));
+    expect(averageChange(const []), isNull);
+  });
+
   test('budget months start on payday', () {
     final p = Period.containing(DateTime(2027, 1, 24), 25);
     expect((p.start, p.end), (DateTime(2026, 12, 25), DateTime(2027, 1, 25)));

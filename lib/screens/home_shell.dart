@@ -18,6 +18,7 @@ const _tabs = <TabItem>[
   (label: 'Insights', icon: Icons.donut_large, page: BudgetsScreen()),
   (label: 'Wealth', icon: Icons.account_balance_wallet_outlined, page: AccountsScreen()),
 ];
+
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
   @override
@@ -53,10 +54,11 @@ class MintNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bar = context.isDark ? const Color(0xFF1C2A23) : const Color(0xFF12382C);
+    final scheme = Theme.of(context).colorScheme;
+    final bar = context.isDark ? const Color(0xFF27312C) : Colors.white;
     Widget tab(int i) {
       final on = i == index;
-      final color = on ? mintAccent : const Color(0xFFD3E0D9);
+      final color = on ? scheme.primary : scheme.onSurfaceVariant;
       return Expanded(
         child: Semantics(
           button: true,
@@ -89,7 +91,7 @@ class MintNavBar extends StatelessWidget {
         child: Material(
           color: bar,
           elevation: 6,
-          shadowColor: const Color(0x66122A20),
+          shadowColor: const Color(0x33405048),
           borderRadius: BorderRadius.circular(24),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -103,8 +105,8 @@ class MintNavBar extends StatelessWidget {
                   onPressed: () => showSheet(context, const QuickEntrySheet()),
                   style: IconButton.styleFrom(
                       fixedSize: const Size.square(52),
-                      backgroundColor: mintAccent,
-                      foregroundColor: const Color(0xFF06281D),
+                      backgroundColor: context.isDark ? scheme.primary : const Color(0xFF3C7D67),
+                      foregroundColor: scheme.onPrimary,
                       shape: RoundedRectangleBorder(borderRadius: leaf(52))),
                   icon: const Icon(Icons.add, size: 28),
                 ),

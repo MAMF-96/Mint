@@ -434,6 +434,124 @@
     {
       "id": 4,
       "references": [
+        0
+      ],
+      "type": "table",
+      "data": {
+        "name": "circles",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "workspace_id",
+            "getter_name": "workspaceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES workspaces (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES workspaces (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "workspaces",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "name",
+            "getter_name": "name",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "share",
+            "getter_name": "share",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "currency",
+            "getter_name": "currency",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "members",
+            "getter_name": "members",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "my_turn",
+            "getter_name": "myTurn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "start_date",
+            "getter_name": "startDate",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
+    },
+    {
+      "id": 5,
+      "references": [
         0,
         1,
         2
@@ -700,13 +818,14 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "references": [
         0,
         1,
         2,
         3,
-        4
+        4,
+        5
       ],
       "type": "table",
       "data": {
@@ -944,6 +1063,32 @@
             ]
           },
           {
+            "name": "circle_id",
+            "getter_name": "circleId",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES circles (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES circles (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "circles",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
             "name": "recurring_id",
             "getter_name": "recurringId",
             "moor_type": "int",
@@ -976,7 +1121,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 7,
       "references": [
         0,
         2
@@ -1081,7 +1226,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "references": [
         0
       ],
@@ -1213,10 +1358,10 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "references": [
         0,
-        7
+        8
       ],
       "type": "table",
       "data": {
@@ -1306,6 +1451,20 @@
             "dsl_features": []
           },
           {
+            "name": "season",
+            "getter_name": "season",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const EnumNameConverter<Season>(Season.values)",
+              "dart_type_name": "Season"
+            }
+          },
+          {
             "name": "asset_id",
             "getter_name": "assetId",
             "moor_type": "int",
@@ -1338,9 +1497,9 @@
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "references": [
-        8
+        9
       ],
       "type": "table",
       "data": {
@@ -1416,7 +1575,326 @@
       }
     },
     {
-      "id": 10,
+      "id": 11,
+      "references": [
+        0
+      ],
+      "type": "table",
+      "data": {
+        "name": "price_items",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "workspace_id",
+            "getter_name": "workspaceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES workspaces (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES workspaces (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "workspaces",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "name",
+            "getter_name": "name",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "currency",
+            "getter_name": "currency",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
+    },
+    {
+      "id": 12,
+      "references": [
+        11
+      ],
+      "type": "table",
+      "data": {
+        "name": "price_points",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "item_id",
+            "getter_name": "itemId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES price_items (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES price_items (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "price_items",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "amount",
+            "getter_name": "amount",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "date",
+            "getter_name": "date",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "place",
+            "getter_name": "place",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('\\'\\'')",
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
+    },
+    {
+      "id": 13,
+      "references": [
+        0
+      ],
+      "type": "table",
+      "data": {
+        "name": "warranties",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "workspace_id",
+            "getter_name": "workspaceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES workspaces (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES workspaces (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "workspaces",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "name",
+            "getter_name": "name",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "store",
+            "getter_name": "store",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('\\'\\'')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "bought",
+            "getter_name": "bought",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "expires",
+            "getter_name": "expires",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
+    },
+    {
+      "id": 14,
+      "references": [
+        13
+      ],
+      "type": "table",
+      "data": {
+        "name": "warranty_photos",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "warranty_id",
+            "getter_name": "warrantyId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES warranties (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES warranties (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "warranties",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "jpeg",
+            "getter_name": "jpeg",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "explicit_pk": [
+          "warranty_id"
+        ]
+      }
+    },
+    {
+      "id": 15,
       "references": [],
       "type": "table",
       "data": {
@@ -1453,7 +1931,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 16,
       "references": [],
       "type": "table",
       "data": {
@@ -1490,7 +1968,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 17,
       "references": [],
       "type": "table",
       "data": {
@@ -1561,13 +2039,13 @@
       }
     },
     {
-      "id": 13,
+      "id": 18,
       "references": [
-        5
+        6
       ],
       "type": "index",
       "data": {
-        "on": 5,
+        "on": 6,
         "name": "txn_workspace_date",
         "sql": null,
         "unique": false,
@@ -1584,13 +2062,13 @@
       }
     },
     {
-      "id": 14,
+      "id": 19,
       "references": [
-        5
+        6
       ],
       "type": "index",
       "data": {
-        "on": 5,
+        "on": 6,
         "name": "txn_account",
         "sql": null,
         "unique": false,
@@ -1603,13 +2081,13 @@
       }
     },
     {
-      "id": 15,
+      "id": 20,
       "references": [
-        5
+        6
       ],
       "type": "index",
       "data": {
-        "on": 5,
+        "on": 6,
         "name": "txn_to_account",
         "sql": null,
         "unique": false,
@@ -1660,6 +2138,15 @@
       ]
     },
     {
+      "name": "circles",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"circles\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"workspace_id\" INTEGER NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE, \"name\" TEXT NOT NULL, \"share\" INTEGER NOT NULL, \"currency\" TEXT NOT NULL, \"members\" INTEGER NOT NULL, \"my_turn\" INTEGER NOT NULL, \"start_date\" INTEGER NOT NULL);"
+        }
+      ]
+    },
+    {
       "name": "recurring_rules",
       "sql": [
         {
@@ -1673,7 +2160,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"transactions\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"workspace_id\" INTEGER NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE, \"type\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, \"currency\" TEXT NOT NULL, \"account_id\" INTEGER NULL REFERENCES accounts (id), \"account_amount\" INTEGER NOT NULL, \"to_account_id\" INTEGER NULL REFERENCES accounts (id), \"to_amount\" INTEGER NULL, \"category_id\" INTEGER NULL REFERENCES categories (id) ON DELETE SET NULL, \"date\" INTEGER NOT NULL, \"title\" TEXT NOT NULL DEFAULT '', \"note\" TEXT NOT NULL DEFAULT '', \"debt_id\" INTEGER NULL REFERENCES debts (id) ON DELETE CASCADE, \"recurring_id\" INTEGER NULL REFERENCES recurring_rules (id) ON DELETE SET NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"transactions\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"workspace_id\" INTEGER NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE, \"type\" TEXT NOT NULL, \"amount\" INTEGER NOT NULL, \"currency\" TEXT NOT NULL, \"account_id\" INTEGER NULL REFERENCES accounts (id), \"account_amount\" INTEGER NOT NULL, \"to_account_id\" INTEGER NULL REFERENCES accounts (id), \"to_amount\" INTEGER NULL, \"category_id\" INTEGER NULL REFERENCES categories (id) ON DELETE SET NULL, \"date\" INTEGER NOT NULL, \"title\" TEXT NOT NULL DEFAULT '', \"note\" TEXT NOT NULL DEFAULT '', \"debt_id\" INTEGER NULL REFERENCES debts (id) ON DELETE CASCADE, \"circle_id\" INTEGER NULL REFERENCES circles (id) ON DELETE CASCADE, \"recurring_id\" INTEGER NULL REFERENCES recurring_rules (id) ON DELETE SET NULL);"
         }
       ]
     },
@@ -1700,7 +2187,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"goals\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"workspace_id\" INTEGER NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE, \"name\" TEXT NOT NULL, \"target\" INTEGER NOT NULL, \"currency\" TEXT NOT NULL, \"deadline\" INTEGER NULL, \"asset_id\" INTEGER NULL REFERENCES assets (id) ON DELETE SET NULL);"
+          "sql": "CREATE TABLE IF NOT EXISTS \"goals\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"workspace_id\" INTEGER NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE, \"name\" TEXT NOT NULL, \"target\" INTEGER NOT NULL, \"currency\" TEXT NOT NULL, \"deadline\" INTEGER NULL, \"season\" TEXT NULL, \"asset_id\" INTEGER NULL REFERENCES assets (id) ON DELETE SET NULL);"
         }
       ]
     },
@@ -1710,6 +2197,42 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"goal_contributions\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"goal_id\" INTEGER NOT NULL REFERENCES goals (id) ON DELETE CASCADE, \"amount\" INTEGER NOT NULL, \"date\" INTEGER NOT NULL);"
+        }
+      ]
+    },
+    {
+      "name": "price_items",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"price_items\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"workspace_id\" INTEGER NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE, \"name\" TEXT NOT NULL, \"currency\" TEXT NOT NULL);"
+        }
+      ]
+    },
+    {
+      "name": "price_points",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"price_points\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"item_id\" INTEGER NOT NULL REFERENCES price_items (id) ON DELETE CASCADE, \"amount\" INTEGER NOT NULL, \"date\" INTEGER NOT NULL, \"place\" TEXT NOT NULL DEFAULT '');"
+        }
+      ]
+    },
+    {
+      "name": "warranties",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"warranties\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"workspace_id\" INTEGER NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE, \"name\" TEXT NOT NULL, \"store\" TEXT NOT NULL DEFAULT '', \"bought\" INTEGER NOT NULL, \"expires\" INTEGER NOT NULL);"
+        }
+      ]
+    },
+    {
+      "name": "warranty_photos",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"warranty_photos\" (\"warranty_id\" INTEGER NOT NULL REFERENCES warranties (id) ON DELETE CASCADE, \"jpeg\" TEXT NOT NULL, PRIMARY KEY (\"warranty_id\"));"
         }
       ]
     },
