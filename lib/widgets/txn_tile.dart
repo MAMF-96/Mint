@@ -31,9 +31,9 @@ class TxnTile extends ConsumerWidget {
     final account = accounts[t.accountId] ?? 'No account'.tr();
     final mark = switch (t.type) {
       TxType.transfer => const Mark(('🔄', Color(0xFF0A7EA4))),
-      TxType.debtIn || TxType.debtOut => const Mark(('🤝', Color(0xFFF59E0B))),
+      TxType.debtIn || TxType.debtOut => Mark(const ('🤝', Color(0xFFF59E0B)), name: t.title),
       TxType.circleIn || TxType.circleOut => const Mark(circleLook),
-      _ => Mark.category(category?.icon),
+      _ => Mark.category(category?.icon, name: t.title),
     };
     final signed = t.type == TxType.transfer ? t.amount : (t.type.isOut ? -t.amount : t.amount);
     final colors = context.series;

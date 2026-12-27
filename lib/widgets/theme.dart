@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/tr.dart';
+import '../models/brands.dart';
 import '../models/enums.dart';
 import 'brand.dart';
 
@@ -219,13 +220,31 @@ const warrantyLook = ('🧰', Color(0xFF3B82F6));
 /// The tinted coin leaf at the start of a row. Decoration: the row's text says
 /// what it is, so screen readers skip it.
 class Mark extends StatelessWidget {
-  const Mark(this.look, {super.key, this.size = 44});
-  Mark.category(String? icon, {super.key, this.size = 44}) : look = categoryEmoji[icon] ?? categoryEmoji['other']!;
+  const Mark(this.look, {super.key, this.size = 44, this.name = ''});
+  Mark.category(String? icon, {super.key, this.size = 44, this.name = ''}) : look = categoryEmoji[icon] ?? categoryEmoji['other']!;
   final (String, Color) look;
   final double size;
 
+  /// What the row is called. A company Mint knows shows its logo in place of [look].
+  final String name;
+
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
+  Widget build(BuildContext context) {
+    if (brandOf(name) case final brand?) {
+      // Logos keep their own shape: the leaf would cut their corners.
+      final shape = BorderRadius.circular(size * 0.27);
+      return Container(
+        width: size,
+        height: size,
+        foregroundDecoration:
+            BoxDecoration(borderRadius: shape, border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
+        child: ClipRRect(
+            borderRadius: shape,
+            child: Image.asset('assets/logos/$brand.webp',
+                fit: BoxFit.cover, filterQuality: FilterQuality.medium, excludeFromSemantics: true)),
+      );
+    }
+    return ExcludeSemantics(
         child: Container(
           width: size,
           height: size,
@@ -237,4 +256,5 @@ class Mark extends StatelessWidget {
           child: Text(look.$1, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: size * 0.48, height: 1.2)),
         ),
       );
+  }
 }

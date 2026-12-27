@@ -69,7 +69,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     Widget tile(Account a) {
       final balance = balances[a.id] ?? 0;
       return ListTile(
-        leading: Mark(accountEmoji[a.type]!),
+        leading: Mark(accountEmoji[a.type]!, name: a.name),
         title: Text(a.name.tr()),
         subtitle: Text(a.archived
             ? 'Archived'.tr()

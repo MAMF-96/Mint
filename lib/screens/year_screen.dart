@@ -119,7 +119,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
         Section('Top shops and titles'.tr(), children: [
           for (final s in y.shops.take(5))
             ShareRow(
-              leading: const Mark(('🏪', Color(0xFFEC4899)), size: 36),
+              leading: Mark(const ('🏪', Color(0xFFEC4899)), size: 36, name: s.label),
               label: shownTitle(s.label),
               value: formatMoney(s.total, base),
               fraction: s.total / y.total.expense,

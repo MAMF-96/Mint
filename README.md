@@ -1,125 +1,164 @@
-# Mint
+<p align="center"><img src="docs/images/icon.png" width="112" alt="Mint icon: a mint leaf with a gold coin edge"></p>
+<h1 align="center">Mint</h1>
+<p align="center"><b>Know where your money goes. Keep it to yourself.</b></p>
+<p align="center"><a href="https://github.com/MAMF-96/Mint/releases/latest"><b>⬇️ Download for Android</b></a> &nbsp;·&nbsp; <a href="README.ar.md">العربية</a></p>
 
-Offline personal finance app for Android (`com.mamf.mint`). No account, AI, ads or analytics. It goes online only to look for a new version on GitHub, and you can turn that off.
+Mint is a money app for your personal spending. Write down what you spend, and it shows what is safe to spend today, which bills are coming, and how your savings grow.
 
-In Arabic or English: the phone's language at first, then the one chosen in Settings.
+Everything stays on your phone. No account, no ads, no tracking, and it works without internet.
 
-## Build
+<p align="center">
+<img src="docs/images/en-home.png" width="24%" alt="Home: safe to spend today, accounts and recent transactions">
+<img src="docs/images/en-plan.png" width="24%" alt="Plan: bills and payments coming up">
+<img src="docs/images/en-insights.png" width="24%" alt="Insights: income and spending by month">
+<img src="docs/images/en-wealth.png" width="24%" alt="Wealth: everything you own and owe">
+</p>
 
-Flutter 3.50 or later, Android SDK 37.
+## Why people like it
 
-```sh
-flutter pub get
-dart run build_runner build      # only after changing lib/data/db
-flutter test
-flutter build apk --release
-tool/verify_offline.sh           # needs ANDROID_HOME
-```
+- 🌿 **One number to look at.** "Safe to spend today" takes your bills into account, so there are no surprises at the end of the month.
+- 🔒 **Private.** Your data never leaves your phone.
+- ✍️ **Quick.** Type "coffee 85", tap **Save**, done.
+- 🇪🇬 **Made for life in Egypt.** Gam'eya, installments, gold, zakat, Ramadan and Eid savings, and bank messages.
+- 🌍 **Arabic and English,** light and dark, and many currencies.
+- 💚 **Free.**
 
-Building downloads packages.
+## Get started in 3 minutes
 
-## Release
+1. **Download** the file that ends in `.apk` from the [download page](https://github.com/MAMF-96/Mint/releases/latest) on your Android phone, and open it. If Android asks, allow your browser to install apps.
+2. **Add your money.** Open **Wealth**, tap **+**, and add your bank account, card or wallet with the balance it has now. Cash is already there.
+3. **Set a monthly budget.** Open **Insights**, find **Budgets**, and choose how much you want to spend in a month.
 
-Android installs an update only if it is signed with the same key as the version on the phone. Keep `mint-release.jks` and its password in a safe place with a second copy, and never commit them. Without them nobody can update an installed Mint again.
+Now tap the big **+** whenever you spend something.
 
-To build with the key, create `android/key.properties` (ignored by git):
+## What Mint does
 
-```
-storeFile=/path/to/mint-release.jks
-storePassword=...
-keyAlias=mint
-```
+### 🌿 Home: can I spend today?
 
-To publish, raise `version` in `pubspec.yaml` and in `lib/services/update_service.dart`, then push to `main`. `.github/workflows/release.yml` tests, builds, and publishes `v<version>` under Releases. It needs two repository secrets (Settings, Secrets and variables, Actions): `KEYSTORE_BASE64`, from `base64 -w0 mint-release.jks`, and `KEYSTORE_PASSWORD`. Until they are set it does nothing.
+The leaf gauge shows how much you can spend today and still pay this month's bills. Below it are your balance, your accounts and your latest transactions. If your money may run out before the month ends, Mint tells you early.
 
-Mint looks for a newer release each time it opens, and Android asks before it installs.
+Do not want others to see? Tap the eye to hide every amount.
 
-## Structure
+### ✍️ Add spending in seconds
 
-| Folder | Holds |
-| --- | --- |
-| `lib/data/db` | Drift tables, DAOs, migrations |
-| `lib/models` | Money, dates, enums, report calculations. No I/O |
-| `lib/repositories` | Rules that change data: ledger, planning, settings |
-| `lib/providers` | Riverpod state |
-| `lib/services` | PIN and biometrics, reminders, SMS and note parsing, bank message proposals (`capture.dart`), Kotlin channels |
-| `lib/services/backup` | JSON snapshot, CSV import and export |
-| `lib/l10n` | Arabic for each English text, by feature. The English text is the key |
-| `lib/screens`, `lib/widgets` | UI. Colours, type and icons are in `widgets/theme.dart` |
-| `assets/fonts` | Readex Pro (Latin and Arabic), bundled so nothing is fetched. SIL Open Font License |
+<img align="right" src="docs/images/en-add.png" width="210" alt="Add transaction">
 
-To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run drift_dev make-migrations`, and add the step in `database.dart`. `drift_schemas/` keeps each released version.
+- Type it the way you say it: "coffee 85" or "قهوة ٨٥". Or speak it with your keyboard's microphone.
+- Choose a category, an account and a date, and add a photo of the receipt.
+- Move money between your own accounts without counting it as spending.
+- Make it repeat every week, month or year.
+- Search and filter everything later.
 
-## How money is counted
+<br clear="right">
 
-- Amounts are whole numbers of the smallest unit (piastres), never decimals.
-- Each account has its own currency. Exchange rates are typed in by hand. A currency without a rate is left out of totals, and the app says so.
-- Transfers, loans and gam'eyas move balances but are not income or spending.
-- Installment payments are spending. Loan repayments are not.
+### 🏷️ Logos you know
 
-## Say features
+<img align="right" src="docs/images/en-transactions.png" width="210" alt="Transactions with company logos">
 
-| Say | Mint |
-| --- | --- |
-| Bank SMS import | Yes. Read from the inbox when the app opens, with an optional alert when one arrives. You approve each one, or all clear ones. Cash withdrawals, card payments and transfers between your accounts are not counted as spending. Likely duplicates are pointed out |
-| Bank and wallet app notifications | Yes, if you turn it on. Reviewed like bank SMS, but always one by one |
-| Voice entry | No voice engine. Type "coffee 85" or "قهوة ٨٥", or dictate with your keyboard's microphone |
-| Bills, subscriptions, recurring detection, reminders | Yes, with a calendar and every-two-weeks, quarterly and half-yearly bills |
-| Installments, loans, credit card due dates | Yes. Card statement and minimum payment, installment interest and what paying off early saves |
-| Budgets, payday month, alerts | Yes. One budget can cover several categories |
-| Multi-currency accounts, transfers, balance fixes | Yes, with rates typed in by hand |
-| Net worth, gold, silver, certificates, owned items | Yes, with prices typed in by hand, by karat, and what you bought and sold |
-| Goals, backed by gold | Yes |
-| Gam'eya (rotating savings) | Yes. Shares, your turn, the pot and reminders |
-| Insights | Yes. A weekly review, a year in review and a report for any dates |
-| Spreadsheet import, Excel export | Yes, as CSV from any bank or app, and a report to print |
-| Moving here | Settings, "Move from Say" reads the CSV that Say exports: accounts with their balances, categories, transactions, transfers and card payments. Say leaves budgets, bills, goals, gam'eyas and gold out of that file |
-| Widgets, app lock | Yes. An add button, safe to spend, next bills, balance, accounts and a goal |
-| AI assistant, shopping agent, offers, household sharing, referrals | No. They need AI or a server |
+Write "Netflix", "Vodafone" or the name of your bank, in English or Arabic, and Mint shows its logo. Banks, phone companies, wallets, AI tools, shops, restaurants, rides and streaming are included.
 
-## More than Say
+<br clear="right">
 
-- **Safe to spend today** (Home): the monthly budget, less what is spent and the bills still due this month, over the days left.
-- **Next 45 days** (Insights): the expected balance at month end and the first day below zero. It adds bills and income in your plan to your usual spending over the last 60 days. Home warns you when money runs out.
-- **Private at a glance**: the eye on Home hides every amount, and so can laying the phone face down. Widgets show nothing while a PIN is set, unless you allow it.
-- **Automatic backup** (Settings): one file a week in a folder you choose, the last 4 kept, encrypted if you want.
-- **Zakat** (Wealth): 2.5% of what you choose to count, once it reaches 85 grams of gold at the price you type in. It reminds you one lunar year later. Scholars differ on some items, so each can be switched off.
-- **Prices** (Insights): what the same item cost before and now, and your own inflation.
-- **Seasons** (Plan, Goals): save each month for Ramadan, the two Eids or school. Islamic dates are calculated and can be a day or two off.
-- **Warranties** (Plan): expiry date, a reminder two weeks before, and a photo of the receipt.
+### 💬 Let bank messages do the work (optional)
 
-## What goes online
+Mint can read the SMS your bank sends and prepare the transaction for you. You check it and tap to add it. It can do the same with payment notifications from bank and wallet apps. Both are off until you turn them on in **Settings**, and the messages are read only on your phone.
 
-Only the update check in `Updater.kt`: it reads this repository's newest release from GitHub and, if you agree, downloads its APK. GitHub sees your IP address, as with any visit. None of your data is sent. Turn it off in Settings, About.
+### 📅 Plan: nothing forgotten
 
-`tool/verify_offline.sh` checks the built APK and the code:
+<img align="right" src="docs/images/en-goals.png" width="210" alt="Debts, gam'eya and goals">
 
-- [ ] `INTERNET` is the only network permission, and only `Updater.kt` has network code, with GitHub addresses only.
-- [ ] `allowBackup` is false, so Android does not copy the database to Google Drive.
-- [ ] `lib/` has no HTTP, socket or URL code.
-- [ ] No network, ads or analytics package is a dependency.
-- [ ] By hand: turn on airplane mode, and use every screen.
+- **Bills and subscriptions** with a calendar and reminders. Mint also notices payments that repeat and offers to track them.
+- **Debts and installments:** what you owe, what others owe you, and what is left.
+- **Gam'eya:** the shares you paid, your turn, and the day you take the pot.
+- **Goals:** save for a car, a trip, Ramadan, Eid or school, and watch the branch grow leaves.
+- **Warranties:** keep the receipt photo and get a reminder before the warranty ends.
 
-| Permission | Why |
-| --- | --- |
-| `INTERNET`, `REQUEST_INSTALL_PACKAGES` | New versions from GitHub |
-| `USE_BIOMETRIC` | Fingerprint or face unlock |
-| `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` | Due date reminders. Off until you turn them on |
-| `READ_SMS` | Bank SMS import. Off until you turn it on |
-| `RECEIVE_SMS` | "New bank message" alert, without the amount or any name. Off until you turn it on |
-| Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | Payments that bank and wallet apps tell you about in a notification. Off until you turn it on in Mint and in Android |
+Turn reminders on in **Settings**, **Alerts**, **Due date reminders**.
 
-What each optional part keeps:
+<br clear="right">
 
-- **SMS alert**: nothing. The message is read from the inbox when you open Mint.
-- **Notification access**: Android lets Mint see every notification. Mint drops at once all that have no amount and no word such as "paid", and all that mention a code or password. Known SMS, chat and mail apps are never read. The rest (200 at most, 30 days at most) waits in Mint's private storage until you open the app. Turning it off deletes what is waiting. "Never read this app" blocks one app.
+### 📊 Insights: where did it go?
 
-Android 13 and later may block SMS or notification access for an app installed from an APK. Open App info for Mint, tap the menu, and choose "Allow restricted settings".
+<img align="right" src="docs/images/en-budgets.png" width="210" alt="Budgets and spending by category">
 
-## Limits
+- Income and spending month by month, and your spending by category.
+- **Budgets** for the whole month or for one category, with a warning before you go over.
+- **Next 45 days:** how much money you will probably have.
+- **Prices:** note what you pay for oil or rice and see how much dearer it gets.
+- A **weekly review** and a **year in review**.
 
-- The database is protected by the lock screen and Android's storage encryption. It has no encryption of its own.
-- Receipt photos are shrunk, kept in the database and included in backups, so many photos make the file large. Taking a photo opens the phone's own camera app, so Mint has no camera permission.
-- A backup without a passphrase is plain text. Anyone with the file can read it. One with a passphrase (AES-256-GCM, PBKDF2) cannot be opened if you forget the passphrase.
-- Alerts, widgets and the weekly backup are worked out when you open Mint. Reminders reach 45 days ahead and survive a restart of the phone. A widget says "Open Mint to update" once its numbers are out of date.
-- Google Play restricts `READ_SMS`, `RECEIVE_SMS` and notification access. Remove them from the manifest if you publish there.
+<br clear="right">
+
+### 💰 Wealth: everything you own
+
+<img align="right" src="docs/images/en-zakat.png" width="210" alt="Zakat">
+
+- Cash, bank accounts, cards and wallets in one place, in any currency.
+- Gold, silver, certificates, investments and things you own.
+- What you own, less what you owe, and how the money in your accounts changes.
+- **Zakat:** Mint works it out from what you choose to count, and reminds you when it is due.
+
+You type in gold prices and exchange rates yourself, because Mint does not fetch them from the internet.
+
+<br clear="right">
+
+### 🔒 Safe and private
+
+<img align="right" src="docs/images/en-lock.png" width="210" alt="Lock screen">
+
+- Lock Mint with a **PIN**, then add your **fingerprint** or **face** if you like.
+- Turn on **Hide amounts when face down** in **Settings**. Then lay the phone on its face while Mint is open, and the amounts are hidden.
+- **Backup:** save a copy of your data yourself, or let Mint save one every week. You can protect it with a password.
+- **Export** your transactions for Excel or as a report to print, and **import** them from a CSV file.
+
+<br clear="right">
+
+### 🌙 Easy on the eyes
+
+<p>
+<img src="docs/images/en-dark.png" width="210" alt="Home in dark mode">
+<img src="docs/images/ar-home.png" width="210" alt="Home in Arabic">
+</p>
+
+Light and dark, English and Arabic. Mint follows your phone, or you choose in **Settings**. Widgets put your balance, your next bills and an add button on your home screen.
+
+## Updates
+
+When there is a new version, Home shows a notice. Tap it, tap **Update**, and Android asks you to confirm. Your data stays as it is. You can also look yourself: **Settings**, **About**, **Check for updates**.
+
+## Questions
+
+**Does Mint need internet?**
+No. It goes online only to ask GitHub, the site that hosts Mint, if there is a new version. None of your data is sent, and you can turn this off in **Settings**, **About**.
+
+**Can anyone see my data?**
+Only someone who can open your phone and Mint. Turn on the PIN lock to be safer.
+
+**What if I lose my phone?**
+Your data is only on the phone, so without a backup it is gone. Turn on **Automatic backup** in **Settings**, and keep a copy somewhere else, such as your computer.
+
+**How do I move to a new phone?**
+On the old phone: **Settings**, **Export full backup**. Send the file to the new phone, install Mint there, and choose **Restore backup**.
+
+**I forgot my backup password.**
+Nobody can open that backup, not even us. Make a new one while you still have the phone.
+
+**Android does not let me turn on SMS or notifications.**
+This can happen with apps from outside the Play Store. Open your phone's settings, then Apps, then Mint. Tap the menu at the top and choose **Allow restricted settings**.
+
+**Is there an iPhone version?**
+No, only Android.
+
+## What Mint asks for, and why
+
+| Permission | Why | When |
+| --- | --- | --- |
+| Internet, install apps | To get new versions | The update check, which you can turn off |
+| Notifications | To remind you of bills | Only if you turn it on |
+| SMS | To read bank messages | Only if you turn it on |
+| Notification access | To see payments from bank and wallet apps | Only if you turn it on |
+| Fingerprint or face | To unlock Mint | Only if you turn it on |
+
+---
+
+<sub>This page describes Mint 1.3.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>

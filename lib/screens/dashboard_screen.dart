@@ -279,7 +279,7 @@ class AccountStrip extends ConsumerWidget {
                     padding: const EdgeInsets.all(14),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
                       Row(spacing: 10, children: [
-                        Mark(accountEmoji[a.type]!, size: 32),
+                        Mark(accountEmoji[a.type]!, size: 32, name: a.name),
                         Expanded(
                             child: Text(a.name.tr(), maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium)),
                       ]),

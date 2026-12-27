@@ -92,7 +92,7 @@ class PlanScreen extends ConsumerWidget {
         Section('Looks recurring'.tr(), children: [
           for (final s in suggestions)
             ListTile(
-              leading: const Mark(('🔁', Color(0xFF06B6D4))),
+              leading: Mark(const ('🔁', Color(0xFF06B6D4)), name: s.last.title),
               title: Text(s.last.title),
               subtitle: Text('{amount} every {unit}'
                   .tr({'amount': formatMoney(s.last.amount, s.last.currency), 'unit': s.frequency.unit})),
@@ -109,7 +109,7 @@ class PlanScreen extends ConsumerWidget {
           if (rules.isEmpty) EmptyHint('Rent, salary, subscriptions and anything that repeats.'.tr()),
           for (final r in rules)
             ListTile(
-              leading: Mark((r.active ? '🔁' : '⏸️', const Color(0xFF06B6D4))),
+              leading: Mark((r.active ? '🔁' : '⏸️', const Color(0xFF06B6D4)), name: r.active ? r.title : ''),
               title: Text(r.title),
               subtitle: Text(r.active
                   ? (r.autoPost ? '{frequency}, next {date}' : '{frequency}, next {date}, confirm by hand').tr({
@@ -136,7 +136,7 @@ class PlanScreen extends ConsumerWidget {
                   child: ShareRow(
                     leading: Mark(d.debt.direction == DebtDirection.owedToMe
                         ? ('🤝', const Color(0xFF10B981))
-                        : ('📅', const Color(0xFF6366F1))),
+                        : ('📅', const Color(0xFF6366F1)), name: d.debt.title),
                     label: d.debt.title,
                     value: d.isSettled ? 'Settled'.tr() : formatMoney(d.remaining, d.debt.currency),
                     fraction: d.paid / d.debt.principal,

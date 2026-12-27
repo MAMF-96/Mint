@@ -1,0 +1,209 @@
+/// Companies Mint has a logo for, in `assets/logos/<key>.webp`, with the names people
+/// write for them. A name that is also an everyday word is in [_wholeOnly] instead.
+const _names = <String, List<String>>{
+  // Banks
+  'nbe': ['nbe', 'national bank of egypt', 'ahly bank', 'البنك الاهلي', 'الاهلي المصري', 'بنك الاهلي'],
+  'misr': ['banque misr', 'bank misr', 'bm online', 'بنك مصر'],
+  'cib': ['cib', 'commercial international bank', 'التجاري الدولي', 'سي اي بي'],
+  'qnb': ['qnb', 'قطر الوطني', 'كيو ان بي'],
+  'cairo': ['banque du caire', 'bank of cairo', 'cairo bank', 'bdc', 'بنك القاهره'],
+  'aaib': ['aaib', 'arab african', 'العربي الافريقي', 'البنك العربي الافريقي'],
+  'alex': ['alexbank', 'alex bank', 'bank of alexandria', 'بنك الاسكندريه', 'بنك اسكندريه'],
+  'adib': ['adib', 'abu dhabi islamic', 'ابوظبي الاسلامي', 'ابو ظبي الاسلامي'],
+  'fab': ['fab', 'fabmisr', 'fab misr', 'first abu dhabi', 'ابوظبي الاول', 'ابو ظبي الاول'],
+  'faisal': ['faisal bank', 'faisal islamic', 'بنك فيصل', 'فيصل الاسلامي'],
+  'hdb': ['hdb', 'housing and development bank', 'housing development bank', 'التعمير والاسكان'],
+  'scb': ['suez canal bank', 'scbank', 'بنك قناه السويس'],
+  'egbank': ['egbank', 'eg bank', 'egyptian gulf bank', 'المصري الخليجي'],
+  'saib': ['saib', 'بنك سايب'],
+  'baraka': ['al baraka', 'albaraka', 'بنك البركه'],
+  'abk': ['abk', 'ahli bank of kuwait', 'الاهلي الكويتي', 'البنك الاهلي الكويتي', 'بنك الاهلي الكويتي'],
+  'kfh': ['kfh', 'kuwait finance house', 'بيت التمويل الكويتي'],
+  'nbk': ['nbk', 'national bank of kuwait', 'الكويت الوطني'],
+  'united': ['united bank', 'المصرف المتحد'],
+  'hsbc': ['hsbc'],
+  'ca': ['credit agricole', 'كريدي اجريكول'],
+  'enbd': ['emirates nbd', 'enbd', 'الامارات دبي الوطني'],
+  'mashreq': ['mashreq', 'بنك المشرق'],
+  'arab': ['arab bank', 'البنك العربي'],
+  'attijari': ['attijariwafa', 'التجاري وفا'],
+  'adcb': ['adcb', 'ابوظبي التجاري', 'ابو ظبي التجاري'],
+  'aib': ['arab investment bank', 'aiib', 'بنك الاستثمار العربي'],
+  'post': ['egypt post', 'post office', 'البريد المصري'],
+  // Telecoms, wallets and paying later
+  'vodafone': ['vodafone', 'فودافون'],
+  'orange': ['orange cash', 'orange egypt', 'orange bill', 'orange dsl', 'orange money', 'اورنج'],
+  'etisalat': ['etisalat', 'e&', 'اتصالات'],
+  'we': ['we pay', 'we bill', 'we mobile', 'we home', 'فاتوره وي', 'نت وي', 'باقه وي', 'we internet', 'we dsl', 'wepay', 'telecom egypt', 'te data', 'المصريه للاتصالات', 'وي باي'],
+  'instapay': ['instapay', 'insta pay', 'انستاباي', 'انستا باي'],
+  'fawry': ['fawry', 'myfawry', 'فوري باي', 'ماي فوري'],
+  'telda': ['telda', 'تيلدا'],
+  'klivvr': ['klivvr', 'كليفر'],
+  'halan': ['halan', 'mnt halan'],
+  'aman': ['aman store', 'aman pay', 'aman installment'],
+  'khazna': ['khazna'],
+  'thndr': ['thndr', 'ثاندر'],
+  'moneyfellows': ['moneyfellows', 'money fellows', 'ماني فيلوز'],
+  'sympl': ['sympl'],
+  'souhoola': ['souhoola', 'suhoola'],
+  'valu': ['valu', 'فاليو'],
+  'forsa': ['forsa app'],
+  'paypal': ['paypal', 'باي بال', 'بايبال'],
+  'wise': ['wise transfer', 'transferwise'],
+  'revolut': ['revolut'],
+  'binance': ['binance', 'بينانس'],
+  // AI and work
+  'chatgpt': ['chatgpt', 'chat gpt', 'openai', 'شات جي بي تي'],
+  'claude': ['claude', 'anthropic', 'كلود'],
+  'gemini': ['google gemini', 'gemini'],
+  'copilot': ['copilot'],
+  'perplexity': ['perplexity'],
+  'deepseek': ['deepseek'],
+  'grok': ['grok', 'supergrok'],
+  'midjourney': ['midjourney'],
+  'canva': ['canva', 'كانفا'],
+  'adobe': ['adobe', 'photoshop', 'ادوبي'],
+  'notion': ['notion plus', 'notion ai', 'notion subscription'],
+  'github': ['github'],
+  'cursor': ['cursor pro', 'cursor ai'],
+  'microsoft365': ['microsoft 365', 'office 365', 'microsoft'],
+  'dropbox': ['dropbox'],
+  'linkedin': ['linkedin', 'لينكد ان'],
+  'googleone': ['google one', 'جوجل وان'],
+  'icloud': ['icloud', 'اي كلاود'],
+  'nordvpn': ['nordvpn', 'nord vpn'],
+  // Watching, listening and playing
+  'netflix': ['netflix', 'نتفلكس', 'نتفليكس'],
+  'spotify': ['spotify', 'سبوتيفاي'],
+  'anghami': ['anghami', 'انغامي'],
+  'shahid': ['shahid vip', 'mbc shahid', 'شاهد vip'],
+  'watchit': ['watch it', 'watchit', 'واتش ات'],
+  'osn': ['osn', 'osn+'],
+  'disney': ['disney', 'disney+', 'ديزني'],
+  'prime': ['prime video', 'amazon prime', 'برايم فيديو', 'امازون برايم'],
+  'youtube': ['youtube', 'يوتيوب'],
+  'appletv': ['apple tv', 'apple tv+'],
+  'tod': ['tod tv', 'bein sports', 'bein'],
+  'yango': ['yango', 'يانجو'],
+  'starz': ['starzplay', 'starz play'],
+  'crunchyroll': ['crunchyroll'],
+  'telegram': ['telegram', 'تليجرام'],
+  'snapchat': ['snapchat', 'سناب شات'],
+  'tiktok': ['tiktok', 'tik tok', 'تيك توك'],
+  'x': ['twitter', 'x premium', 'تويتر'],
+  'facebook': ['facebook', 'فيسبوك'],
+  'instagram': ['instagram', 'انستجرام'],
+  'discord': ['discord', 'ديسكورد'],
+  'twitch': ['twitch'],
+  'playstation': ['playstation', 'ps plus', 'psn', 'بلايستيشن'],
+  'xbox': ['xbox', 'game pass'],
+  'steam': ['steam wallet', 'steam game', 'steam games'],
+  'nintendo': ['nintendo'],
+  'roblox': ['roblox', 'روبلوكس'],
+  'pubg': ['pubg', 'ببجي'],
+  // Getting around and travel
+  'uber': ['uber', 'اوبر'],
+  'careem': ['careem', 'كريم كار'],
+  'didi': ['didi', 'ديدي'],
+  'indrive': ['indrive', 'in drive', 'indriver', 'ان درايف', 'اندرايف'],
+  'swvl': ['swvl', 'سويفل'],
+  'bolt': ['bolt ride'],
+  'gobus': ['go bus', 'gobus', 'جو باص'],
+  'booking': ['booking com', 'بوكينج'],
+  'airbnb': ['airbnb'],
+  'egyptair': ['egyptair', 'egypt air', 'مصر للطيران'],
+  'shell': ['shell station', 'shell fuel', 'بنزينه شل'],
+  // Food and shopping
+  'talabat': ['talabat', 'اوردر طلبات'],
+  'elmenus': ['elmenus', 'المنيوز'],
+  'breadfast': ['breadfast', 'بريدفاست'],
+  'rabbit': ['rabbit mart', 'rabbit app'],
+  'instashop': ['instashop', 'انستاشوب'],
+  'amazon': ['amazon', 'امازون'],
+  'noon': ['noon com', 'noon order', 'نون دوت كوم'],
+  'jumia': ['jumia', 'جوميا'],
+  'btech': ['b tech', 'btech', 'بي تك', 'بي تيك'],
+  'carrefour': ['carrefour', 'كارفور'],
+  'shein': ['shein', 'شي ان'],
+  'temu': ['temu', 'تيمو'],
+  'aliexpress': ['aliexpress', 'ali express', 'علي اكسبريس'],
+  'olx': ['dubizzle', 'olx', 'دوبيزل'],
+  'ikea': ['ikea', 'ايكيا'],
+  'hm': ['h&m'],
+  'zara': ['zara', 'زارا'],
+  'adidas': ['adidas', 'اديداس'],
+  'nike': ['nike', 'نايك'],
+  'seoudi': ['seoudi', 'سعودي ماركت'],
+  'gourmet': ['gourmet egypt'],
+  'metro': ['metro market', 'metro markets', 'مترو ماركت'],
+  'kazyon': ['kazyon', 'كازيون'],
+  'raneen': ['raneen', 'رنين'],
+  'twob': ['2b computer', '2b egypt'],
+  'starbucks': ['starbucks', 'ستاربكس'],
+  'mcdonalds': ['mcdonalds', 'ماكدونالدز'],
+  'kfc': ['kfc', 'كنتاكي'],
+  'pizzahut': ['pizza hut', 'بيتزا هت'],
+  'dominos': ['dominos', 'دومينوز'],
+  'burgerking': ['burger king', 'برجر كينج'],
+  'papajohns': ['papa johns', 'بابا جونز'],
+  'costa': ['costa coffee', 'كوستا'],
+  'cilantro': ['cilantro cafe', 'سيلانترو'],
+  'buffaloburger': ['buffalo burger', 'بافلو برجر'],
+  'dunkin': ['dunkin', 'dunkin donuts', 'دانكن'],
+  // Health and learning
+  'vezeeta': ['vezeeta', 'فيزيتا'],
+  'chefaa': ['chefaa'],
+  'yodawy': ['yodawy', 'يوداوي'],
+  'elezaby': ['el ezaby', 'elezaby', 'ezaby', 'العزبي'],
+  'duolingo': ['duolingo', 'دولينجو'],
+  'coursera': ['coursera', 'كورسيرا'],
+  'udemy': ['udemy', 'يوديمي'],
+  'goldsgym': ['golds gym', 'جولدز جيم'],
+};
+
+/// Everyday words that name the company only when nothing else is written:
+/// "Orange" is a phone bill, "orange juice" is not.
+const _wholeOnly = <String, String>{
+  'orange': 'orange', 'we': 'we', 'e&': 'etisalat', 'وي': 'we', 'فوري': 'fawry', 'حالا': 'halan', 'halla': 'halan', //
+  'امان': 'aman', 'aman': 'aman', 'طلبات': 'talabat', 'ماك': 'mcdonalds', 'سهوله': 'souhoola', 'forsa': 'forsa', 'فرصه': 'forsa', 'wise': 'wise',
+  'notion': 'notion', 'cursor': 'cursor', 'shahid': 'shahid', 'شاهد': 'shahid', 'x': 'x', 'tod': 'tod', 'steam': 'steam',
+  'bolt': 'bolt', 'booking': 'booking', 'shell': 'shell', 'شل': 'shell', 'rabbit': 'rabbit', 'رابيت': 'rabbit',
+  'noon': 'noon', 'نون': 'noon', '2b': 'twob', 'metro': 'metro', 'gourmet': 'gourmet', 'costa': 'costa', 'cilantro': 'cilantro',
+  'شفاء': 'chefaa', 'prime': 'prime', 'البريد': 'post', 'المشرق': 'mashreq', 'البركه': 'baraka', 'misr': 'misr',
+};
+
+/// Letters people write in more than one way become one, and anything else is a space.
+String _fold(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp('[\u064B-\u0652\u0640]'), '')
+    .replaceAll(RegExp('[أإآ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي')
+    .replaceAll(RegExp("['’]"), '')
+    .replaceAll('é', 'e')
+    .replaceAll(RegExp(r'[^a-z0-9\u0621-\u064A&+]+'), ' ')
+    .trim();
+
+final _keys = {
+  for (final MapEntry(:key, :value) in _names.entries)
+    for (final n in value) _fold(n): key,
+};
+
+/// Longest first, so "Amazon Prime" is not taken for Amazon. Whole words only.
+final _pattern = RegExp(
+    '(?<![^ ])(?:${((_keys.keys.toList()..sort((a, b) => b.length - a.length)).map(RegExp.escape)).join('|')})(?![^ ])');
+
+/// Lists ask for the same names on every frame.
+final _seen = <String, String?>{};
+
+/// The company [name] mentions, as the name of its logo. Null when it is none Mint knows.
+String? brandOf(String name) {
+  if (_seen.length > 2000) _seen.clear();
+  return _seen.putIfAbsent(name, () {
+    final s = _fold(name);
+    return _wholeOnly[s] ?? _keys[_pattern.stringMatch(s)];
+  });
+}
+
+/// Every logo the app must carry.
+final brandKeys = {..._names.keys, ..._wholeOnly.values};

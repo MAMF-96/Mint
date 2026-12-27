@@ -31,7 +31,7 @@ class UpcomingTile extends ConsumerWidget {
         UpcomingKind.circle => circleLook,
         UpcomingKind.zakat => zakatLook,
         UpcomingKind.warranty => warrantyLook,
-      }),
+      }, name: item.title),
       title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Align(
         alignment: AlignmentDirectional.centerStart,
