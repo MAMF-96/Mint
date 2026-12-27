@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../data/db/database.dart';
 import 'dates.dart';
 import 'money.dart';
@@ -141,6 +143,14 @@ class DebtStatus {
   int get remaining => debt.principal - paid;
   bool get isSettled => remaining <= 0;
 
+  /// What was let off for paying an installment plan early. It is stored as a
+  /// loan movement without an account, so it is not spending.
+  static bool isDiscount(Debt d, Txn t) => d.isInstallment && t.type == TxType.debtOut && t.accountId == null;
+  int get discount => payments.fold(0, (s, t) => isDiscount(debt, t) ? s + t.amount : s);
+
+  /// What the plan costs above the cash price.
+  int get extraCost => max(0, debt.fees - discount);
+
   int get perInstallment => (debt.principal / debt.installments).ceil();
   int get paidInstallments => isSettled ? debt.installments : paid ~/ perInstallment;
 
@@ -159,20 +169,108 @@ class CircleStatus {
   final Circle circle;
   final List<Txn> moves;
 
+  /// The months I take a pot, in order: one for each share I hold.
+  late final List<int> turns = {
+    circle.myTurn,
+    for (final t in circle.extraTurns.split(',')) ?int.tryParse(t.trim()),
+  }.toList()
+    ..sort();
+
+  /// What I pay each month for all my shares.
+  int get monthly => circle.share * turns.length;
+
+  /// One pot. I take one for each of [turns].
   int get pot => circle.share * circle.members;
+
+  /// All I pay, which is also all I receive.
+  int get total => pot * turns.length;
   int get paid => moves.fold(0, (s, t) => t.type == TxType.circleOut ? s + t.amount : s);
   int get received => moves.fold(0, (s, t) => t.type == TxType.circleIn ? s + t.amount : s);
-  int get sharesPaid => paid ~/ circle.share;
-  bool get isPaid => paid >= pot;
-  bool get isReceived => received >= pot;
+
+  /// Months paid in full, for all my shares.
+  int get sharesPaid => paid ~/ monthly;
+  bool get isPaid => paid >= total;
+  bool get isReceived => received >= total;
   bool get isDone => isPaid && isReceived;
 
   /// Positive: the group holds my money. Negative: I took the pot and still owe shares.
   int get balance => paid - received;
 
-  int get nextAmount => circle.share * (sharesPaid + 1) - paid;
+  /// Less than [monthly] when more than was due came in before.
+  int get nextAmount => monthly * (sharesPaid + 1) - paid;
   DateTime? get nextDue => isPaid ? null : addMonths(circle.startDate, sharesPaid);
-  DateTime get payoutDate => addMonths(circle.startDate, circle.myTurn - 1);
+
+  int get potsReceived => received ~/ pot;
+
+  /// The turn whose pot comes next, or the last one once all have come.
+  int get nextTurn => turns[min(potsReceived, turns.length - 1)];
+  DateTime get payoutDate => addMonths(circle.startDate, nextTurn - 1);
+
+  /// What is still to come of the next pot.
+  int get potLeft => isReceived ? 0 : pot - received % pot;
+}
+
+/// Where a credit card stands. With a statement day, what is owed splits into
+/// the closed statement and what was spent since. Amounts are in the card's
+/// currency.
+class CardStatus {
+  /// [txns] must reach back to the last statement, at most 31 days. The
+  /// statement closes at the end of its day.
+  CardStatus(this.card, this.balance, Iterable<Txn> txns, DateTime today) {
+    final day = card.statementDay;
+    if (day == null) return;
+    final nextClose = nextDayOfMonth(day, today);
+    closed = dayInMonth(nextClose.year, nextClose.month - 1, day);
+    DateTime after(DateTime d) => DateTime(d.year, d.month, d.day + 1);
+    var owed = -balance, atClose = -balance;
+    for (final t in txns) {
+      final change = (t.accountId == card.id ? (t.type.isOut ? -t.accountAmount : t.accountAmount) : 0) +
+          (t.toAccountId == card.id ? t.toAmount ?? 0 : 0);
+      if (!t.date.isBefore(after(closed!))) atClose += change;
+      // Dated ahead, past the next statement.
+      if (!t.date.isBefore(after(nextClose))) {
+        owed += change;
+      } else if (!t.date.isBefore(after(closed!)) && change > 0) {
+        _paidSince += change;
+      }
+    }
+    statement = max(0, atClose);
+    statementLeft = max(0, atClose - _paidSince);
+    nextStatement = max(0, owed - statementLeft);
+    if (card.minPercent case final percent?) {
+      minimumLeft = min(statementLeft, max(0, (statement * percent / 100).ceil() - _paidSince));
+    }
+    if (card.dueDay case final due?) {
+      // Due in the month the statement closes, or in the next if that day came first.
+      DateTime dueFor(DateTime close) => dayInMonth(close.year, close.month + (due > day ? 0 : 1), due);
+      dueDate = dueFor(closed!);
+      nextDueDate = dueFor(nextClose);
+    }
+  }
+
+  final Account card;
+  final int balance;
+
+  /// Payments and refunds since the statement closed. They reduce it first.
+  int _paidSince = 0;
+
+  /// When the last statement closed. Null without a statement day.
+  DateTime? closed;
+
+  /// The closed statement: its total, what is still to pay, and by when.
+  int statement = 0, statementLeft = 0;
+  DateTime? dueDate;
+
+  /// What is left of the least the bank accepts. Null if that is not set.
+  int? minimumLeft;
+
+  /// Spent since [closed], less any credit. It is due on [nextDueDate].
+  int nextStatement = 0;
+  DateTime? nextDueDate;
+
+  int get owed => max(0, -balance);
+  int get available => (card.creditLimit ?? 0) + balance;
+  double get used => (card.creditLimit ?? 0) <= 0 ? 0 : owed / card.creditLimit!;
 }
 
 /// Zakat at 2.5% of [total] once it reaches [nisab]: the value of 85 grams of
@@ -336,6 +434,9 @@ List<Upcoming> upcomingItems({
   required List<DebtStatus> debts,
   required List<Account> accounts,
   required Map<int, int> balances,
+
+  /// At least the last 31 days, to split card statements.
+  required Iterable<Txn> txns,
   required List<Asset> assets,
   List<CircleStatus> circles = const [],
   List<Warranty> warranties = const [],
@@ -343,14 +444,17 @@ List<Upcoming> upcomingItems({
 }) {
   final out = <Upcoming>[];
   for (final c in circles) {
-    final Circle(:id, :name, :share, :members, :startDate, :currency) = c.circle;
+    final Circle(:id, :name, :members, :startDate, :currency) = c.circle;
     for (var n = c.sharesPaid; n < members; n++) {
       final due = addMonths(startDate, n);
       if (!due.isBefore(until)) break;
-      out.add(Upcoming(UpcomingKind.circle, id, name, due, n == c.sharesPaid ? c.nextAmount : share, currency));
+      out.add(Upcoming(UpcomingKind.circle, id, name, due, n == c.sharesPaid ? c.nextAmount : c.monthly, currency));
     }
-    if (!c.isReceived && c.payoutDate.isBefore(until)) {
-      out.add(Upcoming(UpcomingKind.circle, id, '$name payout', c.payoutDate, c.pot - c.received, currency, incoming: true));
+    for (final (i, turn) in c.turns.indexed.skip(c.potsReceived)) {
+      final date = addMonths(startDate, turn - 1);
+      if (!date.isBefore(until)) break;
+      out.add(Upcoming(UpcomingKind.circle, id, '$name payout', date, i == c.potsReceived ? c.potLeft : c.pot, currency,
+          incoming: true));
     }
   }
   for (final w in warranties) {
@@ -384,8 +488,14 @@ List<Upcoming> upcomingItems({
   for (final a in accounts.where((a) => !a.archived)) {
     final balance = balances[a.id] ?? 0;
     if (a.dueDay == null || balance >= 0) continue;
-    final due = nextDayOfMonth(a.dueDay!, now);
-    if (due.isBefore(until)) out.add(Upcoming(UpcomingKind.card, a.id, '${a.name} bill', due, -balance, a.currency));
+    final card = CardStatus(a, balance, txns, now);
+    for (final (due, amount) in card.closed == null
+        ? [(nextDayOfMonth(a.dueDay!, now), -balance)]
+        : [(card.dueDate!, card.statementLeft), (card.nextDueDate!, card.nextStatement)]) {
+      if (amount > 0 && due.isBefore(until)) {
+        out.add(Upcoming(UpcomingKind.card, a.id, '${a.name} bill', due, amount, a.currency));
+      }
+    }
   }
   for (final a in assets) {
     if (a.maturity case final m? when !m.isBefore(dayOf(now)) && m.isBefore(until)) {
@@ -425,11 +535,17 @@ List<RecurringSuggestion> detectRecurring(List<Txn> txns, List<RecurringRule> ru
     bool all(int lo, int hi) => gaps.every((g) => g >= lo && g <= hi);
     final f = all(6, 8)
         ? Frequency.weekly
-        : all(26, 35)
-            ? Frequency.monthly
-            : all(355, 375)
-                ? Frequency.yearly
-                : null;
+        : all(13, 15)
+            ? Frequency.biweekly
+            : all(26, 35)
+                ? Frequency.monthly
+                : all(85, 97)
+                    ? Frequency.quarterly
+                    : all(176, 190)
+                        ? Frequency.halfYearly
+                        : all(355, 375)
+                            ? Frequency.yearly
+                            : null;
     if (f == null) continue;
     final next = occurrenceDate(a.date, f, 1);
     // A charge that already missed its date has probably been cancelled.

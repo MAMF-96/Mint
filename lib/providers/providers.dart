@@ -132,11 +132,14 @@ final budgetStatusProvider = Provider.family<List<BudgetStatus>, Period>(
     (ref, period) => budgetStatuses(ref.watch(budgetsProvider).value ?? const [], ref.watch(summaryProvider(period)),
         ref.watch(budgetGroupsProvider).value ?? const {}));
 
-final upcomingProvider = Provider((ref) {
+final upcomingProvider = Provider((ref) => ref.watch(upcomingUntilProvider(ref.watch(todayProvider).add(upcomingWindow))));
+
+final upcomingUntilProvider = Provider.autoDispose.family<List<Upcoming>, DateTime>((ref, until) {
   final now = ref.watch(todayProvider);
   return upcomingItems(
     now: now,
-    until: now.add(upcomingWindow),
+    until: until,
+    txns: ref.watch(historyProvider).value ?? const [],
     rules: ref.watch(rulesProvider).value ?? const [],
     debts: ref.watch(debtsProvider),
     accounts: ref.watch(accountsProvider).value ?? const [],
@@ -207,8 +210,12 @@ final reminderPlanProvider = Provider<ReminderPlan?>((ref) {
   return items.hasValue ? (items: items.value ?? const [], minutes: minutes, daysBefore: days, weeklyDay: weekly) : null;
 });
 
+// Long enough to see three yearly charges.
+final _pastSpending = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchTransactions(
+    ref.watch(_ws), TxFilter(types: const {TxType.expense}, from: ref.watch(currentPeriodProvider).shift(-25).start)));
+
 final suggestionsProvider = Provider((ref) => detectRecurring(
-    ref.watch(historyProvider).value ?? const [], ref.watch(rulesProvider).value ?? const [], ref.watch(todayProvider)));
+    ref.watch(_pastSpending).value ?? const [], ref.watch(rulesProvider).value ?? const [], ref.watch(todayProvider)));
 
 /// Net worth in the base currency.
 final netWorthProvider = Provider((ref) {
