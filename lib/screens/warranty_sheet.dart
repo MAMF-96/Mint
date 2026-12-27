@@ -1,20 +1,17 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
 import '../models/dates.dart';
-import '../providers/lock_provider.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
-import '../services/native.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/photo_field.dart';
 
 /// Loads the picture first, so saving can never drop one that is not shown yet.
 Future<void> openWarranty(BuildContext context, WidgetRef ref, Warranty w) async {
@@ -51,19 +48,6 @@ class _WarrantySheetState extends ConsumerState<WarrantySheet> {
     _store.dispose();
     super.dispose();
   }
-
-  Future<void> _pick() => guarded(context, () async {
-        final path = await ref.read(lockProvider.notifier).whileAway(() => FlutterFileDialog.pickFile(
-            params: const OpenFileDialogParams(mimeTypesFilter: ['image/*'])));
-        if (path == null) return;
-        try {
-          final small = await Native.shrinkPhoto(path);
-          if (mounted) setState(() => _photo = small);
-        } finally {
-          // The picker leaves a copy in the app cache.
-          await File(path).delete();
-        }
-      });
 
   @override
   Widget build(BuildContext context) {
@@ -106,31 +90,7 @@ class _WarrantySheetState extends ConsumerState<WarrantySheet> {
               _expires = dayOf(d);
               _years = null;
             }), label: 'Warranty ends'),
-        if (_photo != null)
-          Semantics(
-            button: true,
-            label: 'Receipt photo, open full size',
-            child: InkWell(
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (c) => Dialog.fullscreen(
-                  child: Scaffold(
-                    appBar: AppBar(title: const Text('Receipt')),
-                    body: InteractiveViewer(maxScale: 6, child: Center(child: Image.memory(_photo!))),
-                  ),
-                ),
-              ),
-              child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16), child: Image.memory(_photo!, height: 180, fit: BoxFit.cover)),
-            ),
-          ),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          OutlinedButton.icon(
-              onPressed: _pick,
-              icon: const Icon(Icons.receipt_long_outlined),
-              label: Text(_photo == null ? 'Add receipt photo' : 'Change photo')),
-          if (_photo != null) TextButton(onPressed: () => setState(() => _photo = null), child: const Text('Remove')),
-        ]),
+        PhotoField(_photo, (p) => setState(() => _photo = p)),
       ],
     );
   }

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +12,7 @@ import '../repositories/ledger_repository.dart';
 import '../services/text_parser.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/photo_field.dart';
 
 /// Adds or edits a transaction. [sms] pre-fills from a bank message.
 class QuickEntrySheet extends ConsumerStatefulWidget {
@@ -32,6 +36,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   late Frequency? _repeat = widget.repeat;
   bool _subscription = false;
 
+  /// Saved only when changed here, so saving can never drop one that is not shown yet.
+  Uint8List? _photo;
+  bool _photoChanged = false;
+
+  Future<void> _loadPhoto(int id) async {
+    final jpeg = await ref.read(dbProvider).ledgerDao.photo(id);
+    if (jpeg != null && mounted && !_photoChanged) setState(() => _photo = base64Decode(jpeg));
+  }
+
   List<Account> get _accounts => ref.read(accountsProvider).value ?? const [];
   List<Category> get _categories => ref.read(categoriesProvider).value ?? const [];
   Account? _account(int? id) => _accounts.where((a) => a.id == id).firstOrNull;
@@ -52,6 +65,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _toAccountId = e.toAccountId;
       _categoryId = e.categoryId;
       _categoryTouched = true;
+      _loadPhoto(e.id);
     }
     if (widget.sms case final sms?) {
       final p = parseBankSms(sms.body)!;
@@ -143,7 +157,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       if (widget.sms case final sms? when !await db.settingsDao.setSmsStatus(sms.key, SmsStatus.imported)) {
         throw RuleException('This message was already added or ignored.');
       }
-      await ledger.saveTxn(
+      final id = await ledger.saveTxn(
           id: e?.id,
           workspaceId: ws,
           type: _type,
@@ -159,6 +173,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           note: _note.text,
           rates: rates,
         );
+      if (_photoChanged) await db.ledgerDao.setPhoto(id, _photo == null ? null : base64Encode(_photo!));
     });
   }
 
@@ -237,6 +252,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         TextInput(_title, _type == TxType.transfer ? 'Title (optional)' : 'Title or merchant', onChanged: (_) => _suggest()),
         DateField(_date, (d) => setState(() => _date = d)),
         TextInput(_note, 'Note', lines: 3),
+        // A repeat posts many transactions, a receipt belongs to one.
+        if (_repeat == null)
+          PhotoField(_photo, (p) => setState(() {
+                _photo = p;
+                _photoChanged = true;
+              })),
         if (isNew)
           Picker<Frequency?>(
             label: 'Repeat',

@@ -31,13 +31,14 @@ class MainActivity : FlutterFragmentActivity() {
     /** Plain-text copies flutter_file_dialog leaves when the app is killed during an import or export. */
     private fun deletePickerLeftovers() {
         // Imports: file_dialog-<uuid>/. Exports: the file name from settings_screen.dart plus random digits.
-        val prefixes = listOf("file_dialog-", "mint-backup-", "mint-transactions-")
+        val prefixes = listOf("file_dialog-", "mint-backup-", "mint-transactions-", "mint-report-", "camera")
         cacheDir.listFiles()?.filter { f -> prefixes.any { f.name.startsWith(it) } }?.forEach { it.deleteRecursively() }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         addRequested = intent?.action == ACTION_ADD
+        Camera(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mint/native").setMethodCallHandler { call, result ->
             when (call.method) {
                 "requestSms" -> requestSms(result)

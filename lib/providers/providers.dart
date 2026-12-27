@@ -68,6 +68,7 @@ final categoriesProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerD
 final transactionsProvider = StreamProvider.autoDispose.family<List<Txn>, TxFilter>(
     (ref, filter) => ref.watch(dbProvider).ledgerDao.watchTransactions(ref.watch(_ws), filter));
 final budgetsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchBudgets(ref.watch(_ws)));
+final budgetGroupsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchBudgetGroups());
 final rulesProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchRules(ref.watch(_ws)));
 final _debtsStream = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchDebts(ref.watch(_ws)));
 final _debtTxns = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchDebtTransactions(ref.watch(_ws)));
@@ -93,6 +94,10 @@ final assetsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao
 final goalsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchGoals(ref.watch(_ws)));
 final contributionsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchContributions());
 
+/// Transactions with a receipt photo.
+final photoIdsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchPhotoIds());
+final firstDateProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchFirstDate(ref.watch(_ws)));
+
 final pendingSmsProvider = StreamProvider((ref) => ref.watch(dbProvider).settingsDao.watchPendingSms());
 
 // Derived
@@ -110,7 +115,8 @@ final summaryProvider = Provider.family<Summary, Period>((ref, period) => Summar
     (ref.watch(historyProvider).value ?? const []).where((t) => period.contains(t.date)), ref.watch(ratesProvider)));
 
 final budgetStatusProvider = Provider.family<List<BudgetStatus>, Period>(
-    (ref, period) => budgetStatuses(ref.watch(budgetsProvider).value ?? const [], ref.watch(summaryProvider(period))));
+    (ref, period) => budgetStatuses(ref.watch(budgetsProvider).value ?? const [], ref.watch(summaryProvider(period)),
+        ref.watch(budgetGroupsProvider).value ?? const {}));
 
 final upcomingProvider = Provider((ref) {
   final now = ref.watch(todayProvider);

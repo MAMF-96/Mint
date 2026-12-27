@@ -68,6 +68,24 @@ class LedgerRepository {
 
   Future<void> deleteTxn(Txn t) => (db.delete(db.transactions)..where((x) => x.id.equals(t.id))).go();
 
+  /// In one go: a failure deletes none.
+  Future<void> deleteTxns(Iterable<int> ids) => db.batch((b) {
+        for (final id in ids) {
+          b.deleteWhere(db.transactions, (t) => t.id.equals(id));
+        }
+      });
+
+  Future<void> setCategory(Iterable<Txn> txns, Category category) {
+    if (txns.any((t) => category.isIncome ? !t.type.isIncome : !t.type.isExpense)) {
+      throw RuleException('This category does not fit every transaction you chose.');
+    }
+    return db.batch((b) {
+      for (final t in txns) {
+        b.update(db.transactions, TransactionsCompanion(categoryId: Value(category.id)), where: (x) => x.id.equals(t.id));
+      }
+    });
+  }
+
   Future<void> saveAccount(AccountsCompanion row) async {
     if (!row.id.present) {
       await db.into(db.accounts).insert(row);

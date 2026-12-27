@@ -14,12 +14,44 @@ class PlanningDao extends DatabaseAccessor<MintDatabase> with _$PlanningDaoMixin
 
   /// Replaces the limit for this category (null = whole month).
   Future<void> setBudget(int ws, int? categoryId, int amount, int alertPercent) => transaction(() async {
-        await (delete(budgets)..where((b) => b.workspaceId.equals(ws) & b.categoryId.equalsNullable(categoryId))).go();
+        await (delete(budgets)
+              ..where((b) => b.workspaceId.equals(ws) & b.categoryId.equalsNullable(categoryId) & b.name.isNull()))
+            .go();
         if (amount > 0) {
           await into(budgets).insert(BudgetsCompanion.insert(
               workspaceId: ws, categoryId: Value(categoryId), amount: amount, alertPercent: Value(alertPercent)));
         }
       });
+
+  /// The categories of each budget group, by budget id.
+  Stream<Map<int, Set<int>>> watchBudgetGroups() => select(attachedDatabase.budgetCategories).watch().map((rows) {
+        final out = <int, Set<int>>{};
+        for (final r in rows) {
+          (out[r.budgetId] ??= {}).add(r.categoryId);
+        }
+        return out;
+      });
+
+  /// Adds a budget over several categories, or replaces the group [id].
+  Future<void> saveBudgetGroup(int ws, String name, Set<int> categoryIds, int amount, int alertPercent, {int? id}) =>
+      transaction(() async {
+        final row = BudgetsCompanion.insert(
+            workspaceId: ws, name: Value(name), amount: amount, alertPercent: Value(alertPercent));
+        final links = attachedDatabase.budgetCategories;
+        final int group;
+        if (id == null) {
+          group = await into(budgets).insert(row);
+        } else {
+          group = id;
+          await (update(budgets)..where((b) => b.id.equals(id))).write(row);
+          await (delete(links)..where((l) => l.budgetId.equals(id))).go();
+        }
+        for (final c in categoryIds) {
+          await into(links).insert(BudgetCategoriesCompanion.insert(budgetId: group, categoryId: c));
+        }
+      });
+
+  Future<void> deleteBudget(int id) => (delete(budgets)..where((b) => b.id.equals(id))).go();
 
   Stream<List<RecurringRule>> watchRules(int ws) =>
       (select(recurringRules)..where((r) => r.workspaceId.equals(ws))).watch();
