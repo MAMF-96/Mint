@@ -254,7 +254,7 @@ void main() {
         await scrollTo(useArabic ? 'شهادة ادخار' : 'Savings certificate', alignment: 0.4);
         await tester.tap(find.text(useArabic ? 'شهادة ادخار' : 'Savings certificate').last);
         await shot('certificate');
-        await tester.tap(find.byTooltip('Close'.tr()));
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         await scrollTo('Zakat so far'.tr(), alignment: 0.4);
         await tester.tap(find.text('Zakat so far'.tr()).last);

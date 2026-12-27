@@ -273,9 +273,12 @@ class CategoryBreakdown extends StatelessWidget {
 
 /// A balance over time. The scale fits the line, so it shows movement, not size.
 class BalanceLine extends StatelessWidget {
-  const BalanceLine(this.points, this.currency, {super.key});
+  const BalanceLine(this.points, this.currency, {super.key, this.label});
   final List<(DateTime, int)> points;
   final String currency;
+
+  /// What a screen reader says, with {first}, {from}, {last} and {to}.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -290,7 +293,7 @@ class BalanceLine extends StatelessWidget {
       SizedBox(
         height: 170,
         child: Semantics(
-          label: 'Money in accounts, from {first} on {from} to {last} on {to}'.tr({
+          label: (label ?? 'Money in accounts, from {first} on {from} to {last} on {to}'.tr()).tr({
             'first': formatMoney(values.first, currency), 'from': shortDate(points.first.$1), //
             'last': formatMoney(values.last, currency), 'to': shortDate(points.last.$1),
           }),
