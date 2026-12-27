@@ -8,6 +8,7 @@ import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
+import '../models/plans.dart';
 import '../models/reports.dart';
 import '../repositories/settings_repository.dart';
 import '../services/auto_backup.dart';
@@ -125,15 +126,17 @@ Map<String, Object?> _widgets(Ref ref) {
   }
 
   Map<String, Object?> goal() {
-    final assets = {for (final a in ref.watch(assetsProvider).value ?? const <Asset>[]) a.id: a};
     final contributions = ref.watch(contributionsProvider).value ?? const <GoalContribution>[];
     final open = <(Goal, int, String?)>[];
     for (final g in ref.watch(goalsProvider).value ?? const <Goal>[]) {
       if (g.deadline == null || g.deadline!.isBefore(today)) continue;
-      final asset = assets[g.assetId];
-      final worth = asset == null ? 0 : rates.convert(assetValue(asset), asset.currency, g.currency);
-      final saved = contributions.where((c) => c.goalId == g.id).fold(worth ?? 0, (s, c) => s + c.amount);
-      if (saved < g.target) open.add((g, saved, worth == null ? _missing({asset!.currency}) : null));
+      final saved = goalSaved(g,
+          contributions: contributions,
+          sources: ref.watch(goalSourcesProvider).value ?? const [],
+          assets: ref.watch(assetsProvider).value ?? const [],
+          circles: ref.watch(circlesProvider),
+          rates: rates);
+      if (saved.total < g.target) open.add((g, saved.total, _missing(saved.missing)));
     }
     if (open.isEmpty) {
       return _widget('Plan', 'Goal'.tr(), today, period.end, note: 'Set a goal with a date in Mint'.tr());

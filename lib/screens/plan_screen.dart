@@ -5,6 +5,7 @@ import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
+import '../models/plans.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/charts.dart';
@@ -14,8 +15,10 @@ import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
 import 'bills_calendar.dart';
 import 'circle_sheets.dart';
+import 'income_page.dart';
 import 'plan_sheets.dart';
 import 'quick_entry_sheet.dart';
+import 'subscription_sheet.dart';
 import 'warranty_sheet.dart';
 
 /// Bills, subscriptions, debts, gam'eyas, goals and warranties.
@@ -81,6 +84,18 @@ class PlanScreen extends ConsumerWidget {
         ),
       ]),
       children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Card(
+          child: ListTile(
+            leading: Mark(categoryEmoji['salary']!),
+            title: Text('Your income'.tr()),
+            subtitle: Text('{amount} still to come this month'.tr({'amount': formatMoney(ref.watch(incomeToComeProvider).total, base)})),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const IncomePage())),
+          ),
+        ),
+      ),
       Section('Coming up'.tr(),
           action: 'Calendar'.tr(),
           onAction: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BillsCalendarPage())),
@@ -120,6 +135,11 @@ class PlanScreen extends ConsumerWidget {
               trailing: RowMoney(formatMoney(r.amount, r.currency)),
               onTap: () => showSheet(context, RuleSheet(r)),
             ),
+          ListTile(
+            leading: const SizedBox(width: 44, child: Icon(Icons.add)),
+            title: Text('Add subscription'.tr()),
+            onTap: () => showSheet(context, const SubscriptionSheet()),
+          ),
         ],
       ),
       Section('Debts & installments'.tr(),
@@ -206,7 +226,8 @@ class PlanScreen extends ConsumerWidget {
       SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final (look, label, sheet) in const [
-            (('🔁', Color(0xFF06B6D4)), 'Bill, subscription or salary', QuickEntrySheet(repeat: Frequency.monthly)),
+            (('🔁', Color(0xFF06B6D4)), 'Bill or salary', QuickEntrySheet(repeat: Frequency.monthly)),
+            (('📺', Color(0xFF8B5CF6)), 'Subscription', SubscriptionSheet()),
             (('📅', Color(0xFF6366F1)), 'Debt or installments', DebtSheet()),
             (circleLook, "Gam'eya", CircleSheet()),
             (('🎯', Color(0xFF10B981)), 'Goal', GoalSheet()),
@@ -231,17 +252,13 @@ class PlanScreen extends ConsumerWidget {
   }
 }
 
-/// Contributions plus the value of a linked asset, per goal id.
-Map<int, int> goalTotals(WidgetRef ref) {
-  final rates = ref.watch(ratesProvider);
-  final assets = {for (final a in ref.watch(assetsProvider).value ?? const <Asset>[]) a.id: a};
-  final contributions = ref.watch(contributionsProvider).value ?? const [];
-  return {
-    for (final g in ref.watch(goalsProvider).value ?? const <Goal>[])
-      g.id: contributions.where((c) => c.goalId == g.id).fold(0, (s, c) => s + c.amount) +
-          switch (assets[g.assetId]) {
-            final a? => rates.convert(assetValue(a), a.currency, g.currency) ?? 0,
-            null => 0,
-          },
-  };
-}
+/// What counts toward each goal so far, by goal id.
+Map<int, int> goalTotals(WidgetRef ref) => {
+      for (final g in ref.watch(goalsProvider).value ?? const <Goal>[])
+        g.id: goalSaved(g,
+            contributions: ref.watch(contributionsProvider).value ?? const [],
+            sources: ref.watch(goalSourcesProvider).value ?? const [],
+            assets: ref.watch(assetsProvider).value ?? const [],
+            circles: ref.watch(circlesProvider),
+            rates: ref.watch(ratesProvider)).total,
+    };

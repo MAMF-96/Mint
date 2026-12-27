@@ -461,8 +461,8 @@ void main() {
 
     testWidgets('a new plan works out what it costs above cash', (tester) async {
       await open(tester, const DebtSheet());
-      await tap(tester, find.text('Paid in monthly installments'));
-      await tester.enterText(find.widgetWithText(TextField, 'Each month'), '1000');
+      await tap(tester, find.text('Paid in installments'));
+      await tester.enterText(find.widgetWithText(TextField, 'Every month'), '1000');
       await tester.enterText(find.widgetWithText(TextField, 'Number of installments'), '10');
       await tester.enterText(find.widgetWithText(TextField, 'Cash price (optional)'), '8000');
       await tester.pumpAndSettle();
@@ -522,9 +522,9 @@ void main() {
       await open(tester, const CircleSheet());
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Family');
       await tester.enterText(find.widgetWithText(TextField, 'Monthly share'), '500');
-      await tester.enterText(find.widgetWithText(TextField, 'Your turn, from 1'), '3');
-      await tester.enterText(find.widgetWithText(TextField, 'Your other turns, if you hold more shares'), '٧، 9');
-      await tester.pumpAndSettle();
+      for (final turn in [9, 3, 7]) {
+        await tap(tester, find.textContaining('$turn · '));
+      }
       await tap(tester, find.text('Save'));
       await tester.runAsync(() async => expect((await circle()).turns, [3, 7, 9]));
       await close(tester);
