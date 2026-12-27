@@ -27,7 +27,7 @@ final glanceProvider = Provider<String?>((ref) {
   // An unreadable PIN counts as a PIN.
   final hidden = (lock.hasPin || lock.status == LockStatus.storageError) &&
       !ref.watch(settingsProvider.select((s) => s.widgetAmounts));
-  ref.watch(settingsProvider.select((s) => s.arabic));
+  ref.watch(arabicProvider);
   ref.watch(hideAmountsProvider);
   return jsonEncode({
     'rtl': useArabic,
@@ -106,7 +106,7 @@ Map<String, Object?> _widgets(Ref ref) {
         rows: [
           for (final u in next)
             [
-              u.title,
+              u.title.tr(),
               u.date.isBefore(today) ? 'Late, {d}'.tr({'d': shortDate(u.date)}) : shortDate(u.date),
               if (u.amount > 0) _money(u.amount, u.currency),
             ],
@@ -152,7 +152,7 @@ Map<String, Object?> _widgets(Ref ref) {
     'bills': bills(),
     'balance': balance(),
     'accounts': _widget('Wealth', 'Accounts'.tr(), today, period.end, rows: [
-      for (final a in accounts.where((a) => !a.archived).take(4)) [a.name, '', _money(balances[a.id] ?? 0, a.currency)],
+      for (final a in accounts.where((a) => !a.archived).take(4)) [a.name.tr(), '', _money(balances[a.id] ?? 0, a.currency)],
     ]),
     'goal': goal(),
   };

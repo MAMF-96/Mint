@@ -6,7 +6,9 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:local_auth_android/local_auth_android.dart';
 
+import '../l10n/tr.dart';
 import 'native.dart';
 
 /// PBKDF2-HMAC-SHA256, first block only (32 bytes).
@@ -107,7 +109,13 @@ class AuthService {
   /// [allowDeviceCredential] also accepts the phone's own PIN or pattern.
   Future<bool> authenticate({bool allowDeviceCredential = false}) async {
     try {
-      return await _local.authenticate(localizedReason: 'Unlock Mint', biometricOnly: !allowDeviceCredential);
+      return await _local.authenticate(
+          localizedReason: 'Unlock Mint'.tr(),
+          authMessages: [
+            AndroidAuthMessages(
+                signInTitle: 'Authentication required'.tr(), signInHint: 'Verify identity'.tr(), cancelButton: 'Cancel'.tr()),
+          ],
+          biometricOnly: !allowDeviceCredential);
     } on LocalAuthException {
       return false; // Cancelled or unavailable: the PIN pad stays on screen.
     }

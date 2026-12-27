@@ -74,7 +74,7 @@ class CsvTable {
 
   factory CsvTable.parse(String text, {String? separator}) {
     final rows = parseCsv(text, separator: separator);
-    if (rows.isEmpty) throw RuleException('The file is empty.');
+    if (rows.isEmpty) throw RuleException('The file is empty.'.tr());
     int filled(List<String> r) => r.where((c) => c.trim().isNotEmpty).length;
     final top = rows.take(20).toList();
     final most = top.fold(0, (m, r) => math.max(m, filled(r)));
@@ -166,11 +166,10 @@ class CsvTable {
         if (at(f) case final c?) f: _AmountColumn([for (final (_, r) in data) cell(r, c)]),
     };
     for (final (n, row) in data) {
-      void skip(String why, String value) => problems.add('Row {n}: $why'.tr({'n': n, 'value': value}));
       final rawDate = cell(row, at(CsvField.date));
       final date = parseCsvDate(rawDate, dayFirst: m.dayFirst);
       if (date == null) {
-        skip('the date "{value}" cannot be read', rawDate);
+        problems.add('Row {n}: the date "{value}" cannot be read'.tr({'n': n, 'value': rawDate}));
         continue;
       }
       double? number(CsvField f) => amounts[f]?.read(cell(row, at(f)));
@@ -182,9 +181,10 @@ class CsvTable {
               _ => null, // Both filled in: which one is meant?
             };
       if (signed == null || signed == 0) {
-        skip('the amount "{value}" cannot be read', [
-          for (final f in amounts.keys) cell(row, at(f)),
-        ].where((c) => c.isNotEmpty).join(' / '));
+        problems.add('Row {n}: the amount "{value}" cannot be read'.tr({
+          'n': n,
+          'value': [for (final f in amounts.keys) cell(row, at(f))].where((c) => c.isNotEmpty).join(' / '),
+        }));
         continue;
       }
       // Without a single minus, one column of amounts is a list of spending.

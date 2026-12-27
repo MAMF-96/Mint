@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/tr.dart';
 import '../models/enums.dart';
 
 /// The house shape: a leaf, with two soft and two tight corners.
@@ -36,9 +37,12 @@ ThemeData mintTheme(Brightness brightness) {
     surfaceTint: Colors.transparent,
   );
   final plain = ThemeData(colorScheme: scheme, fontFamily: 'Readex Pro').textTheme;
+  // Spacing pulls joined Arabic letters apart. A negative one also makes Flutter measure an isolated
+  // amount too narrow inside Arabic text, which breaks it onto a second line.
+  double spaced(double v) => useArabic ? 0 : v;
   TextStyle? heavy(TextStyle? s, [double spacing = -0.4]) =>
-      s?.copyWith(fontWeight: FontWeight.w700, letterSpacing: spacing, color: ink);
-  TextStyle? strong(TextStyle? s) => s?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.1, color: ink);
+      s?.copyWith(fontWeight: FontWeight.w700, letterSpacing: spaced(spacing), color: ink);
+  TextStyle? strong(TextStyle? s) => s?.copyWith(fontWeight: FontWeight.w600, letterSpacing: spaced(-0.1), color: ink);
   final text = plain.copyWith(
     displaySmall: heavy(plain.displaySmall?.copyWith(fontSize: 40), -1.2),
     headlineLarge: heavy(plain.headlineLarge, -0.8),
@@ -50,7 +54,7 @@ ThemeData mintTheme(Brightness brightness) {
     bodyLarge: strong(plain.bodyLarge?.copyWith(fontSize: 15)),
     bodySmall: plain.bodySmall?.copyWith(color: muted, letterSpacing: 0),
     labelLarge: strong(plain.labelLarge),
-    labelMedium: strong(plain.labelMedium)?.copyWith(color: muted, letterSpacing: 0.6),
+    labelMedium: strong(plain.labelMedium)?.copyWith(color: muted, letterSpacing: spaced(0.6)),
   );
   const pill = StadiumBorder();
   final action = dark ? scheme.primary : const Color(0xFF3C7D67);

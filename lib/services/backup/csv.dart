@@ -1,3 +1,4 @@
+import '../../l10n/tr.dart';
 import '../../repositories/ledger_repository.dart';
 
 /// RFC 4180 CSV.
@@ -60,7 +61,7 @@ List<List<String>> parseCsv(String input, {String? separator}) {
       cell.write(c);
     }
   }
-  if (quoted) throw RuleException('Row $quotedRow has a cell that opens with a quote (") and never closes it.');
+  if (quoted) throw RuleException('Row {n} has a cell that opens with a quote (") and never closes it.'.tr({'n': quotedRow}));
   endRow();
   return rows;
 }

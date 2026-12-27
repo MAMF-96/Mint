@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../repositories/ledger_repository.dart';
 import 'theme.dart';
@@ -8,20 +9,32 @@ import 'theme.dart';
 const gap = SizedBox(height: 12, width: 12);
 const pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 96);
 
-String shortDate(DateTime d) =>
-    d.year == DateTime.now().year ? DateFormat('d MMM').format(d) : DateFormat('d MMM yyyy').format(d);
+// Loads the Arabic month names, which only MaterialApp would do otherwise. Widgets and reminders can come first.
+final _arabic = () {
+  GlobalMaterialLocalizations.delegate.load(const Locale('ar'));
+  DateFormat.useNativeDigitsByDefaultFor('ar', false);
+  return 'ar';
+}();
+
+String get dateLocale => useArabic ? _arabic : 'en_US';
+
+/// A date format in the app's language, with digits 0-9 in both. [pattern] can
+/// be a skeleton: 'yMMMM' is "March 2027" and "مارس 2027".
+DateFormat dateFormat(String pattern) => DateFormat(pattern, dateLocale);
+
+String shortDate(DateTime d) => dateFormat(d.year == DateTime.now().year ? 'd MMM' : 'd MMM yyyy').format(d);
 
 String relativeDay(DateTime d, DateTime today) => switch (daysBetween(today, d)) {
-      0 => 'Today',
-      1 => 'Tomorrow',
-      -1 => 'Yesterday',
-      < 0 && final n => '${-n} days late',
-      < 7 && final n => 'In $n days',
+      0 => 'Today'.tr(),
+      1 => 'Tomorrow'.tr(),
+      -1 => 'Yesterday'.tr(),
+      < 0 && final n => trCount(-n, '{n} days late', '{n} days late'),
+      < 7 && final n => trCount(n, 'In {n} days', 'In {n} days'),
       _ => shortDate(d),
     };
 
 /// The next due date inside a sentence, like "next in 3 days" or "2 days late".
-String nextDay(DateTime d, DateTime today) => d.isBefore(today) ? _inline(d, today) : 'next ${_inline(d, today)}';
+String nextDay(DateTime d, DateTime today) => d.isBefore(today) ? _inline(d, today) : 'next {day}'.tr({'day': _inline(d, today)});
 
 String _inline(DateTime d, DateTime today) {
   final s = relativeDay(d, today);
@@ -65,7 +78,7 @@ class Section extends StatelessWidget {
                   onPressed: onAction,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Text(action!, semanticsLabel: '$action, $title'),
-                    if (action != 'Add') const Icon(Icons.chevron_right, size: 18),
+                    if (action != 'Add'.tr()) const Icon(Icons.chevron_right, size: 18),
                   ])),
           ]),
         ),
@@ -101,7 +114,7 @@ class HeroPage extends StatelessWidget {
             Container(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               decoration: BoxDecoration(
-                  color: shade, borderRadius: const BorderRadius.only(bottomRight: Radius.circular(72))),
+                  color: shade, borderRadius: const BorderRadiusDirectional.only(bottomEnd: Radius.circular(72))),
               child: header,
             ),
             Padding(
@@ -282,15 +295,15 @@ class MissingRates extends StatelessWidget {
       : Notice(
           icon: Icons.currency_exchange,
           warning: true,
-          text: '${currencies.join(', ')} not included in totals. Set the exchange rate.',
+          text: '{currencies} not included in totals. Set the exchange rate.'.tr({'currencies': currencies.join(', ')}),
           onTap: onTap);
 }
 
 /// Money that keeps one line and shrinks instead of overflowing.
 class BigMoney extends StatelessWidget {
-  const BigMoney(this.text, {super.key, this.style, this.alignment = Alignment.centerLeft});
+  const BigMoney(this.text, {super.key, this.style, this.alignment = AlignmentDirectional.centerStart});
   final String text;
-  final Alignment alignment;
+  final AlignmentGeometry alignment;
   final TextStyle? style;
 
   @override
@@ -314,7 +327,7 @@ class RowMoney extends StatelessWidget {
             maxWidth: MediaQuery.sizeOf(context).width * (MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 0.36 : 0.42)),
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
+          alignment: AlignmentDirectional.centerEnd,
           child: Text(text,
               style: Theme.of(context)
                   .textTheme
@@ -364,7 +377,7 @@ class _FormSheetState extends State<FormSheet> {
     } on RuleException catch (e) {
       _error = e.message;
     } catch (e) {
-      _error = 'Could not save: $e';
+      _error = 'Could not save: {error}'.tr({'error': e});
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -377,11 +390,11 @@ class _FormSheetState extends State<FormSheet> {
             Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.headlineSmall)),
             if (widget.onDelete != null)
               IconButton(
-                  tooltip: 'Delete',
+                  tooltip: 'Delete'.tr(),
                   onPressed: _busy ? null : () => _run(widget.onDelete!),
                   icon: const Icon(Icons.delete_outline)),
             IconButton.filledTonal(
-                tooltip: 'Close', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 20)),
+                tooltip: 'Close'.tr(), onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 20)),
           ]),
           gap,
           Flexible(
@@ -411,7 +424,7 @@ class _FormSheetState extends State<FormSheet> {
                       await widget.onSave();
                       return true;
                     }),
-            child: Text(widget.saveLabel),
+            child: Text(widget.saveLabel.tr()),
           ),
         ]),
       );
@@ -424,8 +437,8 @@ Future<bool> confirm(BuildContext context, String title, String body, {String ac
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(action)),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text('Cancel'.tr())),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(action.tr())),
         ],
       ),
     ) ??
@@ -444,9 +457,9 @@ Future<void> guarded(BuildContext context, Future<void> Function() action) async
     await showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('That did not work'),
+        title: Text('That did not work'.tr()),
         content: Text('$e'),
-        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text('OK'.tr()))],
       ),
     );
   }

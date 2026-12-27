@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/tr.dart';
 import '../providers/providers.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
@@ -72,7 +73,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                   padding: const EdgeInsets.all(32),
                   child: Text(
                       'Mint could not open your data. Free some space on the phone and restart it. '
-                      'Do not uninstall Mint, because that deletes the data.\n\n$error',
+                      'Do not uninstall Mint, because that deletes the data.\n\n{error}'.tr({'error': error}),
                       textAlign: TextAlign.center),
                 ),
         ),
@@ -125,7 +126,7 @@ class MintNavBar extends StatelessWidget {
                   maxScaleFactor: 1.2,
                   child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(tabs[i].label,
+                      child: Text(tabs[i].label.tr(),
                           style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 11, color: color))),
                 ),
               ]),
@@ -152,7 +153,7 @@ class MintNavBar extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: IconButton(
-                  tooltip: 'Add transaction',
+                  tooltip: 'Add transaction'.tr(),
                   onPressed: () => showSheet(context, const QuickEntrySheet()),
                   style: IconButton.styleFrom(
                       fixedSize: const Size.square(52),

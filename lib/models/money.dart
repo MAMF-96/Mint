@@ -23,12 +23,12 @@ bool hideAmounts = false;
 String hideDigits(String text) =>
     hideAmounts ? text.replaceAll(RegExp('[0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*'), '•••') : text;
 
+/// Keeps [text] in one left-to-right piece inside Arabic: amounts, file names.
+String ltr(String text) => useArabic ? '\u2066$text\u2069' : text;
+
 /// 123450 EGP minor units -> "EGP 1,234.5".
-String formatMoney(int minor, String currency, {bool sign = false}) {
-  final text = hideAmounts ? '$currency •••' : moneyText(minor, currency, sign: sign);
-  // Isolated, or right-to-left text moves the sign to the other end.
-  return useArabic ? '\u2066$text\u2069' : text;
-}
+String formatMoney(int minor, String currency, {bool sign = false}) =>
+    ltr(hideAmounts ? '$currency •••' : moneyText(minor, currency, sign: sign));
 
 /// [formatMoney] for files, which never hide anything.
 String moneyText(int minor, String currency, {bool sign = false}) {
@@ -43,7 +43,7 @@ String moneyText(int minor, String currency, {bool sign = false}) {
 /// For axis ticks and tight spaces: "12.5K".
 String formatCompact(int minor, String currency) => hideAmounts
     ? '•••'
-    : NumberFormat.compact(locale: 'en_US').format(minor / minorUnits(currency));
+    : ltr(NumberFormat.compact(locale: 'en_US').format(minor / minorUnits(currency)));
 
 /// Plain number for text fields and CSV, without grouping.
 String moneyToInput(int minor, String currency) {

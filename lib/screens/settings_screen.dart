@@ -52,39 +52,39 @@ class SettingsScreen extends ConsumerWidget {
       if (v != null && context.mounted) await guarded(context, () => onPick(v));
     }
 
+    final themes = {'system': 'System'.tr(), 'light': 'Light'.tr(), 'dark': 'Dark'.tr()};
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text('Settings'.tr())),
       body: ListView(padding: pagePadding, children: [
-        Section('General', children: [
+        Section('General'.tr(), children: [
           ListTile(
-            title: const Text('Main currency'),
-            subtitle: const Text('Totals and budgets use it'),
+            title: Text('Main currency'.tr()),
+            subtitle: Text('Totals and budgets use it'.tr()),
             trailing: Text(s.baseCurrency),
-            onTap: () => pick('Main currency', s.baseCurrency, {for (final c in currencies) c: c},
+            onTap: () => pick('Main currency'.tr(), s.baseCurrency, {for (final c in currencies) c: c},
                 (c) => ref.read(settingsRepoProvider).changeBaseCurrency(ref.read(ratesProvider), c)),
           ),
           ListTile(
-              title: const Text('Exchange rates'),
-              subtitle: const Text('Entered by hand'),
+              title: Text('Exchange rates'.tr()),
+              subtitle: Text('Entered by hand'.tr()),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => openRates(context)),
           ListTile(
-            title: const Text('Month starts on'),
-            subtitle: const Text('Set it to your payday'),
-            trailing: Text('Day ${s.monthStartDay}'),
-            onTap: () => pick('Month starts on day', s.monthStartDay, {for (var d = 1; d <= 28; d++) d: '$d'},
+            title: Text('Month starts on'.tr()),
+            subtitle: Text('Set it to your payday'.tr()),
+            trailing: Text('Day {n}'.tr({'n': s.monthStartDay})),
+            onTap: () => pick('Month starts on day'.tr(), s.monthStartDay, {for (var d = 1; d <= 28; d++) d: '$d'},
                 (d) => dao.put('monthStartDay', '$d')),
           ),
           ListTile(
-              title: const Text('Categories'),
+              title: Text('Categories'.tr()),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                   context, MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()))),
           ListTile(
-            title: const Text('Theme'),
-            trailing: Text(s.themeMode[0].toUpperCase() + s.themeMode.substring(1)),
-            onTap: () => pick('Theme', s.themeMode, const {'system': 'System', 'light': 'Light', 'dark': 'Dark'},
-                (t) => dao.put('themeMode', t)),
+            title: Text('Theme'.tr()),
+            trailing: Text(themes[s.themeMode]!),
+            onTap: () => pick('Theme'.tr(), s.themeMode, themes, (t) => dao.put('themeMode', t)),
           ),
           ListTile(
             title: Text('Language'.tr()),
@@ -93,23 +93,23 @@ class SettingsScreen extends ConsumerWidget {
                 (l) => dao.put('language', l)),
           ),
         ]),
-        Section('Security', children: [
+        Section('Security'.tr(), children: [
           SwitchListTile(
-              title: const Text('PIN lock'),
-              subtitle: const Text('Locks when you leave the app and hides it from screenshots'),
+              title: Text('PIN lock'.tr()),
+              subtitle: Text('Locks when you leave the app and hides it from screenshots'.tr()),
               value: lock.hasPin,
               onChanged: (on) => showSheet(context, PinSheet(remove: !on))),
           if (lock.hasPin) ...[
-            ListTile(title: const Text('Change PIN'), onTap: () => showSheet(context, const PinSheet())),
+            ListTile(title: Text('Change PIN'.tr()), onTap: () => showSheet(context, const PinSheet())),
             SwitchListTile(
-              title: const Text('Fingerprint or face'),
+              title: Text('Fingerprint or face'.tr()),
               value: lock.biometrics,
               onChanged: (on) => guarded(context, () async {
                 final auth = ref.read(authProvider);
                 final notifier = ref.read(lockProvider.notifier);
                 if (on) {
                   if (!await auth.biometricsAvailable()) {
-                    throw RuleException('Add a fingerprint or face in your phone settings first.');
+                    throw RuleException('Add a fingerprint or face in your phone settings first.'.tr());
                   }
                   if (!await notifier.whileAway(auth.authenticate)) return;
                 }
@@ -133,26 +133,28 @@ class SettingsScreen extends ConsumerWidget {
                     await dao.put('flipToHide', '$on');
                   })),
         ]),
-        Section('Automation', children: [
+        Section('Automation'.tr(), children: [
           ListTile(
               title: Text('Alerts'.tr()),
               subtitle: Text('Due dates, budgets, cards and your week'.tr()),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AlertsScreen()))),
           SwitchListTile(
-            title: const Text('Read bank SMS'),
-            subtitle: _SwitchNote('Finds payments in your inbox for you to approve. Read on this phone only.',
+            title: Text('Read bank SMS'.tr()),
+            subtitle: _SwitchNote('Finds payments in your inbox for you to approve. Read on this phone only.'.tr(),
                 on: s.smsImport, allowed: Native.hasSmsPermission),
             value: s.smsImport,
             onChanged: (on) => guarded(context, () async {
               if (on && !await ref.read(lockProvider.notifier).whileAway(Native.requestSmsPermission)) {
-                throw RuleException('Allow SMS for Mint in your phone settings.');
+                throw RuleException('Allow SMS for Mint in your phone settings.'.tr());
               }
               await dao.put('smsImport', '$on');
               await ref.read(captureProvider).applySettings();
               if (on) {
                 final n = await ref.read(settingsRepoProvider).scanSms(ref.read(settingsProvider), DateTime.now());
-                if (context.mounted) toast(context, n == 0 ? 'No bank messages found' : '$n messages to review on Home');
+                if (!context.mounted) return;
+                toast(context,
+                    n == 0 ? 'No bank messages found'.tr() : trCount(n, '{n} messages to review on Home', '{n} messages to review on Home'));
               }
             }),
           ),
@@ -199,10 +201,10 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => openCaptureRules(context)),
         ]),
         const _BackupSection(),
-        const Section('About', children: [
+        Section('About'.tr(), children: [
           ListTile(
-              title: Text('Mint 1.0.0'),
-              subtitle: Text('Works fully offline. The app has no internet permission, so nothing can leave this phone unless you export it.')),
+              title: const Text('Mint 1.0.0'),
+              subtitle: Text('Works fully offline. The app has no internet permission, so nothing can leave this phone unless you export it.'.tr())),
         ]),
       ]),
     );
@@ -294,7 +296,7 @@ class _SwitchNoteState extends State<_SwitchNote> {
   Widget build(BuildContext context) => widget.on && !_allowed
       ? Text.rich(TextSpan(text: '${widget.text}\n', children: [
           TextSpan(
-              text: 'Permission is off. Turn this off and on again to allow it.',
+              text: 'Permission is off. Turn this off and on again to allow it.'.tr(),
               style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ]))
       : Text(widget.text);
@@ -319,7 +321,7 @@ class _BackupSection extends ConsumerWidget {
               params: SaveFileDialogParams(data: data, fileName: name, mimeTypesFilter: [mime])));
           if (path == null) return;
           await onSaved?.call();
-          if (context.mounted) toast(context, 'Saved $name');
+          if (context.mounted) toast(context, 'Saved {name}'.tr({'name': ltr(name)}));
         });
 
     Future<String?> open(List<String> extensions) async {
@@ -330,18 +332,18 @@ class _BackupSection extends ConsumerWidget {
       try {
         return utf8.decode(await file.readAsBytes());
       } on FormatException {
-        throw RuleException('This file is not UTF-8 text.');
+        throw RuleException('This file is not UTF-8 text.'.tr());
       } finally {
         // The picker leaves a plain-text copy in the app cache.
         await file.delete();
       }
     }
 
-    return Section('Backup & restore', children: [
+    return Section('Backup & restore'.tr(), children: [
       ListTile(
           leading: const Icon(Icons.save_alt),
-          title: const Text('Export full backup'),
-          subtitle: Text('Last backup: ${lastBackup == null ? 'Never' : shortDate(lastBackup)}'
+          title: Text('Export full backup'.tr()),
+          subtitle: Text('${'Last backup: {date}'.tr({'date': lastBackup == null ? 'Never'.tr() : shortDate(lastBackup)})}'
               '${photosNote(ref.watch(photoSizeProvider).value)}'),
           onTap: () async {
             final kind = await askBackupKind(context);
@@ -360,8 +362,8 @@ class _BackupSection extends ConsumerWidget {
           onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AutoBackupScreen()))),
       ListTile(
         leading: const Icon(Icons.restore),
-        title: const Text('Restore backup'),
-        subtitle: const Text('Replaces everything in the app'),
+        title: Text('Restore backup'.tr()),
+        subtitle: Text('Replaces everything in the app'.tr()),
         onTap: () => guarded(context, () async {
           var text = await open(['json', 'mint']);
           if (text == null || !context.mounted) return;
@@ -374,21 +376,24 @@ class _BackupSection extends ConsumerWidget {
           final file = backup.readBackup(text!);
           final now = await db.transactions.count().getSingle();
           if (!context.mounted) return;
-          if (!await confirm(context, 'Replace all data?',
-              'Backup made: ${file.exportedAt == null ? 'date unknown' : shortDate(file.exportedAt!)}\n'
-              'Transactions in the backup: ${file.transactions}\n'
-              'Transactions in Mint now: $now\n\n'
-              'Everything now in Mint is deleted and replaced by the backup. This cannot be undone.',
-              action: 'Replace')) {
+          if (!await confirm(context, 'Replace all data?'.tr(),
+              'Backup made: {date}\n'
+              'Transactions in the backup: {backup}\n'
+              'Transactions in Mint now: {now}\n\n'
+              'Everything now in Mint is deleted and replaced by the backup. This cannot be undone.'.tr({
+                'date': file.exportedAt == null ? 'date unknown'.tr() : shortDate(file.exportedAt!), //
+                'backup': file.transactions, 'now': now,
+              }),
+              action: 'Replace'.tr())) {
             return;
           }
           await backup.restore(file);
-          if (context.mounted) toast(context, 'Backup restored');
+          if (context.mounted) toast(context, 'Backup restored'.tr());
         }),
       ),
       ListTile(
           leading: const Icon(Icons.table_chart_outlined),
-          title: const Text('Export transactions'),
+          title: Text('Export transactions'.tr()),
           subtitle: Text('CSV for Excel, or a report to print'.tr()),
           onTap: () async {
             ExportChoice? choice;
@@ -402,13 +407,13 @@ class _BackupSection extends ConsumerWidget {
           }),
       ListTile(
         leading: const Icon(Icons.upload_file_outlined),
-        title: const Text('Import transactions'),
-        subtitle: const Text('From a CSV file'),
+        title: Text('Import transactions'.tr()),
+        subtitle: Text('From a CSV file'.tr()),
         onTap: () => guarded(context, () async {
           final text = await open(['csv', 'txt']);
           if (text == null) return;
           final account = (ref.read(accountsProvider).value ?? const []).where((a) => !a.archived).firstOrNull ??
-              (throw RuleException('Add an account first.'));
+              (throw RuleException('Add an account first.'.tr()));
           if (!CsvTable.parse(text).isMint) {
             final saved = await db.settingsDao.readSettings();
             if (!context.mounted) return;
@@ -430,17 +435,17 @@ class RatesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final rates = ref.watch(ratesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Exchange rates')),
+      appBar: AppBar(title: Text('Exchange rates'.tr())),
       body: ListView(padding: pagePadding, children: [
-        Text('How many ${rates.base} is one unit? Mint is offline, so update these when they change.'),
+        Text('How many {base} is one unit? Mint is offline, so update these when they change.'.tr({'base': rates.base})),
         gap,
         Card(
           child: Column(children: [
             for (final c in {...currencies, ...rates.perUnit.keys})
               if (c != rates.base)
                 ListTile(
-                  title: Text('1 $c'),
-                  trailing: Text(rates.perUnit[c] == null ? 'Not set' : '${rates.base} ${_text(rates.perUnit[c]!)}'),
+                  title: Text(ltr('1 $c')),
+                  trailing: Text(rates.perUnit[c] == null ? 'Not set'.tr() : ltr('${rates.base} ${_text(rates.perUnit[c]!)}')),
                   onTap: () => showSheet(context, _RateSheet(c)),
                 ),
           ]),
@@ -470,15 +475,15 @@ class _RateSheetState extends ConsumerState<_RateSheet> {
 
   @override
   Widget build(BuildContext context) => FormSheet(
-        title: '1 ${widget.currency} in ${ref.watch(ratesProvider).base}',
+        title: '1 {from} in {to}'.tr({'from': widget.currency, 'to': ref.watch(ratesProvider).base}),
         onSave: () async {
           final v = double.tryParse(plainNumber(_rate.text)) ?? 0;
-          if (v <= 0 || !v.isFinite) throw RuleException('Enter a rate above zero.');
+          if (v <= 0 || !v.isFinite) throw RuleException('Enter a rate above zero.'.tr());
           await ref.read(dbProvider).settingsDao.setRate(widget.currency, v);
         },
         children: [
-          TextInput(_rate, 'Rate', keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          Text('Reports convert past transactions at the current rate.', style: Theme.of(context).textTheme.bodySmall),
+          TextInput(_rate, 'Rate'.tr(), keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          Text('Reports convert past transactions at the current rate.'.tr(), style: Theme.of(context).textTheme.bodySmall),
         ],
       );
 }
@@ -490,18 +495,18 @@ class CategoriesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(categoriesProvider).value ?? const [];
     return Scaffold(
-      appBar: AppBar(title: const Text('Categories')),
+      appBar: AppBar(title: Text('Categories'.tr())),
       body: ListView(padding: pagePadding, children: [
         for (final income in [false, true])
-          Section(income ? 'Income' : 'Spending',
-              action: 'Add',
+          Section((income ? 'Income' : 'Spending').tr(),
+              action: 'Add'.tr(),
               onAction: () => showSheet(context, _CategorySheet(isIncome: income)),
               children: [
                 for (final c in all)
                   if (c.isIncome == income)
                     ListTile(
                         leading: Mark.category(c.icon, size: 36),
-                        title: Text(c.name),
+                        title: Text(c.name.tr()),
                         onTap: () => showSheet(context, _CategorySheet(edit: c, isIncome: income))),
               ]),
       ]),
@@ -518,7 +523,7 @@ class _CategorySheet extends ConsumerStatefulWidget {
 }
 
 class _CategorySheetState extends ConsumerState<_CategorySheet> {
-  late final _name = TextEditingController(text: widget.edit?.name);
+  late final _name = TextEditingController(text: widget.edit?.name.tr());
   late String _icon = widget.edit?.icon ?? 'other';
 
   @override
@@ -532,11 +537,13 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
     final db = ref.read(dbProvider);
     final c = widget.edit;
     return FormSheet(
-      title: c == null ? 'New category' : 'Edit category',
+      title: (c == null ? 'New category' : 'Edit category').tr(),
       onSave: () async {
+        final name = readText(_name, 'name');
         final row = CategoriesCompanion(
             workspaceId: Value(ref.workspaceId),
-            name: Value(readText(_name, 'name')),
+            // A name shown in Arabic stays as it was, so it still follows the language.
+            name: Value(name == c?.name.tr() ? c!.name : name),
             icon: Value(_icon),
             isIncome: Value(widget.isIncome));
         c == null
@@ -546,19 +553,19 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
       onDelete: c == null
           ? null
           : () async {
-              if (!await confirm(context, 'Delete ${c.name}?',
-                  'Its transactions stay, without a category. Its budget is deleted.')) {
+              if (!await confirm(context, 'Delete {name}?'.tr({'name': c.name.tr()}),
+                  'Its transactions stay, without a category. Its budget is deleted.'.tr())) {
                 return false;
               }
               await (db.delete(db.categories)..where((x) => x.id.equals(c.id))).go();
               return true;
             },
       children: [
-        TextInput(_name, 'Name'),
+        TextInput(_name, 'Name'.tr()),
         Wrap(children: [
           for (final e in categoryEmoji.entries)
             IconButton(
-                tooltip: e.key,
+                tooltip: e.key.tr(),
                 isSelected: e.key == _icon,
                 style: e.key == _icon
                     ? IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.secondaryContainer)

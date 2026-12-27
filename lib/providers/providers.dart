@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show Intl;
 
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
@@ -13,6 +15,7 @@ import '../repositories/planning_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../services/backup/backup_service.dart';
 import '../services/reminder_service.dart';
+import '../widgets/common.dart' show dateLocale;
 
 final dbProvider = Provider<MintDatabase>((ref) {
   final db = MintDatabase();
@@ -57,6 +60,14 @@ class TodayNotifier extends Notifier<DateTime> {
 /// Sets [hideAmounts] itself: whatever watches this then formats correctly.
 final hideAmountsProvider = Provider((ref) =>
     hideAmounts = ref.watch(_settingsStream.select((s) => s.value == null || s.value!['hideAmounts'] == 'true')));
+
+/// The app's language. Sets [useArabic] itself, as [hideAmountsProvider] does.
+final arabicProvider = Provider((ref) {
+  useArabic = ref.watch(settingsProvider.select((s) => s.arabic));
+  // For a DateFormat made without dateFormat().
+  Intl.defaultLocale = dateLocale;
+  return useArabic;
+});
 
 /// Whether all that widgets and alerts count with is loaded. Half of it could raise a false alarm.
 final loadedProvider = Provider((ref) =>
@@ -208,9 +219,11 @@ final remindersProvider = StreamProvider<List<Upcoming>?>((ref) async* {
 /// Every notification to schedule, and when. Null while the reminders load.
 final reminderPlanProvider = Provider<ReminderPlan?>((ref) {
   final items = ref.watch(remindersProvider);
-  final (minutes, days, weekly, _) =
-      ref.watch(settingsProvider.select((s) => (s.reminderMinutes, s.reminderDays, s.weeklyDay, s.arabic)));
-  return items.hasValue ? (items: items.value ?? const [], minutes: minutes, daysBefore: days, weeklyDay: weekly) : null;
+  final (minutes, days, weekly) =
+      ref.watch(settingsProvider.select((s) => (s.reminderMinutes, s.reminderDays, s.weeklyDay)));
+  ref.watch(arabicProvider);
+  // A new list, so a change of language alone also counts as a new plan.
+  return items.hasValue ? (items: [...?items.value], minutes: minutes, daysBefore: days, weeklyDay: weekly) : null;
 });
 
 // Long enough to see three yearly charges.

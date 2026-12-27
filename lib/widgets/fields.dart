@@ -2,23 +2,27 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../repositories/ledger_repository.dart';
 import 'common.dart';
 import 'theme.dart';
 
+// The whole sentence is the key, because the name's form depends on it in Arabic.
+String _sentence(String english) => english.tr();
+
 /// Reads a money field, or explains what is wrong with it.
 int readMoney(TextEditingController c, String currency, {bool allowZero = false, String name = 'amount'}) {
   final text = c.text.trim();
   if (text.isEmpty && allowZero) return 0;
   final v = parseMoney(text, currency);
-  if (v == null || (v <= 0 && !allowZero)) throw RuleException('Enter a valid $name.');
+  if (v == null || (v <= 0 && !allowZero)) throw RuleException(_sentence('Enter a valid $name.'));
   return v;
 }
 
 String readText(TextEditingController c, String name) =>
-    c.text.trim().isEmpty ? throw RuleException('Enter a $name.') : c.text.trim();
+    c.text.trim().isEmpty ? throw RuleException(_sentence('Enter a $name.')) : c.text.trim();
 
 class MoneyField extends StatelessWidget {
   const MoneyField(this.controller, this.currency, {super.key, this.label = 'Amount', this.onChanged, this.autofocus = false, this.large = false});
@@ -34,8 +38,11 @@ class MoneyField extends StatelessWidget {
         onChanged: onChanged,
         style: large ? Theme.of(context).textTheme.headlineSmall : null,
         keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+        // Keeps the minus sign in front of the number.
+        textDirection: TextDirection.ltr,
+        textAlign: useArabic ? TextAlign.right : TextAlign.left,
         inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[-0-9٠-٩۰-۹.,٫٬]'))],
-        decoration: InputDecoration(labelText: label, prefixText: '$currency '),
+        decoration: InputDecoration(labelText: label.tr(), prefixText: '$currency '),
       );
 }
 
@@ -92,14 +99,14 @@ class CurrencyPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Picker<String>(
-      label: label, value: value, items: {for (final c in {...currencies, value}) c: c}, onChanged: onChanged);
+      label: label.tr(), value: value, items: {for (final c in {...currencies, value}) c: c}, onChanged: onChanged);
 }
 
 /// Open accounts, plus [selected] even if it is archived.
 Map<int, String> accountItems(List<Account> accounts, {int? selected, String? currency}) => {
       for (final a in accounts)
         if ((!a.archived || a.id == selected) && (currency == null || a.currency == currency))
-          a.id: '${a.name} (${a.currency})',
+          a.id: '${a.name.tr()} (${a.currency})',
     };
 
 class DateField extends StatelessWidget {
@@ -123,16 +130,16 @@ class DateField extends StatelessWidget {
         child: InputDecorator(
           isEmpty: value == null,
           decoration: InputDecoration(
-            labelText: label,
+            labelText: label.tr(),
             suffixIcon: value != null && onClear != null
-                ? IconButton(tooltip: 'Clear', onPressed: onClear, icon: const Icon(Icons.close))
+                ? IconButton(tooltip: 'Clear'.tr(), onPressed: onClear, icon: const Icon(Icons.close))
                 : const Icon(Icons.calendar_today_outlined, size: 20),
           ),
           child: Text(value == null ? '' : relativeOrDate(value!)),
         ),
       );
 
-  static String relativeOrDate(DateTime d) => daysBetween(DateTime.now(), d) == 0 ? 'Today' : shortDate(d);
+  static String relativeOrDate(DateTime d) => daysBetween(DateTime.now(), d) == 0 ? 'Today'.tr() : shortDate(d);
 }
 
 class CategoryChips extends StatelessWidget {
@@ -148,7 +155,7 @@ class CategoryChips extends StatelessWidget {
             avatar: ExcludeSemantics(
                 child: Text((categoryEmoji[c.icon] ?? categoryEmoji['other']!).$1, textScaler: TextScaler.noScaling)),
             showCheckmark: false,
-            label: Text(c.name),
+            label: Text(c.name.tr()),
             selected: c.id == selected,
             onSelected: (on) => onChanged(on ? c.id : null),
           ),

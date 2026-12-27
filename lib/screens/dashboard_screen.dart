@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
@@ -51,8 +50,8 @@ class DashboardScreen extends ConsumerWidget {
     return HeroPage(
       header: WalletHeader(
         summary: overall == null
-            ? _HeroNumber('Total balance', formatMoney(worth.cash, base),
-                action: ('Set a monthly budget to see what is safe to spend',
+            ? _HeroNumber('Total balance'.tr(), formatMoney(worth.cash, base),
+                action: ('Set a monthly budget to see what is safe to spend'.tr(),
                     () => showSheet(context, const BudgetSheet())))
             : _SafeToSpend(
                 overall: overall,
@@ -63,15 +62,15 @@ class DashboardScreen extends ConsumerWidget {
                 daysLeft: daysLeft,
                 currency: base),
         stats: [
-          if (overall != null) ('Balance', formatMoney(worth.cash, base)),
-          ('Income', formatMoney(month.income, base)),
-          ('Spent', formatMoney(month.expense, base)),
+          if (overall != null) ('Balance'.tr(), formatMoney(worth.cash, base)),
+          ('Income'.tr(), formatMoney(month.income, base)),
+          ('Spent'.tr(), formatMoney(month.expense, base)),
         ],
         actions: [
-          HeroButton(Icons.swap_horiz, 'Transfer between accounts',
-              () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)), label: 'Transfer'),
-          HeroButton(Icons.sms_outlined, 'Bank messages', () => push(context, const SmsReviewScreen()),
-              label: 'Bank SMS', badge: sms),
+          HeroButton(Icons.swap_horiz, 'Transfer between accounts'.tr(),
+              () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)), label: 'Transfer'.tr()),
+          HeroButton(Icons.sms_outlined, 'Bank messages'.tr(), () => push(context, const SmsReviewScreen()),
+              label: 'Bank SMS'.tr(), badge: sms),
         ],
       ),
       children: [
@@ -79,27 +78,29 @@ class DashboardScreen extends ConsumerWidget {
         if (forecast != null && forecast.line.first.$2 >= 0)
           if (forecast.line.where((d) => d.$2 < 0).firstOrNull case (final day, _))
             Notice(
-                icon: Icons.trending_down, warning: true, text: 'At this pace your money runs out on ${shortDate(day)}',
+                icon: Icons.trending_down, warning: true, text: 'At this pace your money runs out on {date}'.tr({'date': shortDate(day)}),
                 onTap: () => HomeShell.open(context, 'Insights')),
         if (sms > 0)
           Notice(
               icon: Icons.sms_outlined,
-              text: '$sms bank ${sms == 1 ? 'message' : 'messages'} to review',
+              text: trCount(sms, '{n} bank message to review', '{n} bank messages to review'),
               onTap: () => push(context, const SmsReviewScreen())),
         if (alerts.isNotEmpty)
           Notice(
             icon: Icons.warning_amber_rounded,
             warning: alerts.any((b) => b.state == BudgetState.over),
-            text: 'Budget used: ${[
-              for (final b in alerts)
-                '${b.isOverall ? 'whole month' : b.budget.name ?? categories[b.budget.categoryId]?.name ?? 'other'} ${(b.ratio * 100).round()}%',
-            ].join(', ')}',
+            text: 'Budget used: {list}'.tr({
+              'list': [
+                for (final b in alerts)
+                  '${b.isOverall ? 'whole month'.tr() : b.budget.name ?? (categories[b.budget.categoryId]?.name ?? 'other').tr()} ${(b.ratio * 100).round()}%',
+              ].join(useArabic ? '، ' : ', '),
+            }),
             onTap: () => HomeShell.open(context, 'Insights'),
           ),
         if (history != null && history.isEmpty && worth.cash == 0 && accounts.isNotEmpty)
           Notice(
               icon: Icons.account_balance_wallet_outlined,
-              text: 'Start with the cash you have now',
+              text: 'Start with the cash you have now'.tr(),
               onTap: () => showSheet(context, AccountSheet(edit: accounts.first))),
         if (ref.watch(settingsProvider).autoBackupError case final error?)
           Notice(
@@ -112,14 +113,14 @@ class DashboardScreen extends ConsumerWidget {
           Notice(
               icon: Icons.save_alt,
               text: backup == null
-                  ? 'You have no backup. If you lose this phone, your data is gone.'
-                  : 'Last backup: ${shortDate(backup)}. Make a new one.',
+                  ? 'You have no backup. If you lose this phone, your data is gone.'.tr()
+                  : 'Last backup: {date}. Make a new one.'.tr({'date': shortDate(backup)}),
               onTap: () => push(context, const SettingsScreen())),
         const AccountStrip(),
-        const RecentTransactions('Nothing here yet. Tap + to add your first transaction.'),
+        RecentTransactions('Nothing here yet. Tap + to add your first transaction.'.tr()),
         if (upcoming.isNotEmpty)
-          Section('Coming up', children: [for (final u in upcoming.take(4)) UpcomingTile(u)]),
-        Section('Spending in ${DateFormat.MMMM().format(period.start)}', children: [
+          Section('Coming up'.tr(), children: [for (final u in upcoming.take(4)) UpcomingTile(u)]),
+        Section('Spending in {month}'.tr({'month': dateFormat('MMMM').format(period.start)}), children: [
           CategoryBreakdown(summary: month, categories: categories, currency: base),
         ]),
       ],
@@ -147,8 +148,8 @@ class WalletHeader extends StatelessWidget {
               (hidden ? 'Show amounts' : 'Hide amounts').tr(),
               () => ref.read(dbProvider).settingsDao.put('hideAmounts', '${!hidden}'));
         }),
-        HeroButton(Icons.search, 'Search transactions', () => push(context, const ActivityPage())),
-        HeroButton(Icons.settings_outlined, 'Settings', () => push(context, const SettingsScreen())),
+        HeroButton(Icons.search, 'Search transactions'.tr(), () => push(context, const ActivityPage())),
+        HeroButton(Icons.settings_outlined, 'Settings'.tr(), () => push(context, const SettingsScreen())),
       ]),
       const SizedBox(height: 20),
       summary,
@@ -164,7 +165,7 @@ class WalletHeader extends StatelessWidget {
       ]),
       const SizedBox(height: 16),
       // Clear of the header's round corner.
-      Padding(padding: const EdgeInsets.only(right: 32), child: Wrap(spacing: 8, runSpacing: 8, children: actions)),
+      Padding(padding: const EdgeInsetsDirectional.only(end: 32), child: Wrap(spacing: 8, runSpacing: 8, children: actions)),
     ]);
   }
 }
@@ -211,14 +212,16 @@ class _SafeToSpend extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final soft = text.bodyMedium?.copyWith(color: context.hero.soft);
     final free = overall.remaining - bills;
-    final days = '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} left';
+    final days = trCount(daysLeft, '{n} day left', '{n} days left');
     return Column(children: [
       MonthArc(
         spent: overall.ratio,
         bills: bills / overall.budget.amount,
         elapsed: elapsed,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(free < 0 ? (overall.remaining < 0 ? 'Over your plan by' : 'Bills will put you over by') : 'Safe to spend today', style: soft),
+          Text(
+              (free < 0 ? (overall.remaining < 0 ? 'Over your plan by' : 'Bills will put you over by') : 'Safe to spend today').tr(),
+              style: soft),
           Text(formatMoney(free < 0 ? -free : safe, currency),
               style: text.displaySmall?.copyWith(color: free < 0 ? context.hero.warning : context.hero.ink)),
           Text(days, style: soft),
@@ -227,9 +230,9 @@ class _SafeToSpend extends StatelessWidget {
       const SizedBox(height: 12),
       Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 4, children: [
         for (final (color, label) in [
-          (context.hero.accent, '${(overall.ratio * 100).round()}% spent'),
-          if (bills > 0) (context.hero.warm, '${formatMoney(bills, currency)} for bills'),
-          if (free > 0) (context.hero.track, '${formatMoney(free, currency)} free'),
+          (context.hero.accent, '{p}% spent'.tr({'p': (overall.ratio * 100).round()})),
+          if (bills > 0) (context.hero.warm, '{amount} for bills'.tr({'amount': formatMoney(bills, currency)})),
+          if (free > 0) (context.hero.track, '{amount} free'.tr({'amount': formatMoney(free, currency)})),
         ])
           Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
             Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
@@ -250,7 +253,7 @@ class AccountStrip extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final accounts = (ref.watch(accountsProvider).value ?? const <Account>[]).where((a) => !a.archived);
     if (accounts.isEmpty) return const SizedBox.shrink();
-    return Section('Accounts', boxed: false, children: [
+    return Section('Accounts'.tr(), boxed: false, children: [
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
@@ -267,7 +270,7 @@ class AccountStrip extends ConsumerWidget {
                       Row(spacing: 10, children: [
                         Mark(accountEmoji[a.type]!, size: 32),
                         Expanded(
-                            child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium)),
+                            child: Text(a.name.tr(), maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium)),
                       ]),
                       BigMoney(formatMoney(balances[a.id] ?? 0, a.currency), style: text.titleMedium),
                     ]),
@@ -288,7 +291,7 @@ class RecentTransactions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recent = (ref.watch(historyProvider).value ?? const <Txn>[]).take(5);
-    return Section('Recent transactions', action: 'View all', onAction: () => push(context, const ActivityPage()), children: [
+    return Section('Recent transactions'.tr(), action: 'View all'.tr(), onAction: () => push(context, const ActivityPage()), children: [
       if (recent.isEmpty) EmptyHint(empty),
       for (final t in recent) TxnTile(t, showDate: true),
     ]);

@@ -6,6 +6,7 @@ import 'package:drift/native.dart' show SqliteException;
 
 import '../../data/db/daos/ledger_dao.dart' show TxFilter;
 import '../../data/db/database.dart';
+import '../../l10n/tr.dart';
 import '../../models/dates.dart';
 import '../../models/money.dart';
 import '../../repositories/ledger_repository.dart';
@@ -45,7 +46,7 @@ class BackupService {
     'circles': 2, 'price_items': 2, 'price_points': 2, 'warranties': 2, 'warranty_photos': 2, //
     'txn_photos': 3, 'budget_categories': 3, 'capture_rules': 3,
   };
-  static RuleException _damaged() => RuleException('The backup is damaged. Your current data was not changed.');
+  static RuleException _damaged() => RuleException('The backup is damaged. Your current data was not changed.'.tr());
 
   /// Checks the file and says what is in it, without changing anything.
   BackupFile readBackup(String text) {
@@ -53,14 +54,14 @@ class BackupService {
     try {
       json = jsonDecode(text);
     } on FormatException {
-      throw RuleException('This file is not a Mint backup.');
+      throw RuleException('This file is not a Mint backup.'.tr());
     }
     if (json is! Map || json['app'] != 'mint' || json['tables'] is! Map || json['schemaVersion'] is! int) {
-      throw RuleException('This file is not a Mint backup.');
+      throw RuleException('This file is not a Mint backup.'.tr());
     }
     final version = json['schemaVersion'] as int;
     if (version > db.schemaVersion) {
-      throw RuleException('This backup is from a newer version of Mint. Update the app first.');
+      throw RuleException('This backup is from a newer version of Mint. Update the app first.'.tr());
     }
     final tables = json['tables'] as Map;
     for (final t in db.allTables) {
@@ -111,7 +112,7 @@ class BackupService {
     } catch (e) {
       if (_isDamage(e)) throw _damaged();
       throw RuleException('The backup could not be restored. Your phone may be out of space. '
-          'Your current data was not changed.');
+          'Your current data was not changed.'.tr());
     }
     db.markTablesUpdated(db.allTables);
   }
@@ -179,10 +180,10 @@ class BackupService {
   /// required; rows without a known account go to [fallback].
   Future<CsvImport> previewCsv(String text, int ws, Account fallback, Rates rates) async {
     final rows = parseCsv(text);
-    if (rows.isEmpty) throw RuleException('The file is empty.');
+    if (rows.isEmpty) throw RuleException('The file is empty.'.tr());
     final header = [for (final h in rows.first) h.trim().toLowerCase().replaceAll(' ', '_')];
     if (!header.contains('date') || !header.contains('amount')) {
-      throw RuleException('The first row must name the columns, with at least "date" and "amount".');
+      throw RuleException('The first row must name the columns, with at least "date" and "amount".'.tr());
     }
     return previewRows(header, [for (final (i, r) in rows.indexed.skip(1)) (i + 1, r)], ws, fallback, rates);
   }
@@ -212,17 +213,16 @@ class BackupService {
     // Without a type column, a file with signed amounts uses minus for spending.
     final hasNegatives = rows.any((r) => cell(r.$2, 'amount').startsWith('-'));
     for (final (n, row) in rows) {
-      void skip(String why) => result.problems.add('Row $n: $why');
       final date = _parseDate(cell(row, 'date'));
       if (date == null) {
-        skip('date "${cell(row, 'date')}" is not YYYY-MM-DD or DD/MM/YYYY');
+        result.problems.add('Row {n}: date "{value}" is not YYYY-MM-DD or DD/MM/YYYY'.tr({'n': n, 'value': cell(row, 'date')}));
         continue;
       }
       final account = accountNamed(cell(row, 'account')) ?? fallback;
       final currency = cell(row, 'currency').isEmpty ? account.currency : cell(row, 'currency').toUpperCase();
       final signed = parseMoney(cell(row, 'amount'), currency);
       if (signed == null || signed == 0) {
-        skip('amount "${cell(row, 'amount')}" is not a number');
+        result.problems.add('Row {n}: amount "{value}" is not a number'.tr({'n': n, 'value': cell(row, 'amount')}));
         continue;
       }
       final typeName = cell(row, 'type').toLowerCase();
@@ -230,12 +230,12 @@ class BackupService {
           ? (signed < 0 || !hasNegatives ? TxType.expense : TxType.income)
           : [TxType.expense, TxType.income, TxType.transfer].where((t) => t.name == typeName).firstOrNull;
       if (type == null) {
-        skip('type "$typeName" cannot be imported (use expense, income or transfer)');
+        result.problems.add('Row {n}: type "{value}" cannot be imported (use expense, income or transfer)'.tr({'n': n, 'value': typeName}));
         continue;
       }
       final to = type == TxType.transfer ? accountNamed(cell(row, 'to_account')) : null;
       if (type == TxType.transfer && (to == null || to.id == account.id)) {
-        skip('transfer needs two existing accounts');
+        result.problems.add('Row {n}: transfer needs two existing accounts'.tr({'n': n}));
         continue;
       }
       final amount = signed.abs();
@@ -244,7 +244,7 @@ class BackupService {
           ? null
           : parseMoney(cell(row, 'to_amount'), to.currency) ?? rates.convert(amount, currency, to.currency);
       if (accountAmount == null || (to != null && toAmount == null)) {
-        skip('no exchange rate for $currency');
+        result.problems.add('Row {n}: no exchange rate for {currency}'.tr({'n': n, 'currency': currency}));
         continue;
       }
       final title = cell(row, 'title');
