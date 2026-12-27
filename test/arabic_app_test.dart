@@ -27,25 +27,10 @@ import 'tr_scan.dart';
 
 /// Files whose Arabic comes with the other translation branch. Empty this,
 /// and [_pendingWords], once both are merged.
-const _pendingFiles = {
-  'lib/models/enums.dart', 'lib/models/insights.dart', 'lib/models/reports.dart', //
-  'lib/repositories/ledger_repository.dart', 'lib/repositories/planning_repository.dart',
-  'lib/screens/accounts_screen.dart', 'lib/screens/bills_calendar.dart', 'lib/screens/budgets_screen.dart',
-  'lib/screens/circle_sheets.dart', 'lib/screens/export_sheet.dart', 'lib/screens/import_screen.dart',
-  'lib/screens/plan_screen.dart', 'lib/screens/plan_sheets.dart', 'lib/screens/price_sheets.dart',
-  'lib/screens/quick_entry_sheet.dart', 'lib/screens/range_report_screen.dart', 'lib/screens/sms_review_screen.dart',
-  'lib/screens/transactions_screen.dart', 'lib/screens/warranty_sheet.dart', 'lib/screens/week_screen.dart',
-  'lib/screens/year_screen.dart', 'lib/screens/zakat_page.dart', 'lib/services/text_parser.dart',
-  'lib/widgets/insight_widgets.dart', 'lib/widgets/photo_field.dart', 'lib/widgets/txn_tile.dart',
-  'lib/widgets/upcoming_tile.dart',
-};
+const _pendingFiles = <String>{};
 
 /// The seeded categories and account.
-const _pendingWords = {
-  'Groceries', 'Eating', 'out', 'Coffee', 'Transport', 'Rent', 'home', 'Bills', 'utilities', 'Phone', 'internet', //
-  'Shopping', 'Health', 'Education', 'Entertainment', 'Subscriptions', 'Installments', 'Family', 'gifts', 'Travel',
-  'Other', 'Salary', 'Business', 'Gifts', 'income', 'Cash',
-};
+const _pendingWords = <String>{};
 
 /// Names typed by the user, and words that are the same in Arabic.
 const _names = ['Vodafone Cash', 'Uber', 'Gym'];

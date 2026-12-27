@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mint/data/db/database.dart';
+import 'package:mint/l10n/tr.dart';
 import 'package:mint/models/dates.dart';
 import 'package:mint/providers/lock_provider.dart';
 import 'package:mint/providers/providers.dart';
@@ -172,7 +173,11 @@ void main() {
       overrides: [dbProvider.overrideWithValue(db), lockProvider.overrideWith(() => _FakeLock(lock))],
       child: RepaintBoundary(
           key: boundary,
-          child: MaterialApp(debugShowCheckedModeBanner: false, theme: themeOf(brightness), home: home)),
+          child: MaterialApp(debugShowCheckedModeBanner: false, theme: themeOf(brightness),
+              locale: Locale(useArabic ? 'ar' : 'en'),
+              supportedLocales: const [Locale('en'), Locale('ar')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              home: home)),
     ));
     await tester.pumpAndSettle();
   }
@@ -189,23 +194,30 @@ void main() {
 
   // Large text on a small phone finds overflow; the other two are for looking at.
   for (final (label, brightness, scale, size) in [
+    ('arabic', Brightness.light, 1.0, const Size(400, 860)),
     ('light', Brightness.light, 1.0, const Size(400, 860)),
     ('dark', Brightness.dark, 1.0, const Size(400, 860)),
     ('small', Brightness.light, 1.5, const Size(340, 600)),
   ]) {
     testWidgets('every screen renders ($label)', (tester) async {
+      final arabic = label == 'arabic';
+      useArabic = arabic;
+      addTearDown(() => useArabic = false);
       await tester.runAsync(() => _seed(db));
+      if (arabic) await tester.runAsync(() => db.settingsDao.put('language', 'ar'));
       await start(tester, brightness: brightness, scale: scale, size: size);
       await shot(tester, '$label-01-home');
       await scrollDown(tester);
       await shot(tester, '$label-02-home2');
       for (final (i, t) in ['Wealth', 'Plan', 'Insights'].indexed) {
-        await tab(tester, t);
+        await tab(tester, t.tr());
         await shot(tester, '$label-1$i-$t');
         await scrollDown(tester);
         await shot(tester, '$label-1$i-${t}2');
         // The rest of the page, sheets included.
-        Future<void> open(String text, String name, {bool page = false}) async {
+        Future<void> open(String english, String name, {bool page = false}) async {
+          // The other names are the user's own.
+          final text = english == 'Zakat so far' ? english.tr() : english;
           for (var i = 0; i < 40 && find.text(text).evaluate().isEmpty; i++) {
             await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
             await tester.pumpAndSettle();
@@ -218,7 +230,7 @@ void main() {
           // Reads the receipt photo outside the fake clock.
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
           await shot(tester, '$label-3$i-$name');
-          page ? await tester.pageBack() : await tester.tap(find.byTooltip('Close'));
+          page ? await tester.tap(find.byType(BackButton)) : await tester.tap(find.byTooltip('Close'.tr()));
           await tester.pumpAndSettle();
         }
 
@@ -233,16 +245,16 @@ void main() {
             await open('Cooking oil, 1 litre', 'price');
         }
       }
-      await tester.tap(find.byTooltip('Add transaction'));
+      await tester.tap(find.byTooltip('Add transaction'.tr()));
       await shot(tester, '$label-20-add');
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
-      await tab(tester, 'Home');
-      await tester.tap(find.byTooltip('Search transactions'));
+      await tab(tester, 'Home'.tr());
+      await tester.tap(find.byTooltip('Search transactions'.tr()));
       await shot(tester, '$label-23-activity');
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(find.byTooltip('Settings'.tr()));
       await shot(tester, '$label-21-settings');
       await scrollDown(tester);
       await shot(tester, '$label-22-settings2');

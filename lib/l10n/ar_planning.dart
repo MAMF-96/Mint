@@ -67,7 +67,7 @@ const arPlanning = <String, String>{
   'To pay': 'عليك دفع',
   'Money in': 'فلوس داخلة',
   'Nothing on this day.': 'مفيش حاجة في اليوم ده.',
-  'Today': 'النهارده',
+  'Today': 'اليوم',
 
   // Gam'eya
   'Your other turns, if you hold more shares': 'أدوارك التانية، لو معاك أكتر من سهم',

@@ -107,6 +107,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                         shape: const StadiumBorder()),
                     child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
                       Icon(change < 0 ? Icons.trending_down : Icons.trending_up,
+                          textDirection: TextDirection.ltr, // As the chart below: mirrored, up would look like down.
                           size: 16, color: change < 0 ? null : context.gain),
                       Text(formatMoney(change, base, sign: true),
                           style: text.labelLarge?.copyWith(fontSize: 13, color: change < 0 ? null : context.gain)),
