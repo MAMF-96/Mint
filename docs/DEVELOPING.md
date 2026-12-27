@@ -63,6 +63,12 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 - Each account has its own currency. Exchange rates are typed in by hand. A currency without a rate is left out of totals, and the app says so.
 - Transfers, loans and gam'eyas move balances but are not income or spending.
 - Installment payments are spending. Loan repayments are not. A plan with `cardId` posts each due installment on that card, and what is left lowers its available limit.
+- Reports, budgets and safe-to-spend read `countedProvider` (`countedTxns`), never the raw list: a row in `Refunds` takes its amount off both the expense and the income, and `Transactions.uncounted` drops the transaction. Balances use the raw list.
+- A plan's payments come from `DebtStatus.plan`. An empty `Debts.schedule` means equal payments by `frequency`; otherwise it lists `date:amount`, and must add up to the principal.
+- A card's last bill is worked out from its transactions, unless `billAmount` was typed for the bill that closed on `billClosed`. When a plan is already part of what a card owes, `inBalance` takes it out of the opening balance so it is not counted twice.
+- An account with `excluded` stays out of `moneyIn` and net worth. Its spending and zakat still count.
+- A gam'eya that counts toward a goal is worth what was paid in until its money is received.
+- `AssetPoints` gets a row whenever an asset's price or quantity changes. Nothing is made up for the time before the first row.
 - Money you can use (`moneyIn`) is open accounts only. What credit cards owe, assets, debts and archived accounts are never in it. Net worth adds the parts in `WorthPart` that are not turned off.
 - Buying or selling an asset is a transfer with one side empty. Certificate interest is income, and its money coming back is not. `postDue` records both, once.
 
