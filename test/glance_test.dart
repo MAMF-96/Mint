@@ -60,10 +60,17 @@ void main() {
   late List<String> pushed;
   Object? folder;
   Object Function()? onWrite;
+  late List<File> handed; // Private files given to Kotlin.
+  late List<int> written;
 
   /// Stands in for Kotlin: "encryption" that checks the passphrase and header.
   Object? fake(MethodCall call) {
     calls.add(call);
+    File data() {
+      handed.add(File((call.arguments as Map)['path'] as String));
+      return handed.last;
+    }
+
     switch (call.method) {
       case 'push':
         pushed.add(call.arguments as String);
@@ -72,14 +79,18 @@ void main() {
       case 'folder':
         return folder;
       case 'writeBackup':
+        written = data().readAsBytesSync();
         return onWrite?.call();
       case 'crypt':
         final a = call.arguments as Map;
         final tag = utf8.encode('${a['passphrase']}|${utf8.decode(a['header'] as List<int>)}|'.padRight(20));
-        final data = a['data'] as Uint8List;
-        if (a['encrypt'] == true) return Uint8List.fromList([...tag, ...data]);
-        if (data.length < tag.length || !_same(data.sublist(0, tag.length), tag)) throw PlatformException(code: 'bad');
-        return Uint8List.fromList(data.sublist(tag.length));
+        final file = data(), bytes = file.readAsBytesSync();
+        if (a['encrypt'] == true) {
+          file.writeAsBytesSync([...tag, ...bytes]);
+        } else {
+          if (bytes.length < tag.length || !_same(bytes.sublist(0, tag.length), tag)) throw PlatformException(code: 'bad');
+          file.writeAsBytesSync(bytes.sublist(tag.length));
+        }
     }
     return null;
   }
@@ -90,11 +101,14 @@ void main() {
     pushed = [];
     folder = 'Backups';
     onWrite = null;
+    handed = [];
+    written = [];
     FlutterSecureStorage.setMockInitialValues({});
     messenger.setMockMethodCallHandler(const MethodChannel('mint/glance'), (c) async => fake(c));
     messenger.setMockMethodCallHandler(const MethodChannel('mint/native'), (_) async => null);
   });
   tearDown(() async {
+    expect(handed.where((f) => f.parent.existsSync()), isEmpty); // Deleted after success and failure.
     hideAmounts = false;
     useArabic = false;
     await db.close();
@@ -385,7 +399,7 @@ void main() {
       await auto().run(now);
       final a = writes().single.arguments as Map;
       expect((a['name'], a['keep']), ('mint-auto-2026-03-10-12-05.json', 4));
-      expect(() => BackupService(db).readBackup(utf8.decode(a['data'] as List<int>)), returnsNormally);
+      expect(() => BackupService(db).readBackup(utf8.decode(written)), returnsNormally);
       final s = await settings();
       expect((s.lastBackupAt, s.autoBackupAt, s.autoBackupError), (now, now, null));
       await auto().run(now.add(const Duration(days: 1)));
@@ -397,7 +411,7 @@ void main() {
       await auto().setPassphrase('correct horse');
       await auto().run(now);
       final a = writes().single.arguments as Map;
-      final text = utf8.decode(a['data'] as List<int>);
+      final text = utf8.decode(written);
       expect(a['name'], endsWith('.mint'));
       expect(await Sealed.parse(text).open('correct horse'), contains('"app":"mint"'));
       expect(await BackupService(db).exportJson(), isNot(contains('correct horse')));
@@ -408,20 +422,43 @@ void main() {
       expect((await settings()).autoBackupError, contains('passphrase'));
     });
 
-    test('a failure is kept for Home, tried again, and cleared by a success', () async {
+    test('a failure is kept for Home, tried again the next day, and cleared by a success', () async {
+      final tomorrow = now.add(const Duration(days: 1)), after = now.add(const Duration(days: 2));
       await db.settingsDao.put('autoBackup', 'true');
       onWrite = () => throw PlatformException(code: 'failed');
       await auto().run(now);
       var s = await settings();
-      expect((s.autoBackupError, s.lastBackupAt, AutoBackup.isDue(s, now)), ('Could not write to the folder.', null, true));
-      folder = null;
+      expect((s.autoBackupError, s.lastBackupAt, AutoBackup.isDue(s, now), AutoBackup.isDue(s, tomorrow)),
+          ('Could not write to the folder.', null, false, true));
       await auto().run(now);
+      expect(writes(), hasLength(1));
+      folder = null;
+      await auto().run(tomorrow);
       expect((await settings()).autoBackupError, 'Choose the folder again.');
       folder = 'Backups';
       onWrite = null;
-      await auto().run(now);
+      await auto().run(after);
       s = await settings();
-      expect((s.autoBackupError, s.autoBackupAt), (null, now));
+      expect((s.autoBackupError, s.autoBackupAt, s.autoBackupTriedAt), (null, after, null));
+    });
+
+    test('a crash during a backup does not come back at every start, and is shown', () async {
+      await db.settingsDao.put('autoBackup', 'true');
+      late AppSettings during;
+      folder = null;
+      messenger.setMockMethodCallHandler(const MethodChannel('mint/glance'), (c) async {
+        during = await settings();
+        return fake(c);
+      });
+      await auto().run(now);
+      expect((during.autoBackupTriedAt, AutoBackup.isDue(during, now)), (now, false));
+
+      // What a crash leaves behind.
+      await db.settingsDao.put('autoBackupError', '');
+      calls.clear();
+      await auto().run(now);
+      expect(calls, isEmpty);
+      expect((await settings()).autoBackupError, 'Could not write to the folder.');
     });
   });
 
@@ -515,14 +552,22 @@ void main() {
                       child: const Text('go')))));
       await tester.tap(find.text('go'));
       await tester.pumpAndSettle();
+      Future<void> tapOpen() async {
+        await tester.tap(find.text('Open'));
+        // Real files need real time.
+        for (var i = 0; i < 20; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+      }
+
       await tester.enterText(find.byType(TextField), 'wrong horse');
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
+      await tapOpen();
       expect(find.text('Wrong passphrase or damaged file'), findsOneWidget);
       expect(opened, isNull);
       await tester.enterText(find.byType(TextField), 'correct horse');
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
+      await tapOpen();
       expect(opened, '{"x":1}');
       expect(find.text('go'), findsOneWidget);
       expect(find.byType(UnsealSheet), findsNothing);

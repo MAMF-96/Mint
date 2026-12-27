@@ -57,6 +57,9 @@ class AppSettings {
 
   /// The user asked for a passphrase. The passphrase itself is in secure storage.
   bool get autoBackupSealed => _v['autoBackupSealed'] == 'true';
+
+  /// Set while a backup runs and after one failed.
+  DateTime? get autoBackupTriedAt => DateTime.tryParse(_v['autoBackupTriedAt'] ?? '');
   DateTime? get autoBackupAt => DateTime.tryParse(_v['autoBackupAt'] ?? '');
 
   /// Why the last automatic backup failed. Null after one that worked.

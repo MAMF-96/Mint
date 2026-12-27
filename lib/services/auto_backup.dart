@@ -21,23 +21,32 @@ class AutoBackup {
   static const _keep = 4;
 
   /// A date ahead of [now] means the clock was wrong then.
-  static bool isDue(AppSettings s, DateTime now) =>
-      s.autoBackup && switch (s.autoBackupAt) { null => true, final at => at.isAfter(now) || daysBetween(at, now) >= 7 };
+  static bool isDue(AppSettings s, DateTime now) {
+    bool passed(DateTime? at, int days) => at == null || at.isAfter(now) || daysBetween(at, now) >= days;
+    return s.autoBackup && passed(s.autoBackupAt, 7) && passed(s.autoBackupTriedAt, 1);
+  }
 
   /// Null writes plain files from now on.
   Future<void> setPassphrase(String? passphrase) async {
     passphrase == null ? await _store.delete(key: _key) : await _store.write(key: _key, value: passphrase);
     await _dao.put('autoBackupSealed', '${passphrase != null}');
+    await _dao.put('autoBackupTriedAt', ''); // A missing passphrase may be why the last one failed.
   }
 
-  /// Backs up if it is due. A failure is kept for Home to show, and tried again on the next open.
+  /// Backs up if it is due. A failure is kept for Home to show, and tried again the next day.
   /// One at a time: opening Mint and changing the folder can both start it.
   Future<void> run(DateTime now) => _running ??= _run(now).whenComplete(() => _running = null);
   Future<void>? _running;
 
   Future<void> _run(DateTime now) async {
     final s = AppSettings(await _dao.readSettings());
+    // A try that ended neither way: the app was closed during it, maybe for lack of memory.
+    if (s.autoBackup && s.autoBackupTriedAt != null && s.autoBackupError == null) {
+      await _dao.put('autoBackupError', 'Could not write to the folder.');
+    }
     if (!isDue(s, now)) return;
+    // Before the work, so a crash in it cannot come back at every start.
+    await _dao.put('autoBackupTriedAt', now.toIso8601String());
     try {
       if (await GlanceNative.folder() == null) {
         throw RuleException('Choose the folder again.');
@@ -55,6 +64,7 @@ class AutoBackup {
       await _dao.put('autoBackupAt', now.toIso8601String());
       await _dao.put('lastBackupAt', now.toIso8601String());
       await _dao.put('autoBackupError', '');
+      await _dao.put('autoBackupTriedAt', '');
     } on RuleException catch (e) {
       await _dao.put('autoBackupError', e.message);
     } catch (_) {

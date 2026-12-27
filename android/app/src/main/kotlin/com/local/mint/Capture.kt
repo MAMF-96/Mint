@@ -99,7 +99,10 @@ object Capture {
         val open = PendingIntent.getActivity(
             context,
             1,
-            Intent(context, MainActivity::class.java).setAction(ACTION_REVIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            // CLEAR_TOP closes a camera or picker over MainActivity, which then gets this in onNewIntent.
+            Intent(context, MainActivity::class.java)
+                .setAction(ACTION_REVIEW)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         manager.notify(

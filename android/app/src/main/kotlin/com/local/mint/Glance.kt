@@ -16,6 +16,8 @@ import androidx.lifecycle.LifecycleOwner
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.DataInputStream
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
@@ -33,7 +35,7 @@ class Glance(private val activity: MainActivity, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler, SensorEventListener, DefaultLifecycleObserver {
     private val channel = MethodChannel(messenger, "mint/glance")
     private val prefs = GlanceWidget.prefs(activity)
-    private var tab: String? = activity.intent?.getStringExtra(GlanceWidget.EXTRA_TAB)
+    private var tab: String? = activity.launchIntent?.getStringExtra(GlanceWidget.EXTRA_TAB)
 
     init {
         channel.setMethodCallHandler(this)
@@ -58,11 +60,15 @@ class Glance(private val activity: MainActivity, messenger: BinaryMessenger) :
                 listen()
                 result.success(sensor != null)
             }
-            "crypt" -> inBackground(result) { crypt(call) }
+            "crypt" -> inBackground(result) {
+                crypt(call)
+                null
+            }
             "pickFolder" -> pickFolder(result)
             "folder" -> inBackground(result) { folder()?.let(::nameOf) }
             "writeBackup" -> inBackground(result) {
-                writeBackup(call.argument("name")!!, call.argument("data")!!, call.argument("keep")!!)
+                writeBackup(call.argument("name")!!, File(call.argument<String>("path")!!), call.argument("keep")!!)
+                null
             }
             else -> result.notImplemented()
         }
@@ -117,7 +123,8 @@ class Glance(private val activity: MainActivity, messenger: BinaryMessenger) :
 
     // Encryption. sealed.dart holds the file format.
 
-    private fun crypt(call: MethodCall): ByteArray {
+    /** Replaces what is in the file at "path". */
+    private fun crypt(call: MethodCall) {
         val passphrase = Normalizer.normalize(call.argument<String>("passphrase")!!, Normalizer.Form.NFC)
         val spec = PBEKeySpec(passphrase.toCharArray(), call.argument<ByteArray>("salt"), call.argument<Int>("iterations")!!, 256)
         val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
@@ -130,14 +137,20 @@ class Glance(private val activity: MainActivity, messenger: BinaryMessenger) :
         )
         key.fill(0)
         cipher.updateAAD(call.argument<ByteArray>("header"))
-        return cipher.doFinal(call.argument<ByteArray>("data"))
+        val file = File(call.argument<String>("path")!!)
+        file.writeBytes(cipher.doFinal(file.readBytes()))
     }
 
     // Automatic backups.
 
+    private var picking = false
+
     private fun pickFolder(result: MethodChannel.Result) {
+        if (picking) return result.success(null) // A double tap.
+        picking = true
         var launcher: ActivityResultLauncher<Uri?>? = null
         launcher = activity.activityResultRegistry.register("mint_folder", ActivityResultContracts.OpenDocumentTree()) { uri ->
+            picking = false
             launcher?.unregister()
             if (uri == null) return@register result.success(null)
             inBackground(result) {
@@ -151,7 +164,15 @@ class Glance(private val activity: MainActivity, messenger: BinaryMessenger) :
                 nameOf(uri)
             }
         }
-        launcher.launch(null)
+        // Answered already, with a folder picked just before Android killed the app.
+        if (!picking) return launcher.unregister()
+        try {
+            launcher.launch(null)
+        } catch (e: Exception) { // No app to pick a folder with.
+            picking = false
+            launcher.unregister()
+            result.error("failed", e.message, null)
+        }
     }
 
     /** The chosen folder, if Mint may still write there. */
@@ -172,7 +193,7 @@ class Glance(private val activity: MainActivity, messenger: BinaryMessenger) :
         null
     }
 
-    private fun writeBackup(name: String, data: ByteArray, keep: Int) {
+    private fun writeBackup(name: String, data: File, keep: Int) {
         val resolver = activity.contentResolver
         val folder = folder() ?: throw FileNotFoundException("no folder")
         // Android adds a number to the name if a file has it already.
@@ -181,12 +202,11 @@ class Glance(private val activity: MainActivity, messenger: BinaryMessenger) :
         try {
             (resolver.openFileDescriptor(file, "w") ?: throw FileNotFoundException("not opened")).use { fd ->
                 FileOutputStream(fd.fileDescriptor).use {
-                    it.write(data)
+                    data.inputStream().use { source -> source.copyTo(it) }
                     runCatching { it.fd.sync() } // Not every folder can.
                 }
             }
-            val written = resolver.openInputStream(file)?.use { it.readBytes() }
-            if (written == null || !written.contentEquals(data)) throw IOException("the file is not complete")
+            (resolver.openInputStream(file) ?: throw FileNotFoundException("not opened")).use { compare(data, DataInputStream(it)) }
         } catch (e: Throwable) {
             runCatching { DocumentsContract.deleteDocument(resolver, file) }
             throw e
@@ -196,6 +216,21 @@ class Glance(private val activity: MainActivity, messenger: BinaryMessenger) :
         prefs.edit().putString(FILES, files.takeLast(keep).joinToString("\n")).commit()
         // The user may have moved or deleted one already.
         files.dropLast(keep).forEach { runCatching { DocumentsContract.deleteDocument(resolver, Uri.parse(it)) } }
+    }
+
+    /** In parts: a backup with many photos may not fit in memory. A copy that is too short ends in an EOFException. */
+    private fun compare(data: File, copy: DataInputStream) = DataInputStream(data.inputStream()).use { source ->
+        val expected = ByteArray(1 shl 16)
+        val actual = ByteArray(expected.size)
+        var left = data.length()
+        while (left > 0) {
+            val n = minOf(left, expected.size.toLong()).toInt()
+            source.readFully(expected, 0, n)
+            copy.readFully(actual, 0, n)
+            if (!actual.contentEquals(expected)) throw IOException("the file is not complete")
+            left -= n
+        }
+        if (copy.read() != -1) throw IOException("the file is not complete")
     }
 
     companion object {

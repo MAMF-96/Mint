@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 /// Widgets, the flip sensor, encryption and the backup folder. See Glance.kt.
@@ -27,11 +29,14 @@ abstract final class GlanceNative {
     required int iterations,
     required Uint8List nonce,
     required Uint8List data,
-  }) async =>
-      (await _channel.invokeMethod<Uint8List>('crypt', {
-        'encrypt': encrypt, 'passphrase': passphrase, 'header': header, 'salt': salt, 'iterations': iterations, //
-        'nonce': nonce, 'data': data,
-      }))!;
+  }) =>
+      _withFile(data, (file) async {
+        await _channel.invokeMethod<void>('crypt', {
+          'encrypt': encrypt, 'passphrase': passphrase, 'header': header, 'salt': salt, 'iterations': iterations, //
+          'nonce': nonce, 'path': file.path,
+        });
+        return file.readAsBytes();
+      });
 
   /// Lets the user choose the folder for automatic backups. Its name, or null if cancelled.
   static Future<String?> pickFolder() => _channel.invokeMethod<String>('pickFolder');
@@ -41,5 +46,16 @@ abstract final class GlanceNative {
 
   /// Saves a file there, then deletes all but the last [keep] files saved this way.
   static Future<void> writeBackup(String name, Uint8List data, {required int keep}) =>
-      _channel.invokeMethod('writeBackup', {'name': name, 'data': data, 'keep': keep});
+      _withFile(data, (file) => _channel.invokeMethod('writeBackup', {'name': name, 'path': file.path, 'keep': keep}));
+
+  /// Hands [data] to Android in a private file. Android decodes a channel message on the main thread, where one
+  /// that does not fit in memory closes the app. MainActivity.kt deletes what is left if the app is killed.
+  static Future<T> _withFile<T>(Uint8List data, Future<T> Function(File file) action) async {
+    final folder = await Directory.systemTemp.createTemp('mint-work-');
+    try {
+      return await action(await File('${folder.path}/data').writeAsBytes(data));
+    } finally {
+      await folder.delete(recursive: true);
+    }
+  }
 }
