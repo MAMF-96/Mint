@@ -399,7 +399,7 @@ void main() {
       expect(html, allOf(contains('EGP 123.45'), contains('EUR not included in totals'), contains('dir="ltr">\n')));
       useArabic = true;
       addTearDown(() => useArabic = false);
-      expect(build(), allOf(contains('<html lang="ar" dir="rtl">'), contains('المصروفات حسب الفئة')));
+      expect(build(), allOf(contains('<html lang="ar" dir="rtl">'), contains('المصروفات حسب التصنيف')));
     });
   });
 

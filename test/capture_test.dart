@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
@@ -7,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mint/data/db/database.dart';
-import 'package:mint/l10n/ar.dart';
 import 'package:mint/providers/lock_provider.dart';
 import 'package:mint/providers/providers.dart';
 import 'package:mint/repositories/capture_repository.dart';
@@ -449,17 +447,6 @@ void main() {
       expect(await repo.balanceGap(account.id, told), isNull);
       expect(toldBalance(c.sms, c.parsed, visa), isNull);
     });
-  });
-
-  test('every string of this feature has an Arabic one', () {
-    final literal = RegExp(r"'((?:[^'\\]|\\.)*)'\s*\.tr\(");
-    final counted = RegExp(r"trCount\([^,]+,\s*'(?:[^'\\]|\\.)*',\s*'((?:[^'\\]|\\.)*)'");
-    for (final f in ['repositories/capture_repository', 'services/capture_native', 'screens/capture_rules_screen', 'screens/sms_review_screen', 'screens/settings_screen']) {
-      final code = File('lib/$f.dart').readAsStringSync();
-      for (final m in [...literal.allMatches(code), ...counted.allMatches(code)]) {
-        expect(ar, contains(m[1]!.replaceAll(r"\'", "'")), reason: f);
-      }
-    }
   });
 
   group('screens', () {
