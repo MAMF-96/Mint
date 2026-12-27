@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,11 +8,13 @@ import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
+import '../models/plans.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/theme.dart';
 import 'plan_screen.dart';
 
 List<Account> _accounts(WidgetRef ref) => ref.watch(accountsProvider).value ?? const [];
@@ -125,6 +129,13 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
   }
 }
 
+/// A payment the user types in a plan of different amounts.
+class _Payment {
+  _Payment(this.due, String amount) : amount = TextEditingController(text: amount);
+  DateTime? due;
+  final TextEditingController amount;
+}
+
 class DebtSheet extends ConsumerStatefulWidget {
   const DebtSheet({super.key, this.edit});
   final Debt? edit;
@@ -143,7 +154,15 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   late final _monthly = TextEditingController(
       text: d == null ? '' : moneyToInput((d!.principal / d!.installments).ceil(), d!.currency));
   late DebtDirection _direction = d?.direction ?? DebtDirection.owedByMe;
-  late bool _installment = d != null && (d!.isInstallment || d!.installments > 1);
+  late bool _installment = d != null && (d!.isInstallment || d!.installments > 1 || d!.schedule.isNotEmpty);
+  late PlanKind _kind = d == null ? PlanKind.same : planKind(d!);
+  late Frequency _every = d?.frequency ?? Frequency.monthly;
+  late final _old = readSchedule(d?.schedule ?? '');
+  late final _first = TextEditingController(text: _old.isEmpty ? '' : _input(_old.first.amount));
+  late final _last = TextEditingController(text: _old.isEmpty ? '' : _input(_old.last.amount));
+  late var _payments = [
+    if (d != null && planKind(d!) == PlanKind.different) for (final p in _old) _Payment(p.due, _input(p.amount)),
+  ];
   late String _currency = d?.currency ?? ref.read(settingsProvider).baseCurrency;
   int? _account;
   DateTime _date = DateTime.now();
@@ -152,6 +171,83 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
 
   /// Whether to delete the purchase itself, which the installments stand for.
   bool _replace = true;
+
+  /// Whether the card's balance already has the purchase in it. Null until the user says.
+  bool? _inBalance;
+
+  String _input(int amount) => moneyToInput(amount, _currency);
+  int _read(TextEditingController c) => max(0, parseMoney(c.text, _currency) ?? 0);
+
+  /// What the form says so far. A payment not typed yet is zero.
+  List<PlannedPayment> _planned() {
+    final due = _due == null ? null : dayOf(_due!);
+    if (_kind == PlanKind.different) return [for (final p in _payments) (due: p.due, amount: _read(p.amount))];
+    if (_months < 1 || _months > 600) return const [];
+    if (_kind == PlanKind.smaller) {
+      return _read(_first) == 0 || _read(_last) == 0
+          ? const []
+          : steppedPayments(_read(_first), _read(_last), _months, due ?? dayOf(DateTime.now()), _every);
+    }
+    return _read(_amount) == 0 ? const [] : equalPayments(_read(_amount), _months, due, _every);
+  }
+
+  /// Goes on from what was typed for the kind before.
+  void _setKind(PlanKind kind) => setState(() {
+        final plan = _planned(), total = planTotal(plan);
+        if (_kind == PlanKind.different && total > 0) {
+          _count.text = '${plan.length}';
+          _due = plan.first.due ?? _due;
+        }
+        if (kind == PlanKind.same && total > 0) {
+          _byMonth = false;
+          _amount.text = _input(total);
+          _monthly.text = _input((total / plan.length).ceil());
+        }
+        if (kind == PlanKind.different && _payments.every((p) => p.amount.text.isEmpty)) {
+          _payments = [for (final p in plan) _Payment(_due == null ? null : p.due, _input(p.amount))];
+          if (_payments.isEmpty) _payments = [_Payment(_due ?? dayOf(DateTime.now()), '')];
+        }
+        _kind = kind;
+      });
+
+  /// What the plan leaves to charge to the card from today on.
+  int _leftOn(List<PlannedPayment> plan) {
+    final today = dayOf(DateTime.now());
+    final before = planTotal(plan.where((p) => p.due != null && p.due!.isBefore(today)));
+    final paid = ref.watch(debtsProvider).where((x) => x.debt.id == d?.id).firstOrNull?.paid ?? 0;
+    return planTotal(plan) - max(before, paid);
+  }
+
+  Widget _paymentRow(int i) {
+    final p = _payments[i];
+    final date = TextButton(
+        onPressed: () async {
+          final now = DateTime.now();
+          final day = await showDatePicker(
+              context: context, initialDate: p.due ?? now, firstDate: DateTime(2000), lastDate: DateTime(now.year + 30));
+          if (day != null) setState(() => p.due = dayOf(day));
+        },
+        child: Text(p.due == null ? 'Choose a date'.tr() : shortDate(p.due!)));
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    return Column(key: ObjectKey(p), crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (large) date,
+      Row(children: [
+        if (!large) SizedBox(width: 112, child: date),
+        Expanded(
+            child: MoneyField(p.amount, _currency,
+                label: 'Payment {n}'.tr({'n': i + 1}), onChanged: (_) => setState(() {}))),
+        IconButton(
+            tooltip: 'Remove payment {n}'.tr({'n': i + 1}),
+            onPressed: _payments.length == 1 ? null : () => setState(() => _payments.removeAt(i)),
+            icon: const Icon(Icons.close, size: 20)),
+      ]),
+    ]);
+  }
+
+  void _addPayment() => setState(() {
+        final dates = [for (final p in _payments) ?p.due];
+        _payments.add(_Payment(dates.isEmpty ? null : nextPaymentDate(dates, _every), _payments.last.amount.text));
+      });
 
   /// Purchases already on the card that look like this one.
   List<Txn> _recorded(int? total, int? price) => _card == null || d?.cardId != null
@@ -179,7 +275,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
 
   @override
   void dispose() {
-    for (final c in [_title, _amount, _count, _note, _price, _monthly]) {
+    for (final c in [_title, _amount, _count, _note, _price, _monthly, _first, _last, for (final p in _payments) p.amount]) {
       c.dispose();
     }
     super.dispose();
@@ -189,20 +285,40 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   Widget build(BuildContext context) {
     final accounts = _accounts(ref);
     final toMe = _direction == DebtDirection.owedToMe;
-    final total = parseMoney(_amount.text, _currency), price = parseMoney(_price.text, _currency);
+    final sameEach = !_installment || _kind == PlanKind.same;
+    final plan = _installment ? _planned() : const <PlannedPayment>[];
+    final total = sameEach ? parseMoney(_amount.text, _currency) : planTotal(plan);
+    final price = parseMoney(_price.text, _currency);
     final cards = {
       for (final a in accounts)
         if (a.type == AccountType.card && (!a.archived || a.id == _card)) a.id: a.name.tr(),
     };
     final recorded = _installment && !toMe ? _recorded(total, price) : const <Txn>[];
+    final card = _installment && !toMe && d?.cardId == null ? accounts.where((a) => a.id == _card).firstOrNull : null;
+    final replacing = _replace && recorded.isNotEmpty;
+    final onCard = card == null ? null : ref.watch(ratesProvider).convert(_leftOn(plan), _currency, card.currency);
+    final inBalance = card != null && !replacing &&
+        (_inBalance ?? (onCard != null && onCard > 0 && -(ref.watch(balancesProvider).value?[card.id] ?? 0) >= onCard));
     final cost = total == null || price == null || price <= 0 ? null : extraCostText(total - price, price, _currency);
     return FormSheet(
       title: d == null ? 'New debt or installment plan'.tr() : 'Edit {name}'.tr({'name': d!.title}),
       onSave: () async {
-        final count = _installment ? _months : 1;
+        final count = !_installment ? 1 : _kind == PlanKind.different ? plan.length : _months;
         if (count < 1 || count > 600) throw RuleException('Enter how many installments there are.'.tr());
-        if (_installment && _due == null) throw RuleException('Choose the first due date.'.tr());
-        final principal = readMoney(_amount, _currency);
+        if (_installment && _kind != PlanKind.different && _due == null) throw RuleException('Choose the first due date.'.tr());
+        if (!sameEach && _kind == PlanKind.smaller && readMoney(_first, _currency) <= readMoney(_last, _currency)) {
+          throw RuleException('The last payment must be less than the first.'.tr());
+        }
+        if (!sameEach && _kind == PlanKind.different) {
+          for (final p in _payments) {
+            readMoney(p.amount, _currency);
+          }
+          if (plan.any((p) => p.due == null)) throw RuleException('Choose a date for each payment.'.tr());
+          plan.sort((a, b) => a.due!.compareTo(b.due!));
+        }
+        final principal = sameEach ? readMoney(_amount, _currency) : total!;
+        final due = sameEach ? _due : plan.first.due;
+        final schedule = sameEach ? '' : writeSchedule(plan);
         final cash = _installment && !toMe ? readMoney(_price, _currency, allowZero: true, name: 'price') : 0;
         final fees = cash == 0 ? 0 : principal - cash;
         final cardId = _installment && !toMe ? _card : null;
@@ -210,7 +326,8 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         final planning = ref.read(planningProvider), rates = ref.read(ratesProvider);
         if (d != null) {
           await planning.saveDebt(d!, title: readText(_title, 'name'), principal: principal, installments: count,
-              firstDue: _due, fees: fees, note: _note.text.trim(), cardId: cardId, replaces: replaces, rates: rates);
+              firstDue: due, fees: fees, note: _note.text.trim(), frequency: _every, schedule: schedule, cardId: cardId,
+              replaces: replaces, inBalance: inBalance, rates: rates);
           if (cardId != null) await planning.postDue(DateTime.now(), rates);
           return;
         }
@@ -224,11 +341,14 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
                 currency: _currency,
                 isInstallment: Value(_installment && !toMe),
                 installments: Value(count),
-                firstDue: Value(_due),
+                firstDue: Value(due),
+                frequency: Value(_every),
+                schedule: Value(schedule),
                 note: Value(_note.text.trim()),
                 cardId: Value(cardId),
               ),
               replaces: replaces,
+              inBalance: inBalance,
               account: toMe || !_installment ? accounts.where((a) => a.id == _account).firstOrNull : null,
               date: _date,
               rates: rates,
@@ -248,18 +368,40 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         if (d == null)
           SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('Paid in monthly installments'.tr()),
+              title: Text('Paid in installments'.tr()),
               subtitle: toMe ? null : Text('Each payment counts as spending'.tr()),
               value: _installment,
               onChanged: (v) => setState(() => _installment = v)),
         if (_installment) ...[
-          TextInput(_count, 'Number of installments'.tr(), keyboard: TextInputType.number, onChanged: (_) => _workOut()),
-          MoneyField(_monthly, _currency, label: 'Each month'.tr(), onChanged: (_) => _workOut(byMonth: true)),
+          PillTabs<PlanKind>(items: {for (final k in PlanKind.values) k: k.label}, value: _kind, onChanged: _setKind),
+          Picker<Frequency>(
+              label: 'How often you pay'.tr(),
+              value: _every,
+              items: {for (final f in Frequency.values) f: f.label},
+              onChanged: (f) => setState(() => _every = f)),
+          if (_kind != PlanKind.different)
+            TextInput(_count, 'Number of installments'.tr(), keyboard: TextInputType.number, onChanged: (_) => _workOut()),
+          if (_kind == PlanKind.same)
+            MoneyField(_monthly, _currency,
+                label: 'Every {unit}'.tr({'unit': _every.unit}), onChanged: (_) => _workOut(byMonth: true)),
+          if (_kind == PlanKind.smaller) ...[
+            MoneyField(_first, _currency, label: 'First payment'.tr(), onChanged: (_) => setState(() {})),
+            MoneyField(_last, _currency, label: 'Last payment'.tr(), onChanged: (_) => setState(() {})),
+          ],
+          if (_kind == PlanKind.different) ...[
+            for (var i = 0; i < _payments.length; i++) _paymentRow(i),
+            OutlinedButton.icon(onPressed: _addPayment, icon: const Icon(Icons.add), label: Text('Add payment'.tr())),
+          ],
         ],
         Row(children: [
           Expanded(
-              child: MoneyField(_amount, _currency,
-                  label: _installment ? 'Total amount'.tr() : 'Amount'.tr(), onChanged: (_) => _workOut(byMonth: false))),
+              child: sameEach
+                  ? MoneyField(_amount, _currency,
+                      label: _installment ? 'Total amount'.tr() : 'Amount'.tr(), onChanged: (_) => _workOut(byMonth: false))
+                  : Semantics(
+                      liveRegion: true,
+                      child: Text('Total: {amount}'.tr({'amount': formatMoney(total ?? 0, _currency)}),
+                          style: Theme.of(context).textTheme.titleMedium))),
           const SizedBox(width: 8),
           SizedBox(
               width: currencyWidth(context),
@@ -269,7 +411,8 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
           MoneyField(_price, _currency, label: 'Cash price (optional)'.tr(), onChanged: (_) => setState(() {})),
           if (cost != null) Semantics(liveRegion: true, child: Text(cost)),
         ],
-        DateField(_due, (d) => setState(() => _due = dayOf(d)),
+        if (sameEach || _kind == PlanKind.smaller)
+          DateField(_due, (d) => setState(() => _due = dayOf(d)),
             label: _installment ? 'First due date'.tr() : 'Due date (optional)'.tr(), onClear: () => setState(() => _due = null)),
         if (_installment && !toMe && cards.isNotEmpty) ...[
           Picker<int?>(
@@ -290,6 +433,13 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
                 })),
                 value: _replace,
                 onChanged: (v) => setState(() => _replace = v)),
+          if (card != null && !replacing)
+            SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text("What is left is already in the card's balance".tr()),
+                subtitle: Text('Mint takes it out of the balance, and brings each installment back on its date, so it does not count twice.'.tr()),
+                value: inBalance,
+                onChanged: (v) => setState(() => _inBalance = v)),
         ],
         // An installment purchase brings goods, not cash, so it has no opening movement.
         if (d == null && (toMe || !_installment)) ...[
@@ -328,13 +478,52 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
   }());
   late int? _account = ref.read(debtsProvider).firstWhere((d) => d.debt.id == widget.id).debt.cardId ?? _firstAccount();
   DateTime _date = DateTime.now();
-  bool _payOff = false;
+  bool _payOff = false, _showAll = false;
 
   void _suggest() {
     final d = ref.read(debtsProvider).where((d) => d.debt.id == widget.id).firstOrNull;
     if (d == null) return;
     setState(() => _amount.text =
         d.isSettled ? '' : moneyToInput(_payOff ? d.remaining : d.nextAmount, d.debt.currency));
+  }
+
+  /// Every payment of the plan, or those around the next one.
+  List<Widget> _table(DebtStatus d) {
+    final today = ref.watch(todayProvider), text = Theme.of(context).textTheme;
+    final short = d.plan.length > 6 && !_showAll;
+    final from = short ? (d.paidInstallments - 1).clamp(0, d.plan.length - 4) : 0;
+    return [
+      Text('All the payments'.tr(), style: text.titleSmall),
+      for (final (i, p) in d.plan.indexed.skip(from).take(short ? 4 : d.plan.length))
+        MergeSemantics(
+          child: Row(spacing: 12, children: [
+            Icon(i < d.paidInstallments ? Icons.check_circle : Icons.circle_outlined,
+                size: 20, color: i < d.paidInstallments ? context.gain : null),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${i + 1}. ${shortDate(p.due!)}'),
+                Text(
+                    [
+                      if (i < d.paidInstallments)
+                        'Paid already'.tr()
+                      else if (p.due!.isBefore(today))
+                        'Late'.tr()
+                      else
+                        (i == d.paidInstallments ? 'Next one' : 'Not due yet').tr(),
+                      if (i == d.paidInstallments && d.nextAmount < p.amount)
+                        '{amount} left'.tr({'amount': formatMoney(d.nextAmount, d.debt.currency)}),
+                    ].join(' · '),
+                    style: text.bodySmall),
+              ]),
+            ),
+            RowMoney(formatMoney(p.amount, d.debt.currency)),
+          ]),
+        ),
+      if (d.plan.length > 6)
+        TextButton(
+            onPressed: () => setState(() => _showAll = !_showAll),
+            child: Text(_showAll ? 'Show fewer'.tr() : 'Show all {n}'.tr({'n': d.plan.length}))),
+    ];
   }
 
   int? _firstAccount() => (ref.read(accountsProvider).value ?? const []).where((a) => !a.archived).firstOrNull?.id;
@@ -422,6 +611,7 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
               showSheet(context, DebtSheet(edit: debt));
             },
             child: Text('Edit'.tr())),
+        if (d.plan.length > 1 && debt.firstDue != null) ..._table(d),
         if (d.payments.isNotEmpty) Text('Payments'.tr(), style: Theme.of(context).textTheme.titleSmall),
         for (final p in d.payments)
           Row(children: [
@@ -534,7 +724,9 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
   late final _name = TextEditingController(text: g?.name);
   late final _target = TextEditingController(text: g == null ? '' : moneyToInput(g!.target, g!.currency));
   late DateTime? _deadline = g?.deadline;
-  late int? _asset = g?.assetId;
+
+  /// Null until the sources load, or saving could drop them.
+  Set<int>? _assets, _circles;
   late Season? _season = g?.season;
 
   void _pick(Season? season) => setState(() {
@@ -552,22 +744,30 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final db = ref.read(dbProvider);
+    if (ref.watch(goalSourcesProvider).value case final sources? when _assets == null) {
+      final (assets, circles) = g == null ? (<int>{}, <int>{}) : goalSourceIds(g!, sources);
+      _assets = assets;
+      _circles = circles;
+    }
+    final assets = ref.watch(assetsProvider).value ?? const <Asset>[], circles = ref.watch(circlesProvider);
+    Widget chip(String name, (String, Color) look, Set<int>? chosen, int id) => ChoiceChip(
+        showCheckmark: false,
+        avatar: ExcludeSemantics(child: Text(look.$1, textScaler: TextScaler.noScaling)),
+        label: Text(name),
+        selected: chosen?.contains(id) ?? false,
+        onSelected: chosen == null ? null : (on) => setState(() => on ? chosen.add(id) : chosen.remove(id)));
     return FormSheet(
       title: g == null ? 'New goal'.tr() : 'Edit goal'.tr(),
       onSave: () async {
-        final row = GoalsCompanion(
+        await ref.read(planningProvider).saveGoal(GoalsCompanion(
+          id: g == null ? const Value.absent() : Value(g!.id),
           workspaceId: Value(ref.workspaceId),
           name: Value(readText(_name, 'name')),
           target: Value(readMoney(_target, _currency, name: 'target')),
           currency: Value(_currency),
           deadline: Value(_deadline),
-          assetId: Value(_asset),
           season: Value(_season),
-        );
-        g == null
-            ? await db.into(db.goals).insert(row)
-            : await (db.update(db.goals)..where((x) => x.id.equals(g!.id))).write(row);
+        ), assets: _assets!, circles: _circles!);
       },
       children: [
         Wrap(spacing: 8, children: [
@@ -592,11 +792,15 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
         if (_season != null && _season != Season.school)
           Text('Worked out from the Islamic calendar. The moon sighting can move it by a day or two.'.tr(),
               style: Theme.of(context).textTheme.bodySmall),
-        Picker<int?>(
-            label: 'Backed by asset (optional)'.tr(),
-            value: _asset,
-            items: {null: 'None'.tr(), for (final a in ref.watch(assetsProvider).value ?? const <Asset>[]) a.id: a.name},
-            onChanged: (v) => setState(() => _asset = v)),
+        if (assets.isNotEmpty || circles.isNotEmpty) ...[
+          Text('What counts toward it (optional)'.tr(), style: Theme.of(context).textTheme.titleSmall),
+          Wrap(spacing: 8, children: [
+            for (final a in assets) chip(a.name, assetEmoji[a.kind]!, _assets, a.id),
+            for (final c in circles) chip(c.circle.name, circleLook, _circles, c.circle.id),
+          ]),
+          if (circles.isNotEmpty)
+            Text("A gam'eya counts by what you have paid, until you take the pot.".tr(), style: Theme.of(context).textTheme.bodySmall),
+        ],
       ],
     );
   }

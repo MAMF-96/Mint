@@ -5,11 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/insights.dart';
+import '../models/money.dart';
+import '../models/plans.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/common.dart';
+import '../widgets/insight_widgets.dart';
 import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
+import 'settings_screen.dart';
 
 /// A month of bills and money in, with the chosen day listed below.
 class BillsCalendarPage extends ConsumerStatefulWidget {
@@ -21,6 +25,7 @@ class BillsCalendarPage extends ConsumerStatefulWidget {
 class _BillsCalendarPageState extends ConsumerState<BillsCalendarPage> {
   late DateTime _day = ref.read(todayProvider);
   late DateTime _month = DateTime(_day.year, _day.month);
+  var _filter = BillFilter.all;
 
   @override
   Widget build(BuildContext context) {
@@ -28,9 +33,18 @@ class _BillsCalendarPageState extends ConsumerState<BillsCalendarPage> {
     final end = DateTime(_month.year, _month.month + 1);
     final items = ref.watch(upcomingUntilProvider(end));
     final byDay = <DateTime, List<Upcoming>>{};
-    for (final u in items) {
+    final shown = items.where(_filter.shows).toList();
+    for (final u in shown) {
       (byDay[dayOf(u.date)] ??= []).add(u);
     }
+    final month = [for (final u in shown) if (!u.date.isBefore(_month)) u];
+    final rates = ref.watch(ratesProvider);
+    final toPay = sumInBase([for (final u in month) if (!u.incoming) (u.amount, u.currency)], rates);
+    final toCome = sumInBase([for (final u in month) if (u.incoming) (u.amount, u.currency)], rates);
+    final earlier = _month == DateTime(today.year, today.month)
+        ? sumInBase([for (final u in shown) if (!u.incoming && u.date.isBefore(_month)) (u.amount, u.currency)], rates).total
+        : 0;
+    final kinds = {for (final u in month) BillFilter.of(u)};
     // Back to the oldest unpaid bill, and a year ahead.
     final now = DateTime(today.year, today.month);
     final oldest = items.isEmpty || items.first.date.isAfter(now) ? now : items.first.date;
@@ -69,6 +83,31 @@ class _BillsCalendarPageState extends ConsumerState<BillsCalendarPage> {
           // Narrow edges keep each day 48 wide on a 360 screen.
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                MoneyStats([('Left to pay this month'.tr(), toPay.total), ('To come in'.tr(), toCome.total)],
+                    ref.watch(settingsProvider).baseCurrency),
+                if (earlier > 0)
+                  Text('{amount} from earlier months is not paid yet.'.tr({'amount': formatMoney(earlier, ref.watch(settingsProvider).baseCurrency)}),
+                      style: text.bodySmall),
+                if (kinds.contains(BillFilter.cards) && (kinds.contains(BillFilter.bills) || kinds.contains(BillFilter.debts)))
+                  Text('What you pay by card can be in a card bill too, so it can count twice here.'.tr(), style: text.bodySmall),
+                MissingRates({...toPay.missing, ...toCome.missing}, onTap: () => openRates(context)),
+              ]),
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Row(spacing: 8, children: [
+                for (final f in BillFilter.values)
+                  ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(f.label),
+                      selected: f == _filter,
+                      onSelected: (_) => setState(() => _filter = f)),
+              ]),
+            ),
             ExcludeSemantics(
               child: Row(children: [
                 for (var i = 0; i < 7; i++)

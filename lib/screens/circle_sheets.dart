@@ -22,23 +22,26 @@ String circleDetail(CircleStatus c, DateTime today) => c.isDone
       ].join(' · ');
 
 class CircleSheet extends ConsumerStatefulWidget {
-  const CircleSheet({super.key});
+  const CircleSheet({super.key, this.edit});
+  final Circle? edit;
   @override
   ConsumerState<CircleSheet> createState() => _CircleSheetState();
 }
 
 class _CircleSheetState extends ConsumerState<CircleSheet> {
-  final _name = TextEditingController(), _share = TextEditingController();
-  final _members = TextEditingController(text: '10'), _turn = TextEditingController();
-  final _extra = TextEditingController(), _pots = TextEditingController(text: '0');
-  final _paid = TextEditingController(text: '0');
-  late String _currency = ref.read(settingsProvider).baseCurrency;
-  DateTime _start = dayOf(DateTime.now());
+  late final c = widget.edit;
+  late final _name = TextEditingController(text: c?.name);
+  late final _share = TextEditingController(text: c == null ? '' : moneyToInput(c!.share, c!.currency));
+  late final _members = TextEditingController(text: '${c?.members ?? 10}');
+  final _pots = TextEditingController(text: '0'), _paid = TextEditingController(text: '0');
+  late final _chosen = {if (c != null) ...CircleStatus(c!, const []).turns};
+  late String _currency = c?.currency ?? ref.read(settingsProvider).baseCurrency;
+  late DateTime _start = c?.startDate ?? dayOf(DateTime.now());
   bool _received = false;
 
   @override
   void dispose() {
-    for (final c in [_name, _share, _members, _turn, _extra, _pots, _paid]) {
+    for (final c in [_name, _share, _members, _pots, _paid]) {
       c.dispose();
     }
     super.dispose();
@@ -48,30 +51,35 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final running = _start.isBefore(dayOf(DateTime.now()));
-    final extra = asciiDigits(_extra.text).split(RegExp('[,،\\s]+')).where((t) => t.isNotEmpty).join(',');
+    final running = c == null && _start.isBefore(dayOf(DateTime.now()));
+    final members = _count(_members), valid = members >= 2 && members <= 120;
+    // Turns past the last share come back if the number was only being retyped.
+    final turns = [for (final t in _chosen) if (t <= members) t]..sort();
+    final several = turns.length > 1;
     return FormSheet(
-      title: "New gam'eya".tr(),
+      title: c == null ? "New gam'eya".tr() : 'Edit {name}'.tr({'name': c!.name}),
       onSave: () async {
-        final members = _count(_members);
-        if (members < 2 || members > 120) throw RuleException('Enter how many shares there are, from 2 to 120.'.tr());
-        await ref.read(planningProvider).addCircle(
-            CirclesCompanion.insert(
-              workspaceId: ref.workspaceId,
-              name: readText(_name, 'name'),
-              share: readMoney(_share, _currency),
-              currency: _currency,
-              members: members,
-              myTurn: _count(_turn),
-              extraTurns: Value(extra),
-              startDate: _start,
-            ),
+        if (!valid) throw RuleException('Enter how many shares there are, from 2 to 120.'.tr());
+        final name = readText(_name, 'name'), share = readMoney(_share, _currency);
+        if (turns.isEmpty) throw RuleException('Choose the month you take the pot.'.tr());
+        final row = CirclesCompanion.insert(
+          workspaceId: ref.workspaceId,
+          name: name,
+          share: share,
+          currency: _currency,
+          members: members,
+          myTurn: turns.first,
+          extraTurns: Value(turns.skip(1).join(',')),
+          startDate: _start,
+        );
+        if (c != null) return ref.read(planningProvider).saveCircle(c!, row);
+        await ref.read(planningProvider).addCircle(row,
             sharesPaid: running ? _count(_paid) : 0,
             potsReceived: !running
                 ? 0
-                : extra.isEmpty
-                    ? (_received ? 1 : 0)
-                    : _count(_pots),
+                : several
+                    ? _count(_pots)
+                    : (_received ? 1 : 0),
             rates: ref.read(ratesProvider));
       },
       children: [
@@ -79,20 +87,32 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
         Row(children: [
           Expanded(child: MoneyField(_share, _currency, label: 'Monthly share'.tr())),
           const SizedBox(width: 8),
-          SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
+          SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, c == null ? (v) => setState(() => _currency = v) : null)),
         ]),
-        TextInput(_members, 'Number of shares'.tr(), keyboard: TextInputType.number),
-        TextInput(_turn, 'Your turn, from 1'.tr(), keyboard: TextInputType.number),
-        TextInput(_extra, 'Your other turns, if you hold more shares'.tr(),
-            hint: '7, 9', keyboard: TextInputType.text, onChanged: (_) => setState(() {})),
-        if (extra.isNotEmpty)
+        TextInput(_members, 'Number of shares'.tr(), keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+        DateField(_start, (d) => setState(() => _start = dayOf(d)), label: 'First payment'.tr()),
+        if (valid) ...[
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('When do you take the pot?'.tr(), style: Theme.of(context).textTheme.titleSmall),
+            Text('Choose more than one month if you hold more shares.'.tr(), style: Theme.of(context).textTheme.bodySmall),
+          ]),
+          Wrap(spacing: 8, children: [
+            for (var n = 1; n <= members; n++)
+              if (dateFormat('MMM yyyy').format(addMonths(_start, n - 1)) case final month)
+                ChoiceChip(
+                    showCheckmark: false,
+                    label: Text('$n · $month', semanticsLabel: 'Turn {n}, {month}'.tr({'n': n, 'month': month})),
+                    selected: turns.contains(n),
+                    onSelected: (on) => setState(() => on ? _chosen.add(n) : _chosen.remove(n))),
+          ]),
+        ],
+        if (several)
           Text('The share above is for one. You pay it once for each turn.'.tr(),
               style: Theme.of(context).textTheme.bodySmall),
-        DateField(_start, (d) => setState(() => _start = dayOf(d)), label: 'First payment'.tr()),
         if (running) ...[
-          TextInput(_paid, extra.isEmpty ? 'Shares you already paid'.tr() : 'Months you already paid'.tr(),
+          TextInput(_paid, several ? 'Months you already paid'.tr() : 'Shares you already paid'.tr(),
               keyboard: TextInputType.number),
-          if (extra.isEmpty)
+          if (!several)
             SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text('I already took the pot'.tr()),
@@ -216,6 +236,12 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
               icon: const Icon(Icons.link),
               label: Text('Use a transaction you already added'.tr())),
         ],
+        OutlinedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              showSheet(context, CircleSheet(edit: circle));
+            },
+            child: Text('Edit'.tr())),
         if (c.moves.isNotEmpty) Text('History'.tr(), style: Theme.of(context).textTheme.titleSmall),
         for (final t in c.moves)
           Row(children: [

@@ -76,7 +76,7 @@ final loadedProvider = Provider((ref) =>
     [
       _settingsStream, _ratesStream, accountsProvider, balancesProvider, historyProvider, refundsProvider, budgetsProvider, rulesProvider, //
       _debtsStream, _debtTxns, _circlesStream, _circleTxns, assetsProvider, warrantiesProvider, goalsProvider,
-      contributionsProvider,
+      contributionsProvider, goalSourcesProvider,
     ].every((p) => ref.watch(p.select((v) => v.hasValue && !v.isLoading))));
 
 // Data
