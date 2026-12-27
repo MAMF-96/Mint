@@ -314,7 +314,10 @@ class CardStatus {
       }
     }
     // The bank's own figure wins, until the next bill.
-    if (card.billAmount case final bill? when card.billClosed == closed) atClose = bill;
+    if (card.billAmount case final bill? when card.billClosed == closed) {
+      atClose = bill;
+      statementTold = true;
+    }
     statement = max(0, atClose);
     statementLeft = max(0, atClose - _paidSince);
     nextStatement = max(0, owed - statementLeft);
@@ -343,6 +346,9 @@ class CardStatus {
 
   /// The closed statement: its total, what is still to pay, and by when.
   int statement = 0, statementLeft = 0;
+
+  /// Whether [statement] was typed in from the bank.
+  bool statementTold = false;
   DateTime? dueDate;
 
   /// What is left of the least the bank accepts. Null if that is not set.

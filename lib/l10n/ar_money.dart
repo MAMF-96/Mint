@@ -339,7 +339,6 @@ const arMoney = <String, String>{
   'Balance now': 'الرصيد الآن',
   'Changing the balance corrects it without adding a transaction.': 'تغيير الرصيد يصححه بدون إضافة معاملة.',
   'Credit card': 'بطاقة ائتمان',
-  'Enter what you owe as a minus balance': 'اكتب ما عليك كرصيد بالسالب',
   'Credit limit': 'الحد الائتماني',
   'Due day': 'يوم السداد',
   'Card or account last 4 digits': 'آخر 4 أرقام من البطاقة أو الحساب',

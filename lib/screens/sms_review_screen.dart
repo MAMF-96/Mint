@@ -10,6 +10,8 @@ import '../repositories/capture_repository.dart';
 import '../repositories/ledger_repository.dart';
 import '../services/capture.dart';
 import '../widgets/common.dart';
+import '../widgets/theme.dart';
+import 'accounts_screen.dart';
 import 'capture_rules_screen.dart';
 import 'quick_entry_sheet.dart';
 
@@ -80,6 +82,15 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
                 )
               else if (!matched)
                 Text('Tip: add the last 4 digits of your card to its account, and messages are matched for you.'.tr()),
+              for (final d in {
+                for (final c in captures)
+                  for (final x in [c, ?c.other])
+                    if (x.parsed.cardDigits case final d? when matchAccount(_accounts, d) == null) d,
+              })
+                Notice(
+                    icon: Icons.credit_card,
+                    text: 'Which account is the card or account ending in {digits}?'.tr({'digits': d}),
+                    onTap: () => showSheet<void>(context, _DigitsSheet(d))),
               gap,
               for (final c in captures)
                 Padding(padding: const EdgeInsets.only(bottom: 12), child: Card(child: _card(context, c))),
@@ -303,6 +314,42 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
       }
     }
   }
+}
+
+/// Says which account the last 4 digits in bank messages belong to.
+class _DigitsSheet extends ConsumerWidget {
+  const _DigitsSheet(this.digits);
+  final String digits;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: Text('Every message with {digits} will go to the account you choose.'.tr({'digits': digits})),
+            ),
+            for (final a in ref.watch(accountsProvider).value ?? const <Account>[])
+              if (!a.archived && a.type != AccountType.cash)
+                ListTile(
+                    leading: Mark(accountEmoji[a.type]!, name: a.name),
+                    title: Text(a.name.tr()),
+                    subtitle: Text(a.type.label),
+                    onTap: () => guarded(context, () async {
+                          await ref.read(ledgerProvider).addDigits(a, digits);
+                          if (context.mounted) Navigator.pop(context);
+                        })),
+            ListTile(
+                leading: const Icon(Icons.add),
+                title: Text('A new account'.tr()),
+                onTap: () {
+                  Navigator.pop(context);
+                  showSheet<void>(context, AccountSheet(digits: digits));
+                }),
+            const SizedBox(height: 12),
+          ]),
+        ),
+      );
 }
 
 class _Hint extends StatelessWidget {

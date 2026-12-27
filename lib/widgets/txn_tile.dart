@@ -38,6 +38,21 @@ class TxnTile extends ConsumerWidget {
     final signed = t.type == TxType.transfer ? t.amount : (t.type.isOut ? -t.amount : t.amount);
     final colors = context.series;
     final receipt = ref.watch(photoIdsProvider.select((s) => s.value?.contains(t.id) ?? false));
+    // Few tiles have one, so the names are only looked up for those.
+    final links = [
+      for (final r in ref.watch(refundsProvider).value ?? const <Refund>[]) if (r.refundId == t.id || r.expenseId == t.id) r,
+    ];
+    final String? linked;
+    if (links.isEmpty) {
+      linked = t.uncounted ? 'Not in totals'.tr() : null;
+    } else if (t.type.isExpense) {
+      linked = 'Your share: {amount}'.tr({'amount': formatMoney(t.amount - links.fold(0, (s, r) => s + r.amount), t.currency)});
+    } else {
+      final paid = (ref.watch(historyProvider).value ?? const <Txn>[]).where((x) => x.id == links.first.expenseId).firstOrNull;
+      linked = links.length > 1 || paid == null || paid.title.isEmpty
+          ? 'Refund'.tr()
+          : 'Refund for {name}'.tr({'name': shownTitle(paid.title)});
+    }
     return MergeSemantics(child: Semantics(
         checked: selected,
         child: InkWell(
@@ -61,7 +76,8 @@ class TxnTile extends ConsumerWidget {
                   Icon(Icons.attach_file, size: 16, semanticLabel: 'Has a receipt'.tr(),
                       color: Theme.of(context).colorScheme.onSurfaceVariant),
               ]),
-              Text(category?.name.tr() ?? t.type.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall),
+              Text([category?.name.tr() ?? t.type.label, ?linked].join(' · '), maxLines: linked == null ? 1 : 2,
+                  overflow: TextOverflow.ellipsis, style: text.bodySmall),
               Row(children: [
                 Container(
                     width: 6,

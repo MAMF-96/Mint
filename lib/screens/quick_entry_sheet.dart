@@ -15,6 +15,7 @@ import '../services/text_parser.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/photo_field.dart';
+import 'refund_sheets.dart';
 
 /// Adds or edits a transaction. [capture] pre-fills from a bank message.
 class QuickEntrySheet extends ConsumerStatefulWidget {
@@ -47,6 +48,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   late Frequency? _repeat = widget.repeat;
   late bool _subscription = widget.subscription;
   bool _remember = false;
+  late bool _uncounted = widget.edit?.uncounted ?? false;
+
+  /// Whether the transfer app's fee is added too. It follows the amount until typed over.
+  bool _instapay = false, _feeTouched = false;
+  final _fee = TextEditingController();
 
   /// Saved only when changed here, so saving can never drop one that is not shown yet.
   Uint8List? _photo;
@@ -103,7 +109,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
   @override
   void dispose() {
-    for (final c in [_amount, _title, _note]) {
+    for (final c in [_amount, _title, _note, _fee]) {
       c.dispose();
     }
     super.dispose();
@@ -123,6 +129,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     if (q == null) return;
     setState(() {
       _amount.text = moneyToInput(q.amount, q.currency);
+      _workOutFee();
       _title.text = q.title;
       _currency = q.currency;
       if (_type == TxType.expense || _type == TxType.income) _setType(q.isIncome ? TxType.income : TxType.expense);
@@ -175,6 +182,19 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       accountId: account ? Value(_accountId) : const Value.absent(),
       toAccountId: to ? Value(_toAccountId) : const Value.absent(),
     );
+  }
+
+  /// Transfer apps move money out of bank accounts and wallets, in pounds.
+  bool get _mayHaveFee {
+    final account = _account(_accountId);
+    return widget.edit == null && _repeat == null && _type != TxType.income && _currency == 'EGP' &&
+        account != null && account.type != AccountType.cash && account.creditLimit == null;
+  }
+
+  void _workOutFee() {
+    if (_feeTouched) return;
+    final amount = parseMoney(_amount.text, _currency) ?? 0;
+    _fee.text = amount <= 0 ? '' : moneyToInput(instapayFee(amount), 'EGP');
   }
 
   Future<void> _save() async {
@@ -238,11 +258,36 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           date: _date,
           title: _title.text,
           note: _note.text,
+          uncounted: _uncounted && _type != TxType.transfer,
           rates: rates,
         );
+      if (_instapay && _mayHaveFee) {
+        final fee = readMoney(_fee, 'EGP', allowZero: true);
+        if (fee > 0) {
+          await ledger.saveTxn(
+              workspaceId: ws, type: TxType.expense, amount: fee, currency: 'EGP', account: account, date: _date,
+              categoryId: _categories.where((c) => c.icon == 'bills' && !c.isIncome).firstOrNull?.id,
+              title: 'InstaPay fee'.tr(), rates: rates);
+        }
+      }
       if (_photoChanged) await db.ledgerDao.setPhoto(id, _photo == null ? null : base64Encode(_photo!));
     });
     if (account != null) widget.onCaptured?.call(account, _type == TxType.transfer ? _account(_toAccountId) : null);
+  }
+
+  Widget _refund(Txn e) {
+    final all = ref.watch(refundsProvider).value ?? const <Refund>[];
+    final linked = [for (final r in all) if ((e.type.isIncome ? r.refundId : r.expenseId) == e.id) r.amount].fold(0, (s, a) => s + a);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
+      if (linked > 0)
+        Text((e.type.isIncome ? '{amount} of this paid you back, so it is not income' : '{amount} came back. Your share: {share}')
+            .tr({'amount': formatMoney(linked, e.currency), 'share': formatMoney(e.amount - linked, e.currency)})),
+      if (e.type.isIncome || linked < e.amount)
+        OutlinedButton.icon(
+            onPressed: () => showSheet<void>(context, e.type.isIncome ? RefundLinkSheet(e) : RefundSheet(e)),
+            icon: const Icon(Icons.keyboard_return),
+            label: Text((e.type.isIncome ? 'A refund, or someone paid me back' : 'Money came back').tr())),
+    ]);
   }
 
   @override
@@ -287,7 +332,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (widget.capture?.other case final other? when _type == TxType.transfer)
           Text(hideDigits(other.sms.body), style: Theme.of(context).textTheme.bodySmall),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(() {}), large: true, autofocus: isNew)),
+          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(_workOutFee), large: true, autofocus: isNew)),
           const SizedBox(width: 8),
           SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
@@ -325,12 +370,32 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         TextInput(_title, _type == TxType.transfer ? 'Title (optional)'.tr() : 'Title or merchant'.tr(), onChanged: (_) => _suggest()),
         DateField(_date, (d) => setState(() => _date = d)),
         TextInput(_note, 'Note', lines: 3),
+        if (_mayHaveFee) ...[
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Sent with InstaPay'.tr()),
+              subtitle: Text('Adds its fee as separate spending'.tr()),
+              value: _instapay,
+              onChanged: (v) => setState(() {
+                    _instapay = v;
+                    _workOutFee();
+                  })),
+          if (_instapay) MoneyField(_fee, 'EGP', label: 'Fee'.tr(), onChanged: (_) => _feeTouched = true),
+        ],
         // A repeat posts many transactions, a receipt belongs to one.
         if (_repeat == null)
           PhotoField(_photo, (p) => setState(() {
                 _photo = p;
                 _photoChanged = true;
               })),
+        if (widget.edit case final e? when e.type.isExpense || e.type.isIncome) _refund(e),
+        if (_repeat == null && _type != TxType.transfer)
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Leave out of totals'.tr()),
+              subtitle: Text('Not in spending, income or budgets. The balance still changes'.tr()),
+              value: _uncounted,
+              onChanged: (v) => setState(() => _uncounted = v)),
         if (isNew)
           Picker<Frequency?>(
             label: 'Repeat'.tr(),

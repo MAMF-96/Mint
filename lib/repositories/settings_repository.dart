@@ -101,6 +101,9 @@ class AppSettings {
   /// The karat of a gold asset, if it was chosen.
   int? karat(int asset) => int.tryParse(_v['karat.$asset'] ?? '');
 
+  /// The account that last paid a credit card.
+  int? payFrom(int card) => int.tryParse(_v['payFrom.$card'] ?? '');
+
   /// When the price of an asset was last typed in.
   DateTime? pricedAt(int asset) => DateTime.tryParse(_v['priced.$asset'] ?? '');
 

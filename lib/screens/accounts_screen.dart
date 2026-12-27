@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -71,6 +73,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         title: Text(a.name.tr()),
         subtitle: Text(a.archived
             ? 'Archived'.tr()
+            : a.excluded
+            ? 'Not in totals'.tr()
             : a.creditLimit != null
                 ? (a.dueDay == null ? '{amount} available' : '{amount} available, due on day {day}')
                     .tr({'amount': formatMoney(a.creditLimit! + balance - heldOn(a, debts, rates), a.currency), 'day': '${a.dueDay}'})
@@ -160,7 +164,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                     AccountType.bank => 'Bank accounts',
                   }
                       .tr(),
-                  total: formatMoney(sumOf([for (final a in group) (balances[a.id] ?? 0, a.currency)]), base),
+                  total: formatMoney(sumOf([for (final a in group) if (isCounted(a)) (balances[a.id] ?? 0, a.currency)]), base),
                   children: [for (final a in group) tile(a)]),
           if (accounts.where((a) => !a.archived).length > 1) ...[
             const SizedBox(height: 16),
@@ -351,7 +355,15 @@ class AccountPage extends ConsumerWidget {
                     a, balance, ref.watch(historyProvider).value ?? const [], ref.watch(todayProvider),
                     held: heldOn(a, ref.watch(debtsProvider), ref.watch(ratesProvider))))),
         ],
-        body: TransactionsScreen(filter: TxFilter(accountId: id)),
+        // A tall card summary leaves the list almost no height until it is scrolled away.
+        body: LayoutBuilder(
+          builder: (_, box) => ClipRect(
+            child: OverflowBox(
+                alignment: Alignment.topCenter,
+                maxHeight: max(box.maxHeight, 320),
+                child: TransactionsScreen(filter: TxFilter(accountId: id))),
+          ),
+        ),
       ),
     );
   }
@@ -412,7 +424,11 @@ class _CardSummary extends ConsumerWidget {
                 : '{amount} available, {percent}% of the limit used'
                     .tr({'amount': money(c.available), 'percent': (c.used * 100).round()})),
             if (c.held > 0) row('Installments still to come'.tr(), money(c.held), 'Held out of your limit'.tr()),
-            if (c.owed > 0)
+            if (c.closed != null)
+              TextButton(
+                  onPressed: () => showSheet<void>(context, _BillSheet(c)),
+                  child: Text((c.statementTold ? 'Bill amount from the bank. Change' : 'The bank says another bill amount?').tr())),
+            if (c.owed > 0 || c.statementLeft > 0)
               FilledButton(onPressed: () => showSheet(context, PayCardSheet(c)), child: Text('Pay the bill'.tr())),
           ]),
         ),
@@ -435,7 +451,7 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
     if (widget.status.statementLeft > 0) widget.status.statementLeft: 'Statement'.tr(),
     if (widget.status.minimumLeft case final least? when least > 0 && least < widget.status.statementLeft)
       least: 'Minimum'.tr(),
-    if (widget.status.owed != widget.status.statementLeft) widget.status.owed: 'Everything'.tr(),
+    if (widget.status.owed != widget.status.statementLeft && widget.status.owed > 0) widget.status.owed: 'Everything'.tr(),
   };
   late int _choice = _choices.keys.first;
   late final _amount = TextEditingController(text: moneyToInput(_choice, _card.currency));
@@ -443,7 +459,10 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
     for (final a in ref.read(accountsProvider).value ?? const <Account>[])
       if (!a.archived && a.creditLimit == null) a,
   ];
-  late int? _account = _from.firstOrNull?.id;
+  late int? _account = switch (ref.read(settingsProvider).payFrom(_card.id)) {
+    final last when _from.any((a) => a.id == last) => last,
+    _ => _from.firstOrNull?.id,
+  };
   DateTime _date = DateTime.now();
 
   @override
@@ -467,6 +486,7 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
               toAccount: _card,
               date: _date,
               rates: ref.read(ratesProvider));
+          await ref.read(dbProvider).settingsDao.put('payFrom.${_card.id}', '${from.id}');
         },
         children: [
           if (_choices.length > 1)
@@ -490,8 +510,51 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
       );
 }
 
+/// What the bank says the last bill is, for when Mint is missing something.
+class _BillSheet extends ConsumerStatefulWidget {
+  const _BillSheet(this.status);
+  final CardStatus status;
+  @override
+  ConsumerState<_BillSheet> createState() => _BillSheetState();
+}
+
+class _BillSheetState extends ConsumerState<_BillSheet> {
+  late final _card = widget.status.card;
+  late final _amount = TextEditingController(text: moneyToInput(widget.status.statement, _card.currency));
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _set(int? bill) => ref.read(ledgerProvider).saveAccount(AccountsCompanion(
+      id: Value(_card.id), billAmount: Value(bill), billClosed: Value(bill == null ? null : widget.status.closed)));
+
+  @override
+  Widget build(BuildContext context) => FormSheet(
+        title: 'Bill of {date}'.tr({'date': shortDate(widget.status.closed!)}),
+        onSave: () => _set(readMoney(_amount, _card.currency, allowZero: true)),
+        children: [
+          MoneyField(_amount, _card.currency, label: 'Bill amount from the bank'.tr(), autofocus: true),
+          Text('The whole bill, before anything you paid of it. It holds until the next bill. What the card owes does not change.'
+              .tr(), style: Theme.of(context).textTheme.bodySmall),
+          if (widget.status.statementTold)
+            OutlinedButton(
+                onPressed: () async {
+                  await _set(null);
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: Text('Let Mint work it out'.tr())),
+        ],
+      );
+}
+
 class AccountSheet extends ConsumerStatefulWidget {
-  const AccountSheet({super.key, this.edit});
+  const AccountSheet({super.key, this.edit, this.digits = ''});
+
+  /// Filled in for a new account.
+  final String digits;
   final Account? edit;
   @override
   ConsumerState<AccountSheet> createState() => _AccountSheetState();
@@ -504,17 +567,43 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
   late String _currency = a?.currency ?? ref.read(settingsProvider).baseCurrency;
   late bool _credit = a?.creditLimit != null;
   late final _name = TextEditingController(text: a?.name);
-  late final _balance = TextEditingController(text: a == null ? '' : moneyToInput(_current, a!.currency));
+
+  /// A credit card shows what is owed, or what is left to spend, instead of a balance below zero.
+  bool get _owing => _credit && _type == AccountType.card;
+  bool _byAvailable = false;
+  late bool _excluded = a?.excluded ?? false, _first = a?.isDefault ?? false;
+  late final int _held = a == null ? 0 : heldOn(a!, ref.read(debtsProvider), ref.read(ratesProvider));
+  late final _balance =
+      TextEditingController(text: a == null ? '' : moneyToInput(a!.creditLimit == null ? _current : -_current, a!.currency));
+  final _bill = TextEditingController();
+
+  /// Changes what the balance field means and keeps its amount true.
+  void _rephrase(VoidCallback change) => setState(() {
+        final target = _target();
+        final (owing, byAvailable) = (_owing, _byAvailable);
+        change();
+        if (target == null || (owing, byAvailable) == (_owing, _byAvailable) || _balance.text.trim().isEmpty) return;
+        final v = !_owing ? target : !_byAvailable ? -target : target + (parseMoney(_limit.text, _currency) ?? 0) - _held;
+        _balance.text = moneyToInput(v, _currency);
+      });
+
+  /// The balance the field stands for, or null when it is not a number.
+  int? _target() {
+    final text = _balance.text.trim();
+    final v = text.isEmpty ? (_owing && _byAvailable ? null : 0) : parseMoney(text, _currency);
+    if (v == null || !_owing) return v;
+    return _byAvailable ? v + _held - (parseMoney(_limit.text, _currency) ?? 0) : -v;
+  }
   late final _limit =
       TextEditingController(text: a?.creditLimit == null ? '' : moneyToInput(a!.creditLimit!, a!.currency));
   late final _dueDay = TextEditingController(text: a?.dueDay?.toString());
   late final _statementDay = TextEditingController(text: a?.statementDay?.toString());
   late final _minPercent = TextEditingController(text: a?.minPercent?.toString());
-  late final _digits = TextEditingController(text: a?.cardDigits);
+  late final _digits = TextEditingController(text: a?.cardDigits ?? widget.digits);
 
   @override
   void dispose() {
-    for (final c in [_name, _balance, _limit, _dueDay, _statementDay, _minPercent, _digits]) {
+    for (final c in [_name, _balance, _bill, _limit, _dueDay, _statementDay, _minPercent, _digits]) {
       c.dispose();
     }
     super.dispose();
@@ -523,7 +612,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
   Future<void> _save() async {
     final ledger = ref.read(ledgerProvider);
     final credit = _credit && _type == AccountType.card;
-    final target = readMoney(_balance, _currency, allowZero: true, name: 'balance');
+    final target = _target() ?? (throw RuleException('Enter a valid balance.'.tr()));
     final day = int.tryParse(asciiDigits(_dueDay.text));
     if (credit && _dueDay.text.isNotEmpty && (day == null || day < 1 || day > 31)) {
       throw RuleException('The due day is between 1 and 31.'.tr());
@@ -539,6 +628,9 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     if (statementDay != null && day == null) throw RuleException('Enter the due day too.'.tr());
     final digits = RegExp(r'\d{4}').allMatches(asciiDigits(_digits.text)).map((m) => m[0]!).join(',');
     if (digits.isEmpty && _digits.text.trim().isNotEmpty) throw RuleException('Enter the last 4 digits of each card.'.tr());
+    final bill = a == null && statementDay != null && _bill.text.trim().isNotEmpty
+        ? readMoney(_bill, _currency, allowZero: true)
+        : null;
     await ref.read(dbProvider).transaction(() async {
       await ledger.saveAccount(AccountsCompanion(
         id: a == null ? const Value.absent() : Value(a!.id),
@@ -553,6 +645,10 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
         minPercent: Value(minPercent),
         cardDigits: Value(digits),
         archived: const Value(false),
+        excluded: Value(_excluded),
+        isDefault: Value(_first),
+        billAmount: a == null ? Value(bill) : const Value.absent(),
+        billClosed: bill == null ? const Value.absent() : Value(lastClosing(statementDay!, ref.read(todayProvider))),
       ));
       if (a != null && target != _current) await ledger.correctBalance(a!, current: _current, target: target);
     });
@@ -578,40 +674,64 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
           Wrap(spacing: 8, children: [
             for (final t in AccountType.values)
               ChoiceChip(
-                  showCheckmark: false, label: Text(t.label), selected: t == _type, onSelected: (_) => setState(() => _type = t)),
+                  showCheckmark: false, label: Text(t.label), selected: t == _type, onSelected: (_) => _rephrase(() => _type = t)),
           ]),
           TextInput(_name, 'Name'.tr(), hint: 'CIB, Vodafone Cash, Wallet'.tr()),
+          if (_type == AccountType.card)
+            SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Credit card'.tr()),
+                subtitle: Text('The bank lends you the money and sends a bill'.tr()),
+                value: _credit,
+                onChanged: (v) => _rephrase(() => _credit = v)),
+          if (_owing)
+            PillTabs<bool>(
+                items: {false: 'What I owe'.tr(), true: 'Left to spend'.tr()},
+                value: _byAvailable,
+                onChanged: (v) => _rephrase(() => _byAvailable = v)),
           Row(children: [
-            Expanded(child: MoneyField(_balance, _currency, label: 'Balance now'.tr())),
+            Expanded(
+                child: MoneyField(_balance, _currency,
+                    label: (!_owing ? 'Balance now' : _byAvailable ? 'Left to spend now' : 'What you owe now').tr())),
             const SizedBox(width: 8),
             SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
           ]),
           if (a != null)
             Text('Changing the balance corrects it without adding a transaction.'.tr(),
                 style: Theme.of(context).textTheme.bodySmall),
-          if (_type == AccountType.card) ...[
-            SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Credit card'.tr()),
-                subtitle: Text('Enter what you owe as a minus balance'.tr()),
-                value: _credit,
-                onChanged: (v) => setState(() => _credit = v)),
-            if (_credit) ...[
+          if (_owing) ...[
               Row(spacing: 12, children: [
                 Expanded(flex: 2, child: MoneyField(_limit, _currency, label: 'Credit limit'.tr())),
                 Expanded(child: TextInput(_dueDay, 'Due day'.tr(), keyboard: TextInputType.number)),
               ]),
               Row(spacing: 12, children: [
                 Expanded(
-                    child: TextInput(_statementDay, 'Statement day'.tr(), hint: '25', keyboard: TextInputType.number)),
+                    child: TextInput(_statementDay, 'Statement day'.tr(), hint: '25', keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
                 Expanded(child: TextInput(_minPercent, 'Minimum %'.tr(), hint: '5', keyboard: TextInputType.number)),
               ]),
               Text('The statement day is when the bank closes the bill. Spending after it goes on the next bill.'.tr(),
                   style: Theme.of(context).textTheme.bodySmall),
-            ],
+              if (a == null && _statementDay.text.trim().isNotEmpty) ...[
+                MoneyField(_bill, _currency, label: 'Left to pay on the last bill (optional)'.tr()),
+                Text('Write 0 if you paid it. If you leave it empty, all you owe counts as the last bill. If part of it is installments, add them after this from Plan.'
+                    .tr(),
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
           ],
           if (_type != AccountType.cash)
             TextInput(_digits, 'Card or account last 4 digits'.tr(), hint: '1234, 5678', keyboard: TextInputType.text),
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Count it in my totals'.tr()),
+              subtitle: Text('Off: its balance stays out of your money and net worth. What you spend from it still counts, and so does zakat'.tr()),
+              value: !_excluded,
+              onChanged: (v) => setState(() => _excluded = !v)),
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Main account'.tr()),
+              subtitle: Text('Chosen first when you add a transaction'.tr()),
+              value: _first,
+              onChanged: (v) => setState(() => _first = v)),
           if (a != null)
             OutlinedButton(
                 onPressed: () async {
