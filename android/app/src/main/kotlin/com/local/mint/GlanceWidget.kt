@@ -104,7 +104,8 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
         Intent(context, MainActivity::class.java)
             .setAction("com.local.mint.OPEN_$tab")
             .putExtra(EXTRA_TAB, tab)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            // CLEAR_TOP closes a camera or picker over MainActivity, which then gets this in onNewIntent.
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

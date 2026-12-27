@@ -22,26 +22,32 @@ class MainActivity : FlutterFragmentActivity() {
     private var addRequested = false
     private val capture = CaptureChannel(this)
 
+    /** Null when Android only brings the app back, from Recents or after it was killed: that must not repeat the action. */
+    var launchIntent: Intent? = null
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Once per process: a second activity can start while the first waits for a picker.
         if (savedInstanceState == null && !started) deletePickerLeftovers()
         started = true
+        // Before super, which can already start the Flutter engine.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) launchIntent = intent
         super.onCreate(savedInstanceState)
     }
 
-    /** Plain-text copies flutter_file_dialog leaves when the app is killed during an import or export. */
+    /** Plain-text copies flutter_file_dialog and glance_native.dart leave when the app is killed during an import or export. */
     private fun deletePickerLeftovers() {
         // Imports: file_dialog-<uuid>/. Exports: the file name from settings_screen.dart plus random digits.
-        val prefixes = listOf("file_dialog-", "mint-backup-", "mint-transactions-", "mint-report-", "camera")
+        val prefixes = listOf("file_dialog-", "mint-backup-", "mint-transactions-", "mint-report-", "mint-work-", "camera")
         cacheDir.listFiles()?.filter { f -> prefixes.any { f.name.startsWith(it) } }?.forEach { it.deleteRecursively() }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        addRequested = intent?.action == ACTION_ADD
+        addRequested = launchIntent?.action == ACTION_ADD
         Glance(this, flutterEngine.dartExecutor.binaryMessenger)
         Camera(this, flutterEngine.dartExecutor.binaryMessenger)
-        capture.attach(flutterEngine.dartExecutor.binaryMessenger, intent)
+        capture.attach(flutterEngine.dartExecutor.binaryMessenger, launchIntent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mint/native").setMethodCallHandler { call, result ->
             when (call.method) {
                 "requestSms" -> requestSms(result)

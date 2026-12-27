@@ -147,8 +147,9 @@ class _AutoBackupScreenState extends ConsumerState<AutoBackupScreen> {
   }
 
   Future<void> _backUpNow() async {
-    // Forgets the last date, which makes one due.
+    // Forgets the last dates, which makes one due.
     await ref.read(dbProvider).settingsDao.put('autoBackupAt', '');
+    await ref.read(dbProvider).settingsDao.put('autoBackupTriedAt', '');
     await ref.read(autoBackupProvider).run(DateTime.now());
   }
 

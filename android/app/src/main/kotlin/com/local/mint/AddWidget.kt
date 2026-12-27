@@ -15,7 +15,8 @@ class AddWidget : AppWidgetProvider() {
             0,
             Intent(context, MainActivity::class.java)
                 .setAction(MainActivity.ACTION_ADD)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                // CLEAR_TOP closes a camera or picker over MainActivity, which then gets this in onNewIntent.
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val views = RemoteViews(context.packageName, R.layout.add_widget)

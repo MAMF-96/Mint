@@ -26,12 +26,14 @@ class BackupService {
   BackupService(this.db);
   final MintDatabase db;
 
+  /// When this phone last made or tried a backup is not data: restore takes it from exportedAt.
+  static const _ofThisPhone = {'lastBackupAt', 'autoBackupTriedAt'};
+
   Future<String> exportJson() => db.transaction(() async {
         final tables = <String, Object>{};
         for (final t in db.allTables) {
-          // When this phone last made a backup is not data: restore takes it from exportedAt.
           final rows = await db.customSelect('SELECT * FROM "${t.actualTableName}"').get();
-          tables[t.actualTableName] = [for (final r in rows) if (r.data['key'] != 'lastBackupAt') r.data];
+          tables[t.actualTableName] = [for (final r in rows) if (!_ofThisPhone.contains(r.data['key'])) r.data];
         }
         return jsonEncode({
           'app': 'mint',
