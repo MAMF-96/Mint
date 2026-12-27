@@ -12,8 +12,24 @@ import '../providers/providers.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/txn_tile.dart';
+import 'quick_entry_sheet.dart';
 
-/// Pass a [filter] to open it as its own page.
+class ActivityPage extends StatelessWidget {
+  const ActivityPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Transactions')),
+        body: const TransactionsScreen(),
+        floatingActionButton: FloatingActionButton(
+            tooltip: 'Add transaction',
+            onPressed: () => showSheet(context, const QuickEntrySheet()),
+            child: const Icon(Icons.add)),
+      );
+}
+
+/// Search, filters and the list. Pass a [filter] to narrow it to one account
+/// or category.
 class TransactionsScreen extends ConsumerStatefulWidget {
   const TransactionsScreen({super.key, this.filter = const TxFilter()});
   final TxFilter filter;
@@ -97,20 +113,39 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         ? 'Nothing matches. Try fewer filters.'
                         : 'No transactions yet. Tap + to add one.')
                     : ListView.builder(
-                        padding: const EdgeInsets.only(bottom: 96),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
                         itemCount: rows.length,
                         itemBuilder: (_, i) => switch (rows[i]) {
-                          final Txn t => TxnTile(t),
+                          final Txn t => _DayRow(
+                              first: rows[i - 1] is DateTime,
+                              last: i + 1 == rows.length || rows[i + 1] is DateTime,
+                              child: TxnTile(t)),
                           final d => Padding(
-                              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                              padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
                               child: Text(
-                                  daysBetween(d as DateTime, today) > 1 ? shortDate(d) : relativeDay(d, today),
+                                  pastDay(d as DateTime, today),
                                   style: Theme.of(context).textTheme.labelLarge)),
                         },
                       ),
       ),
     ]);
   }
+}
+
+/// One slice of a day's card, so the list still builds row by row.
+class _DayRow extends StatelessWidget {
+  const _DayRow({required this.first, required this.last, required this.child});
+  final bool first, last;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Theme.of(context).cardTheme.color,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.vertical(
+            top: Radius.circular(first ? 20 : 0), bottom: Radius.circular(last ? 20 : 0)),
+        child: Column(children: [if (!first) const Divider(indent: 16, endIndent: 16), child]),
+      );
 }
 
 class _FilterSheet extends ConsumerStatefulWidget {
@@ -141,7 +176,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, spacing: 12, children: [
-          Text('Filters', style: Theme.of(context).textTheme.titleLarge),
+          Text('Filters', style: Theme.of(context).textTheme.headlineSmall),
           Wrap(spacing: 8, children: [
             for (final t in TxType.values)
               FilterChip(

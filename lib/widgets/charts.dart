@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -114,8 +116,8 @@ class _Legend extends StatelessWidget {
 
 /// A labelled amount with a bar for its share. One hue: length carries the value.
 class ShareRow extends StatelessWidget {
-  const ShareRow({super.key, required this.icon, required this.label, required this.value, required this.fraction, this.detail, this.state, this.onTap});
-  final IconData icon;
+  const ShareRow({super.key, required this.leading, required this.label, required this.value, required this.fraction, this.detail, this.state, this.onTap});
+  final Widget leading;
   final String label, value;
   final double fraction;
   final String? detail;
@@ -137,19 +139,19 @@ class ShareRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            leading,
             const SizedBox(width: 12),
             Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyLarge)),
             const SizedBox(width: 8),
             ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.52),
                 child: Text(value,
-                    textAlign: TextAlign.end, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
+                    textAlign: TextAlign.end, style: text.titleSmall)),
           ]),
           const SizedBox(height: 8),
           LinearProgressIndicator(
               value: fraction.clamp(0, 1),
-              minHeight: 6,
+              minHeight: 8,
               color: color,
               backgroundColor: scheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(4)),
@@ -170,37 +172,292 @@ class ShareRow extends StatelessWidget {
   }
 }
 
-/// Spending by category, largest first, with the tail folded into one row.
+/// Spending by category: a ring of the five largest with the rest folded into
+/// one slice, then every category in full when [rows] is on.
 class CategoryBreakdown extends StatelessWidget {
-  const CategoryBreakdown({super.key, required this.summary, required this.categories, required this.currency, this.limit = 8, this.onTap});
+  const CategoryBreakdown({super.key, required this.summary, required this.categories, required this.currency, this.rows = false, this.onTap});
   final Summary summary;
   final Map<int, ({String name, String icon})> categories;
   final String currency;
-  final int limit;
+  final bool rows;
   final ValueChanged<int>? onTap;
+
+  static const _slices = 5;
 
   @override
   Widget build(BuildContext context) {
-    final rows = summary.byCategory.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    if (rows.isEmpty) return const EmptyHint('No spending in this month yet.');
-    final top = rows.first.value;
-    String share(int v) => '${(v * 100 / summary.expense).round()}%';
-    final rest = rows.skip(limit).fold(0, (s, e) => s + e.value);
-    return Column(children: [
-      for (final e in rows.take(limit))
-        ShareRow(
-          icon: categoryIcon(categories[e.key]?.icon),
-          label: categories[e.key]?.name ?? 'No category',
-          value: '${formatMoney(e.value, currency)} · ${share(e.value)}',
-          fraction: e.value / top,
-          onTap: e.key == null || onTap == null ? null : () => onTap!(e.key!),
+    final all = summary.byCategory.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    if (all.isEmpty) return const EmptyHint('No spending in this month yet.');
+    final text = Theme.of(context).textTheme;
+    final colors = context.series;
+    String name(int? id) => categories[id]?.name ?? 'No category';
+    String share(int v) => '${(v * 100 / summary.expense).toStringAsFixed(1)}%';
+    final rest = all.skip(_slices).fold(0, (s, e) => s + e.value);
+    final slices = [
+      for (final (i, e) in all.take(_slices).indexed) (name(e.key), e.value, colors[i]),
+      if (rest > 0) ('${all.length - _slices} more', rest, context.otherSeries),
+    ];
+    final ring = SizedBox.square(
+      dimension: 128,
+      child: Stack(alignment: Alignment.center, children: [
+        ExcludeSemantics(
+          child: PieChart(
+            duration: Duration.zero,
+            PieChartData(startDegreeOffset: -90, sectionsSpace: 2, centerSpaceRadius: 42, sections: [
+              for (final (_, v, c) in slices) PieChartSectionData(value: v.toDouble(), color: c, radius: 20, showTitle: false),
+            ]),
+          ),
         ),
-      if (rest > 0)
-        ShareRow(
-            icon: Icons.more_horiz,
-            label: '${rows.length - limit} more',
-            value: '${formatMoney(rest, currency)} · ${share(rest)}',
-            fraction: rest / top),
+        SizedBox(
+          width: 72,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(children: [
+              Text('SPENT', style: text.labelMedium?.copyWith(fontSize: 10)),
+              Text(formatCompact(summary.expense, currency), style: text.titleMedium),
+            ]),
+          ),
+        ),
+      ]),
+    );
+    final legend = Column(children: [
+      for (final (label, v, c) in slices)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium)),
+            const SizedBox(width: 8),
+            Text(share(v), style: text.labelLarge),
+          ]),
+        ),
+    ]);
+    // Large text needs the full width for the names.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: stacked
+            ? Column(spacing: 16, children: [ring, legend])
+            : Row(spacing: 20, children: [ring, Expanded(child: legend)]),
+      ),
+      const Divider(indent: 16, endIndent: 16),
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          Expanded(child: Text('Total', style: text.bodyMedium)),
+          RowMoney(formatMoney(summary.expense, currency)),
+        ]),
+      ),
+      if (rows)
+        for (final e in all) ...[
+          const Divider(indent: 16, endIndent: 16),
+          ListTile(
+            leading: Mark.category(categories[e.key]?.icon, size: 36),
+            title: Text(name(e.key), maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(share(e.value)),
+            trailing: RowMoney(formatMoney(e.value, currency)),
+            onTap: e.key == null || onTap == null ? null : () => onTap!(e.key!),
+          ),
+        ],
     ]);
   }
+}
+
+/// A balance over time. The scale fits the line, so it shows movement, not size.
+class BalanceLine extends StatelessWidget {
+  const BalanceLine(this.points, this.currency, {super.key});
+  final List<(DateTime, int)> points;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final color = context.series[0];
+    final values = [for (final p in points) p.$2];
+    final low = values.reduce((a, b) => a < b ? a : b), high = values.reduce((a, b) => a > b ? a : b);
+    final room = high == low ? 1.0 : (high - low) * 0.12;
+    return Column(children: [
+      SizedBox(
+        height: 170,
+        child: Semantics(
+          label: 'Money in accounts, from ${formatMoney(values.first, currency)} on ${shortDate(points.first.$1)} '
+              'to ${formatMoney(values.last, currency)} today',
+          child: LineChart(
+            duration: Duration.zero,
+            LineChartData(
+              minY: low - room,
+              maxY: high + room,
+              gridData: const FlGridData(show: false),
+              titlesData: const FlTitlesData(show: false),
+              borderData: FlBorderData(show: false),
+              lineTouchData: LineTouchData(
+                getTouchedSpotIndicator: (_, spots) => [
+                  for (final _ in spots)
+                    TouchedSpotIndicatorData(
+                      FlLine(color: color, strokeWidth: 1, dashArray: [4, 4]),
+                      FlDotData(
+                          getDotPainter: (_, _, _, _) =>
+                              FlDotCirclePainter(radius: 5, color: color, strokeWidth: 2, strokeColor: scheme.surface)),
+                    ),
+                ],
+                touchTooltipData: LineTouchTooltipData(
+                  fitInsideHorizontally: true,
+                  fitInsideVertically: true,
+                  getTooltipColor: (_) => scheme.inverseSurface,
+                  getTooltipItems: (spots) => [
+                    for (final s in spots)
+                      LineTooltipItem('${formatMoney(points[s.x.toInt()].$2, currency)}\n${shortDate(points[s.x.toInt()].$1)}',
+                          TextStyle(color: scheme.onInverseSurface, fontSize: 12)),
+                  ],
+                ),
+              ),
+              lineBarsData: [
+                LineChartBarData(
+                  spots: [for (final (i, p) in points.indexed) FlSpot(i.toDouble(), p.$2.toDouble())],
+                  color: color,
+                  barWidth: 2.5,
+                  dotData: const FlDotData(show: false),
+                  belowBarData: BarAreaData(
+                    show: true,
+                    gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [color.withValues(alpha: 0.28), color.withValues(alpha: 0)]),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text(shortDate(points.first.$1), style: text.bodySmall),
+        Text('Today', style: text.bodySmall),
+      ]),
+    ]);
+  }
+}
+
+/// Parts of a whole on one line, with a legend that carries the numbers.
+class ShareBar extends StatelessWidget {
+  const ShareBar(this.parts, {super.key});
+  final List<(String, int, Color)> parts;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = parts.fold(0, (s, p) => s + p.$2);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: Row(spacing: 2, children: [
+          for (final (_, v, c) in parts)
+            // Flex is a 32-bit int, amounts are not.
+            Expanded(flex: (v * 1000 / total).ceil(), child: Container(height: 8, color: c)),
+        ]),
+      ),
+      Wrap(spacing: 14, runSpacing: 6, children: [
+        for (final (label, v, c) in parts)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+            const SizedBox(width: 6),
+            Text('$label ', style: Theme.of(context).textTheme.bodySmall),
+            Text(v * 100 < total ? '<1%' : '${(v * 100 / total).round()}%', style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 12)),
+          ]),
+      ]),
+    ]);
+  }
+}
+
+/// An emoji inside a progress ring.
+class RingMark extends StatelessWidget {
+  const RingMark(this.emoji, this.fraction, {super.key});
+  final String emoji;
+  final double fraction;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: 48,
+          child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
+            CircularProgressIndicator(
+                value: fraction.clamp(0, 1),
+                strokeWidth: 4,
+                strokeCap: StrokeCap.round,
+                color: fraction >= 1 ? context.series[4] : context.series[0],
+                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest),
+            Center(child: Text(emoji, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 20))),
+          ]),
+        ),
+      );
+}
+
+/// The budget month as an open dial on a coloured header. Spending fills it,
+/// bills still to come sit after that, and the white mark is today: a fill
+/// short of the mark is a month on track.
+class MonthArc extends StatelessWidget {
+  const MonthArc({super.key, required this.spent, required this.bills, required this.elapsed, required this.child});
+  final double spent, bills, elapsed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: '${(spent * 100).round()}% of the budget spent, ${(elapsed * 100).round()}% of the month gone',
+        child: Center(
+          child: SizedBox(
+            width: 264,
+            height: 206,
+            child: CustomPaint(
+              painter: _MonthArcPainter(spent.clamp(0, 1), (spent + bills).clamp(0, 1), elapsed.clamp(0, 1)),
+              child: Padding(
+                  padding: const EdgeInsets.fromLTRB(36, 40, 36, 10), child: FittedBox(fit: BoxFit.scaleDown, child: child)),
+            ),
+          ),
+        ),
+      );
+}
+
+class _MonthArcPainter extends CustomPainter {
+  _MonthArcPainter(this.spent, this.committed, this.elapsed);
+  final double spent, committed, elapsed;
+
+  static const _start = math.pi * 0.86, _sweep = math.pi * 1.28, _stroke = 16.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = size.width / 2 - _stroke;
+    final center = Offset(size.width / 2, radius + _stroke);
+    void arc(double to, Color color) {
+      if (to <= 0) return;
+      canvas.drawArc(
+          Rect.fromCircle(center: center, radius: radius),
+          _start,
+          _sweep * to,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = _stroke
+            ..strokeCap = StrokeCap.round
+            ..color = color);
+    }
+
+    arc(1, Colors.white.withValues(alpha: 0.16));
+    if (committed > spent) arc(committed, marigold);
+    arc(spent, mintAccent);
+    final direction = Offset.fromDirection(_start + _sweep * elapsed);
+    canvas.drawLine(
+        center + direction * (radius - _stroke * 0.8),
+        center + direction * (radius + _stroke * 0.8),
+        Paint()
+          ..color = Colors.white
+          ..strokeWidth = 4
+          ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(_MonthArcPainter old) =>
+      old.spent != spent || old.committed != committed || old.elapsed != elapsed;
 }

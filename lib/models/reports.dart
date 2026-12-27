@@ -41,6 +41,42 @@ class Summary {
   return (total: total, missing: missing);
 }
 
+/// End-of-day balance of [accounts] together, in the base currency, from [from]
+/// to [today]. Works back from today's [balances] through [txns], which must
+/// reach back to [from]. Starts at the first transaction if that is later.
+List<(DateTime, int)> balanceHistory({
+  required List<Account> accounts,
+  required Map<int, int> balances,
+  required Iterable<Txn> txns,
+  required Rates rates,
+  required DateTime from,
+  required DateTime today,
+}) {
+  final currency = {for (final a in accounts) a.id: a.currency};
+  final change = <DateTime, int>{};
+  DateTime? first;
+  void add(DateTime day, int? account, int amount) {
+    if (currency[account] case final c?) change[day] = (change[day] ?? 0) + (rates.toBase(amount, c) ?? 0);
+  }
+
+  for (final t in txns) {
+    // The balance already counts transactions dated ahead.
+    final day = t.date.isAfter(today) ? today : dayOf(t.date);
+    if (first == null || day.isBefore(first)) first = day;
+    add(day, t.accountId, t.type.isOut ? -t.accountAmount : t.accountAmount);
+    add(day, t.toAccountId, t.toAmount ?? 0);
+  }
+  if (first == null) return const [];
+  final start = first.isAfter(from) ? first : from;
+  var balance = sumInBase([for (final a in accounts) (balances[a.id] ?? 0, a.currency)], rates).total;
+  final out = <(DateTime, int)>[];
+  for (var d = today; !d.isBefore(start); d = DateTime(d.year, d.month, d.day - 1)) {
+    out.add((d, balance));
+    balance -= change[d] ?? 0;
+  }
+  return out.reversed.toList();
+}
+
 enum BudgetState { ok, near, over }
 
 class BudgetStatus {
@@ -61,6 +97,24 @@ List<BudgetStatus> budgetStatuses(List<Budget> budgets, Summary month) => [
       for (final b in budgets)
         BudgetStatus(b, b.categoryId == null ? month.expense : month.byCategory[b.categoryId] ?? 0),
     ]..sort((a, b) => b.ratio.compareTo(a.ratio));
+
+/// What is left to spend each day until [end], today included, once bills still
+/// due in the budget month are set aside. Negative when the bills do not fit.
+///
+/// Card bills are skipped: what they pay for already counts as spent.
+int safeToSpend({
+  required BudgetStatus overall,
+  required Iterable<Upcoming> upcoming,
+  required Rates rates,
+  required DateTime today,
+  required DateTime end,
+}) =>
+    (overall.remaining - billsBefore(end, upcoming, rates)) ~/ daysBetween(today, end);
+
+int billsBefore(DateTime end, Iterable<Upcoming> upcoming, Rates rates) => sumInBase([
+      for (final u in upcoming)
+        if (u.isSpending && u.date.isBefore(end)) (u.amount, u.currency),
+    ], rates).total;
 
 /// Where a debt stands, derived from the transactions linked to it.
 class DebtStatus {
@@ -105,7 +159,7 @@ int staffBalance(Iterable<StaffEntryStatus> entries) =>
 enum UpcomingKind { recurring, debt, card, maturity }
 
 class Upcoming {
-  Upcoming(this.kind, this.id, this.title, this.date, this.amount, this.currency, {this.incoming = false});
+  Upcoming(this.kind, this.id, this.title, this.date, this.amount, this.currency, {this.incoming = false, this.isSpending = false});
   final UpcomingKind kind;
   final int id;
   final String title;
@@ -113,6 +167,9 @@ class Upcoming {
   final int amount;
   final String currency;
   final bool incoming;
+
+  /// Paying it will count as spending in reports. A transfer or loan will not.
+  final bool isSpending;
 }
 
 /// How far ahead the app looks for bills.
@@ -134,13 +191,13 @@ List<Upcoming> upcomingItems({
       final date = occurrenceDate(r.startDate, r.frequency, n);
       if (!date.isBefore(until)) break;
       out.add(Upcoming(UpcomingKind.recurring, r.id, r.title, date, r.amount, r.currency,
-          incoming: r.type == TxType.income));
+          incoming: r.type == TxType.income, isSpending: r.type.isExpense));
     }
   }
   for (final d in debts) {
     if (d.nextDue case final due? when due.isBefore(until)) {
       out.add(Upcoming(UpcomingKind.debt, d.debt.id, d.debt.title, due, d.nextAmount, d.debt.currency,
-          incoming: d.debt.direction == DebtDirection.owedToMe));
+          incoming: d.debt.direction == DebtDirection.owedToMe, isSpending: d.debt.isInstallment));
     }
   }
   for (final a in accounts.where((a) => !a.archived)) {

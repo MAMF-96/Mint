@@ -8,6 +8,7 @@ import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
+import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
 import 'plan_sheets.dart';
 
@@ -40,19 +41,50 @@ class PlanScreen extends ConsumerWidget {
     final goals = ref.watch(goalsProvider).value ?? const [];
     final saved = goalTotals(ref);
 
-    return ListView(padding: pagePadding, children: [
-      Section('Next 45 days', children: [
+    final owed = sumInBase([
+      for (final d in debts)
+        if (!d.isSettled && d.debt.direction == DebtDirection.owedByMe) (d.remaining, d.debt.currency),
+    ], rates);
+    final text = Theme.of(context).textTheme;
+    final edges = context.series;
+
+    return HeroPage(
+      color: evergreen,
+      header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+              child: Semantics(header: true, child: Text('Plan', style: text.headlineMedium?.copyWith(color: Colors.white)))),
+          HeroButton(Icons.add, 'New debt or installment plan', () => showSheet(context, const DebtSheet())),
+        ]),
+        const SizedBox(height: 16),
+        Text('To pay in the next 45 days', style: text.bodyMedium?.copyWith(color: heroSoft)),
+        BigMoney(formatMoney(due.total, base), style: text.displaySmall?.copyWith(color: Colors.white)),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(16)),
+          child: Row(spacing: 12, children: [
+            for (final (label, amount) in [('Subscriptions a month', monthly.total), ('Left to pay off', owed.total)])
+              Expanded(
+                child: Column(children: [
+                  BigMoney(formatMoney(amount, base),
+                      alignment: Alignment.center, style: text.titleMedium?.copyWith(color: Colors.white)),
+                  Text(label, textAlign: TextAlign.center, style: text.bodySmall?.copyWith(color: heroSoft)),
+                ]),
+              ),
+          ]),
+        ),
+      ]),
+      children: [
+      Section('Coming up', children: [
         if (upcoming.isEmpty) const EmptyHint('Bills, installments and card payments will show here.'),
-        if (due.total > 0)
-          Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text('${formatMoney(due.total, base)} to pay', style: Theme.of(context).textTheme.titleLarge)),
         for (final u in upcoming) UpcomingTile(u),
       ]),
       if (suggestions.isNotEmpty)
         Section('Looks recurring', children: [
           for (final s in suggestions)
             ListTile(
+              leading: const Mark(('🔁', Color(0xFF06B6D4))),
               title: Text(s.last.title),
               subtitle: Text('${formatMoney(s.last.amount, s.last.currency)} every ${s.frequency.unit}'),
               trailing: TextButton(
@@ -64,13 +96,9 @@ class PlanScreen extends ConsumerWidget {
         'Recurring & subscriptions',
         children: [
           if (rules.isEmpty) const EmptyHint('Add a transaction and choose Repeat to create one.'),
-          if (monthly.total > 0)
-            Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text('Subscriptions cost ${formatMoney(monthly.total, base)} a month')),
           for (final r in rules)
             ListTile(
-              leading: Icon(r.active ? Icons.autorenew : Icons.pause_circle_outline),
+              leading: Mark((r.active ? '🔁' : '⏸️', const Color(0xFF06B6D4))),
               title: Text(r.title),
               subtitle: Text(r.active
                   ? '${r.frequency.label}, next ${shortDate(occurrenceDate(r.startDate, r.frequency, r.occurrence))}'
@@ -81,35 +109,49 @@ class PlanScreen extends ConsumerWidget {
             ),
         ],
       ),
-      Section('Debts & installments', action: 'Add', onAction: () => showSheet(context, const DebtSheet()), children: [
-        if (debts.isEmpty) const EmptyHint('Track money you lent, money you owe, and installment plans.'),
-        for (final d in debts)
-          ShareRow(
-            icon: d.debt.direction == DebtDirection.owedToMe ? Icons.call_received : Icons.call_made,
-            label: d.debt.title,
-            value: d.isSettled ? 'Settled' : formatMoney(d.remaining, d.debt.currency),
-            fraction: d.paid / d.debt.principal,
-            detail: [
-              d.debt.direction.label,
-              if (d.debt.installments > 1) '${d.paidInstallments} of ${d.debt.installments} paid',
-              if (d.nextDue case final n?) 'next ${relativeDay(n, today).toLowerCase()}',
-            ].join(' · '),
-            onTap: () => showSheet(context, DebtDetailSheet(d.debt.id)),
-          ),
-      ]),
+      Section('Debts & installments',
+          action: 'Add',
+          boxed: debts.isEmpty,
+          onAction: () => showSheet(context, const DebtSheet()),
+          children: [
+            if (debts.isEmpty) const EmptyHint('Track money you lent, money you owe, and installment plans.'),
+            for (final (i, d) in debts.indexed)
+              Card(
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(border: Border(left: BorderSide(color: edges[i % edges.length], width: 4))),
+                  child: ShareRow(
+                    leading: Mark(d.debt.direction == DebtDirection.owedToMe
+                        ? ('🤝', const Color(0xFF10B981))
+                        : ('📅', const Color(0xFF6366F1))),
+                    label: d.debt.title,
+                    value: d.isSettled ? 'Settled' : formatMoney(d.remaining, d.debt.currency),
+                    fraction: d.paid / d.debt.principal,
+                    detail: [
+                      d.debt.direction.label,
+                      if (d.debt.installments > 1) '${d.paidInstallments} of ${d.debt.installments} paid',
+                      if (d.nextDue case final n?) 'next ${relativeDay(n, today).toLowerCase()}',
+                    ].join(' · '),
+                    onTap: () => showSheet(context, DebtDetailSheet(d.debt.id)),
+                  ),
+                ),
+              ),
+          ]),
       Section('Goals', action: 'Add', onAction: () => showSheet(context, const GoalSheet()), children: [
         if (goals.isEmpty) const EmptyHint('Save toward something. You can back a goal with gold you own.'),
         for (final g in goals)
-          ShareRow(
-            icon: Icons.flag_outlined,
-            label: g.name,
-            value: '${formatMoney(saved[g.id]!, g.currency)} of ${formatMoney(g.target, g.currency)}',
-            fraction: saved[g.id]! / g.target,
-            detail: _goalDetail(g, saved[g.id]!, today),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            leading: RingMark('🎯', saved[g.id]! / g.target),
+            title: Text(g.name),
+            subtitle: Text('${formatMoney(saved[g.id]!, g.currency)} of ${formatMoney(g.target, g.currency)}\n'
+                '${_goalDetail(g, saved[g.id]!, today)}'),
+            trailing: const Icon(Icons.chevron_right),
             onTap: () => showSheet(context, GoalDetailSheet(g.id)),
           ),
       ]),
-    ]);
+      ],
+    );
   }
 
   static String _goalDetail(Goal g, int saved, DateTime today) {

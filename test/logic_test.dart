@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mint/data/db/database.dart';
 import 'package:mint/models/dates.dart';
-import 'package:mint/models/enums.dart';
 import 'package:mint/models/money.dart';
+import 'package:mint/models/reports.dart';
 import 'package:mint/services/auth_service.dart';
 import 'package:mint/services/backup/csv.dart';
 import 'package:mint/services/text_parser.dart';
@@ -36,6 +37,23 @@ void main() {
     expect(nextDayOfMonth(31, DateTime(2027, 2, 10)), DateTime(2027, 2, 28));
     expect(nextDayOfMonth(5, DateTime(2026, 12, 10)), DateTime(2027, 1, 5));
     expect(nextDayOfMonth(10, DateTime(2026, 12, 10, 18)), DateTime(2026, 12, 10));
+  });
+
+  test('safe to spend sets aside bills due this month', () {
+    const budget = Budget(id: 1, workspaceId: 1, amount: 1000000, alertPercent: 80);
+    Upcoming bill(int amount, DateTime date, {bool spending = true}) =>
+        Upcoming(UpcomingKind.recurring, 1, 'x', date, amount, 'EGP', isSpending: spending);
+    int safe(int spent, List<Upcoming> bills) => safeToSpend(
+        overall: BudgetStatus(budget, spent), upcoming: bills, rates: const Rates('EGP', {}),
+        today: DateTime(2026, 1, 22), end: DateTime(2026, 2));
+    expect(safe(400000, []), 60000);
+    expect(safe(400000, [
+      bill(100000, DateTime(2026, 1, 20)), // late
+      bill(100000, DateTime(2026, 1, 31)),
+      bill(100000, DateTime(2026, 2)), // next month
+      bill(100000, DateTime(2026, 1, 30), spending: false), // a transfer
+    ]), 40000);
+    expect(safe(950000, [bill(100000, DateTime(2026, 1, 25))]), lessThan(0));
   });
 
   test('budget months start on payday', () {

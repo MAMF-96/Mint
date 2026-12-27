@@ -31,3 +31,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Readex Pro
+      fonts:
+        - asset: assets/fonts/ReadexPro_400Regular.ttf
+        - asset: assets/fonts/ReadexPro_600SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/ReadexPro_700Bold.ttf
+          weight: 700

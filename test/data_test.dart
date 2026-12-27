@@ -65,6 +65,27 @@ void main() {
 
   Future<Summary> hrMonth() async => Summary(await db.ledgerDao.watchTransactions(hrWs).first, egp);
 
+  test('balance history works back from today, transfers and dates ahead included', () async {
+    final usd = await addAccount('Dollars', 'USD');
+    await add(TxType.income, 1000000, date: DateTime(2026, 1, 1, 9));
+    await add(TxType.expense, 200000, date: DateTime(2026, 1, 3, 9));
+    await add(TxType.transfer, 500000, to: usd, date: DateTime(2026, 1, 3, 10));
+    await add(TxType.expense, 100000, date: DateTime(2026, 1, 9));
+    List<(DateTime, int)> from(DateTime d, List<Txn> txns, List<Account> accounts, Map<int, int> balances) =>
+        balanceHistory(accounts: accounts, balances: balances, txns: txns, rates: egp, from: d, today: DateTime(2026, 1, 4));
+    final txns = await db.ledgerDao.watchTransactions(ws).first;
+    final accounts = await db.ledgerDao.watchAccounts(ws).first;
+    final balances = await db.ledgerDao.watchBalances(ws).first;
+    expect(from(DateTime(2025), txns, accounts, balances), [
+      (DateTime(2026, 1, 1), 1000000),
+      (DateTime(2026, 1, 2), 1000000),
+      (DateTime(2026, 1, 3), 800000),
+      (DateTime(2026, 1, 4), 700000),
+    ]);
+    expect(from(DateTime(2026, 1, 3), txns, accounts, balances).length, 2);
+    expect(from(DateTime(2025), const [], accounts, balances), isEmpty);
+  });
+
   test('balances follow income, spending and cross-currency transfers', () async {
     final usd = await addAccount('Dollars', 'USD');
     await add(TxType.income, 1000000);

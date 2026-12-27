@@ -4,99 +4,160 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
+import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
+import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
-import 'dashboard_screen.dart';
+import '../widgets/theme.dart';
 import 'plan_sheets.dart';
 import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
 import 'transactions_screen.dart';
 
-class AccountsScreen extends ConsumerWidget {
+/// Wealth in the personal workspace, just accounts in HR.
+class AccountsScreen extends ConsumerStatefulWidget {
   const AccountsScreen({super.key});
+  @override
+  ConsumerState<AccountsScreen> createState() => _AccountsScreenState();
+}
 
-  static const _icons = {
-    AccountType.cash: Icons.payments_outlined,
-    AccountType.card: Icons.credit_card,
-    AccountType.wallet: Icons.phone_android,
-    AccountType.bank: Icons.account_balance_outlined,
-  };
+class _AccountsScreenState extends ConsumerState<AccountsScreen> {
+  int _months = 12;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final base = ref.watch(settingsProvider).baseCurrency;
+    final rates = ref.watch(ratesProvider);
     final isHr = ref.watch(isHrProvider);
-    final accounts = ref.watch(accountsProvider).value ?? const [];
+    final today = ref.watch(todayProvider);
+    final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final balances = ref.watch(balancesProvider).value ?? const {};
-    final assets = ref.watch(assetsProvider).value ?? const [];
+    final assets = ref.watch(assetsProvider).value ?? const <Asset>[];
     final worth = ref.watch(netWorthProvider);
+    final text = Theme.of(context).textTheme;
+
+    final loaded = ref.watch(currentPeriodProvider).shift(-11).start;
+    final wanted = addMonths(today, -_months);
+    final line = balanceHistory(
+      accounts: accounts,
+      balances: balances,
+      txns: ref.watch(historyProvider).value ?? const [],
+      rates: rates,
+      from: wanted.isBefore(loaded) ? loaded : wanted,
+      today: today,
+    );
+    final change = line.isEmpty ? 0 : line.last.$2 - line.first.$2;
+    int sumOf(Iterable<(int, String)> amounts) => sumInBase(amounts, rates).total;
+    final colors = context.series;
+    final parts = [
+      ('In accounts', worth.cash, colors[0]),
+      for (final (i, (label, kinds)) in const [
+        ('Gold & silver', {AssetKind.gold, AssetKind.silver}),
+        ('Owned items', {AssetKind.item}),
+        ('Certificates', {AssetKind.certificate}),
+        ('Investments', {AssetKind.investment}),
+      ].indexed)
+        (label, sumOf([for (final a in assets) if (kinds.contains(a.kind)) (assetValue(a), a.currency)]), colors[i + 1]),
+    ].where((p) => p.$2 > 0).toList();
+
     Widget tile(Account a) {
       final balance = balances[a.id] ?? 0;
       return ListTile(
-        leading: Icon(_icons[a.type]),
+        leading: Mark(accountEmoji[a.type]!),
         title: Text(a.name),
         subtitle: Text(a.archived
             ? 'Archived'
             : a.creditLimit != null
                 ? '${formatMoney(a.creditLimit! + balance, a.currency)} available'
                     '${a.dueDay == null ? '' : ', due on day ${a.dueDay}'}'
-                : a.type.label),
+                : a.cardDigits.isEmpty
+                    ? a.type.label
+                    : a.cardDigits.split(',').map((d) => '•••• $d').join('  ')),
         trailing: RowMoney(formatMoney(balance, a.currency)),
         onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AccountPage(a.id))),
       );
     }
 
-    return ListView(padding: pagePadding, children: [
-      BalanceCard(
-        label: isHr ? 'Total balance' : 'Net worth',
-        value: formatMoney(isHr ? worth.cash : worth.total, base),
-        stats: isHr
-            ? const []
-            : [
-                ('Accounts', formatMoney(worth.cash, base)),
-                ('Assets', formatMoney(worth.assets, base)),
-                ('Debts', formatMoney(worth.debts, base)),
-              ],
-      ),
-      MissingRates(worth.missing, onTap: () => openRates(context)),
-      if (accounts.where((a) => !a.archived).length > 1)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: OutlinedButton.icon(
-              onPressed: () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)),
-              icon: const Icon(Icons.swap_horiz),
-              label: const Text('Transfer between accounts')),
-        ),
-      for (final type in AccountType.values)
-        if (accounts.any((a) => a.type == type && !a.archived))
-          Section('${type.label}${type == AccountType.cash ? '' : 's'}',
-              children: [for (final a in accounts) if (a.type == type && !a.archived) tile(a)]),
-      const SizedBox(height: 8),
-      TextButton.icon(
-          onPressed: () => showSheet(context, const AccountSheet()),
-          icon: const Icon(Icons.add),
-          label: const Text('Add account')),
-      if (accounts.any((a) => a.archived))
-        Section('Archived', children: [for (final a in accounts) if (a.archived) tile(a)]),
-      if (!isHr)
-        Section('Assets', action: 'Add', onAction: () => showSheet(context, const AssetSheet()), children: [
-          if (assets.isEmpty) const EmptyHint('Gold, silver, bank certificates, investments and things you own.'),
-          for (final a in assets)
-            ListTile(
-              title: Text(a.name),
-              subtitle: Text([
-                '${a.quantity % 1 == 0 ? a.quantity.toInt() : a.quantity} ${a.kind.unit}',
-                if (assetGain(a) case final g?) '${formatMoney(g, a.currency, sign: true)} since bought',
-              ].join(' · ')),
-              trailing: RowMoney(formatMoney(assetValue(a), a.currency)),
-              onTap: () => showSheet(context, AssetSheet(edit: a)),
-            ),
-        ]),
-    ]);
+    return TitledPage(isHr ? 'Accounts' : 'Wealth',
+        action: IconButton(
+            tooltip: 'Add account',
+            color: Theme.of(context).colorScheme.primary,
+            onPressed: () => showSheet(context, const AccountSheet()),
+            icon: const Icon(Icons.add, size: 28)),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 6, children: [
+              Text(isHr ? 'Total balance' : 'Net worth', style: text.bodySmall),
+              BigMoney(formatMoney(isHr ? worth.cash : worth.total, base), style: text.displaySmall),
+              if (line.length > 1)
+                Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: ShapeDecoration(
+                        color: change < 0
+                            ? Theme.of(context).colorScheme.surfaceContainerHighest
+                            : context.gain.withValues(alpha: 0.12),
+                        shape: const StadiumBorder()),
+                    child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+                      Icon(change < 0 ? Icons.trending_down : Icons.trending_up,
+                          size: 16, color: change < 0 ? null : context.gain),
+                      Text(formatMoney(change, base, sign: true),
+                          style: text.labelLarge?.copyWith(fontSize: 13, color: change < 0 ? null : context.gain)),
+                    ]),
+                  ),
+                  Text('in accounts since ${shortDate(line.first.$1)}', style: text.bodySmall),
+                ]),
+              if (worth.debts != 0)
+                Text('${worth.debts < 0 ? 'You owe' : 'Owed to you'} ${formatMoney(worth.debts.abs(), base)}, counted above',
+                    style: text.bodySmall),
+            ]),
+          ),
+          MissingRates(worth.missing, onTap: () => openRates(context)),
+          if (line.length > 1) ...[
+            const SizedBox(height: 16),
+            Text('MONEY IN ACCOUNTS', semanticsLabel: 'Money in accounts', style: text.labelMedium),
+            const SizedBox(height: 8),
+            BalanceLine(line, base),
+            gap,
+            PillTabs<int>(
+                items: const {1: '1M', 3: '3M', 12: '1Y'}, value: _months, onChanged: (m) => setState(() => _months = m)),
+          ],
+          if (!isHr && parts.length > 1) ...[const SizedBox(height: 20), ShareBar(parts)],
+          for (final type in AccountType.values)
+            if (accounts.where((a) => a.type == type && !a.archived).toList() case final group when group.isNotEmpty)
+              Section('${type.label}${type == AccountType.cash ? '' : 's'}',
+                  total: formatMoney(sumOf([for (final a in group) (balances[a.id] ?? 0, a.currency)]), base),
+                  children: [for (final a in group) tile(a)]),
+          if (accounts.where((a) => !a.archived).length > 1) ...[
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+                onPressed: () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)),
+                icon: const Icon(Icons.swap_horiz),
+                label: const Text('Transfer between accounts')),
+          ],
+          if (!isHr)
+            Section('Assets', action: 'Add', onAction: () => showSheet(context, const AssetSheet()), children: [
+              if (assets.isEmpty) const EmptyHint('Gold, silver, bank certificates, investments and things you own.'),
+              for (final a in assets)
+                ListTile(
+                  leading: Mark(assetEmoji[a.kind]!),
+                  title: Text(a.name),
+                  subtitle: Text([
+                    '${a.quantity % 1 == 0 ? a.quantity.toInt() : a.quantity} ${a.kind.unit}',
+                    if (assetGain(a) case final g?) '${formatMoney(g, a.currency, sign: true)} since bought',
+                  ].join(' · ')),
+                  trailing: RowMoney(formatMoney(assetValue(a), a.currency)),
+                  onTap: () => showSheet(context, AssetSheet(edit: a)),
+                ),
+            ]),
+          if (accounts.any((a) => a.archived))
+            Section('Archived', children: [for (final a in accounts) if (a.archived) tile(a)]),
+        ]);
   }
 }
 

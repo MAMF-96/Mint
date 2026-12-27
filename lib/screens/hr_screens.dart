@@ -11,9 +11,10 @@ import '../repositories/hr_repository.dart';
 import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
-import '../widgets/txn_tile.dart';
+import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
 import 'dashboard_screen.dart';
+import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
 
 String balanceText(int balance, String currency) => balance == 0
@@ -43,36 +44,44 @@ class HrDashboardScreen extends ConsumerWidget {
     final deductions = sum({StaffEntryKind.deduction}), reimburse = sum({StaffEntryKind.reimbursement});
     final payroll = sumInBase([for (final e in employees) if (!e.archived) (e.salary, e.currency)], rates);
     final upcoming = ref.watch(upcomingProvider);
-    final recent = (ref.watch(historyProvider).value ?? const <Txn>[]).take(5);
 
-    Widget line(String label, String arabic, int amount) => ListTile(
+    Widget line(String emoji, String label, String arabic, int amount) => ListTile(
+        leading: Mark((emoji, harbour)),
         title: Text(label),
         subtitle: Text(arabic),
         trailing: RowMoney(formatMoney(amount, base)));
 
-    return ListView(padding: pagePadding, children: [
-      BalanceCard(
-        label: 'HR balance',
-        value: formatMoney(worth.cash, base),
+    return HeroPage(
+      color: harbour,
+      header: WalletHeader(
+        summary: HeroNumber('HR balance', formatMoney(worth.cash, base)),
         stats: [
           ('Monthly salaries', formatMoney(payroll.total, base)),
           ('Spent this month', formatMoney(month.expense, base)),
         ],
+        actions: [
+          HeroButton(Icons.payments_outlined, 'Give an advance',
+              () => showSheet(context, const QuickEntrySheet(type: TxType.advance)), label: 'Advance'),
+          HeroButton(Icons.receipt_long_outlined, 'Record a reimbursement',
+              () => showSheet(context, const QuickEntrySheet(type: TxType.reimbursement)), label: 'Reimburse'),
+          HeroButton(Icons.person_add_alt, 'New employee', () => showSheet(context, const EmployeeSheet()),
+              label: 'Employee'),
+        ],
       ),
+      children: [
       MissingRates({...worth.missing, ...advances.missing, ...custody.missing, ...deductions.missing, ...reimburse.missing, ...payroll.missing},
           onTap: () => openRates(context)),
       Section('Open with staff', children: [
-        line('Advances', 'سلف', advances.total),
-        line('Custody', 'عهد', custody.total),
-        line('Deductions not yet applied', 'خصومات', deductions.total),
-        line('Reimbursements we owe', 'تعويضات', reimburse.total),
+        line('💵', 'Advances', 'سلف', advances.total),
+        line('🔐', 'Custody', 'عهد', custody.total),
+        line('✂️', 'Deductions not yet applied', 'خصومات', deductions.total),
+        line('🧾', 'Reimbursements we owe', 'تعويضات', reimburse.total),
       ]),
       if (upcoming.isNotEmpty) Section('Coming up', children: [for (final u in upcoming.take(4)) UpcomingTile(u)]),
-      Section('Recent', children: [
-        if (recent.isEmpty) const EmptyHint('Nothing here yet. Add staff in the Staff tab, then record an advance with +.'),
-        for (final t in recent) TxnTile(t, showDate: true),
-      ]),
-    ]);
+      const AccountStrip(),
+      const RecentTransactions('Nothing here yet. Add staff in the Staff tab, then record an advance with +.'),
+      ],
+    );
   }
 }
 
@@ -94,7 +103,11 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
     Widget tile(Employee e) {
       final balance = staffBalance(ledger[e.id] ?? const []);
       return ListTile(
-        leading: CircleAvatar(child: Text(e.name.characters.first.toUpperCase())),
+        leading: CircleAvatar(
+            radius: 22,
+            backgroundColor: harbour.withValues(alpha: context.isDark ? 0.4 : 0.12),
+            child: Text(e.name.characters.first.toUpperCase(),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(color: context.isDark ? Colors.white : harbour))),
         title: Text(e.name),
         subtitle: e.role.isEmpty ? null : Text(e.role),
         trailing: RowMoney(balanceText(balance, e.currency)),
@@ -102,13 +115,13 @@ class _StaffScreenState extends ConsumerState<StaffScreen> {
       );
     }
 
-    return ListView(padding: pagePadding, children: [
+    return TitledPage('Staff', children: [
       if (all.length > 5)
         TextField(
             onChanged: (v) => setState(() => _query = v),
             decoration:
                 const InputDecoration(hintText: 'Search staff', prefixIcon: Icon(Icons.search), isDense: true)),
-      Section('Staff', action: 'Add', onAction: () => showSheet(context, const EmployeeSheet()), children: [
+      Section('Employees', action: 'Add', onAction: () => showSheet(context, const EmployeeSheet()), children: [
         if (all.isEmpty) const EmptyHint('Add an employee to track advances, custody, deductions and payroll.'),
         for (final e in shown) if (!e.archived) tile(e),
       ]),

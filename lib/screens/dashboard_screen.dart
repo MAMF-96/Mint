@@ -9,11 +9,18 @@ import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
+import '../widgets/theme.dart';
 import '../widgets/txn_tile.dart';
 import '../widgets/upcoming_tile.dart';
+import 'accounts_screen.dart';
 import 'budgets_screen.dart';
+import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
 import 'sms_review_screen.dart';
+import 'transactions_screen.dart';
+
+void push(BuildContext context, Widget page) =>
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -22,6 +29,8 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final base = ref.watch(settingsProvider).baseCurrency;
     final period = ref.watch(currentPeriodProvider);
+    final today = ref.watch(todayProvider);
+    final rates = ref.watch(ratesProvider);
     final month = ref.watch(summaryProvider(period));
     final worth = ref.watch(netWorthProvider);
     final budgets = ref.watch(budgetStatusProvider(period));
@@ -29,83 +38,262 @@ class DashboardScreen extends ConsumerWidget {
     final alerts = budgets.where((b) => b.state != BudgetState.ok);
     final sms = ref.watch(pendingSmsProvider).value?.length ?? 0;
     final upcoming = ref.watch(upcomingProvider);
-    final recent = (ref.watch(historyProvider).value ?? const <Txn>[]).take(5);
     final categories = categoryMap(ref);
-    final daysLeft = daysBetween(ref.watch(todayProvider), period.end);
+    final daysLeft = daysBetween(today, period.end);
 
-    return ListView(padding: pagePadding, children: [
-      BalanceCard(
-        label: 'Total balance',
-        value: formatMoney(worth.cash, base),
-        footnote: worth.total == worth.cash ? null : 'Net worth ${formatMoney(worth.total, base)}',
+    return HeroPage(
+      color: evergreen,
+      header: WalletHeader(
+        summary: overall == null
+            ? HeroNumber('Total balance', formatMoney(worth.cash, base),
+                action: ('Set a monthly budget to see what is safe to spend',
+                    () => showSheet(context, const BudgetSheet())))
+            : _SafeToSpend(
+                overall: overall,
+                safe: safeToSpend(
+                    overall: overall, upcoming: upcoming, rates: rates, today: today, end: period.end),
+                bills: billsBefore(period.end, upcoming, rates),
+                elapsed: 1 - daysLeft / daysBetween(period.start, period.end),
+                daysLeft: daysLeft,
+                currency: base),
         stats: [
+          if (overall != null) ('Balance', formatMoney(worth.cash, base)),
           ('Income', formatMoney(month.income, base)),
           ('Spent', formatMoney(month.expense, base)),
-          if (overall != null)
-            (overall.remaining >= 0 ? 'Budget left' : 'Over budget', formatMoney(overall.remaining.abs(), base)),
+        ],
+        actions: [
+          HeroButton(Icons.swap_horiz, 'Transfer between accounts',
+              () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)), label: 'Transfer'),
+          HeroButton(Icons.sms_outlined, 'Bank messages', () => push(context, const SmsReviewScreen()),
+              label: 'Bank SMS', badge: sms),
         ],
       ),
-      if (overall != null && overall.remaining > 0)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-          child: Text(
-              '${formatMoney(overall.remaining ~/ daysLeft, base)} a day for the next $daysLeft ${daysLeft == 1 ? 'day' : 'days'}',
-              style: Theme.of(context).textTheme.bodySmall),
+      children: [
+        MissingRates({...worth.missing, ...month.missingRates}, onTap: () => openRates(context)),
+        if (sms > 0)
+          Notice(
+              icon: Icons.sms_outlined,
+              text: '$sms bank ${sms == 1 ? 'message' : 'messages'} to review',
+              onTap: () => push(context, const SmsReviewScreen())),
+        if (alerts.isNotEmpty)
+          Notice(
+            icon: Icons.warning_amber_rounded,
+            warning: alerts.any((b) => b.state == BudgetState.over),
+            text: 'Budget used: ${[
+              for (final b in alerts)
+                '${b.budget.categoryId == null ? 'whole month' : categories[b.budget.categoryId]?.name ?? 'other'} ${(b.ratio * 100).round()}%',
+            ].join(', ')}',
+          ),
+        const AccountStrip(),
+        const RecentTransactions('Nothing here yet. Tap + to add your first transaction.'),
+        if (upcoming.isNotEmpty)
+          Section('Coming up', children: [for (final u in upcoming.take(4)) UpcomingTile(u)]),
+        Section('Spending in ${DateFormat.MMMM().format(period.start)}', children: [
+          CategoryBreakdown(summary: month, categories: categories, currency: base),
+        ]),
+      ],
+    );
+  }
+}
+
+/// The header of both workspaces' first tab.
+class WalletHeader extends ConsumerWidget {
+  const WalletHeader({super.key, required this.summary, required this.stats, required this.actions});
+  final Widget summary;
+  final List<(String, String)> stats;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final workspace = ref.watch(workspaceProvider)!;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(spacing: 12, children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 200),
+              child: PillTabs<int>(
+                onHero: true,
+                items: {for (final w in ref.watch(workspacesProvider).value ?? const <Workspace>[]) w.id: w.name},
+                value: workspace.id,
+                onChanged: (id) => ref.read(dbProvider).settingsDao.put('workspaceId', '$id'),
+              ),
+            ),
+          ),
         ),
-      MissingRates({...worth.missing, ...month.missingRates}, onTap: () => openRates(context)),
-      if (sms > 0)
-        Notice(
-            icon: Icons.sms_outlined,
-            text: '$sms bank ${sms == 1 ? 'message' : 'messages'} to review',
-            onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SmsReviewScreen()))),
-      for (final b in alerts)
-        Notice(
-          icon: Icons.warning_amber_rounded,
-          warning: b.state == BudgetState.over,
-          text: '${b.budget.categoryId == null ? 'Monthly budget' : categories[b.budget.categoryId]?.name ?? 'Budget'}: '
-              '${(b.ratio * 100).round()}% used',
-        ),
-      if (upcoming.isNotEmpty)
-        Section('Coming up', children: [for (final u in upcoming.take(4)) UpcomingTile(u)]),
-      Section('Spending in ${DateFormat.MMMM().format(period.start)}', children: [
-        CategoryBreakdown(summary: month, categories: categories, currency: base, limit: 4),
+        HeroButton(Icons.search, 'Search transactions', () => push(context, const ActivityPage())),
+        HeroButton(Icons.settings_outlined, 'Settings', () => push(context, const SettingsScreen())),
       ]),
-      Section('Recent', children: [
-        if (recent.isEmpty) const EmptyHint('Nothing here yet. Tap + to add your first transaction.'),
-        for (final t in recent) TxnTile(t, showDate: true),
+      const SizedBox(height: 20),
+      summary,
+      const SizedBox(height: 20),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+        for (final (name, amount) in stats)
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: text.bodySmall?.copyWith(color: heroSoft)),
+              BigMoney(amount, style: text.titleSmall?.copyWith(color: Colors.white)),
+            ]),
+          ),
+      ]),
+      const SizedBox(height: 16),
+      // Clear of the header's round corner.
+      Padding(padding: const EdgeInsets.only(right: 32), child: Wrap(spacing: 8, runSpacing: 8, children: actions)),
+    ]);
+  }
+}
+
+/// A headline amount, with an optional next step under it.
+class HeroNumber extends StatelessWidget {
+  const HeroNumber(this.label, this.value, {super.key, this.action});
+  final String label, value;
+  final (String, VoidCallback)? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: text.bodyMedium?.copyWith(color: heroSoft)),
+      BigMoney(value, style: text.displaySmall?.copyWith(color: Colors.white)),
+      if (action case (final label, final onTap))
+        TextButton(
+            style: TextButton.styleFrom(foregroundColor: mintAccent, padding: EdgeInsets.zero),
+            onPressed: onTap,
+            child: Text(label)),
+    ]);
+  }
+}
+
+/// The month at a glance: what is spent, what bills will take, what is free,
+/// and how far the month has gone.
+class _SafeToSpend extends StatelessWidget {
+  const _SafeToSpend({
+    required this.overall,
+    required this.safe,
+    required this.bills,
+    required this.elapsed,
+    required this.daysLeft,
+    required this.currency,
+  });
+  final BudgetStatus overall;
+  final int safe, bills, daysLeft;
+  final double elapsed;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final soft = text.bodyMedium?.copyWith(color: heroSoft);
+    final free = overall.remaining - bills;
+    final days = '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} left';
+    return Column(children: [
+      MonthArc(
+        spent: overall.ratio,
+        bills: bills / overall.budget.amount,
+        elapsed: elapsed,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(free < 0 ? 'Over your plan by' : 'Safe to spend today', style: soft),
+          Text(formatMoney(free < 0 ? -free : safe, currency),
+              style: text.displaySmall?.copyWith(color: free < 0 ? marigold : Colors.white)),
+          Text(days, style: soft),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 4, children: [
+        for (final (color, label) in [
+          (mintAccent, '${(overall.ratio * 100).round()}% spent'),
+          if (bills > 0) (marigold, '${formatMoney(bills, currency)} for bills'),
+          if (free > 0) (Colors.white38, '${formatMoney(free, currency)} free'),
+        ])
+          Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
+            Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+            Text(label, style: text.bodySmall?.copyWith(color: heroSoft)),
+          ]),
       ]),
     ]);
   }
 }
 
+/// Accounts as cards that scroll sideways off the page edge.
+class AccountStrip extends ConsumerWidget {
+  const AccountStrip({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final balances = ref.watch(balancesProvider).value ?? const {};
+    final text = Theme.of(context).textTheme;
+    final accounts = (ref.watch(accountsProvider).value ?? const <Account>[]).where((a) => !a.archived);
+    if (accounts.isEmpty) return const SizedBox.shrink();
+    return Section('Accounts', boxed: false, children: [
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(spacing: 12, children: [
+          for (final a in accounts)
+            SizedBox(
+              width: 168,
+              child: Card(
+                child: InkWell(
+                  onTap: () => push(context, AccountPage(a.id)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
+                      Row(spacing: 10, children: [
+                        Mark(accountEmoji[a.type]!, size: 32),
+                        Expanded(
+                            child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium)),
+                      ]),
+                      BigMoney(formatMoney(balances[a.id] ?? 0, a.currency), style: text.titleMedium),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class RecentTransactions extends ConsumerWidget {
+  const RecentTransactions(this.empty, {super.key});
+  final String empty;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recent = (ref.watch(historyProvider).value ?? const <Txn>[]).take(5);
+    return Section('Recent transactions', action: 'View all', onAction: () => push(context, const ActivityPage()), children: [
+      if (recent.isEmpty) EmptyHint(empty),
+      for (final t in recent) TxnTile(t, showDate: true),
+    ]);
+  }
+}
+
 class BalanceCard extends StatelessWidget {
-  const BalanceCard({super.key, required this.label, required this.value, this.footnote, required this.stats});
+  const BalanceCard({super.key, required this.label, required this.value, required this.stats});
   final String label, value;
-  final String? footnote;
   final List<(String, String)> stats;
 
   @override
   Widget build(BuildContext context) {
-    const ink = Colors.white, soft = Color(0xFFBFE3D5);
     final text = Theme.of(context).textTheme;
+    final soft = text.bodyMedium?.copyWith(color: heroSoft);
     return Card(
-      color: const Color(0xFF0B5D47),
+      color: harbour,
+      shape: RoundedRectangleBorder(borderRadius: leaf(72)),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(label, style: text.bodyMedium?.copyWith(color: soft)),
-          BigMoney(value, style: text.headlineLarge?.copyWith(color: ink, fontWeight: FontWeight.w700)),
-          if (footnote != null) Text(footnote!, style: text.bodySmall?.copyWith(color: soft)),
-          const SizedBox(height: 20),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
-            for (final (name, amount) in stats)
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(name, style: text.bodySmall?.copyWith(color: soft)),
-                  BigMoney(amount, style: text.titleMedium?.copyWith(color: ink)),
-                ]),
-              ),
-          ]),
+          Text(label, style: soft),
+          BigMoney(value, style: text.headlineLarge?.copyWith(color: Colors.white)),
+          const SizedBox(height: 16),
+          for (final (name, amount) in stats)
+            Wrap(spacing: 6, children: [
+              Text(name, style: soft),
+              Text(amount, style: text.titleSmall?.copyWith(color: Colors.white)),
+            ]),
         ]),
       ),
     );

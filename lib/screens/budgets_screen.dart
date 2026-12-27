@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../models/money.dart';
-import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
@@ -44,22 +43,27 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     final change = month.expense - previous.expense;
     final lastDay = DateTime(period.end.year, period.end.month, period.end.day - 1);
 
-    return ListView(padding: pagePadding, children: [
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        IconButton(
-            tooltip: 'Previous month',
-            onPressed: _offset <= -11 ? null : () => setState(() => _offset--),
-            icon: const Icon(Icons.chevron_left)),
-        Text(
-            period.start.day == 1
-                ? DateFormat.yMMMM().format(period.start)
-                : '${shortDate(period.start)} – ${shortDate(lastDay)}',
-            style: Theme.of(context).textTheme.titleMedium),
-        IconButton(
-            tooltip: 'Next month',
-            onPressed: _offset >= 0 ? null : () => setState(() => _offset++),
-            icon: const Icon(Icons.chevron_right)),
-      ]),
+    return TitledPage('Insights', children: [
+      Container(
+        decoration: ShapeDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, shape: const StadiumBorder()),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          IconButton(
+              tooltip: 'Previous month',
+              onPressed: _offset <= -11 ? null : () => setState(() => _offset--),
+              icon: const Icon(Icons.chevron_left)),
+          Flexible(
+              child: Text(
+                  period.start.day == 1
+                      ? DateFormat.yMMMM().format(period.start)
+                      : '${shortDate(period.start)} – ${shortDate(lastDay)}',
+                  style: Theme.of(context).textTheme.bodyLarge)),
+          IconButton(
+              tooltip: 'Next month',
+              onPressed: _offset >= 0 ? null : () => setState(() => _offset++),
+              icon: const Icon(Icons.chevron_right)),
+        ]),
+      ),
+      gap,
       Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -105,14 +109,15 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         if (budgets.isEmpty) const EmptyHint('Set a monthly limit, overall or per category, and Mint warns you before you pass it.'),
         for (final b in budgets)
           ShareRow(
-            icon: b.budget.categoryId == null ? Icons.calendar_month_outlined : categoryIcon(categories[b.budget.categoryId]?.icon),
+            leading: b.budget.categoryId == null
+                ? const Mark(('🎯', Color(0xFF0A7EA4)), size: 36)
+                : Mark.category(categories[b.budget.categoryId]?.icon, size: 36),
             label: b.budget.categoryId == null ? 'Whole month' : categories[b.budget.categoryId]?.name ?? 'Budget',
-            value: '${formatMoney(b.spent, base)} of ${formatMoney(b.budget.amount, base)}',
+            value: formatMoney(b.spent, base),
             fraction: b.ratio,
             state: b.state,
-            detail: b.remaining >= 0
-                ? '${formatMoney(b.remaining, base)} left${b.state == BudgetState.near ? ', ${(b.ratio * 100).round()}% used' : ''}'
-                : '${formatMoney(-b.remaining, base)} over',
+            detail: '${formatMoney(b.remaining.abs(), base)} ${b.remaining >= 0 ? 'left of' : 'over'} '
+                '${formatMoney(b.budget.amount, base)}, ${(b.ratio * 100).round()}% used',
             onTap: () => showSheet(context, BudgetSheet(edit: b.budget)),
           ),
       ]),
@@ -121,6 +126,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           summary: month,
           categories: categories,
           currency: base,
+          rows: true,
           onTap: (id) => Navigator.push(
             context,
             MaterialPageRoute<void>(

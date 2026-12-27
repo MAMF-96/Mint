@@ -18,32 +18,53 @@ class TxnTile extends ConsumerWidget {
     final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a.name};
     final category =
         (ref.watch(categoriesProvider).value ?? const []).where((c) => c.id == t.categoryId).firstOrNull;
-    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     final account = accounts[t.accountId] ?? 'No account';
-    final icon = switch (t.type) {
-      TxType.transfer => Icons.swap_horiz,
-      TxType.advance || TxType.repayment => Icons.groups_outlined,
-      TxType.debtIn || TxType.debtOut => Icons.handshake_outlined,
-      _ => categoryIcon(category?.icon),
+    final mark = switch (t.type) {
+      TxType.transfer => const Mark(('🔄', Color(0xFF0A7EA4))),
+      TxType.advance || TxType.repayment => Mark.category('staff'),
+      TxType.debtIn || TxType.debtOut => const Mark(('🤝', Color(0xFFF59E0B))),
+      _ => Mark.category(category?.icon),
     };
     final signed = t.type == TxType.transfer ? t.amount : (t.type.isOut ? -t.amount : t.amount);
-    return ListTile(
-      leading: CircleAvatar(
-          backgroundColor: scheme.surfaceContainerHighest, foregroundColor: scheme.onSurfaceVariant, child: Icon(icon, size: 20)),
-      title: Text(t.title.isNotEmpty ? t.title : category?.name ?? t.type.label,
-          maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-          [
-            if (showDate) shortDate(t.date),
-            t.type == TxType.transfer
-                ? '$account to ${accounts[t.toAccountId] ?? '?'}'
-                : [category?.name ?? t.type.label, account].join(' · '),
-          ].join(' · '),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis),
-      trailing: RowMoney(formatMoney(signed, t.currency, sign: t.type != TxType.transfer),
-          color: t.type.isOut ? null : scheme.primary),
+    final colors = context.series;
+    return InkWell(
       onTap: () => openTxn(context, ref, t),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(children: [
+          mark,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 2, children: [
+              Text(t.title.isNotEmpty ? t.title : category?.name ?? t.type.label,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyLarge),
+              Text(category?.name ?? t.type.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall),
+              Row(children: [
+                Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                        color: t.accountId == null ? context.otherSeries : colors[t.accountId! % colors.length],
+                        shape: BoxShape.circle)),
+                const SizedBox(width: 6),
+                Expanded(
+                    child: Text(
+                        t.type == TxType.transfer ? '$account to ${accounts[t.toAccountId] ?? '?'}' : account,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall)),
+              ]),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, spacing: 2, children: [
+            RowMoney(formatMoney(signed, t.currency, sign: t.type != TxType.transfer),
+                color: t.type.isOut ? null : context.gain),
+            if (showDate) Text(pastDay(t.date, ref.watch(todayProvider)), style: text.bodySmall),
+          ]),
+        ]),
+      ),
     );
   }
 }

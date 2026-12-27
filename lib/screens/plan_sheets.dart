@@ -166,11 +166,10 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
             );
       },
       children: [
-        SegmentedButton<DebtDirection>(
-          showSelectedIcon: false,
-          segments: [for (final d in DebtDirection.values) ButtonSegment(value: d, label: Text(d.label))],
-          selected: {_direction},
-          onSelectionChanged: (s) => setState(() => _direction = s.single),
+        PillTabs<DebtDirection>(
+          items: {for (final d in DebtDirection.values) d: d.label},
+          value: _direction,
+          onChanged: (d) => setState(() => _direction = d),
         ),
         TextInput(_title, toMe ? 'Who owes you' : 'Who or what for', hint: toMe ? null : 'Laptop, Ahmed, bank loan'),
         Row(children: [

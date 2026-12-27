@@ -28,7 +28,8 @@ Building downloads packages. The app itself never goes online.
 | `lib/providers` | Riverpod state |
 | `lib/services` | PIN and biometrics, reminders, SMS and note parsing, Kotlin channel |
 | `lib/services/backup` | JSON snapshot, CSV import and export |
-| `lib/screens`, `lib/widgets` | UI |
+| `lib/screens`, `lib/widgets` | UI. Colours, type and icons are in `widgets/theme.dart` |
+| `assets/fonts` | Readex Pro (Latin and Arabic), bundled so nothing is fetched. SIL Open Font License |
 
 To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run drift_dev make-migrations`, and add the step in `database.dart`. `drift_schemas/` keeps each released version.
 
@@ -56,6 +57,8 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 | Spreadsheet import, Excel export | Yes, as CSV |
 | Widget, app lock | Yes. The widget opens the entry sheet |
 | AI assistant, shopping agent, offers, household sharing, referrals | No. They need AI or a server |
+
+Beyond Say, Home shows what is safe to spend today: the monthly budget, less what is spent and the bills still due this month, over the days left. Staff advances, custody and payroll have their own workspace.
 
 ## Offline verification
 

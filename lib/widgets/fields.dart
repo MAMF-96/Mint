@@ -142,7 +142,8 @@ class CategoryChips extends StatelessWidget {
   Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 4, children: [
         for (final c in categories)
           ChoiceChip(
-            avatar: Icon(categoryIcon(c.icon), size: 18),
+            avatar: ExcludeSemantics(
+                child: Text((categoryEmoji[c.icon] ?? categoryEmoji['other']!).$1, textScaler: TextScaler.noScaling)),
             showCheckmark: false,
             label: Text(c.name),
             selected: c.id == selected,

@@ -31,17 +31,21 @@ class _FakeLock extends LockNotifier {
   AppLock build() => _initial;
 }
 
-// The default test font is far wider than Roboto and reports false overflows.
+// The default test font is far wider than the app's own and reports false overflows.
 Future<void> _loadFonts() async {
   final root = Platform.environment['FLUTTER_ROOT'];
   if (root == null) return;
   final dir = '$root/bin/cache/artifacts/material_fonts';
   Future<ByteData> read(String f) async => ByteData.sublistView(await File('$dir/$f').readAsBytes());
-  final roboto = FontLoader('Roboto');
-  for (final w in ['Regular', 'Medium', 'Bold']) {
-    roboto.addFont(read('Roboto-$w.ttf'));
+  final font = FontLoader('Readex Pro');
+  for (final w in ['400Regular', '600SemiBold', '700Bold']) {
+    font.addFont(File('assets/fonts/ReadexPro_$w.ttf').readAsBytes().then(ByteData.sublistView));
   }
-  await roboto.load();
+  await font.load();
+  final emoji = File('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf');
+  if (_shots != null && emoji.existsSync()) {
+    await (FontLoader('Noto Color Emoji')..addFont(emoji.readAsBytes().then(ByteData.sublistView))).load();
+  }
   await (FontLoader('MaterialIcons')..addFont(read('MaterialIcons-Regular.otf'))).load();
 }
 
@@ -127,10 +131,24 @@ void main() {
   });
   tearDown(() => db.close());
 
+  // Phones fall back to their own emoji font. Tests have to name one.
+  ThemeData themeOf(Brightness b) {
+    final t = mintTheme(b);
+    return _shots == null ? t : t.copyWith(textTheme: t.textTheme.apply(fontFamilyFallback: ['Noto Color Emoji']));
+  }
+
   final boundary = GlobalKey();
   Future<void> shot(WidgetTester tester, String name) async {
     await tester.pumpAndSettle();
     if (_shots == null) return;
+    // Shadows are drawn as outlines in tests unless asked for.
+    debugDisableShadows = false;
+    void repaint(RenderObject o) => o
+      ..markNeedsPaint()
+      ..visitChildren(repaint);
+    repaint(boundary.currentContext!.findRenderObject()!);
+    await tester.pump();
+    debugDisableShadows = true;
     await tester.runAsync(() async {
       final image = await (boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -149,13 +167,13 @@ void main() {
       overrides: [dbProvider.overrideWithValue(db), lockProvider.overrideWith(() => _FakeLock(lock))],
       child: RepaintBoundary(
           key: boundary,
-          child: MaterialApp(debugShowCheckedModeBanner: false, theme: mintTheme(brightness), home: home)),
+          child: MaterialApp(debugShowCheckedModeBanner: false, theme: themeOf(brightness), home: home)),
     ));
     await tester.pumpAndSettle();
   }
 
   Future<void> tab(WidgetTester tester, String name) async {
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(name)));
+    await tester.tap(find.descendant(of: find.byType(MintNavBar), matching: find.text(name)));
     await tester.pumpAndSettle();
   }
 
@@ -176,15 +194,20 @@ void main() {
       await shot(tester, '$label-01-home');
       await scrollDown(tester);
       await shot(tester, '$label-02-home2');
-      for (final (i, t) in ['Activity', 'Budgets', 'Plan', 'Accounts'].indexed) {
+      for (final (i, t) in ['Wealth', 'Plan', 'Insights'].indexed) {
         await tab(tester, t);
         await shot(tester, '$label-1$i-$t');
         await scrollDown(tester);
         await shot(tester, '$label-1$i-${t}2');
       }
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byTooltip('Add transaction'));
       await shot(tester, '$label-20-add');
       await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      await tab(tester, 'Home');
+      await tester.tap(find.byTooltip('Search transactions'));
+      await shot(tester, '$label-23-activity');
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings'));
       await shot(tester, '$label-21-settings');
@@ -207,7 +230,7 @@ void main() {
   testWidgets('empty app renders and a typed note becomes a transaction', (tester) async {
     await start(tester);
     await shot(tester, 'empty-home');
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byTooltip('Add transaction'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Type it: coffee 85'), 'coffee 85');
     await tester.pumpAndSettle();
@@ -226,7 +249,7 @@ void main() {
 
   testWidgets('form errors stay in the sheet', (tester) async {
     await start(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byTooltip('Add transaction'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

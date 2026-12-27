@@ -313,7 +313,7 @@ class CategoriesScreen extends ConsumerWidget {
                 for (final c in all)
                   if (c.isIncome == income)
                     ListTile(
-                        leading: Icon(categoryIcon(c.icon)),
+                        leading: Mark.category(c.icon, size: 36),
                         title: Text(c.name),
                         onTap: () => showSheet(context, _CategorySheet(edit: c, isIncome: income))),
               ]),
@@ -369,7 +369,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
       children: [
         TextInput(_name, 'Name'),
         Wrap(children: [
-          for (final e in categoryIcons.entries)
+          for (final e in categoryEmoji.entries)
             IconButton(
                 tooltip: e.key,
                 isSelected: e.key == _icon,
@@ -377,7 +377,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
                     ? IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.secondaryContainer)
                     : null,
                 onPressed: () => setState(() => _icon = e.key),
-                icon: Icon(e.value)),
+                icon: Text(e.value.$1, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 22))),
         ]),
       ],
     );

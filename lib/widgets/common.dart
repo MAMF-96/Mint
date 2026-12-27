@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/dates.dart';
 import '../repositories/ledger_repository.dart';
+import 'theme.dart';
 
 const gap = SizedBox(height: 12, width: 12);
 const pagePadding = EdgeInsets.fromLTRB(16, 8, 16, 96);
@@ -19,30 +20,208 @@ String relativeDay(DateTime d, DateTime today) => switch (daysBetween(today, d))
       _ => shortDate(d),
     };
 
+/// For things that already happened: nothing is late.
+String pastDay(DateTime d, DateTime today) => daysBetween(today, d).abs() > 1 ? shortDate(d) : relativeDay(d, today);
+
+/// Rows in a card under a heading. With a [total] the heading is a quiet
+/// caption with the sum beside it.
 class Section extends StatelessWidget {
-  const Section(this.title, {super.key, this.action, this.onAction, required this.children});
+  const Section(this.title, {super.key, this.action, this.onAction, this.total, this.boxed = true, required this.children});
   final String title;
-  final String? action;
+  final String? action, total;
   final VoidCallback? onAction;
+
+  /// False when the children bring their own cards.
+  final bool boxed;
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(
-            height: 48,
-            child: Row(children: [
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(children: [
+            const SizedBox(width: 4),
+            Expanded(
+                child: Semantics(
+                    header: true,
+                    child: total == null
+                        ? Text(title, style: text.titleMedium)
+                        : Text(title.toUpperCase(), semanticsLabel: title, style: text.labelMedium))),
+            if (total != null) RowMoney(total!),
+            if (action != null)
+              TextButton(
+                  onPressed: onAction,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(action!),
+                    if (action != 'Add') const Icon(Icons.chevron_right, size: 18),
+                  ])),
+          ]),
+        ),
+        boxed
+            ? Card(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: divided(children)))
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: children),
+      ]),
+    );
+  }
+}
+
+/// Hairlines between rows, clear of the leading mark.
+List<Widget> divided(List<Widget> rows) => [
+      for (final (i, r) in rows.indexed) ...[if (i > 0) const Divider(indent: 16, endIndent: 16), r],
+    ];
+
+/// A page that opens on a full-width coloured header shaped like a leaf tip.
+class HeroPage extends StatelessWidget {
+  const HeroPage({super.key, required this.color, required this.header, required this.children});
+  final Color color;
+  final Widget header;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final shade = context.isDark ? Color.lerp(color, Theme.of(context).scaffoldBackgroundColor, 0.35)! : color;
+    return AnnotatedRegion(
+      value: barsOn(Brightness.dark),
+      child: Column(children: [
+        // Stays put, so the status bar is readable at any scroll position.
+        Container(height: MediaQuery.paddingOf(context).top, color: shade),
+        Expanded(
+          child: ListView(padding: tabPadding(context).copyWith(left: 0, right: 0, top: 0), children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              decoration: BoxDecoration(
+                  color: shade, borderRadius: const BorderRadius.only(bottomRight: Radius.circular(72))),
+              child: header,
+            ),
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A tab that opens on a large title.
+class TitledPage extends StatelessWidget {
+  const TitledPage(this.title, {super.key, this.action, required this.children});
+  final String title;
+  final Widget? action;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion(
+        value: barsOn(Theme.of(context).brightness),
+        child: SafeArea(
+          bottom: false,
+          child: ListView(padding: tabPadding(context), children: [
+            Row(children: [
               const SizedBox(width: 4),
               Expanded(
                   child: Semantics(
-                      header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium))),
-              if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
+                      header: true, child: Text(title, style: Theme.of(context).textTheme.headlineMedium))),
+              action ?? const SizedBox(height: 48),
             ]),
-          ),
-          Card(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
-        ]),
+            gap,
+            ...children,
+          ]),
+        ),
       );
+}
+
+/// Inside the shell the body's bottom inset includes the floating tab bar.
+EdgeInsets tabPadding(BuildContext context) =>
+    EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 24);
+
+/// One choice out of a few, on a rounded track.
+class PillTabs<T> extends StatelessWidget {
+  const PillTabs({super.key, required this.items, required this.value, required this.onChanged, this.onHero = false});
+  final Map<T, String> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+  final bool onHero;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.labelLarge;
+    final thumb = context.isDark ? const Color(0xFF3B4C43) : Colors.white;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: ShapeDecoration(
+          color: onHero ? Colors.white.withValues(alpha: 0.16) : scheme.surfaceContainerHighest,
+          shape: const StadiumBorder()),
+      child: Row(children: [
+        for (final e in items.entries)
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: e.key == value,
+              child: Material(
+                color: e.key == value ? (onHero ? Colors.white : thumb) : Colors.transparent,
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => onChanged(e.key),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 40),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(e.value,
+                            style: style?.copyWith(
+                                color: onHero ? (e.key == value ? evergreen : Colors.white) : scheme.onSurface))),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// A quiet button on a coloured header: round, or a pill with a [label].
+class HeroButton extends StatelessWidget {
+  const HeroButton(this.icon, this.tooltip, this.onTap, {super.key, this.label, this.badge = 0});
+  final IconData icon;
+  final String tooltip;
+  final String? label;
+  final int badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = Colors.white.withValues(alpha: 0.14);
+    if (label == null) {
+      return IconButton(
+          tooltip: tooltip,
+          onPressed: onTap,
+          style: IconButton.styleFrom(
+              fixedSize: const Size.square(48), backgroundColor: fill, foregroundColor: Colors.white),
+          icon: Icon(icon));
+    }
+    return Tooltip(
+      message: tooltip,
+      child: TextButton.icon(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            backgroundColor: fill,
+            foregroundColor: Colors.white,
+            iconColor: mintAccent),
+        icon: Badge(isLabelVisible: badge > 0, label: Text('$badge'), child: Icon(icon, size: 20)),
+        label: Text(label!),
+      ),
+    );
+  }
 }
 
 class EmptyHint extends StatelessWidget {
@@ -102,14 +281,15 @@ class MissingRates extends StatelessWidget {
 
 /// Money that keeps one line and shrinks instead of overflowing.
 class BigMoney extends StatelessWidget {
-  const BigMoney(this.text, {super.key, this.style});
+  const BigMoney(this.text, {super.key, this.style, this.alignment = Alignment.centerLeft});
   final String text;
+  final Alignment alignment;
   final TextStyle? style;
 
   @override
   Widget build(BuildContext context) => FittedBox(
       fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
+      alignment: alignment,
       child: Text(text, maxLines: 1, style: style ?? Theme.of(context).textTheme.titleLarge));
 }
 
@@ -122,7 +302,9 @@ class RowMoney extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.42),
+        constraints: BoxConstraints(
+            // Large text leaves less room for the row's name.
+            maxWidth: MediaQuery.sizeOf(context).width * (MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 0.36 : 0.42)),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerRight,
@@ -174,12 +356,14 @@ class _FormSheetState extends State<FormSheet> {
         padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.titleLarge)),
+            Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.headlineSmall)),
             if (widget.onDelete != null)
               IconButton(
                   tooltip: 'Delete',
                   onPressed: _busy ? null : () => _run(widget.onDelete!),
                   icon: const Icon(Icons.delete_outline)),
+            IconButton.filledTonal(
+                tooltip: 'Close', onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 20)),
           ]),
           gap,
           Flexible(
@@ -202,7 +386,7 @@ class _FormSheetState extends State<FormSheet> {
             ),
           const SizedBox(height: 16),
           FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
             onPressed: _busy
                 ? null
                 : () => _run(() async {

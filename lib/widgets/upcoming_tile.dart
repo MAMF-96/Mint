@@ -7,6 +7,7 @@ import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../screens/plan_sheets.dart';
 import 'common.dart';
+import 'theme.dart';
 
 class UpcomingTile extends ConsumerWidget {
   const UpcomingTile(this.item, {super.key});
@@ -18,17 +19,29 @@ class UpcomingTile extends ConsumerWidget {
     final late = daysBetween(today, item.date) < 0;
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Icon(switch (item.kind) {
-        UpcomingKind.recurring => Icons.autorenew,
-        UpcomingKind.debt => Icons.handshake_outlined,
-        UpcomingKind.card => Icons.credit_card,
-        UpcomingKind.maturity => Icons.event_available_outlined,
+      leading: Mark(switch (item.kind) {
+        UpcomingKind.recurring => ('🔁', const Color(0xFF06B6D4)),
+        UpcomingKind.debt => ('📅', const Color(0xFF6366F1)),
+        UpcomingKind.card => ('💳', const Color(0xFF0A7EA4)),
+        UpcomingKind.maturity => ('📜', const Color(0xFF10B981)),
       }),
       title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(relativeDay(item.date, today),
-          style: late ? TextStyle(color: scheme.error, fontWeight: FontWeight.w600) : null),
+      subtitle: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+              color: late ? scheme.errorContainer : scheme.secondaryContainer, borderRadius: BorderRadius.circular(8)),
+          child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(relativeDay(item.date, today),
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontSize: 12, color: late ? scheme.onErrorContainer : scheme.onSecondaryContainer))),
+        ),
+      ),
       trailing: RowMoney(formatMoney(item.incoming ? item.amount : -item.amount, item.currency, sign: true),
-          color: item.incoming ? scheme.primary : null),
+          color: item.incoming ? context.gain : null),
       onTap: switch (item.kind) {
         UpcomingKind.debt => () {
             final d = ref.read(debtsProvider).firstWhere((d) => d.debt.id == item.id);
