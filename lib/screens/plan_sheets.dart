@@ -9,7 +9,6 @@ import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
-import '../repositories/settings_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import 'plan_screen.dart';
@@ -149,6 +148,20 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   int? _account;
   DateTime _date = DateTime.now();
   late DateTime? _due = d?.firstDue;
+  late int? _card = d?.cardId;
+
+  /// Whether to delete the purchase itself, which the installments stand for.
+  bool _replace = true;
+
+  /// Purchases already on the card that look like this one.
+  List<Txn> _recorded(int? total, int? price) => _card == null || d?.cardId != null
+      ? const []
+      : [
+          for (final t in ref.watch(historyProvider).value ?? const <Txn>[])
+            if (t.type.isExpense && t.accountId == _card && t.debtId == null && t.recurringId == null &&
+                t.currency == _currency && (t.amount == total || t.amount == price))
+              t,
+        ].take(1).toList();
 
   /// Whether the monthly amount was typed last, so the total follows it.
   bool _byMonth = false;
@@ -177,6 +190,11 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     final accounts = _accounts(ref);
     final toMe = _direction == DebtDirection.owedToMe;
     final total = parseMoney(_amount.text, _currency), price = parseMoney(_price.text, _currency);
+    final cards = {
+      for (final a in accounts)
+        if (a.type == AccountType.card && (!a.archived || a.id == _card)) a.id: a.name.tr(),
+    };
+    final recorded = _installment && !toMe ? _recorded(total, price) : const <Txn>[];
     final cost = total == null || price == null || price <= 0 ? null : extraCostText(total - price, price, _currency);
     return FormSheet(
       title: d == null ? 'New debt or installment plan'.tr() : 'Edit {name}'.tr({'name': d!.title}),
@@ -187,11 +205,16 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         final principal = readMoney(_amount, _currency);
         final cash = _installment && !toMe ? readMoney(_price, _currency, allowZero: true, name: 'price') : 0;
         final fees = cash == 0 ? 0 : principal - cash;
+        final cardId = _installment && !toMe ? _card : null;
+        final replaces = {if (cardId != null && _replace) for (final t in recorded) t.id};
+        final planning = ref.read(planningProvider), rates = ref.read(ratesProvider);
         if (d != null) {
-          return ref.read(planningProvider).saveDebt(d!, title: readText(_title, 'name'), principal: principal,
-              installments: count, firstDue: _due, fees: fees, note: _note.text.trim());
+          await planning.saveDebt(d!, title: readText(_title, 'name'), principal: principal, installments: count,
+              firstDue: _due, fees: fees, note: _note.text.trim(), cardId: cardId, replaces: replaces, rates: rates);
+          if (cardId != null) await planning.postDue(DateTime.now(), rates);
+          return;
         }
-        await ref.read(planningProvider).addDebt(
+        await planning.addDebt(
               DebtsCompanion.insert(
                 workspaceId: ref.workspaceId,
                 title: readText(_title, 'name'),
@@ -203,11 +226,14 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
                 installments: Value(count),
                 firstDue: Value(_due),
                 note: Value(_note.text.trim()),
+                cardId: Value(cardId),
               ),
+              replaces: replaces,
               account: toMe || !_installment ? accounts.where((a) => a.id == _account).firstOrNull : null,
               date: _date,
-              rates: ref.read(ratesProvider),
+              rates: rates,
             );
+        if (cardId != null) await planning.postDue(DateTime.now(), rates);
       },
       children: [
         if (d == null)
@@ -245,12 +271,32 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         ],
         DateField(_due, (d) => setState(() => _due = dayOf(d)),
             label: _installment ? 'First due date'.tr() : 'Due date (optional)'.tr(), onClear: () => setState(() => _due = null)),
+        if (_installment && !toMe && cards.isNotEmpty) ...[
+          Picker<int?>(
+              label: 'Installments are charged to'.tr(),
+              value: _card,
+              items: {null: 'No card, I pay them myself'.tr(), ...cards},
+              onChanged: (v) => setState(() => _card = v)),
+          if (_card != null)
+            Text('Each installment goes on the card on its date, by itself. Those before today count as already paid.'.tr(),
+                style: Theme.of(context).textTheme.bodySmall),
+          for (final t in recorded)
+            SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Delete the purchase you recorded'.tr()),
+                subtitle: Text('{name}, {amount}, {date}. The installments replace it. If both stay, it counts twice.'.tr({
+                  'name': t.title.isEmpty ? t.type.label : t.title, 'amount': formatMoney(t.amount, t.currency),
+                  'date': shortDate(t.date), //
+                })),
+                value: _replace,
+                onChanged: (v) => setState(() => _replace = v)),
+        ],
         // An installment purchase brings goods, not cash, so it has no opening movement.
         if (d == null && (toMe || !_installment)) ...[
           Picker<int?>(
               label: toMe ? 'Paid out from'.tr() : 'Received into'.tr(),
               value: _account,
-              items: {null: 'Do not change any balance'.tr(), ...accountItems(accounts)},
+              items: {null: 'Do not change any balance'.tr(), ...accountItems(accounts, selected: _account)},
               onChanged: (v) => setState(() => _account = v)),
           if (_account != null) DateField(_date, (d) => setState(() => _date = d)),
         ],
@@ -280,7 +326,7 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
     final d = ref.read(debtsProvider).firstWhere((d) => d.debt.id == widget.id);
     return d.isSettled ? '' : moneyToInput(d.nextAmount, d.debt.currency);
   }());
-  late int? _account = _firstAccount();
+  late int? _account = ref.read(debtsProvider).firstWhere((d) => d.debt.id == widget.id).debt.cardId ?? _firstAccount();
   DateTime _date = DateTime.now();
   bool _payOff = false;
 
@@ -362,7 +408,7 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
           Picker<int?>(
               label: debt.direction == DebtDirection.owedToMe ? 'Received into'.tr() : 'Paid from'.tr(),
               value: _account,
-              items: {null: 'Do not change any balance'.tr(), ...accountItems(accounts)},
+              items: {null: 'Do not change any balance'.tr(), ...accountItems(accounts, selected: _account)},
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (v) => setState(() => _date = v)),
           OutlinedButton.icon(
@@ -633,268 +679,3 @@ class _GoalDetailSheetState extends ConsumerState<GoalDetailSheet> {
 }
 
 /// Add or edit something owned: gold, a certificate, a car.
-class AssetSheet extends ConsumerStatefulWidget {
-  const AssetSheet({super.key, this.edit});
-  final Asset? edit;
-  @override
-  ConsumerState<AssetSheet> createState() => _AssetSheetState();
-}
-
-class _AssetSheetState extends ConsumerState<AssetSheet> {
-  late final a = widget.edit;
-  late AssetKind _kind = a?.kind ?? AssetKind.gold;
-  late String _currency = a?.currency ?? ref.read(settingsProvider).baseCurrency;
-  late final _name = TextEditingController(text: a?.name);
-  late final _quantity = TextEditingController(
-      text: a == null ? '' : (a!.quantity % 1 == 0 ? '${a!.quantity.toInt()}' : '${a!.quantity}'));
-  late final _price = TextEditingController(text: a == null ? '' : moneyToInput(a!.unitPrice, a!.currency));
-  late final _cost = TextEditingController(text: a == null || a!.cost == 0 ? '' : moneyToInput(a!.cost, a!.currency));
-  late DateTime? _maturity = a?.maturity;
-  late int? _karat = a == null ? null : karatOf(a!, ref.read(settingsProvider));
-
-  @override
-  void dispose() {
-    for (final c in [_name, _quantity, _price, _cost]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final db = ref.read(dbProvider);
-    return FormSheet(
-      title: a == null ? 'New asset'.tr() : 'Edit asset'.tr(),
-      onSave: () async {
-        final quantity = double.tryParse(plainNumber(_quantity.text)) ?? 0;
-        // Zero once everything was sold.
-        final soldOut = a?.quantity == 0 && quantity == 0;
-        if (!soldOut && quantity <= 0 || !quantity.isFinite) throw RuleException('Enter how many {unit} you own.'.tr({'unit': _kind.unit}));
-        final row = AssetsCompanion(
-          id: a == null ? const Value.absent() : Value(a!.id),
-          workspaceId: Value(ref.workspaceId),
-          name: Value(_name.text.trim().isEmpty ? _kind.label : _name.text.trim()),
-          kind: Value(_kind),
-          quantity: Value(quantity),
-          unitPrice: Value(readMoney(_price, _currency, name: 'price')),
-          cost: Value(readMoney(_cost, _currency, allowZero: true, name: 'cost')),
-          currency: Value(_currency),
-          maturity: Value(_kind == AssetKind.certificate ? _maturity : null),
-        );
-        await ref.read(planningProvider).saveAsset(row,
-            karat: _kind == AssetKind.gold ? _karat ?? karatIn(_name.text) : null, now: DateTime.now());
-      },
-      onDelete: a == null
-          ? null
-          : () async {
-              if (!await confirm(context, 'Delete this asset?'.tr(), 'It will no longer count in your net worth.'.tr())) return false;
-              await (db.delete(db.assets)..where((x) => x.id.equals(a!.id))).go();
-              return true;
-            },
-      children: [
-        Wrap(spacing: 8, children: [
-          for (final k in AssetKind.values)
-            ChoiceChip(
-                showCheckmark: false, label: Text(k.label), selected: k == _kind, onSelected: (_) => setState(() => _kind = k)),
-        ]),
-        TextInput(_name, 'Name'.tr(), hint: _kind == AssetKind.gold ? '21k bracelet'.tr() : _kind.label),
-        if (_kind == AssetKind.gold)
-          Wrap(spacing: 8, children: [
-            for (final k in goldKarats)
-              ChoiceChip(
-                  showCheckmark: false,
-                  label: Text('{n}k'.tr({'n': k})),
-                  selected: k == _karat,
-                  onSelected: (on) => setState(() => _karat = on ? k : null)),
-          ]),
-        TextInput(_quantity, 'Quantity ({unit})'.tr({'unit': _kind.unit}), keyboard: const TextInputType.numberWithOptions(decimal: true)),
-        Row(children: [
-          Expanded(child: MoneyField(_price, _currency, label: 'Price today, each'.tr())),
-          const SizedBox(width: 8),
-          SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
-        ]),
-        MoneyField(_cost, _currency, label: 'Total paid for it (optional)'.tr()),
-        if (_kind == AssetKind.certificate)
-          DateField(_maturity, (d) => setState(() => _maturity = dayOf(d)),
-              label: 'Maturity date'.tr(), onClear: () => setState(() => _maturity = null)),
-        Text('Mint does not fetch prices, so update them yourself.'.tr(), style: Theme.of(context).textTheme.bodySmall),
-        if (a != null && a!.kind != AssetKind.item)
-          OutlinedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                showSheet(context, TradeSheet(a!));
-              },
-              child: Text('Record more bought or sold'.tr())),
-      ],
-    );
-  }
-}
-
-/// More units of an asset bought, or some sold.
-class TradeSheet extends ConsumerStatefulWidget {
-  const TradeSheet(this.asset, {super.key});
-  final Asset asset;
-  @override
-  ConsumerState<TradeSheet> createState() => _TradeSheetState();
-}
-
-class _TradeSheetState extends ConsumerState<TradeSheet> {
-  late final a = widget.asset;
-  final _units = TextEditingController(), _total = TextEditingController();
-  bool _buying = true;
-  int? _account;
-  DateTime _date = DateTime.now();
-
-  double get _count => double.tryParse(plainNumber(_units.text)) ?? 0;
-
-  @override
-  void dispose() {
-    _units.dispose();
-    _total.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FormSheet(
-        title: a.name,
-        onSave: () => ref.read(planningProvider).tradeAsset(a,
-            buying: _buying,
-            units: _count,
-            total: readMoney(_total, a.currency, name: 'total'),
-            account: (ref.read(accountsProvider).value ?? const <Account>[]).where((x) => x.id == _account).firstOrNull,
-            date: _date,
-            rates: ref.read(ratesProvider)),
-        children: [
-          Text('You have {n} {unit}.'.tr({'n': _number(a.quantity), 'unit': a.kind.unit})),
-          if (a.cost > 0 && a.quantity > 0)
-            Text('They cost you {amount} each on average.'
-                .tr({'amount': formatMoney((a.cost / a.quantity).round(), a.currency)})),
-          PillTabs<bool>(
-              items: {true: 'Bought'.tr(), false: 'Sold'.tr()}, value: _buying, onChanged: (v) => setState(() => _buying = v)),
-          TextInput(_units, 'Quantity ({unit})'.tr({'unit': a.kind.unit}),
-              keyboard: const TextInputType.numberWithOptions(decimal: true),
-              onChanged: (_) => setState(() => _total.text =
-                  _count > 0 && _count.isFinite ? moneyToInput((_count * a.unitPrice).round(), a.currency) : '')),
-          MoneyField(_total, a.currency, label: _buying ? 'Total paid, with fees'.tr() : 'Total received, after fees'.tr()),
-          Picker<int?>(
-              label: _buying ? 'Paid from'.tr() : 'Received into'.tr(),
-              value: _account,
-              items: {null: 'Do not change any balance'.tr(), ...accountItems(_accounts(ref))},
-              onChanged: (v) => setState(() => _account = v)),
-          DateField(_date, (d) => setState(() => _date = d)),
-          Text('This moves money like a transfer. It is not spending or income.'.tr(),
-              style: Theme.of(context).textTheme.bodySmall),
-        ],
-      );
-}
-
-String _number(double n) => n % 1 == 0 ? '${n.toInt()}' : '$n';
-
-const goldKarats = [24, 21, 18];
-
-/// The karat in a name like "21k bracelet" or "سلسلة عيار 21".
-int? karatIn(String name) {
-  final m = RegExp(r'عيار\s*(24|21|18)(?!\d)|(?<!\d)(24|21|18)\s*(?:k|ct|ق)').firstMatch(asciiDigits(name).toLowerCase());
-  return m == null ? null : int.parse(m[1] ?? m[2]!);
-}
-
-int? karatOf(Asset a, AppSettings s) => a.kind == AssetKind.gold ? s.karat(a.id) ?? karatIn(a.name) : null;
-
-/// What the price of 24 karat gold makes a gram of [karat] worth.
-int goldPriceFor(int karat, int price24) => (price24 * karat / 24).round();
-
-/// Assets whose price moves from day to day.
-bool hasMarketPrice(Asset a) =>
-    a.quantity > 0 && const {AssetKind.gold, AssetKind.silver, AssetKind.investment}.contains(a.kind);
-
-/// Types today's prices in one place. The 24 karat price fills the other karats.
-class PricesSheet extends ConsumerStatefulWidget {
-  const PricesSheet({super.key});
-  @override
-  ConsumerState<PricesSheet> createState() => _PricesSheetState();
-}
-
-class _PricesSheetState extends ConsumerState<PricesSheet> {
-  late final _assets = (ref.read(assetsProvider).value ?? const <Asset>[]).where(hasMarketPrice).toList();
-  late final _base = ref.read(settingsProvider).baseCurrency;
-  late final _gold = TextEditingController(text: switch (ref.read(settingsProvider).goldPrice) {
-    final p? => moneyToInput(p, _base),
-    null => '',
-  });
-  late final _prices = {for (final a in _assets) a.id: TextEditingController(text: moneyToInput(a.unitPrice, a.currency))};
-  late final _karats = {for (final a in _assets) a.id: karatOf(a, ref.read(settingsProvider))};
-
-  /// The gold price in the asset's currency, or null without an exchange rate.
-  int? _goldIn(String currency) => switch (parseMoney(_gold.text, _base)) {
-        final p? when p > 0 => ref.read(ratesProvider).convert(p, _base, currency),
-        _ => null,
-      };
-
-  void _fill() => setState(() {
-        for (final a in _assets) {
-          if ((_karats[a.id], _goldIn(a.currency)) case (final karat?, final price?)) {
-            _prices[a.id]!.text = moneyToInput(goldPriceFor(karat, price), a.currency);
-          }
-        }
-      });
-
-  @override
-  void dispose() {
-    for (final c in [_gold, ..._prices.values]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final rates = ref.watch(ratesProvider);
-    return FormSheet(
-      title: 'Update prices'.tr(),
-      onSave: () async => ref.read(planningProvider).updatePrices(
-            {for (final a in _assets) a.id: readMoney(_prices[a.id]!, a.currency, name: 'price')},
-            karats: {for (final e in _karats.entries) e.key: ?e.value},
-            gold24: _gold.text.trim().isEmpty ? null : readMoney(_gold, _base, name: 'price'),
-            now: DateTime.now(),
-          ),
-      children: [
-        MoneyField(_gold, _base, label: 'Gold, one gram, 24k'.tr(), onChanged: (_) => _fill()),
-        Text('It fills 21k and 18k below, and is the price zakat uses.'.tr(), style: text.bodySmall),
-        for (final a in _assets) ...[
-          Text(a.name, style: text.titleSmall),
-          if (a.kind == AssetKind.gold && rates.convert(1, _base, a.currency) == null)
-            Text('Set the {currency} exchange rate to fill this price.'.tr({'currency': a.currency}), style: text.bodySmall),
-          Row(spacing: 12, children: [
-            if (a.kind == AssetKind.gold)
-              Expanded(
-                child: Picker<int?>(
-                    label: 'Karat'.tr(),
-                    value: _karats[a.id],
-                    items: {for (final k in goldKarats) k: '$k'},
-                    onChanged: (k) {
-                      _karats[a.id] = k;
-                      _fill();
-                    }),
-              ),
-            Expanded(flex: 2, child: MoneyField(_prices[a.id]!, a.currency, label: 'Price today, each'.tr())),
-          ]),
-        ],
-      ],
-    );
-  }
-}
-
-/// Unrealised gain, or null when the purchase cost is unknown.
-int? assetGain(Asset a) => a.cost == 0 ? null : assetValue(a) - a.cost;
-
-/// "+EGP 500 (+10%) since bought", or null when the purchase cost is unknown.
-String? gainText(Asset a) {
-  final gain = assetGain(a);
-  if (gain == null) return null;
-  final percent = (gain.abs() * 100 / a.cost).round();
-  return '{amount} ({percent}%) since bought'.tr({
-    'amount': formatMoney(gain, a.currency, sign: true),
-    'percent': percent == 0 ? 0 : '${useArabic ? '\u200e' : ''}${gain < 0 ? '−' : '+'}$percent',
-  });
-}

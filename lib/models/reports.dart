@@ -44,7 +44,7 @@ class Summary {
   return (total: total, missing: missing);
 }
 
-/// End-of-day balance of [accounts] together, in the base currency, from [from]
+/// End-of-day balance of the open [accounts] together, in the base currency, from [from]
 /// to [today]. Works back from today's [balances] through [txns], which must
 /// reach back to [from]. Starts at the first transaction if that is later.
 List<(DateTime, int)> balanceHistory({
@@ -55,7 +55,8 @@ List<(DateTime, int)> balanceHistory({
   required DateTime from,
   required DateTime today,
 }) {
-  final currency = {for (final a in accounts) a.id: a.currency};
+  final open = accounts.where((a) => !a.archived);
+  final currency = {for (final a in open) a.id: a.currency};
   final change = <DateTime, int>{};
   DateTime? first;
   void add(DateTime day, int? account, int amount) {
@@ -71,7 +72,7 @@ List<(DateTime, int)> balanceHistory({
   }
   if (first == null) return const [];
   final start = first.isAfter(from) ? first : from;
-  var balance = sumInBase([for (final a in accounts) (balances[a.id] ?? 0, a.currency)], rates).total;
+  var balance = sumInBase([for (final a in open) (balances[a.id] ?? 0, a.currency)], rates).total;
   final out = <(DateTime, int)>[];
   for (var d = today; !d.isBefore(start); d = DateTime(d.year, d.month, d.day - 1)) {
     out.add((d, balance));
@@ -217,7 +218,7 @@ class CircleStatus {
 class CardStatus {
   /// [txns] must reach back to the last statement, at most 31 days. The
   /// statement closes at the end of its day.
-  CardStatus(this.card, this.balance, Iterable<Txn> txns, DateTime today) {
+  CardStatus(this.card, this.balance, Iterable<Txn> txns, DateTime today, {this.held = 0}) {
     final day = card.statementDay;
     if (day == null) return;
     final nextClose = nextDayOfMonth(day, today);
@@ -252,6 +253,9 @@ class CardStatus {
   final Account card;
   final int balance;
 
+  /// Installments not charged yet. The bank holds them out of the limit.
+  final int held;
+
   /// Payments and refunds since the statement closed. They reduce it first.
   int _paidSince = 0;
 
@@ -270,9 +274,15 @@ class CardStatus {
   DateTime? nextDueDate;
 
   int get owed => max(0, -balance);
-  int get available => (card.creditLimit ?? 0) + balance;
-  double get used => (card.creditLimit ?? 0) <= 0 ? 0 : owed / card.creditLimit!;
+  int get available => (card.creditLimit ?? 0) + balance - held;
+  double get used => (card.creditLimit ?? 0) <= 0 ? 0 : (owed + held) / card.creditLimit!;
 }
+
+/// What installment plans still have to charge to [card], in its currency.
+int heldOn(Account card, Iterable<DebtStatus> debts, Rates rates) => [
+      for (final d in debts)
+        if (d.debt.cardId == card.id && !d.isSettled) rates.convert(d.remaining, d.debt.currency, card.currency) ?? 0,
+    ].fold(0, (s, v) => s + v);
 
 /// Zakat at 2.5% of [total] once it reaches [nisab]: the value of 85 grams of
 /// 24 karat gold. Amounts are in the base currency.
@@ -293,7 +303,7 @@ class Zakat {
       v == null ? missing.add(currency) : parts[part] = (parts[part] ?? 0) + v;
     }
 
-    for (final a in accounts) {
+    for (final a in accounts.where((a) => !a.archived)) {
       final balance = balances[a.id] ?? 0;
       add(ZakatPart.accounts, balance, a.currency);
       add(ZakatPart.owedByMe, -balance, a.currency);
@@ -305,7 +315,7 @@ class Zakat {
         AssetKind.certificate => ZakatPart.certificates,
         AssetKind.investment => ZakatPart.investments,
         // Things for personal use are not counted.
-        AssetKind.item => null,
+        AssetKind.property || AssetKind.vehicle || AssetKind.business || AssetKind.item => null,
       };
       if (part != null) add(part, assetValue(a), a.currency);
     }
@@ -505,13 +515,53 @@ List<Upcoming> upcomingItems({
       }
     }
   }
-  for (final a in assets) {
-    if (a.maturity case final m? when !m.isBefore(dayOf(now)) && m.isBefore(until)) {
+  for (final a in assets.where((a) => a.quantity > 0)) {
+    if (a.accountId != null) {
+      for (final date in payoutDates(a, until: until)) {
+        out.add(Upcoming(UpcomingKind.maturity, a.id, a.name, date, certificatePayout(a), a.currency,
+            incoming: true, title: '{name} interest'));
+      }
+    }
+    // One that ended stays, as late, until its money is recorded.
+    if (a.maturity case final m? when m.isBefore(until)) {
       out.add(Upcoming(UpcomingKind.maturity, a.id, a.name, m, assetValue(a), a.currency, incoming: true, title: '{name} matures'));
     }
   }
   return out..sort((a, b) => a.date.compareTo(b.date));
 }
+
+/// Money to spend: what is in open accounts. A credit card that owes is a debt,
+/// so it is in [owed] and does not lower [money].
+({int money, int owed, Set<String> missing}) moneyIn(Iterable<Account> accounts, Map<int, int> balances, Rates rates) {
+  final open = [for (final a in accounts) if (!a.archived) (a, balances[a.id] ?? 0)];
+  bool owes((Account, int) x) => x.$1.type == AccountType.card && x.$2 < 0;
+  final money = sumInBase([for (final x in open) if (!owes(x)) (x.$2, x.$1.currency)], rates);
+  final owed = sumInBase([for (final x in open) if (owes(x)) (-x.$2, x.$1.currency)], rates);
+  return (money: money.total, owed: owed.total, missing: {...money.missing, ...owed.missing});
+}
+
+/// How often a certificate can pay interest, and how many times a year that is.
+const payoutsPerYear = {Frequency.monthly: 12, Frequency.quarterly: 4, Frequency.halfYearly: 2, Frequency.yearly: 1};
+
+/// One interest payment of a certificate, zero if it pays none.
+int certificatePayout(Asset a) => interestOf(assetValue(a), a.rate, a.payout);
+int interestOf(int amount, double? rate, Frequency? payout) =>
+    rate == null || !payoutsPerYear.containsKey(payout) ? 0 : (amount * rate / 100 / payoutsPerYear[payout]!).round();
+
+/// The interest dates of a certificate not recorded yet, before [until] and up to its maturity.
+Iterable<DateTime> payoutDates(Asset a, {required DateTime until}) sync* {
+  final Asset(:start, :payout, :maturity) = a;
+  if (a.kind != AssetKind.certificate || start == null || payout == null || certificatePayout(a) <= 0) return;
+  for (var n = a.payouts;; n++) {
+    final date = occurrenceDate(start, payout, n + 1);
+    if (!date.isBefore(until) || maturity != null && date.isAfter(maturity)) return;
+    yield date;
+  }
+}
+
+/// A certificate that reached its end, with its money not recorded as back yet.
+bool isMatured(Asset a, DateTime today) =>
+    a.kind == AssetKind.certificate && a.quantity > 0 && a.maturity != null && !a.maturity!.isAfter(today);
 
 int assetValue(Asset a) => (a.unitPrice * a.quantity).round();
 

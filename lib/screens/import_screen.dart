@@ -10,7 +10,7 @@ import '../repositories/ledger_repository.dart';
 import '../services/backup/backup_service.dart';
 import '../services/backup/csv.dart';
 import '../services/backup/csv_mapping.dart';
-import '../services/backup/say_import.dart';
+import '../services/backup/ledger_import.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 
@@ -36,35 +36,81 @@ Future<bool> confirmImport(BuildContext context, BackupService backup, CsvImport
   return true;
 }
 
-/// Shows what a file from Say holds, with the balances it leads to, then imports it.
-Future<void> confirmSayImport(BuildContext context, SayImport result) async {
-  final fresh = result.fresh.toList();
-  final details = [
-    if (result.period case final period?)
-      'This file covers only "{period}", so balances will differ from Say. Export again with "All time" to bring everything.'
-          .tr({'period': period}),
-    if (result.newCategories > 0) trCount(result.newCategories, '1 new category.', '{n} new categories.'),
-    if (result.duplicates > 0) trCount(result.duplicates, '{n} already in Mint and skipped.', '{n} already in Mint and skipped.'),
-    if (result.adjustmentsLeft > 0)
-      trCount(result.adjustmentsLeft, '1 balance adjustment left out: its account is already in use in Mint.',
-          '{n} balance adjustments left out: their accounts are already in use in Mint.'),
-    if (result.problems.isNotEmpty) trCount(result.problems.length, '{n} rows cannot be read:', '{n} rows cannot be read:'),
-    ...result.problems.take(5),
-    if (result.problems.length > 5) 'and {n} more'.tr({'n': result.problems.length - 5}),
-    if (fresh.isNotEmpty) ...[
-      '\n${'Balances after the import. Compare them with Say:'.tr()}',
-      for (final a in fresh) '${a.name.tr()}: ${formatMoney(a.balance, a.currency)}',
-    ],
-  ].join('\n');
-  if (result.count == 0 && fresh.every((a) => a.known != null && a.opening == 0)) {
-    throw RuleException('${'Nothing to import.'.tr()}\n$details');
+/// Shows what a whole-ledger file holds and the balances it leads to, asks what
+/// each new account is, then imports it.
+class LedgerImportSheet extends ConsumerStatefulWidget {
+  const LedgerImportSheet(this.result, {super.key});
+  final LedgerImport result;
+  @override
+  ConsumerState<LedgerImportSheet> createState() => _LedgerImportSheetState();
+}
+
+class _LedgerImportSheetState extends ConsumerState<LedgerImportSheet> {
+  static final _kinds = <Enum>[
+    ...AccountType.values, AssetKind.certificate, AssetKind.investment, AssetKind.property, AssetKind.vehicle, //
+    AssetKind.business, AssetKind.item,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.result;
+    final text = Theme.of(context).textTheme;
+    final fresh = r.fresh.toList(), choose = fresh.where((a) => a.known == null && a.owned == null).toList();
+    final nothing = r.count == 0 && fresh.every((a) => a.owned != null || a.known != null && a.opening == 0);
+    final details = [
+      if (r.period case final period?)
+        'This file covers only "{period}", so balances will differ from the other app. Export again with "All time" to bring everything.'
+            .tr({'period': period}),
+      if (r.newCategories > 0) trCount(r.newCategories, '1 new category.', '{n} new categories.'),
+      if (r.duplicates > 0) trCount(r.duplicates, '{n} already in Mint and skipped.', '{n} already in Mint and skipped.'),
+      if (r.adjustmentsLeft > 0)
+        trCount(r.adjustmentsLeft, '1 balance adjustment left out: its account is already in use in Mint.',
+            '{n} balance adjustments left out: their accounts are already in use in Mint.'),
+      if (r.problems.isNotEmpty) trCount(r.problems.length, '{n} rows cannot be read:', '{n} rows cannot be read:'),
+      ...r.problems.take(5),
+      if (r.problems.length > 5) 'and {n} more'.tr({'n': r.problems.length - 5}),
+    ];
+    Widget balance(LedgerAccount a) => Row(spacing: 12, children: [
+          Expanded(child: Text(a.name.tr(), style: text.titleSmall)),
+          RowMoney(formatMoney(a.balance, a.currency)),
+        ]);
+    return FormSheet(
+      title: nothing
+          ? 'Nothing to import.'.tr()
+          : trCount(r.count, 'Import {n} transactions?', 'Import {n} transactions?'),
+      saveLabel: (nothing ? 'Close' : 'Import').tr(),
+      onSave: () async {
+        if (nothing) return;
+        await r.save();
+        if (context.mounted) toast(context, trCount(r.count, 'Imported {n} transactions', 'Imported {n} transactions'));
+      },
+      children: [
+        for (final d in details) Text(d),
+        if (choose.isNotEmpty) ...[
+          Text('What is each of these?'.tr(), style: text.titleMedium),
+          Text('The file does not tell a bank account from a flat or a car. What you own is kept apart from the money you can spend.'
+              .tr()),
+          for (final a in choose) ...[
+            balance(a),
+            Picker<Enum>(
+                label: 'Kind'.tr(),
+                value: a.asset ?? a.type,
+                items: {
+                  for (final k in _kinds) k: switch (k) { AccountType t => t.label, AssetKind k => k.label, _ => k.name },
+                },
+                onChanged: (k) => setState(() => r.setKind(a, k))),
+          ],
+        ],
+        for (final a in fresh)
+          if (a.known != null) balance(a),
+        if (!nothing) ...[
+          Text('Compare these balances with the other app.'.tr(), style: text.bodySmall),
+          Text("Budgets, bills, goals, gam'eyas, gold and certificates are not in this file, so add those yourself.".tr(),
+              style: text.bodySmall),
+        ],
+      ],
+    );
   }
-  if (!await confirm(context, trCount(result.count, 'Import {n} transactions?', 'Import {n} transactions?'), details,
-      action: 'Import'.tr())) {
-    return;
-  }
-  await result.save();
-  if (context.mounted) toast(context, trCount(result.count, 'Imported {n} transactions', 'Imported {n} transactions'));
 }
 
 /// Asks what each column of a bank's or another app's CSV means.
@@ -154,7 +200,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('Import a CSV file'.tr())),
       body: ListView(padding: pagePadding, children: [
-        Text('This file was not made by Mint. Say which column is which, and check the first rows below.'.tr()),
+        Text('This file was not made by Mint. Choose what each column is, and check the first rows below.'.tr()),
         Section('File'.tr(), children: [
           Padding(
             padding: const EdgeInsets.all(16),

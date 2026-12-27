@@ -2,11 +2,11 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mint/data/db/database.dart';
 import 'package:mint/services/backup/csv_mapping.dart';
-import 'package:mint/services/backup/say_import.dart';
+import 'package:mint/services/backup/ledger_import.dart';
 
 import 'helpers.dart';
 
-/// Laid out as Say's own export code writes it.
+/// Laid out as the app that writes these files does.
 String file(List<String> rows, {String scope = 'All time'}) => [
       'Scope,$scope', 'Total Spent,370', 'Total Income,9000', //
       'Total Transfers,1000,,,,,(between your own accounts — not counted in Total Spent)',
@@ -40,7 +40,7 @@ void main() {
   setUp(() async => ws = await (db = await openTestDb()).ws());
   tearDown(() => db.close());
 
-  Future<SayImport> read(String text) => SayImport.read(db, ws, CsvTable.parse(text), 'EGP');
+  Future<LedgerImport> read(String text) => LedgerImport.read(db, ws, CsvTable.parse(text), 'EGP');
   Future<Map<String, int>> balances() async {
     final b = await db.ledgerDao.watchBalances(ws).first;
     return {for (final a in await db.ledgerDao.watchAccounts(ws).first) a.name: b[a.id]!};
@@ -48,16 +48,16 @@ void main() {
 
   const expected = {'Cash': 57950, 'CIB': 814000, 'Visa card': 0, 'Dollars': 2000};
 
-  test('only Say files are taken for one', () {
-    expect(SayImport.isSay(CsvTable.parse(file(rows))), isTrue);
-    expect(SayImport.isSay(CsvTable.parse('Date,Description,Amount\n2027-01-01,x,1')), isFalse);
+  test('only whole-ledger files are taken for one', () {
+    expect(LedgerImport.fits(CsvTable.parse(file(rows))), isTrue);
+    expect(LedgerImport.fits(CsvTable.parse('Date,Description,Amount\n2027-01-01,x,1')), isFalse);
   });
 
   test('accounts, balances, transfers and categories come over', () async {
-    final say = await read(file(rows));
-    expect((say.problems.length, say.period, say.count, say.duplicates), (0, null, 9, 0));
-    expect({for (final a in say.fresh) a.name: a.balance}, expected);
-    await say.save();
+    final ledger = await read(file(rows));
+    expect((ledger.problems.length, ledger.period, ledger.count, ledger.duplicates), (0, null, 9, 0));
+    expect({for (final a in ledger.fresh) a.name: a.balance}, expected);
+    await ledger.save();
     expect(await balances(), expected);
 
     final accounts = {for (final a in await db.ledgerDao.watchAccounts(ws).first) a.name: a};
@@ -99,15 +99,15 @@ void main() {
       '2026-11-07,Bill,300,EGP,Visa card,Credit Card Settlement,Card Payment,,,Yes',
       '2026-11-08,Rest,50,EGP,CIB,Credit Card Settlement,Card Payment,,,Yes',
     ];
-    final say = await read(file(part, scope: 'Last 30 days'));
-    expect({for (final a in say.fresh) a.name: a.balance}, {'CIB': -125000, 'Visa card': 0});
+    final ledger = await read(file(part, scope: 'Last 30 days'));
+    expect({for (final a in ledger.fresh) a.name: a.balance}, {'CIB': -125000, 'Visa card': 0});
   });
 
   test('uncounted rows without an ID stay apart', () async {
-    final say = await read(file([
+    final ledger = await read(file([
       '2026-11-08,Lent,100,EGP,CIB,Other,Expense,,,No', '2026-11-08,Paid back,100,EGP,Cash,Other,Income,,,No', //
     ]));
-    expect(say.count, 2);
+    expect(ledger.count, 2);
   });
 
   test('an account in use keeps its balance, one in another currency stays apart', () async {
@@ -119,11 +119,37 @@ void main() {
     expect((await read(file(rows, scope: 'Last 30 days'))).period, 'Last 30 days');
   });
 
+  test('what is owned comes in as an asset, apart from the money', () async {
+    const all = [
+      '2026-11-01,Initial Balance,220000,EGP,NBE,Balance Adjustment,Adjustment,,,Yes',
+      '2026-11-01,Initial Balance,2800000,EGP,شقة المعادي,Balance Adjustment,Adjustment,,,Yes',
+      '2026-11-01,Initial Balance,650000,EGP,My car,Balance Adjustment,Adjustment,,,Yes',
+      '2026-11-01,Initial Balance,5000,EGP,بيت التمويل الكويتي,Balance Adjustment,Adjustment,,,Yes',
+      '2026-11-01,Initial Balance,70,EGP,Oddity,Balance Adjustment,Adjustment,,,Yes',
+      '2026-11-05,Finishing,1000,EGP,NBE,Between accounts,Transfer out,,g1,Yes',
+      '2026-11-05,Finishing,1000,EGP,شقة المعادي,Between accounts,Transfer in,,g1,Yes',
+    ];
+    final ledger = await read(file(all));
+    expect({for (final a in ledger.fresh) a.name: a.asset}, {
+      'NBE': null, 'شقة المعادي': AssetKind.property, 'My car': AssetKind.vehicle, 'بيت التمويل الكويتي': null, 'Oddity': null, //
+    });
+    ledger.setKind(ledger.accounts.firstWhere((a) => a.name == 'Oddity'), AssetKind.item);
+    await ledger.save();
+    expect(await balances(), {'Cash': 0, 'NBE': 21900000, 'بيت التمويل الكويتي': 500000});
+    final assets = await db.planningDao.watchAssets(ws).first;
+    expect({for (final a in assets) a.name: a.unitPrice}, {'شقة المعادي': 280100000, 'My car': 65000000, 'Oddity': 7000});
+
+    final again = await read(file(all));
+    expect((again.count, again.duplicates), (0, 1));
+    await again.save();
+    expect((await db.planningDao.watchAssets(ws).first).length, 3);
+  });
+
   test('bad rows are told, not guessed', () async {
-    final say = await read(file([
+    final ledger = await read(file([
       'soon,x,1,EGP,CIB,Food,Expense,,,Yes', '2026-11-01,x,abc,EGP,CIB,Food,Expense,,,Yes', //
       '2026-11-01,x,1,EGP,CIB,Food,Barter,,,Yes', '2026-11-01,x,1,EGP,,Food,Transfer out,,,Yes',
     ]));
-    expect((say.count, say.problems.length), (0, 4));
+    expect((ledger.count, ledger.problems.length), (0, 4));
   });
 }

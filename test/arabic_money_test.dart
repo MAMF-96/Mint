@@ -15,6 +15,7 @@ import 'package:mint/providers/providers.dart';
 import 'package:mint/repositories/ledger_repository.dart';
 import 'package:mint/repositories/planning_repository.dart';
 import 'package:mint/screens/accounts_screen.dart';
+import 'package:mint/screens/asset_sheets.dart';
 import 'package:mint/screens/bills_calendar.dart';
 import 'package:mint/screens/budgets_screen.dart';
 import 'package:mint/screens/circle_sheets.dart';
@@ -252,6 +253,7 @@ void main() {
     'new goal': () => const GoalSheet(),
     'goal': () => GoalDetailSheet(goal.id),
     'new asset': () => const AssetSheet(),
+    for (final k in AssetKind.values) 'new ${k.name}': () => AssetSheet(kind: k),
     'asset': () => AssetSheet(edit: gold),
     'trade': () => TradeSheet(gold),
     'gold prices': () => const PricesSheet(),
@@ -286,6 +288,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     allArabic(texts);
+  });
+
+  test('every kind has an Arabic name', () {
+    for (final name in [for (final k in AssetKind.values) k.label, for (final p in WorthPart.values) p.label, for (final p in ZakatPart.values) p.label]) {
+      expect(name, isNot(matches('[A-Za-z]')));
+    }
   });
 
   test('stored English names are shown in Arabic and still recognised', () {

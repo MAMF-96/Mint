@@ -87,6 +87,12 @@ class AppSettings {
   /// When a full backup was last saved. After a restore, when that backup was made.
   DateTime? get lastBackupAt => DateTime.tryParse(_v['lastBackupAt'] ?? '');
 
+  /// Parts left out of the net worth total.
+  Set<WorthPart> get worthSkip {
+    final names = (_v['worthSkip'] ?? '').split(',');
+    return {for (final p in WorthPart.values) if (names.contains(p.name)) p};
+  }
+
   DateTime? get zakatDue => DateTime.tryParse(_v['zakatDue'] ?? '');
 
   /// One gram of 24 karat gold in the base currency.

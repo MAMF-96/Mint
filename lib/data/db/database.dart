@@ -25,7 +25,7 @@ class MintDatabase extends _$MintDatabase {
   MintDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'mint'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   /// To change the schema: edit tables.dart, bump [schemaVersion], run
   /// `dart run drift_dev make-migrations`, then add the step below.
@@ -54,6 +54,13 @@ class MintDatabase extends _$MintDatabase {
               await m.addColumn(schema.budgets, schema.budgets.name);
               await m.addColumn(schema.smsItems, schema.smsItems.app);
               await customStatement('PRAGMA user_version = 3');
+            }), from3To4: (m, schema) => transaction(() async {
+              await m.addColumn(schema.debts, schema.debts.cardId);
+              final a = schema.assets;
+              for (final c in [a.rate, a.payout, a.start, a.payouts, a.accountId]) {
+                await m.addColumn(a, c);
+              }
+              await customStatement('PRAGMA user_version = 4');
             })),
         beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
       );

@@ -114,12 +114,13 @@ Map<String, Object?> _widgets(Ref ref) {
   }
 
   Map<String, Object?> balance() {
-    final cash = sumInBase([for (final a in accounts) (balances[a.id] ?? 0, a.currency)], rates);
+    final cash = moneyIn(accounts, balances, rates);
     return _widget('Home', 'Balance'.tr(), today, period.end,
-        big: _money(cash.total, base),
+        big: _money(cash.money, base),
         note: _missing({...cash.missing, ...month.missingRates}),
         rows: [
           ['Spent this month'.tr(), '', _money(month.expense, base)],
+          if (cash.owed > 0) ['You owe on cards'.tr(), '', _money(cash.owed, base)],
         ]);
   }
 

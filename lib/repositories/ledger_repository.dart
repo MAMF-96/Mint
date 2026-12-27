@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/money.dart';
+import '../models/reports.dart';
 import '../services/text_parser.dart';
 
 /// A rule was broken. [message] is shown to the user as is.
@@ -30,7 +31,7 @@ class LedgerRepository {
     required TxType type,
     required int amount,
     required String currency,
-    required Account account,
+    required Account? account,
     int? accountAmount,
     Account? toAccount,
     int? toAmount,
@@ -44,15 +45,15 @@ class LedgerRepository {
     if (amount <= 0) throw RuleException('Enter an amount above zero.'.tr());
     if (type == TxType.transfer) {
       if (toAccount == null) throw RuleException('Choose the account to transfer to.'.tr());
-      if (toAccount.id == account.id) throw RuleException('Choose two different accounts.'.tr());
+      if (toAccount.id == account?.id) throw RuleException('Choose two different accounts.'.tr());
     }
     final row = TransactionsCompanion(
       workspaceId: Value(workspaceId),
       type: Value(type),
       amount: Value(amount),
       currency: Value(currency),
-      accountId: Value(account.id),
-      accountAmount: Value(accountAmount ?? inCurrencyOf(account, amount, currency, rates)),
+      accountId: Value(account?.id),
+      accountAmount: Value(accountAmount ?? (account == null ? amount : inCurrencyOf(account, amount, currency, rates))),
       toAccountId: Value(type == TxType.transfer ? toAccount!.id : null),
       toAmount: Value(
           type == TxType.transfer ? toAmount ?? inCurrencyOf(toAccount!, amount, currency, rates) : null),
@@ -125,6 +126,7 @@ class LedgerRepository {
   /// Deletes an unused account. One with history or repeats is archived instead.
   /// Returns true if it was deleted.
   Future<bool> removeAccount(Account a) => db.transaction(() async {
+        await checkNotFed(a.id);
         final rules = db.select(db.recurringRules)..where((r) => r.accountId.equals(a.id) | r.toAccountId.equals(a.id));
         if (!await db.ledgerDao.accountInUse(a.id) && (await rules.get()).isEmpty) {
           await (db.delete(db.accounts)..where((x) => x.id.equals(a.id))).go();
@@ -136,6 +138,18 @@ class LedgerRepository {
             .write(const RecurringRulesCompanion(active: Value(false)));
         return false;
       });
+
+  /// Refuses while a certificate pays into this account or a plan charges it:
+  /// those entries would stop without a word.
+  Future<void> checkNotFed(int account) async {
+    final fed = await (db.select(db.assets)..where((x) => x.accountId.equals(account) & x.quantity.isBiggerThanValue(0))).get();
+    var name = fed.firstOrNull?.name;
+    for (final d in await (db.select(db.debts)..where((x) => x.cardId.equals(account))).get()) {
+      final payments = await (db.select(db.transactions)..where((t) => t.debtId.equals(d.id))).get();
+      if (!DebtStatus(d, payments).isSettled) name ??= d.title;
+    }
+    if (name != null) throw RuleException('{name} uses this account. Choose another account for it first.'.tr({'name': name}));
+  }
 
   /// The category used last time for this title, else a keyword match.
   Future<int?> suggestCategory(int ws, String title, List<Category> categories, {required bool isIncome}) async {

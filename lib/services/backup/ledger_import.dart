@@ -4,12 +4,19 @@ import '../../data/db/database.dart';
 import '../../l10n/tr.dart';
 import '../../models/dates.dart';
 import '../../models/money.dart';
+import '../../repositories/ledger_repository.dart';
 import 'csv_mapping.dart';
 
-/// An account named in a file from the app Say.
-class SayAccount {
-  SayAccount(this.name, this.currency, this.known, {required this.fresh});
+/// An account named in the file.
+class LedgerAccount {
+  LedgerAccount(this.name, this.currency, this.known, this.owned, {required this.fresh}) : asset = owned?.kind;
   final String name, currency;
+
+  /// What this is when it is something owned, not an account. The file cannot tell.
+  AssetKind? asset;
+
+  /// The same thing in Mint, if it is there already. Its value stays.
+  final Asset? owned;
 
   /// The same account in Mint, if there is one.
   final Account? known;
@@ -17,7 +24,7 @@ class SayAccount {
   /// Nothing was recorded in it in Mint yet, so the file decides its balance.
   final bool fresh;
 
-  /// Say keeps a balance set by hand, the first one too, as an "Adjustment" row.
+  /// The file keeps a balance set by hand, the first one too, as an "Adjustment" row.
   int opening = 0;
   int moved = 0;
 
@@ -28,7 +35,7 @@ class SayAccount {
 }
 
 typedef _Row = ({
-  TxType type, DateTime date, int amount, String currency, SayAccount? from, SayAccount? to, int? toAmount, //
+  TxType type, DateTime date, int amount, String currency, LedgerAccount? from, LedgerAccount? to, int? toAmount, //
   String category, String title, String note,
 });
 
@@ -37,22 +44,28 @@ class _Leg {
   _Leg(this.kind, this.out, this.id, this.date, this.account, this.amount, this.title, this.note);
   final String kind, id, title, note;
   final DateTime date;
-  final SayAccount account;
+  final LedgerAccount account;
   final int amount;
   bool? out;
   bool used = false;
 }
 
-/// The CSV that Say exports: a few lines of totals, then one row per
-/// transaction. It names accounts and categories, but has nothing about
-/// budgets, bills, goals or gam'eyas.
-class SayImport {
-  SayImport._(this.db, this.ws);
+/// A CSV with a whole ledger: a few lines of totals, then one row per
+/// transaction, with signed balance adjustments and transfers in two rows. It
+/// names accounts and categories, but has nothing about budgets, bills, goals
+/// or gam'eyas, and does not tell a bank account from a flat.
+class LedgerImport {
+  LedgerImport._(this.db, this.ws);
   final MintDatabase db;
   final int ws;
-  final accounts = <SayAccount>[];
+  final accounts = <LedgerAccount>[];
   final problems = <String>[];
-  final _rows = <_Row>[];
+
+  /// All rows of the file, and those that will be added.
+  final _all = <_Row>[], _rows = <_Row>[];
+  late final List<Txn> _txns;
+  late final List<Category> _known;
+  late final Map<int, String> _names;
 
   /// The categories to add.
   final _categories = <(String, bool)>{};
@@ -66,13 +79,20 @@ class SayImport {
 
   int get count => _rows.length;
   int get newCategories => _categories.length;
-  Iterable<SayAccount> get fresh => accounts.where((a) => a.fresh);
+  Iterable<LedgerAccount> get fresh => accounts.where((a) => a.fresh);
+
+  /// Says what [a] is: one of [AccountType] or [AssetKind].
+  void setKind(LedgerAccount a, Enum kind) {
+    a.asset = kind is AssetKind ? kind : null;
+    if (kind is AccountType) a.type = kind;
+    _settle();
+  }
 
   static const _columns = ['date', 'description', 'amount', 'currency', 'account', 'category', 'type', 'hint'];
 
-  static bool isSay(CsvTable t) => {for (final h in t.header) h.toLowerCase()}.containsAll(_columns);
+  static bool fits(CsvTable t) => {for (final h in t.header) h.toLowerCase()}.containsAll(_columns);
 
-  /// Say's names for categories that Mint has under another one.
+  /// The file's names for categories that Mint has under another one.
   static const _sameAs = {
     ('food', false): 'eating out', ('transportation', false): 'transport', ('utilities', false): 'bills & utilities',
     ('mobile & internet', false): 'phone & internet', ('rent', false): 'rent & home', ('home', false): 'rent & home',
@@ -85,8 +105,8 @@ class SayImport {
   };
 
   /// Checks the file without saving anything.
-  static Future<SayImport> read(MintDatabase db, int ws, CsvTable table, String baseCurrency) async {
-    final result = SayImport._(db, ws);
+  static Future<LedgerImport> read(MintDatabase db, int ws, CsvTable table, String baseCurrency) async {
+    final result = LedgerImport._(db, ws);
     final columns = {for (final (i, h) in table.header.indexed) h.toLowerCase(): i};
     final top = table.rows.first;
     if (table.first > 0 && table.cell(top, 0).toLowerCase() == 'scope') {
@@ -94,10 +114,11 @@ class SayImport {
       if (period.isNotEmpty && period.toLowerCase() != 'all time') result.period = period;
     }
     final known = await (db.select(db.accounts)..where((a) => a.workspaceId.equals(ws))).get();
+    final assets = await (db.select(db.assets)..where((a) => a.workspaceId.equals(ws))).get();
     final txns = await db.ledgerDao.watchTransactions(ws).first;
     final used = {for (final t in txns) ...[t.accountId, t.toAccountId]};
 
-    SayAccount account(String name, String currency) {
+    LedgerAccount account(String name, String currency) {
       bool same(String n, String c) => n.toLowerCase() == name.toLowerCase() && c == currency;
       final seen = result.accounts.where((a) => same(a.name, a.currency) || same(a.name, '')).firstOrNull ??
           result.accounts.where((a) => a.currency == currency && a.name == '$name ($currency)').firstOrNull;
@@ -109,9 +130,13 @@ class SayImport {
           result.accounts.any((a) => a.name.toLowerCase() == name.toLowerCase());
       final own = find(name) == null && taken ? '$name ($currency)' : name;
       final match = find(own);
-      final a = SayAccount(own, currency, match,
+      final owned = match != null
+          ? null
+          : assets.where((x) => x.name.toLowerCase() == own.toLowerCase() && x.currency == currency).firstOrNull;
+      final a = LedgerAccount(own, currency, match, owned,
           fresh: match == null || match.openingBalance == 0 && !used.contains(match.id))
         ..type = match?.type ?? _typeOf(name);
+      if (match == null) a.asset ??= _assetOf(name);
       result.accounts.add(a);
       return a;
     }
@@ -173,8 +198,8 @@ class SayImport {
 
     // A card payment does not tell its direction. The card is the one being paid,
     // or the account that owes, by what each holds without these rows.
-    final net = <SayAccount, int>{for (final a in result.accounts) a: a.adjusted};
-    bool pays(SayAccount a, SayAccount b) {
+    final net = <LedgerAccount, int>{for (final a in result.accounts) a: a.adjusted};
+    bool pays(LedgerAccount a, LedgerAccount b) {
       final aCard = a.type == AccountType.card, bCard = b.type == AccountType.card;
       return aCard == bCard ? net[a]! >= net[b]! : bCard;
     }
@@ -220,38 +245,73 @@ class SayImport {
       ));
     }
 
-    final names = {for (final a in known) a.id: a.name.toLowerCase()};
+    return result
+      .._all.addAll(rows)
+      .._txns = txns
+      .._known = await db.ledgerDao.watchCategories(ws).first
+      .._names = {for (final a in known) a.id: a.name.toLowerCase()}
+      .._settle();
+  }
+
+  /// Works out what is new and what each account ends up with. Something owned
+  /// takes no transactions: they become its value, and the other side stays.
+  void _settle() {
+    _rows.clear();
+    _categories.clear();
+    duplicates = 0;
+    for (final a in accounts) {
+      a.moved = 0;
+    }
     // Counted, because the same coffee can be bought twice in a day.
     final existing = <Object, int>{};
-    for (final t in txns) {
-      final id = (dayOf(t.date), t.type, t.amount, t.currency, names[t.accountId], names[t.toAccountId], t.title);
+    for (final t in _txns) {
+      final id = (dayOf(t.date), t.type, t.amount, t.currency, _names[t.accountId], _names[t.toAccountId], t.title);
       existing[id] = (existing[id] ?? 0) + 1;
     }
-    final categories = await db.ledgerDao.watchCategories(ws).first;
-    for (final r in rows) {
-      final id = (dayOf(r.date), r.type, r.amount, r.currency, r.from?.name.toLowerCase(), r.to?.name.toLowerCase(), r.title);
+    for (final r in _all) {
+      final from = r.from?.asset == null ? r.from : null, to = r.to?.asset == null ? r.to : null;
+      if (from == null) r.from?.moved += r.type.isOut ? -r.amount : r.amount;
+      if (to == null) r.to?.moved += r.toAmount!;
+      if (r.type == TxType.transfer && from == null && to == null) continue;
+      final id = (dayOf(r.date), r.type, r.amount, r.currency, from?.name.toLowerCase(), to?.name.toLowerCase(), r.title);
       if (existing[id] case final left? when left > 0) {
         existing[id] = left - 1;
-        result.duplicates++;
+        duplicates++;
         continue;
       }
-      result._rows.add(r);
-      r.from?.moved += r.type.isOut ? -r.amount : r.amount;
-      r.to?.moved += r.toAmount!;
-      if (r.category.isNotEmpty && _category(categories, r.category, r.type.isIncome) == null) {
+      _rows.add((
+        type: r.type, date: r.date, amount: r.amount, currency: r.currency, from: from, to: to,
+        toAmount: to == null ? null : r.toAmount, category: r.category, title: r.title, note: r.note, //
+      ));
+      from?.moved += r.type.isOut ? -r.amount : r.amount;
+      to?.moved += r.toAmount!;
+      if (r.category.isNotEmpty && _category(_known, r.category, r.type.isIncome) == null) {
         final income = r.type.isIncome;
-        if (!result._categories.any((c) => c.$2 == income && c.$1.toLowerCase() == r.category.toLowerCase())) {
-          result._categories.add((r.category, income));
+        if (!_categories.any((c) => c.$2 == income && c.$1.toLowerCase() == r.category.toLowerCase())) {
+          _categories.add((r.category, income));
         }
       }
     }
-    return result;
   }
 
   static Category? _category(List<Category> all, String name, bool income) {
     Category? named(String? n) => all.where((c) => c.isIncome == income && c.name.toLowerCase() == n).firstOrNull;
     final n = name.toLowerCase();
     return named(n) ?? named(_sameAs[(n, income)]);
+  }
+
+  /// A first guess, which the user checks before anything is saved.
+  static AssetKind? _assetOf(String name) {
+    bool has(String words) => RegExp(words, caseSensitive: false).hasMatch(name);
+    // Banks with a house or land in their name.
+    if (has(r'bank|بنك|تمويل|finance|\bcard\b|visa|فيزا|بطاق')) return null;
+    if (has('certificate|شهاد')) return AssetKind.certificate;
+    if (has(r'\b(flat|apartment|house|villa|chalet|land|property|real estate|shop)\b|شق[ةه]|عقار|فيلا|شالي|عمار[ةه]|(^|\s)(ال)?([أا]رض|بيت|محل)(\s|$)')) {
+      return AssetKind.property;
+    }
+    if (has(r'\b(car|vehicle|motorcycle|scooter)\b|عربي[ةه]|سيار[ةه]|موتوسيكل')) return AssetKind.vehicle;
+    if (has(r'\b(thndr|fund|funds|stocks?|shares|crypto|bitcoin|investments?)\b|ثاندر|صندوق|[أا]سهم|استثمار')) return AssetKind.investment;
+    return null;
   }
 
   static AccountType _typeOf(String name) {
@@ -262,8 +322,16 @@ class SayImport {
   }
 
   Future<void> save() => db.transaction(() async {
-        final ids = <SayAccount, int>{};
+        final ids = <LedgerAccount, int>{};
         for (final a in accounts) {
+          if (a.asset case final kind?) {
+            if (a.owned != null) continue;
+            if (a.balance < 0) throw RuleException('{name} is below zero, so it stays an account.'.tr({'name': a.name}));
+            await db.into(db.assets).insert(AssetsCompanion.insert(
+                workspaceId: ws, name: a.name, kind: kind, quantity: 1, unitPrice: a.balance,
+                currency: a.currency));
+            continue;
+          }
           if (a.known case final known?) {
             ids[a] = known.id;
             if (a.fresh && a.opening != 0) {
@@ -290,7 +358,7 @@ class SayImport {
                   currency: r.currency,
                   accountId: Value(ids[r.from]),
                   accountAmount: r.amount,
-                  toAccountId: Value(ids[r.to]),
+                  toAccountId: Value(r.to == null ? null : ids[r.to]),
                   toAmount: Value(r.toAmount),
                   categoryId: Value(r.category.isEmpty ? null : _category(categories, r.category, r.type.isIncome)?.id),
                   date: r.date,

@@ -64,7 +64,7 @@ void main() {
 
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 3);
+    await verifier.migrateAndValidate(db, 4);
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     final tables = jsonDecode(await BackupService(db).exportJson())['tables'] as Map;
     expect({for (final e in tables.entries) e.key: (e.value as List).length}, {
@@ -91,7 +91,7 @@ void main() {
     await old.close();
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 3);
+    await verifier.migrateAndValidate(db, 4);
     final budget = await db.select(db.budgets).getSingle();
     expect((budget.amount, budget.name), (500, null));
   });

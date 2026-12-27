@@ -62,7 +62,9 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 - Amounts are whole numbers of the smallest unit (piastres), never decimals.
 - Each account has its own currency. Exchange rates are typed in by hand. A currency without a rate is left out of totals, and the app says so.
 - Transfers, loans and gam'eyas move balances but are not income or spending.
-- Installment payments are spending. Loan repayments are not.
+- Installment payments are spending. Loan repayments are not. A plan with `cardId` posts each due installment on that card, and what is left lowers its available limit.
+- Money you can use (`moneyIn`) is open accounts only. What credit cards owe, assets, debts and archived accounts are never in it. Net worth adds the parts in `WorthPart` that are not turned off.
+- Buying or selling an asset is a transfer with one side empty. Certificate interest is income, and its money coming back is not. `postDue` records both, once.
 
 ## What goes online
 

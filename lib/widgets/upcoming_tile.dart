@@ -6,6 +6,7 @@ import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../screens/accounts_screen.dart';
+import '../screens/asset_sheets.dart';
 import '../screens/circle_sheets.dart';
 import '../screens/plan_sheets.dart';
 import '../screens/warranty_sheet.dart';
@@ -65,7 +66,8 @@ class UpcomingTile extends ConsumerWidget {
             (ref.read(warrantiesProvider).value ?? const []).firstWhere((w) => w.id == item.id)),
         UpcomingKind.card => () =>
             Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AccountPage(item.id))),
-        _ => null,
+        UpcomingKind.maturity => () => openAsset(
+            context, ref, (ref.read(assetsProvider).value ?? const []).firstWhere((a) => a.id == item.id)),
       },
     );
   }

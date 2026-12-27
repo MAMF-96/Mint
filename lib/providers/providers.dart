@@ -234,28 +234,36 @@ final _pastSpending = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.wa
 final suggestionsProvider = Provider((ref) => detectRecurring(
     ref.watch(_pastSpending).value ?? const [], ref.watch(rulesProvider).value ?? const [], ref.watch(todayProvider)));
 
-/// Net worth in the base currency.
+/// Net worth in the base currency. [money] is what can be spent, [owed] is what
+/// credit cards are owed, and [total] leaves out the parts turned off.
 final netWorthProvider = Provider((ref) {
   final rates = ref.watch(ratesProvider);
-  final balances = ref.watch(balancesProvider).value ?? const {};
-  final cash = sumInBase([
-    for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) (balances[a.id] ?? 0, a.currency),
-  ], rates);
-  final assets = sumInBase([
-    for (final a in ref.watch(assetsProvider).value ?? const <Asset>[]) (assetValue(a), a.currency),
-  ], rates);
+  final skip = ref.watch(settingsProvider.select((s) => s.worthSkip.map((p) => p.name).join(','))).split(',');
+  final cash = moneyIn(
+      ref.watch(accountsProvider).value ?? const [], ref.watch(balancesProvider).value ?? const {}, rates);
+  final assets = ref.watch(assetsProvider).value ?? const <Asset>[];
+  final [savings, property] = [
+    for (final part in [WorthPart.savings, WorthPart.property])
+      sumInBase([for (final a in assets) if (a.kind.part == part) (assetValue(a), a.currency)], rates),
+  ];
   final debts = sumInBase([
     for (final d in ref.watch(debtsProvider))
       if (!d.isSettled)
         (d.debt.direction == DebtDirection.owedToMe ? d.remaining : -d.remaining, d.debt.currency),
     for (final c in ref.watch(circlesProvider)) (c.balance, c.circle.currency),
   ], rates);
+  final parts = {
+    WorthPart.money: cash.money - cash.owed,
+    WorthPart.savings: savings.total,
+    WorthPart.property: property.total,
+    WorthPart.debts: debts.total,
+  };
   return (
-    cash: cash.total,
-    assets: assets.total,
-    debts: debts.total,
-    total: cash.total + assets.total + debts.total,
-    missing: {...cash.missing, ...assets.missing, ...debts.missing},
+    money: cash.money,
+    owed: cash.owed,
+    parts: parts,
+    total: parts.entries.fold(0, (s, e) => skip.contains(e.key.name) ? s : s + e.value),
+    missing: {...cash.missing, ...savings.missing, ...property.missing, ...debts.missing},
   );
 });
 

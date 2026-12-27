@@ -210,6 +210,9 @@ const assetEmoji = <AssetKind, (String, Color)>{
   AssetKind.silver: ('🥈', Color(0xFF64748B)),
   AssetKind.certificate: ('📜', Color(0xFF6366F1)),
   AssetKind.investment: ('📈', Color(0xFF10B981)),
+  AssetKind.property: ('🏠', Color(0xFFF59E0B)),
+  AssetKind.vehicle: ('🚗', Color(0xFF3B82F6)),
+  AssetKind.business: ('💼', Color(0xFFA16207)),
   AssetKind.item: ('🔑', Color(0xFFEC4899)),
 };
 

@@ -214,7 +214,7 @@ void main() {
   test('zakat counts what was chosen, against 85 grams of gold', () async {
     final cash = await db.cash(ws);
     Asset asset(AssetKind kind, int price) =>
-        Asset(id: 1, workspaceId: ws, name: '', kind: kind, quantity: 10, unitPrice: price, cost: 0, currency: 'EGP');
+        Asset(id: 1, workspaceId: ws, name: '', kind: kind, quantity: 10, unitPrice: price, cost: 0, currency: 'EGP', payouts: 0);
     Zakat zakat({int? gold = 600000, int balance = 40000000, Set<ZakatPart> skip = const {ZakatPart.owedByMe}}) => Zakat(
         accounts: [cash], balances: {cash.id: balance}, assets: [asset(AssetKind.gold, 2000000), asset(AssetKind.item, 9000000)],
         debts: const [], circles: const [], rates: egp, goldPrice: gold, skip: skip);

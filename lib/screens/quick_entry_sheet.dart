@@ -54,6 +54,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
   List<Account> get _accounts => ref.read(accountsProvider).value ?? const [];
   List<Category> get _categories => ref.read(categoriesProvider).value ?? const [];
+
+  /// What was recorded without an account may stay so, or some balance would change.
+  bool get _mayHaveNone => widget.edit != null && widget.edit!.accountId == null && _type != TxType.transfer;
   Account? _account(int? id) => _accounts.where((a) => a.id == id).firstOrNull;
 
   @override
@@ -63,7 +66,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final first = _accounts.where((a) => !a.archived).firstOrNull;
     _type = e?.type ?? widget.type ?? TxType.expense;
     _date = e?.date ?? DateTime.now();
-    _accountId = e?.accountId ?? first?.id;
+    _accountId = e == null ? first?.id : e.accountId;
     _currency = e?.currency ?? first?.currency ?? ref.read(settingsProvider).baseCurrency;
     if (e != null) {
       _amount.text = moneyToInput(e.amount, e.currency);
@@ -172,8 +175,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final amount = readMoney(_amount, _currency);
     final account = _account(_accountId);
     final rates = ref.read(ratesProvider);
-    if (account == null) throw RuleException('Choose an account.'.tr());
-    if (_repeat case final f?) {
+    if (account == null && !_mayHaveNone) throw RuleException('Choose an account.'.tr());
+    if (_repeat case final f? when account != null) {
       // The rule posts its own first transaction if the date has come.
       final title = _title.text.trim().isNotEmpty
           ? _title.text.trim()
@@ -233,7 +236,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         );
       if (_photoChanged) await db.ledgerDao.setPhoto(id, _photo == null ? null : base64Encode(_photo!));
     });
-    widget.onCaptured?.call(account, _type == TxType.transfer ? _account(_toAccountId) : null);
+    if (account != null) widget.onCaptured?.call(account, _type == TxType.transfer ? _account(_toAccountId) : null);
   }
 
   @override
@@ -300,10 +303,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         Picker<int?>(
           label: _type == TxType.transfer ? 'From account'.tr() : 'Account'.tr(),
           value: _accountId,
-          items: accounts,
+          items: {if (_mayHaveNone) null: 'No account'.tr(), ...accounts},
           onChanged: (v) => setState(() {
             // Follow the account's currency unless another was chosen.
-            if (_currency == account?.currency) _currency = _account(v)!.currency;
+            if (_currency == account?.currency) _currency = _account(v)?.currency ?? _currency;
             _accountId = v;
           }),
         ),

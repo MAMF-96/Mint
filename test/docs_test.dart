@@ -110,7 +110,15 @@ Future<void> _seed(MintDatabase db, bool ar) async {
       cost: const Value(5100000), currency: 'EGP'));
   await db.into(db.assets).insert(AssetsCompanion.insert(
       workspaceId: ws, name: t('Savings certificate', 'شهادة ادخار'), kind: AssetKind.certificate, quantity: 1, unitPrice: 35000000,
-      cost: const Value(35000000), currency: 'EGP'));
+      cost: const Value(35000000), currency: 'EGP', rate: const Value(18), payout: const Value(Frequency.monthly),
+      start: Value(DateTime(now.year, now.month - 5, 20)), payouts: const Value(5), accountId: Value(bank.id),
+      maturity: Value(DateTime(now.year + 3, now.month - 5, 20))));
+  for (final (name, kind, price) in [
+    (t('Apartment', 'شقة'), AssetKind.property, 280000000), (t('Car', 'سيارة'), AssetKind.vehicle, 65000000), //
+  ]) {
+    await db.into(db.assets).insert(
+        AssetsCompanion.insert(workspaceId: ws, name: name, kind: kind, quantity: 1, unitPrice: price, currency: 'EGP'));
+  }
   await db.into(db.goals).insert(GoalsCompanion.insert(
       workspaceId: ws, name: t('New car', 'سيارة جديدة'), target: 15000000, currency: 'EGP', assetId: Value(gold),
       deadline: Value(DateTime(now.year + 2))));
@@ -243,6 +251,11 @@ void main() {
         await shot('budgets');
         await tab('Wealth');
         await shot('wealth');
+        await scrollTo(useArabic ? 'شهادة ادخار' : 'Savings certificate', alignment: 0.4);
+        await tester.tap(find.text(useArabic ? 'شهادة ادخار' : 'Savings certificate').last);
+        await shot('certificate');
+        await tester.tap(find.byTooltip('Close'.tr()));
+        await tester.pumpAndSettle();
         await scrollTo('Zakat so far'.tr(), alignment: 0.4);
         await tester.tap(find.text('Zakat so far'.tr()).last);
         await shot('zakat');

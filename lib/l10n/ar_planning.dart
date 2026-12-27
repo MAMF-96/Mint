@@ -33,7 +33,6 @@ const arPlanning = <String, String>{
   'Costs {amount} more than cash ({percent}%)': 'أغلى من السعر النقدي بـ {amount} ({percent}%)',
   'The cash price must be between zero and the total.': 'يجب أن يكون السعر النقدي بين صفر والإجمالي.',
   'Edit': 'تعديل',
-  'Edit {name}': 'تعديل {name}',
   'Payments you recorded stay as they are.': 'تبقى الدفعات التي سجلتها كما هي.',
   '{amount} is already paid, so the total cannot be less.': 'دُفع {amount} بالفعل، فلا يمكن أن يكون الإجمالي أقل.',
   'This amount moved money in an account. Delete the debt and add it again to change it.':
@@ -79,6 +78,15 @@ const arPlanning = <String, String>{
   'You hold {n} shares, turns {turns}: {amount} a month': 'لك {n} أسهم، أدوار {turns}: {amount} في الشهر',
   '{amount} already paid toward the next month': 'مدفوع {amount} من الشهر التالي',
   '{got} of the pot received, {left} still to come': 'استلمت {got} من القبض، وباقي {left}',
+
+  // Installments on a card
+  'Installments are charged to': 'تُخصم الأقساط من',
+  'No card, I pay them myself': 'بدون بطاقة، أدفعها بنفسي',
+  'Each installment goes on the card on its date, by itself. Those before today count as already paid.':
+      'يُضاف كل قسط على البطاقة في موعده تلقائيًا. ما قبل اليوم يُحسب مدفوعًا.',
+  'Delete the purchase you recorded': 'حذف عملية الشراء التي سجلتها',
+  '{name}, {amount}, {date}. The installments replace it. If both stay, it counts twice.':
+      '{name}، {amount}، {date}. الأقساط تحل محلها. إذا بقي الاثنان حُسبت مرتين.',
 
   // Assets and prices
   '{amount} ({percent}%) since bought': '{amount} ({percent}%) منذ الشراء',

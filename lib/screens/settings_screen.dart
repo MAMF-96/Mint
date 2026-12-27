@@ -13,7 +13,7 @@ import '../providers/lock_provider.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../services/backup/sealed.dart';
-import '../services/backup/say_import.dart';
+import '../services/backup/ledger_import.dart';
 import '../services/glance_native.dart';
 import '../services/capture_native.dart';
 import '../services/native.dart';
@@ -357,9 +357,9 @@ class _BackupSection extends ConsumerWidget {
           final text = await open(['csv', 'txt']);
           if (text == null) return;
           final table = CsvTable.parse(text);
-          if (SayImport.isSay(table)) {
-            final say = await SayImport.read(db, ref.workspaceId, table, ref.read(settingsProvider).baseCurrency);
-            if (context.mounted) await confirmSayImport(context, say);
+          if (LedgerImport.fits(table)) {
+            final ledger = await LedgerImport.read(db, ref.workspaceId, table, ref.read(settingsProvider).baseCurrency);
+            if (context.mounted) await showSheet<void>(context, LedgerImportSheet(ledger));
             return;
           }
           final account = (ref.read(accountsProvider).value ?? const []).where((a) => !a.archived).firstOrNull ??
@@ -443,25 +443,8 @@ class _BackupSection extends ConsumerWidget {
       ListTile(
         leading: const Icon(Icons.upload_file_outlined),
         title: Text('Import transactions'.tr()),
-        subtitle: Text('From a CSV file'.tr()),
+        subtitle: Text('A CSV file from your bank or another app'.tr()),
         onTap: importCsv,
-      ),
-      ListTile(
-        leading: const Icon(Icons.move_down_outlined),
-        title: Text('Move from Say'.tr()),
-        subtitle: Text('Accounts with their balances, categories and transactions'.tr()),
-        onTap: () async {
-          if (await confirm(
-              context,
-              'Move from Say'.tr(),
-              '1. In Say, open Export Expenses.\n2. Choose "All time" and the CSV file, then save it to this phone.\n'
-                      '3. Come back here and choose that file.\n\n'
-                      'Say does not put budgets, bills, goals, gam\'eyas or gold in this file, so add those by hand.'
-                  .tr(),
-              action: 'Choose the file'.tr())) {
-            await importCsv();
-          }
-        },
       ),
     ]);
   }

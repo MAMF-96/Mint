@@ -57,6 +57,9 @@ class Debts extends Table with InWorkspace {
 
   /// The part of [principal] that is interest and fees.
   IntColumn get fees => integer().withDefault(const Constant(0))();
+
+  /// The credit card the bank charges each installment to.
+  IntColumn get cardId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.setNull)();
   TextColumn get note => text().withDefault(const Constant(''))();
 }
 
@@ -174,6 +177,19 @@ class Assets extends Table with InWorkspace {
   IntColumn get cost => integer().withDefault(const Constant(0))();
   TextColumn get currency => text()();
   DateTimeColumn get maturity => dateTime().nullable()();
+
+  // Bank certificates only.
+
+  /// Interest in percent a year, paid every [payout] counted from [start].
+  RealColumn get rate => real().nullable()();
+  TextColumn get payout => textEnum<Frequency>().nullable()();
+  DateTimeColumn get start => dateTime().nullable()();
+
+  /// Payouts already recorded or passed over, as [RecurringRules.occurrence].
+  IntColumn get payouts => integer().withDefault(const Constant(0))();
+
+  /// Where the interest and, at maturity, the money itself go. Null: recorded by hand.
+  IntColumn get accountId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.setNull)();
 }
 
 class Goals extends Table with InWorkspace {

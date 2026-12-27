@@ -75,7 +75,7 @@ class TxnTile extends ConsumerWidget {
                         t.type != TxType.transfer
                             ? account
                             : isAssetMove(t)
-                                ? accounts[t.accountId ?? t.toAccountId] ?? '?'
+                                ? accounts[t.accountId ?? t.toAccountId] ?? 'No account'.tr()
                                 : '{from} to {to}'.tr({'from': account, 'to': accounts[t.toAccountId] ?? '?'}),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

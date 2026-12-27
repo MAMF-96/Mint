@@ -52,7 +52,7 @@ class DashboardScreen extends ConsumerWidget {
     return HeroPage(
       header: WalletHeader(
         summary: overall == null
-            ? _HeroNumber('Total balance'.tr(), formatMoney(worth.cash, base),
+            ? _HeroNumber('Money you can use'.tr(), formatMoney(worth.money, base),
                 action: ('Set a monthly budget to see what is safe to spend'.tr(),
                     () => showSheet(context, const BudgetSheet())))
             : _SafeToSpend(
@@ -64,10 +64,11 @@ class DashboardScreen extends ConsumerWidget {
                 daysLeft: daysLeft,
                 currency: base),
         stats: [
-          if (overall != null) ('Balance'.tr(), formatMoney(worth.cash, base)),
+          if (overall != null) ('Balance'.tr(), formatMoney(worth.money, base)),
           ('Income'.tr(), formatMoney(month.income, base)),
           ('Spent'.tr(), formatMoney(month.expense, base)),
         ],
+        note: worth.owed == 0 ? null : 'You owe {amount} on cards'.tr({'amount': formatMoney(worth.owed, base)}),
         actions: [
           HeroButton(Icons.swap_horiz, 'Transfer between accounts'.tr(),
               () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)), label: 'Transfer'.tr()),
@@ -104,7 +105,7 @@ class DashboardScreen extends ConsumerWidget {
             }),
             onTap: () => HomeShell.open(context, 'Insights'),
           ),
-        if (history != null && history.isEmpty && worth.cash == 0 && accounts.isNotEmpty)
+        if (history != null && history.isEmpty && worth.money == 0 && worth.owed == 0 && accounts.isNotEmpty)
           Notice(
               icon: Icons.account_balance_wallet_outlined,
               text: 'Start with the cash you have now'.tr(),
@@ -136,9 +137,10 @@ class DashboardScreen extends ConsumerWidget {
 }
 
 class WalletHeader extends StatelessWidget {
-  const WalletHeader({super.key, required this.summary, required this.stats, required this.actions});
+  const WalletHeader({super.key, required this.summary, required this.stats, this.note, required this.actions});
   final Widget summary;
   final List<(String, String)> stats;
+  final String? note;
   final List<Widget> actions;
 
   @override
@@ -170,6 +172,10 @@ class WalletHeader extends StatelessWidget {
             ]),
           ),
       ]),
+      if (note case final note?)
+        Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(note, style: text.bodySmall?.copyWith(color: context.hero.soft))),
       const SizedBox(height: 16),
       // Clear of the header's round corner.
       Padding(padding: const EdgeInsetsDirectional.only(end: 32), child: Wrap(spacing: 8, runSpacing: 8, children: actions)),

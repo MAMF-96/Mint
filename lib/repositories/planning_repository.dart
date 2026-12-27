@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart';
 
 import '../data/db/daos/ledger_dao.dart';
@@ -15,7 +17,8 @@ class PlanningRepository {
   final LedgerRepository ledger;
 
   /// Posts every automatic occurrence that is due, catching up on days the app
-  /// was closed. Returns how many were posted.
+  /// was closed: repeats, installments on a card, and what certificates pay.
+  /// Returns how many were posted.
   Future<int> postDue(DateTime now, Rates rates) async {
     var posted = 0;
     final rules = await (db.select(db.recurringRules)..where((r) => r.active & r.autoPost)).get();
@@ -29,7 +32,63 @@ class PlanningRepository {
         // A rate is missing: the bill stays in Upcoming, where paying it says so.
       }
     }
+    final accounts = {
+      for (final a in await (db.select(db.accounts)..where((a) => a.archived.equals(false))).get()) a.id: a,
+    };
+    for (final d in await (db.select(db.debts)..where((d) => d.cardId.isNotNull())).get()) {
+      if (accounts[d.cardId] case final card?) posted += await _tryPost(() => _chargeCard(d, card, now, rates));
+    }
+    for (final a in await (db.select(db.assets)..where((a) => a.accountId.isNotNull())).get()) {
+      if (accounts[a.accountId] case final to?) posted += await _tryPost(() => _payCertificate(a.id, to, now, rates));
+    }
     return posted;
+  }
+
+  /// All of one item or, with a rate missing, nothing: it is tried again next time.
+  Future<int> _tryPost(Future<int> Function() post) async {
+    try {
+      return await db.transaction(post);
+    } on RuleException {
+      return 0;
+    }
+  }
+
+  Future<int?> _categoryWith(String icon, {required bool income}) async {
+    final all = await (db.select(db.categories)..where((c) => c.icon.equals(icon) & c.isIncome.equals(income))).get();
+    return all.firstOrNull?.id;
+  }
+
+  /// Installments that fell due go on the card, each on its date.
+  Future<int> _chargeCard(Debt d, Account card, DateTime now, Rates rates) async {
+    var posted = 0;
+    for (;; posted++) {
+      final status = await _debtStatus(d);
+      final due = status.nextDue;
+      if (due == null || due.isAfter(now)) return posted;
+      await payDebt(d, status.nextAmount,
+          account: card, categoryId: await _categoryWith('installment', income: false), date: due, rates: rates);
+    }
+  }
+
+  /// Interest that fell due is income. At maturity the money itself comes back.
+  Future<int> _payCertificate(int id, Account to, DateTime now, Rates rates) async {
+    // Read again: another run may have paid it since.
+    final a = await (db.select(db.assets)..where((x) => x.id.equals(id))).getSingle();
+    if (a.quantity <= 0) return 0;
+    final title = '{name} interest'.tr({'name': a.name});
+    final last = await db.ledgerDao.lastWithTitle(a.workspaceId, title);
+    final category = last?.categoryId ?? await _categoryWith('other', income: true);
+    var posted = 0;
+    for (final date in payoutDates(a, until: DateTime(now.year, now.month, now.day + 1))) {
+      await ledger.saveTxn(
+          workspaceId: a.workspaceId, type: TxType.income, amount: certificatePayout(a), currency: a.currency,
+          account: to, categoryId: category, date: date, title: title, rates: rates);
+      posted++;
+    }
+    await (db.update(db.assets)..where((x) => x.id.equals(id))).write(AssetsCompanion(payouts: Value(a.payouts + posted)));
+    if (!isMatured(a, now)) return posted;
+    await tradeAsset(a, buying: false, units: a.quantity, total: assetValue(a), account: to, date: a.maturity!, rates: rates);
+    return posted + 1;
   }
 
   /// Records occurrence [n] and advances the rule, atomically. Does nothing if
@@ -115,10 +174,13 @@ class PlanningRepository {
       ));
 
   /// Creates a debt and, when [account] is given, the money movement that opened it.
-  Future<void> addDebt(DebtsCompanion debt, {Account? account, required DateTime date, required Rates rates}) =>
+  /// [replaces]: purchases on the card that the installments stand for. They are
+  /// deleted, or the same money would count twice.
+  Future<void> addDebt(DebtsCompanion debt, {Account? account, Set<int> replaces = const {}, required DateTime date, required Rates rates}) =>
       db.transaction(() async {
         _checkFees(debt);
         final id = await db.into(db.debts).insert(debt);
+        if (debt.cardId.present && debt.cardId.value != null) await _putOnCard(id, replaces, date, rates);
         if (account == null) return;
         await _linked(
           ws: debt.workspaceId.value,
@@ -132,6 +194,20 @@ class PlanningRepository {
           rates: rates,
         );
       });
+
+  /// From here on each installment goes on the card by itself. Those due before
+  /// [today] were charged already, so they count as paid and move no balance.
+  Future<void> _putOnCard(int debtId, Set<int> replaces, DateTime today, Rates rates) async {
+    final d = await (db.select(db.debts)..where((x) => x.id.equals(debtId))).getSingle();
+    await ledger.deleteTxns(replaces);
+    final category = await _categoryWith('installment', income: false);
+    while (true) {
+      final status = await _debtStatus(d);
+      final due = status.nextDue;
+      if (due == null || !due.isBefore(dayOf(today))) return;
+      await payDebt(d, status.nextAmount, categoryId: category, date: due, rates: rates);
+    }
+  }
 
   static void _checkFees(DebtsCompanion row) {
     final fees = row.fees.present ? row.fees.value : 0;
@@ -149,11 +225,12 @@ class PlanningRepository {
   /// Changes a debt. What was paid stays as it is, so its currency, direction
   /// and kind cannot change.
   Future<void> saveDebt(Debt old, {required String title, required int principal, required int installments,
-          required DateTime? firstDue, required int fees, required String note}) =>
+          required DateTime? firstDue, required int fees, required String note,
+          int? cardId, Set<int> replaces = const {}, DateTime? today, Rates? rates}) =>
       db.transaction(() async {
         final row = DebtsCompanion(
             title: Value(title), principal: Value(principal), installments: Value(installments),
-            firstDue: Value(firstDue), fees: Value(fees), note: Value(note));
+            firstDue: Value(firstDue), fees: Value(fees), note: Value(note), cardId: Value(cardId));
         _checkFees(row);
         final linked = await (db.select(db.transactions)..where((t) => t.debtId.equals(old.id))).get();
         final status = DebtStatus(old, linked);
@@ -165,6 +242,9 @@ class PlanningRepository {
           throw RuleException('This amount moved money in an account. Delete the debt and add it again to change it.'.tr());
         }
         await (db.update(db.debts)..where((d) => d.id.equals(old.id))).write(row);
+        if (cardId != null && old.cardId == null) {
+          await _putOnCard(old.id, replaces, today ?? DateTime.now(), rates ?? Rates(old.currency, const {}));
+        }
       });
 
   /// Closes an installment plan with [amount], which may be less than what is
@@ -227,17 +307,39 @@ class PlanningRepository {
     });
   }
 
-  /// Adds or changes an asset, and notes when its price was typed in.
-  Future<int> saveAsset(AssetsCompanion row, {int? karat, required DateTime now}) => db.transaction(() async {
+  /// Adds or changes an asset, and notes when its price was typed in. With
+  /// [paidFrom], a new one takes its cost, or else its value, out of that account.
+  Future<int> saveAsset(AssetsCompanion row,
+          {int? karat, Account? paidFrom, DateTime? paidOn, Rates? rates, required DateTime now}) => db.transaction(() async {
         final int id;
         var priced = true;
-        if (row.id.present) {
-          id = row.id.value;
-          final old = await (db.select(db.assets)..where((a) => a.id.equals(id))).getSingle();
+        final old = row.id.present
+            ? await (db.select(db.assets)..where((a) => a.id.equals(row.id.value))).getSingle()
+            : null;
+        if (old != null) {
+          id = old.id;
           priced = old.unitPrice != row.unitPrice.value;
           await (db.update(db.assets)..where((a) => a.id.equals(id))).write(row);
         } else {
           id = await db.into(db.assets).insert(row);
+        }
+        final a = await (db.select(db.assets)..where((x) => x.id.equals(id))).getSingle();
+        final again = old?.accountId != null;
+        // Its money may be in the balance already, so the user says where it went.
+        if (!again && a.accountId != null && isMatured(a, now) && a.maturity!.isBefore(dayOf(now))) {
+          await (db.update(db.assets)..where((x) => x.id.equals(id))).write(const AssetsCompanion(accountId: Value(null)));
+        }
+        if (a.kind == AssetKind.certificate && (!again || a.start != old!.start || a.payout != old.payout)) {
+          // Interest from before Mint kept track is in the balance already. With
+          // a changed plan, today's may be too.
+          final passed =
+              payoutDates(a.copyWith(payouts: 0), until: DateTime(now.year, now.month, now.day + (again ? 1 : 0))).length;
+          final same = old != null && a.start == old.start && a.payout == old.payout;
+          await (db.update(db.assets)..where((x) => x.id.equals(id)))
+              .write(AssetsCompanion(payouts: Value(same ? max(old.payouts, passed) : passed)));
+        }
+        if (old == null && paidFrom != null) {
+          await _moveForAsset(a, paidFrom, a.cost > 0 ? a.cost : assetValue(a), buying: true, date: paidOn ?? now, rates: rates!);
         }
         await db.settingsDao.put('karat.$id', '${karat ?? ''}');
         if (priced) await db.settingsDao.put('priced.$id', now.toIso8601String());
@@ -279,20 +381,54 @@ class PlanningRepository {
                 : (a.cost * quantity / a.quantity).round();
         await (db.update(db.assets)..where((x) => x.id.equals(a.id)))
             .write(AssetsCompanion(quantity: Value(quantity), cost: Value(cost)));
-        if (account == null) return;
-        final moved = LedgerRepository.inCurrencyOf(account, total, a.currency, rates);
-        await db.into(db.transactions).insert(TransactionsCompanion.insert(
-              workspaceId: a.workspaceId,
-              type: TxType.transfer,
-              amount: total,
-              currency: a.currency,
-              accountId: Value(buying ? account.id : null),
-              accountAmount: buying ? moved : total,
-              toAccountId: Value(buying ? null : account.id),
-              toAmount: Value(buying ? null : moved),
-              date: date,
-              title: Value((buying ? 'Bought: {name}' : 'Sold: {name}').tr({'name': a.name})),
-            ));
+        if (account != null) await _moveForAsset(a, account, total, buying: buying, date: date, rates: rates);
+      });
+
+  Future<void> _moveForAsset(Asset a, Account account, int total,
+      {required bool buying, required DateTime date, required Rates rates}) async {
+    final moved = LedgerRepository.inCurrencyOf(account, total, a.currency, rates);
+    await db.into(db.transactions).insert(TransactionsCompanion.insert(
+          workspaceId: a.workspaceId,
+          type: TxType.transfer,
+          amount: total,
+          currency: a.currency,
+          accountId: Value(buying ? account.id : null),
+          accountAmount: buying ? moved : total,
+          toAccountId: Value(buying ? null : account.id),
+          toAmount: Value(buying ? null : moved),
+          date: date,
+          title: Value((buying
+                  ? 'Bought: {name}'
+                  : a.kind == AssetKind.certificate
+                      ? 'Money back: {name}'
+                      : 'Sold: {name}')
+              .tr({'name': a.name})),
+        ));
+  }
+
+  /// Turns an account that stands for something owned, such as a flat, into an
+  /// asset worth its balance. Its transactions stay, without the account.
+  Future<int> accountToAsset(Account account, AssetKind kind, {required DateTime now}) => db.transaction(() async {
+        await ledger.checkNotFed(account.id);
+        final rules = await (db.select(db.recurringRules)
+              ..where((r) => r.accountId.equals(account.id) | r.toAccountId.equals(account.id)))
+            .get();
+        if (rules.isNotEmpty) {
+          throw RuleException('{name} uses this account. Change or delete that bill first.'.tr({'name': rules.first.title}));
+        }
+        final balance = (await db.ledgerDao.watchBalances(account.workspaceId).first)[account.id] ?? 0;
+        if (balance <= 0) throw RuleException('Only an account with a balance above zero can move.'.tr());
+        final id = await saveAsset(
+            AssetsCompanion.insert(
+                workspaceId: account.workspaceId, name: account.name, kind: kind, quantity: 1, unitPrice: balance,
+                currency: account.currency),
+            now: now);
+        await (db.update(db.transactions)..where((t) => t.accountId.equals(account.id)))
+            .write(const TransactionsCompanion(accountId: Value(null)));
+        await (db.update(db.transactions)..where((t) => t.toAccountId.equals(account.id)))
+            .write(const TransactionsCompanion(toAccountId: Value(null), toAmount: Value(null)));
+        await (db.delete(db.accounts)..where((a) => a.id.equals(account.id))).go();
+        return id;
       });
 
   Future<void> payDebt(Debt d, int amount, {Account? account, int? categoryId, required DateTime date, required Rates rates}) =>

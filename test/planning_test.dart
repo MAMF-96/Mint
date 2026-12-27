@@ -17,6 +17,7 @@ import 'package:mint/repositories/settings_repository.dart';
 import 'package:mint/screens/accounts_screen.dart';
 import 'package:mint/screens/bills_calendar.dart';
 import 'package:mint/screens/circle_sheets.dart';
+import 'package:mint/screens/asset_sheets.dart';
 import 'package:mint/screens/plan_sheets.dart';
 import 'package:mint/widgets/theme.dart';
 
@@ -557,6 +558,38 @@ void main() {
       expect(find.widgetWithText(TextField, '10000'), findsOneWidget);
       await tap(tester, find.text('Save'));
       await tester.runAsync(() async => expect((await db.planningDao.watchAssets(ws).first).single.quantity, 5));
+      await close(tester);
+    });
+
+    testWidgets('Wealth adds a certificate and turns an account into a flat', (tester) async {
+      late Account flat;
+      await tester.runAsync(() async => flat = await db.ledgerDao.account(await db.into(db.accounts).insert(AccountsCompanion.insert(
+          workspaceId: ws, name: 'Flat', type: AccountType.bank, currency: 'EGP', openingBalance: const Value(500000000)))));
+      await open(tester, const Scaffold(body: AccountsScreen()), page: true);
+      await tap(tester, find.byTooltip('Add'));
+      await tap(tester, find.widgetWithText(ListTile, 'Bank certificate'));
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'NBE 3 years');
+      await tester.enterText(find.widgetWithText(TextField, 'Amount'), '100000');
+      await tester.enterText(find.widgetWithText(TextField, 'Interest % a year'), '18');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('EGP 1,500 every month'), findsOneWidget);
+      await tap(tester, find.text('Save'));
+      await tester.runAsync(() async {
+        final a = (await db.planningDao.watchAssets(ws).first).single;
+        expect((a.name, a.kind, assetValue(a), a.rate, a.payout), ('NBE 3 years', AssetKind.certificate, 10000000, 18, Frequency.monthly));
+      });
+      await close(tester);
+
+      await open(tester, AccountPage(flat.id), page: true);
+      await tap(tester, find.byTooltip('Edit account'));
+      await tap(tester, find.text('This is something I own, not an account'));
+      await tap(tester, find.text('Move'));
+      expect(find.byType(AccountPage), findsNothing);
+      expect(find.text('open'), findsOneWidget, reason: 'the page below is still there');
+      await tester.runAsync(() async {
+        expect([for (final a in await db.ledgerDao.watchAccounts(ws).first) a.name], isNot(contains('Flat')));
+        expect([for (final a in await db.planningDao.watchAssets(ws).first) (a.name, assetValue(a))], contains(('Flat', 500000000)));
+      });
       await close(tester);
     });
 

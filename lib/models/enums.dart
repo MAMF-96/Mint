@@ -86,15 +86,34 @@ enum ZakatPart {
   String get label => _label.tr();
 }
 
-enum AssetKind {
-  gold('Gold', 'grams'),
-  silver('Silver', 'grams'),
-  certificate('Certificate', 'certificates'),
-  investment('Investment', 'units'),
-  item('Owned item', 'items');
+/// What net worth is made of. Money to spend is never mixed with things owned.
+enum WorthPart {
+  money('Money you can use'),
+  savings('Savings & investments'),
+  property('Property & belongings'),
+  debts('Loans & debts');
 
-  const AssetKind(this._label, this._unit);
+  const WorthPart(this._label);
+  final String _label;
+  String get label => _label.tr();
+}
+
+enum AssetKind {
+  gold('Gold', 'grams', WorthPart.savings),
+  silver('Silver', 'grams', WorthPart.savings),
+  certificate('Bank certificate', 'certificates', WorthPart.savings),
+  investment('Investment', 'units', WorthPart.savings),
+  property('Property', 'items', WorthPart.property),
+  vehicle('Car or vehicle', 'items', WorthPart.property),
+  business('Business', 'items', WorthPart.property),
+  item('Owned item', 'items', WorthPart.property);
+
+  const AssetKind(this._label, this._unit, this.part);
   final String _label, _unit;
+  final WorthPart part;
+
+  /// One thing with one value, not a number of units with a price each.
+  bool get isSingle => const {certificate, property, vehicle, business}.contains(this);
   String get label => _label.tr();
   String get unit => _unit.tr();
 }

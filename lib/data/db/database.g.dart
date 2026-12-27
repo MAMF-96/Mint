@@ -1387,6 +1387,18 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _cardIdMeta = const VerificationMeta('cardId');
+  @override
+  late final GeneratedColumn<int> cardId = GeneratedColumn<int>(
+    'card_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accounts (id) ON DELETE SET NULL',
+    ),
+  );
   static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
@@ -1409,6 +1421,7 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
     installments,
     firstDue,
     fees,
+    cardId,
     note,
   ];
   @override
@@ -1491,6 +1504,12 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
         fees.isAcceptableOrUnknown(data['fees']!, _feesMeta),
       );
     }
+    if (data.containsKey('card_id')) {
+      context.handle(
+        _cardIdMeta,
+        cardId.isAcceptableOrUnknown(data['card_id']!, _cardIdMeta),
+      );
+    }
     if (data.containsKey('note')) {
       context.handle(
         _noteMeta,
@@ -1548,6 +1567,10 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
         DriftSqlType.int,
         data['${effectivePrefix}fees'],
       )!,
+      cardId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}card_id'],
+      ),
       note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}note'],
@@ -1579,6 +1602,9 @@ class Debt extends DataClass implements Insertable<Debt> {
 
   /// The part of [principal] that is interest and fees.
   final int fees;
+
+  /// The credit card the bank charges each installment to.
+  final int? cardId;
   final String note;
   const Debt({
     required this.id,
@@ -1591,6 +1617,7 @@ class Debt extends DataClass implements Insertable<Debt> {
     required this.installments,
     this.firstDue,
     required this.fees,
+    this.cardId,
     required this.note,
   });
   @override
@@ -1612,6 +1639,9 @@ class Debt extends DataClass implements Insertable<Debt> {
       map['first_due'] = Variable<DateTime>(firstDue);
     }
     map['fees'] = Variable<int>(fees);
+    if (!nullToAbsent || cardId != null) {
+      map['card_id'] = Variable<int>(cardId);
+    }
     map['note'] = Variable<String>(note);
     return map;
   }
@@ -1630,6 +1660,9 @@ class Debt extends DataClass implements Insertable<Debt> {
           ? const Value.absent()
           : Value(firstDue),
       fees: Value(fees),
+      cardId: cardId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cardId),
       note: Value(note),
     );
   }
@@ -1652,6 +1685,7 @@ class Debt extends DataClass implements Insertable<Debt> {
       installments: serializer.fromJson<int>(json['installments']),
       firstDue: serializer.fromJson<DateTime?>(json['firstDue']),
       fees: serializer.fromJson<int>(json['fees']),
+      cardId: serializer.fromJson<int?>(json['cardId']),
       note: serializer.fromJson<String>(json['note']),
     );
   }
@@ -1671,6 +1705,7 @@ class Debt extends DataClass implements Insertable<Debt> {
       'installments': serializer.toJson<int>(installments),
       'firstDue': serializer.toJson<DateTime?>(firstDue),
       'fees': serializer.toJson<int>(fees),
+      'cardId': serializer.toJson<int?>(cardId),
       'note': serializer.toJson<String>(note),
     };
   }
@@ -1686,6 +1721,7 @@ class Debt extends DataClass implements Insertable<Debt> {
     int? installments,
     Value<DateTime?> firstDue = const Value.absent(),
     int? fees,
+    Value<int?> cardId = const Value.absent(),
     String? note,
   }) => Debt(
     id: id ?? this.id,
@@ -1698,6 +1734,7 @@ class Debt extends DataClass implements Insertable<Debt> {
     installments: installments ?? this.installments,
     firstDue: firstDue.present ? firstDue.value : this.firstDue,
     fees: fees ?? this.fees,
+    cardId: cardId.present ? cardId.value : this.cardId,
     note: note ?? this.note,
   );
   Debt copyWithCompanion(DebtsCompanion data) {
@@ -1718,6 +1755,7 @@ class Debt extends DataClass implements Insertable<Debt> {
           : this.installments,
       firstDue: data.firstDue.present ? data.firstDue.value : this.firstDue,
       fees: data.fees.present ? data.fees.value : this.fees,
+      cardId: data.cardId.present ? data.cardId.value : this.cardId,
       note: data.note.present ? data.note.value : this.note,
     );
   }
@@ -1735,6 +1773,7 @@ class Debt extends DataClass implements Insertable<Debt> {
           ..write('installments: $installments, ')
           ..write('firstDue: $firstDue, ')
           ..write('fees: $fees, ')
+          ..write('cardId: $cardId, ')
           ..write('note: $note')
           ..write(')'))
         .toString();
@@ -1752,6 +1791,7 @@ class Debt extends DataClass implements Insertable<Debt> {
     installments,
     firstDue,
     fees,
+    cardId,
     note,
   );
   @override
@@ -1768,6 +1808,7 @@ class Debt extends DataClass implements Insertable<Debt> {
           other.installments == this.installments &&
           other.firstDue == this.firstDue &&
           other.fees == this.fees &&
+          other.cardId == this.cardId &&
           other.note == this.note);
 }
 
@@ -1782,6 +1823,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
   final Value<int> installments;
   final Value<DateTime?> firstDue;
   final Value<int> fees;
+  final Value<int?> cardId;
   final Value<String> note;
   const DebtsCompanion({
     this.id = const Value.absent(),
@@ -1794,6 +1836,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     this.installments = const Value.absent(),
     this.firstDue = const Value.absent(),
     this.fees = const Value.absent(),
+    this.cardId = const Value.absent(),
     this.note = const Value.absent(),
   });
   DebtsCompanion.insert({
@@ -1807,6 +1850,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     this.installments = const Value.absent(),
     this.firstDue = const Value.absent(),
     this.fees = const Value.absent(),
+    this.cardId = const Value.absent(),
     this.note = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        title = Value(title),
@@ -1824,6 +1868,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     Expression<int>? installments,
     Expression<DateTime>? firstDue,
     Expression<int>? fees,
+    Expression<int>? cardId,
     Expression<String>? note,
   }) {
     return RawValuesInsertable({
@@ -1837,6 +1882,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
       if (installments != null) 'installments': installments,
       if (firstDue != null) 'first_due': firstDue,
       if (fees != null) 'fees': fees,
+      if (cardId != null) 'card_id': cardId,
       if (note != null) 'note': note,
     });
   }
@@ -1852,6 +1898,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     Value<int>? installments,
     Value<DateTime?>? firstDue,
     Value<int>? fees,
+    Value<int?>? cardId,
     Value<String>? note,
   }) {
     return DebtsCompanion(
@@ -1865,6 +1912,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
       installments: installments ?? this.installments,
       firstDue: firstDue ?? this.firstDue,
       fees: fees ?? this.fees,
+      cardId: cardId ?? this.cardId,
       note: note ?? this.note,
     );
   }
@@ -1904,6 +1952,9 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     if (fees.present) {
       map['fees'] = Variable<int>(fees.value);
     }
+    if (cardId.present) {
+      map['card_id'] = Variable<int>(cardId.value);
+    }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
@@ -1923,6 +1974,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
           ..write('installments: $installments, ')
           ..write('firstDue: $firstDue, ')
           ..write('fees: $fees, ')
+          ..write('cardId: $cardId, ')
           ..write('note: $note')
           ..write(')'))
         .toString();
@@ -5762,6 +5814,59 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, Asset> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _rateMeta = const VerificationMeta('rate');
+  @override
+  late final GeneratedColumn<double> rate = GeneratedColumn<double>(
+    'rate',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Frequency?, String> payout =
+      GeneratedColumn<String>(
+        'payout',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Frequency?>($AssetsTable.$converterpayoutn);
+  static const VerificationMeta _startMeta = const VerificationMeta('start');
+  @override
+  late final GeneratedColumn<DateTime> start = GeneratedColumn<DateTime>(
+    'start',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _payoutsMeta = const VerificationMeta(
+    'payouts',
+  );
+  @override
+  late final GeneratedColumn<int> payouts = GeneratedColumn<int>(
+    'payouts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<int> accountId = GeneratedColumn<int>(
+    'account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accounts (id) ON DELETE SET NULL',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5773,6 +5878,11 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, Asset> {
     cost,
     currency,
     maturity,
+    rate,
+    payout,
+    start,
+    payouts,
+    accountId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5844,6 +5954,30 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, Asset> {
         maturity.isAcceptableOrUnknown(data['maturity']!, _maturityMeta),
       );
     }
+    if (data.containsKey('rate')) {
+      context.handle(
+        _rateMeta,
+        rate.isAcceptableOrUnknown(data['rate']!, _rateMeta),
+      );
+    }
+    if (data.containsKey('start')) {
+      context.handle(
+        _startMeta,
+        start.isAcceptableOrUnknown(data['start']!, _startMeta),
+      );
+    }
+    if (data.containsKey('payouts')) {
+      context.handle(
+        _payoutsMeta,
+        payouts.isAcceptableOrUnknown(data['payouts']!, _payoutsMeta),
+      );
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    }
     return context;
   }
 
@@ -5891,6 +6025,28 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, Asset> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}maturity'],
       ),
+      rate: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rate'],
+      ),
+      payout: $AssetsTable.$converterpayoutn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}payout'],
+        ),
+      ),
+      start: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}start'],
+      ),
+      payouts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}payouts'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}account_id'],
+      ),
     );
   }
 
@@ -5901,6 +6057,10 @@ class $AssetsTable extends Assets with TableInfo<$AssetsTable, Asset> {
 
   static JsonTypeConverter2<AssetKind, String, String> $converterkind =
       const EnumNameConverter<AssetKind>(AssetKind.values);
+  static JsonTypeConverter2<Frequency, String, String> $converterpayout =
+      const EnumNameConverter<Frequency>(Frequency.values);
+  static JsonTypeConverter2<Frequency?, String?, String?> $converterpayoutn =
+      JsonTypeConverter2.asNullable($converterpayout);
 }
 
 class Asset extends DataClass implements Insertable<Asset> {
@@ -5915,6 +6075,17 @@ class Asset extends DataClass implements Insertable<Asset> {
   final int cost;
   final String currency;
   final DateTime? maturity;
+
+  /// Interest in percent a year, paid every [payout] counted from [start].
+  final double? rate;
+  final Frequency? payout;
+  final DateTime? start;
+
+  /// Payouts already recorded or passed over, as [RecurringRules.occurrence].
+  final int payouts;
+
+  /// Where the interest and, at maturity, the money itself go. Null: recorded by hand.
+  final int? accountId;
   const Asset({
     required this.id,
     required this.workspaceId,
@@ -5925,6 +6096,11 @@ class Asset extends DataClass implements Insertable<Asset> {
     required this.cost,
     required this.currency,
     this.maturity,
+    this.rate,
+    this.payout,
+    this.start,
+    required this.payouts,
+    this.accountId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5942,6 +6118,21 @@ class Asset extends DataClass implements Insertable<Asset> {
     if (!nullToAbsent || maturity != null) {
       map['maturity'] = Variable<DateTime>(maturity);
     }
+    if (!nullToAbsent || rate != null) {
+      map['rate'] = Variable<double>(rate);
+    }
+    if (!nullToAbsent || payout != null) {
+      map['payout'] = Variable<String>(
+        $AssetsTable.$converterpayoutn.toSql(payout),
+      );
+    }
+    if (!nullToAbsent || start != null) {
+      map['start'] = Variable<DateTime>(start);
+    }
+    map['payouts'] = Variable<int>(payouts);
+    if (!nullToAbsent || accountId != null) {
+      map['account_id'] = Variable<int>(accountId);
+    }
     return map;
   }
 
@@ -5958,6 +6149,17 @@ class Asset extends DataClass implements Insertable<Asset> {
       maturity: maturity == null && nullToAbsent
           ? const Value.absent()
           : Value(maturity),
+      rate: rate == null && nullToAbsent ? const Value.absent() : Value(rate),
+      payout: payout == null && nullToAbsent
+          ? const Value.absent()
+          : Value(payout),
+      start: start == null && nullToAbsent
+          ? const Value.absent()
+          : Value(start),
+      payouts: Value(payouts),
+      accountId: accountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountId),
     );
   }
 
@@ -5978,6 +6180,13 @@ class Asset extends DataClass implements Insertable<Asset> {
       cost: serializer.fromJson<int>(json['cost']),
       currency: serializer.fromJson<String>(json['currency']),
       maturity: serializer.fromJson<DateTime?>(json['maturity']),
+      rate: serializer.fromJson<double?>(json['rate']),
+      payout: $AssetsTable.$converterpayoutn.fromJson(
+        serializer.fromJson<String?>(json['payout']),
+      ),
+      start: serializer.fromJson<DateTime?>(json['start']),
+      payouts: serializer.fromJson<int>(json['payouts']),
+      accountId: serializer.fromJson<int?>(json['accountId']),
     );
   }
   @override
@@ -5995,6 +6204,13 @@ class Asset extends DataClass implements Insertable<Asset> {
       'cost': serializer.toJson<int>(cost),
       'currency': serializer.toJson<String>(currency),
       'maturity': serializer.toJson<DateTime?>(maturity),
+      'rate': serializer.toJson<double?>(rate),
+      'payout': serializer.toJson<String?>(
+        $AssetsTable.$converterpayoutn.toJson(payout),
+      ),
+      'start': serializer.toJson<DateTime?>(start),
+      'payouts': serializer.toJson<int>(payouts),
+      'accountId': serializer.toJson<int?>(accountId),
     };
   }
 
@@ -6008,6 +6224,11 @@ class Asset extends DataClass implements Insertable<Asset> {
     int? cost,
     String? currency,
     Value<DateTime?> maturity = const Value.absent(),
+    Value<double?> rate = const Value.absent(),
+    Value<Frequency?> payout = const Value.absent(),
+    Value<DateTime?> start = const Value.absent(),
+    int? payouts,
+    Value<int?> accountId = const Value.absent(),
   }) => Asset(
     id: id ?? this.id,
     workspaceId: workspaceId ?? this.workspaceId,
@@ -6018,6 +6239,11 @@ class Asset extends DataClass implements Insertable<Asset> {
     cost: cost ?? this.cost,
     currency: currency ?? this.currency,
     maturity: maturity.present ? maturity.value : this.maturity,
+    rate: rate.present ? rate.value : this.rate,
+    payout: payout.present ? payout.value : this.payout,
+    start: start.present ? start.value : this.start,
+    payouts: payouts ?? this.payouts,
+    accountId: accountId.present ? accountId.value : this.accountId,
   );
   Asset copyWithCompanion(AssetsCompanion data) {
     return Asset(
@@ -6032,6 +6258,11 @@ class Asset extends DataClass implements Insertable<Asset> {
       cost: data.cost.present ? data.cost.value : this.cost,
       currency: data.currency.present ? data.currency.value : this.currency,
       maturity: data.maturity.present ? data.maturity.value : this.maturity,
+      rate: data.rate.present ? data.rate.value : this.rate,
+      payout: data.payout.present ? data.payout.value : this.payout,
+      start: data.start.present ? data.start.value : this.start,
+      payouts: data.payouts.present ? data.payouts.value : this.payouts,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
     );
   }
 
@@ -6046,7 +6277,12 @@ class Asset extends DataClass implements Insertable<Asset> {
           ..write('unitPrice: $unitPrice, ')
           ..write('cost: $cost, ')
           ..write('currency: $currency, ')
-          ..write('maturity: $maturity')
+          ..write('maturity: $maturity, ')
+          ..write('rate: $rate, ')
+          ..write('payout: $payout, ')
+          ..write('start: $start, ')
+          ..write('payouts: $payouts, ')
+          ..write('accountId: $accountId')
           ..write(')'))
         .toString();
   }
@@ -6062,6 +6298,11 @@ class Asset extends DataClass implements Insertable<Asset> {
     cost,
     currency,
     maturity,
+    rate,
+    payout,
+    start,
+    payouts,
+    accountId,
   );
   @override
   bool operator ==(Object other) =>
@@ -6075,7 +6316,12 @@ class Asset extends DataClass implements Insertable<Asset> {
           other.unitPrice == this.unitPrice &&
           other.cost == this.cost &&
           other.currency == this.currency &&
-          other.maturity == this.maturity);
+          other.maturity == this.maturity &&
+          other.rate == this.rate &&
+          other.payout == this.payout &&
+          other.start == this.start &&
+          other.payouts == this.payouts &&
+          other.accountId == this.accountId);
 }
 
 class AssetsCompanion extends UpdateCompanion<Asset> {
@@ -6088,6 +6334,11 @@ class AssetsCompanion extends UpdateCompanion<Asset> {
   final Value<int> cost;
   final Value<String> currency;
   final Value<DateTime?> maturity;
+  final Value<double?> rate;
+  final Value<Frequency?> payout;
+  final Value<DateTime?> start;
+  final Value<int> payouts;
+  final Value<int?> accountId;
   const AssetsCompanion({
     this.id = const Value.absent(),
     this.workspaceId = const Value.absent(),
@@ -6098,6 +6349,11 @@ class AssetsCompanion extends UpdateCompanion<Asset> {
     this.cost = const Value.absent(),
     this.currency = const Value.absent(),
     this.maturity = const Value.absent(),
+    this.rate = const Value.absent(),
+    this.payout = const Value.absent(),
+    this.start = const Value.absent(),
+    this.payouts = const Value.absent(),
+    this.accountId = const Value.absent(),
   });
   AssetsCompanion.insert({
     this.id = const Value.absent(),
@@ -6109,6 +6365,11 @@ class AssetsCompanion extends UpdateCompanion<Asset> {
     this.cost = const Value.absent(),
     required String currency,
     this.maturity = const Value.absent(),
+    this.rate = const Value.absent(),
+    this.payout = const Value.absent(),
+    this.start = const Value.absent(),
+    this.payouts = const Value.absent(),
+    this.accountId = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        name = Value(name),
        kind = Value(kind),
@@ -6125,6 +6386,11 @@ class AssetsCompanion extends UpdateCompanion<Asset> {
     Expression<int>? cost,
     Expression<String>? currency,
     Expression<DateTime>? maturity,
+    Expression<double>? rate,
+    Expression<String>? payout,
+    Expression<DateTime>? start,
+    Expression<int>? payouts,
+    Expression<int>? accountId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -6136,6 +6402,11 @@ class AssetsCompanion extends UpdateCompanion<Asset> {
       if (cost != null) 'cost': cost,
       if (currency != null) 'currency': currency,
       if (maturity != null) 'maturity': maturity,
+      if (rate != null) 'rate': rate,
+      if (payout != null) 'payout': payout,
+      if (start != null) 'start': start,
+      if (payouts != null) 'payouts': payouts,
+      if (accountId != null) 'account_id': accountId,
     });
   }
 
@@ -6149,6 +6420,11 @@ class AssetsCompanion extends UpdateCompanion<Asset> {
     Value<int>? cost,
     Value<String>? currency,
     Value<DateTime?>? maturity,
+    Value<double?>? rate,
+    Value<Frequency?>? payout,
+    Value<DateTime?>? start,
+    Value<int>? payouts,
+    Value<int?>? accountId,
   }) {
     return AssetsCompanion(
       id: id ?? this.id,
@@ -6160,6 +6436,11 @@ class AssetsCompanion extends UpdateCompanion<Asset> {
       cost: cost ?? this.cost,
       currency: currency ?? this.currency,
       maturity: maturity ?? this.maturity,
+      rate: rate ?? this.rate,
+      payout: payout ?? this.payout,
+      start: start ?? this.start,
+      payouts: payouts ?? this.payouts,
+      accountId: accountId ?? this.accountId,
     );
   }
 
@@ -6195,6 +6476,23 @@ class AssetsCompanion extends UpdateCompanion<Asset> {
     if (maturity.present) {
       map['maturity'] = Variable<DateTime>(maturity.value);
     }
+    if (rate.present) {
+      map['rate'] = Variable<double>(rate.value);
+    }
+    if (payout.present) {
+      map['payout'] = Variable<String>(
+        $AssetsTable.$converterpayoutn.toSql(payout.value),
+      );
+    }
+    if (start.present) {
+      map['start'] = Variable<DateTime>(start.value);
+    }
+    if (payouts.present) {
+      map['payouts'] = Variable<int>(payouts.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<int>(accountId.value);
+    }
     return map;
   }
 
@@ -6209,7 +6507,12 @@ class AssetsCompanion extends UpdateCompanion<Asset> {
           ..write('unitPrice: $unitPrice, ')
           ..write('cost: $cost, ')
           ..write('currency: $currency, ')
-          ..write('maturity: $maturity')
+          ..write('maturity: $maturity, ')
+          ..write('rate: $rate, ')
+          ..write('payout: $payout, ')
+          ..write('start: $start, ')
+          ..write('payouts: $payouts, ')
+          ..write('accountId: $accountId')
           ..write(')'))
         .toString();
   }
@@ -9205,6 +9508,13 @@ abstract class _$MintDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'accounts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('debts', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'workspaces',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -9342,6 +9652,13 @@ abstract class _$MintDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('assets', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'accounts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('assets', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -10701,6 +11018,25 @@ final class $$AccountsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$DebtsTable, List<Debt>> _debtsRefsTable(
+    _$MintDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.debts,
+    aliasName: 'accounts__id__debts__card_id',
+  );
+
+  $$DebtsTableProcessedTableManager get debtsRefs {
+    final manager = $$DebtsTableTableManager(
+      $_db,
+      $_db.debts,
+    ).filter((f) => f.cardId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_debtsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$RecurringRulesTable, List<RecurringRule>>
   _recurringRulesRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
     db.recurringRules,
@@ -10812,6 +11148,25 @@ final class $$AccountsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$AssetsTable, List<Asset>> _assetsRefsTable(
+    _$MintDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.assets,
+    aliasName: 'accounts__id__assets__account_id',
+  );
+
+  $$AssetsTableProcessedTableManager get assetsRefs {
+    final manager = $$AssetsTableTableManager(
+      $_db,
+      $_db.assets,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_assetsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$AccountsTableFilterComposer
@@ -10900,6 +11255,31 @@ class $$AccountsTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> debtsRefs(
+    Expression<bool> Function($$DebtsTableFilterComposer f) f,
+  ) {
+    final $$DebtsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debts,
+      getReferencedColumn: (t) => t.cardId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtsTableFilterComposer(
+            $db: $db,
+            $table: $db.debts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 
   Expression<bool> recurringRulesRefs(
@@ -11043,6 +11423,31 @@ class $$AccountsTableFilterComposer
           }) => $$CaptureRulesTableFilterComposer(
             $db: $db,
             $table: $db.captureRules,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> assetsRefs(
+    Expression<bool> Function($$AssetsTableFilterComposer f) f,
+  ) {
+    final $$AssetsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.assets,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AssetsTableFilterComposer(
+            $db: $db,
+            $table: $db.assets,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11216,6 +11621,31 @@ class $$AccountsTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> debtsRefs<T extends Object>(
+    Expression<T> Function($$DebtsTableAnnotationComposer a) f,
+  ) {
+    final $$DebtsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debts,
+      getReferencedColumn: (t) => t.cardId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.debts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> recurringRulesRefs<T extends Object>(
     Expression<T> Function($$RecurringRulesTableAnnotationComposer a) f,
   ) {
@@ -11365,6 +11795,31 @@ class $$AccountsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> assetsRefs<T extends Object>(
+    Expression<T> Function($$AssetsTableAnnotationComposer a) f,
+  ) {
+    final $$AssetsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.assets,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AssetsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.assets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$AccountsTableTableManager
@@ -11382,12 +11837,14 @@ class $$AccountsTableTableManager
           Account,
           PrefetchHooks Function({
             bool workspaceId,
+            bool debtsRefs,
             bool recurringRulesRefs,
             bool recurringTransfersIn,
             bool transactionsRefs,
             bool transfersIn,
             bool captureRulesRefs,
             bool captureTransfersIn,
+            bool assetsRefs,
           })
         > {
   $$AccountsTableTableManager(_$MintDatabase db, $AccountsTable table)
@@ -11468,22 +11925,26 @@ class $$AccountsTableTableManager
           prefetchHooksCallback:
               ({
                 workspaceId = false,
+                debtsRefs = false,
                 recurringRulesRefs = false,
                 recurringTransfersIn = false,
                 transactionsRefs = false,
                 transfersIn = false,
                 captureRulesRefs = false,
                 captureTransfersIn = false,
+                assetsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
+                    if (debtsRefs) db.debts,
                     if (recurringRulesRefs) db.recurringRules,
                     if (recurringTransfersIn) db.recurringRules,
                     if (transactionsRefs) db.transactions,
                     if (transfersIn) db.transactions,
                     if (captureRulesRefs) db.captureRules,
                     if (captureTransfersIn) db.captureRules,
+                    if (assetsRefs) db.assets,
                   ],
                   addJoins:
                       <
@@ -11517,6 +11978,26 @@ class $$AccountsTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (debtsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Account,
+                          $AccountsTable,
+                          Debt,
+                          $DebtsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountsTableReferences
+                              ._debtsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).debtsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'card_id',
+                          typedResults: items,
+                        ),
                       if (recurringRulesRefs)
                         await $_getPrefetchedDataByColumns<
                           Account,
@@ -11637,6 +12118,26 @@ class $$AccountsTableTableManager
                           referencedColumn: 'to_account_id',
                           typedResults: items,
                         ),
+                      if (assetsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Account,
+                          $AccountsTable,
+                          Asset,
+                          $AssetsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountsTableReferences
+                              ._assetsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).assetsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'account_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -11659,12 +12160,14 @@ typedef $$AccountsTableProcessedTableManager =
       Account,
       PrefetchHooks Function({
         bool workspaceId,
+        bool debtsRefs,
         bool recurringRulesRefs,
         bool recurringTransfersIn,
         bool transactionsRefs,
         bool transfersIn,
         bool captureRulesRefs,
         bool captureTransfersIn,
+        bool assetsRefs,
       })
     >;
 typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
@@ -12458,6 +12961,7 @@ typedef $$DebtsTableCreateCompanionBuilder = DebtsCompanion Function({
   Value<int> installments,
   Value<DateTime?> firstDue,
   Value<int> fees,
+  Value<int?> cardId,
   Value<String> note,
 });
 typedef $$DebtsTableUpdateCompanionBuilder = DebtsCompanion Function({
@@ -12471,6 +12975,7 @@ typedef $$DebtsTableUpdateCompanionBuilder = DebtsCompanion Function({
   Value<int> installments,
   Value<DateTime?> firstDue,
   Value<int> fees,
+  Value<int?> cardId,
   Value<String> note,
 });
 
@@ -12489,6 +12994,23 @@ final class $$DebtsTableReferences
       $_db.workspaces,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $AccountsTable _cardIdTable(_$MintDatabase db) =>
+      db.accounts.createAlias('debts__card_id__accounts__id');
+
+  $$AccountsTableProcessedTableManager? get cardId {
+    final $_column = $_itemColumn<int>('card_id');
+    if ($_column == null) return null;
+    final manager = $$AccountsTableTableManager(
+      $_db,
+      $_db.accounts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_cardIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -12587,6 +13109,29 @@ class $$DebtsTableFilterComposer extends Composer<_$MintDatabase, $DebtsTable> {
           }) => $$WorkspacesTableFilterComposer(
             $db: $db,
             $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableFilterComposer get cardId {
+    final $$AccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.accounts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -12703,6 +13248,29 @@ class $$DebtsTableOrderingComposer
     );
     return composer;
   }
+
+  $$AccountsTableOrderingComposer get cardId {
+    final $$AccountsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableOrderingComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$DebtsTableAnnotationComposer
@@ -12771,6 +13339,29 @@ class $$DebtsTableAnnotationComposer
     return composer;
   }
 
+  $$AccountsTableAnnotationComposer get cardId {
+    final $$AccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   Expression<T> transactionsRefs<T extends Object>(
     Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
   ) {
@@ -12810,7 +13401,11 @@ class $$DebtsTableTableManager
           $$DebtsTableUpdateCompanionBuilder,
           (Debt, $$DebtsTableReferences),
           Debt,
-          PrefetchHooks Function({bool workspaceId, bool transactionsRefs})
+          PrefetchHooks Function({
+            bool workspaceId,
+            bool cardId,
+            bool transactionsRefs,
+          })
         > {
   $$DebtsTableTableManager(_$MintDatabase db, $DebtsTable table)
     : super(
@@ -12835,6 +13430,7 @@ class $$DebtsTableTableManager
                 Value<int> installments = const Value.absent(),
                 Value<DateTime?> firstDue = const Value.absent(),
                 Value<int> fees = const Value.absent(),
+                Value<int?> cardId = const Value.absent(),
                 Value<String> note = const Value.absent(),
               }) => DebtsCompanion(
                 id: id,
@@ -12847,6 +13443,7 @@ class $$DebtsTableTableManager
                 installments: installments,
                 firstDue: firstDue,
                 fees: fees,
+                cardId: cardId,
                 note: note,
               ),
           createCompanionCallback:
@@ -12861,6 +13458,7 @@ class $$DebtsTableTableManager
                 Value<int> installments = const Value.absent(),
                 Value<DateTime?> firstDue = const Value.absent(),
                 Value<int> fees = const Value.absent(),
+                Value<int?> cardId = const Value.absent(),
                 Value<String> note = const Value.absent(),
               }) => DebtsCompanion.insert(
                 id: id,
@@ -12873,6 +13471,7 @@ class $$DebtsTableTableManager
                 installments: installments,
                 firstDue: firstDue,
                 fees: fees,
+                cardId: cardId,
                 note: note,
               ),
           withReferenceMapper: (p0) => p0
@@ -12884,7 +13483,11 @@ class $$DebtsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({workspaceId = false, transactionsRefs = false}) {
+              ({
+                workspaceId = false,
+                cardId = false,
+                transactionsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
@@ -12914,6 +13517,17 @@ class $$DebtsTableTableManager
                                 ._workspaceIdTable(db),
                             referencedColumn: $$DebtsTableReferences
                                 ._workspaceIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (cardId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.cardId,
+                            referencedTable: $$DebtsTableReferences
+                                ._cardIdTable(db),
+                            referencedColumn: $$DebtsTableReferences
+                                ._cardIdTable(db)
                                 .id,
                           ) as T;
                         }
@@ -12962,7 +13576,11 @@ typedef $$DebtsTableProcessedTableManager =
       $$DebtsTableUpdateCompanionBuilder,
       (Debt, $$DebtsTableReferences),
       Debt,
-      PrefetchHooks Function({bool workspaceId, bool transactionsRefs})
+      PrefetchHooks Function({
+        bool workspaceId,
+        bool cardId,
+        bool transactionsRefs,
+      })
     >;
 typedef $$CirclesTableCreateCompanionBuilder = CirclesCompanion Function({
   Value<int> id,
@@ -17214,6 +17832,11 @@ typedef $$AssetsTableCreateCompanionBuilder = AssetsCompanion Function({
   Value<int> cost,
   required String currency,
   Value<DateTime?> maturity,
+  Value<double?> rate,
+  Value<Frequency?> payout,
+  Value<DateTime?> start,
+  Value<int> payouts,
+  Value<int?> accountId,
 });
 typedef $$AssetsTableUpdateCompanionBuilder = AssetsCompanion Function({
   Value<int> id,
@@ -17225,6 +17848,11 @@ typedef $$AssetsTableUpdateCompanionBuilder = AssetsCompanion Function({
   Value<int> cost,
   Value<String> currency,
   Value<DateTime?> maturity,
+  Value<double?> rate,
+  Value<Frequency?> payout,
+  Value<DateTime?> start,
+  Value<int> payouts,
+  Value<int?> accountId,
 });
 
 final class $$AssetsTableReferences
@@ -17242,6 +17870,23 @@ final class $$AssetsTableReferences
       $_db.workspaces,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $AccountsTable _accountIdTable(_$MintDatabase db) =>
+      db.accounts.createAlias('assets__account_id__accounts__id');
+
+  $$AccountsTableProcessedTableManager? get accountId {
+    final $_column = $_itemColumn<int>('account_id');
+    if ($_column == null) return null;
+    final manager = $$AccountsTableTableManager(
+      $_db,
+      $_db.accounts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -17318,6 +17963,27 @@ class $$AssetsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<double> get rate => $composableBuilder(
+    column: $table.rate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Frequency?, Frequency, String> get payout =>
+      $composableBuilder(
+        column: $table.payout,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<DateTime> get start => $composableBuilder(
+    column: $table.start,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get payouts => $composableBuilder(
+    column: $table.payouts,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$WorkspacesTableFilterComposer get workspaceId {
     final $$WorkspacesTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -17332,6 +17998,29 @@ class $$AssetsTableFilterComposer
           }) => $$WorkspacesTableFilterComposer(
             $db: $db,
             $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableFilterComposer get accountId {
+    final $$AccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.accounts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -17416,6 +18105,26 @@ class $$AssetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get rate => $composableBuilder(
+    column: $table.rate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payout => $composableBuilder(
+    column: $table.payout,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get start => $composableBuilder(
+    column: $table.start,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get payouts => $composableBuilder(
+    column: $table.payouts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkspacesTableOrderingComposer get workspaceId {
     final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -17430,6 +18139,29 @@ class $$AssetsTableOrderingComposer
           }) => $$WorkspacesTableOrderingComposer(
             $db: $db,
             $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableOrderingComposer get accountId {
+    final $$AccountsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableOrderingComposer(
+            $db: $db,
+            $table: $db.accounts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -17473,6 +18205,18 @@ class $$AssetsTableAnnotationComposer
   GeneratedColumn<DateTime> get maturity =>
       $composableBuilder(column: $table.maturity, builder: (column) => column);
 
+  GeneratedColumn<double> get rate =>
+      $composableBuilder(column: $table.rate, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Frequency?, String> get payout =>
+      $composableBuilder(column: $table.payout, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get start =>
+      $composableBuilder(column: $table.start, builder: (column) => column);
+
+  GeneratedColumn<int> get payouts =>
+      $composableBuilder(column: $table.payouts, builder: (column) => column);
+
   $$WorkspacesTableAnnotationComposer get workspaceId {
     final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -17487,6 +18231,29 @@ class $$AssetsTableAnnotationComposer
           }) => $$WorkspacesTableAnnotationComposer(
             $db: $db,
             $table: $db.workspaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableAnnotationComposer get accountId {
+    final $$AccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accounts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -17535,7 +18302,11 @@ class $$AssetsTableTableManager
           $$AssetsTableUpdateCompanionBuilder,
           (Asset, $$AssetsTableReferences),
           Asset,
-          PrefetchHooks Function({bool workspaceId, bool goalsRefs})
+          PrefetchHooks Function({
+            bool workspaceId,
+            bool accountId,
+            bool goalsRefs,
+          })
         > {
   $$AssetsTableTableManager(_$MintDatabase db, $AssetsTable table)
     : super(
@@ -17559,6 +18330,11 @@ class $$AssetsTableTableManager
                 Value<int> cost = const Value.absent(),
                 Value<String> currency = const Value.absent(),
                 Value<DateTime?> maturity = const Value.absent(),
+                Value<double?> rate = const Value.absent(),
+                Value<Frequency?> payout = const Value.absent(),
+                Value<DateTime?> start = const Value.absent(),
+                Value<int> payouts = const Value.absent(),
+                Value<int?> accountId = const Value.absent(),
               }) => AssetsCompanion(
                 id: id,
                 workspaceId: workspaceId,
@@ -17569,6 +18345,11 @@ class $$AssetsTableTableManager
                 cost: cost,
                 currency: currency,
                 maturity: maturity,
+                rate: rate,
+                payout: payout,
+                start: start,
+                payouts: payouts,
+                accountId: accountId,
               ),
           createCompanionCallback:
               ({
@@ -17581,6 +18362,11 @@ class $$AssetsTableTableManager
                 Value<int> cost = const Value.absent(),
                 required String currency,
                 Value<DateTime?> maturity = const Value.absent(),
+                Value<double?> rate = const Value.absent(),
+                Value<Frequency?> payout = const Value.absent(),
+                Value<DateTime?> start = const Value.absent(),
+                Value<int> payouts = const Value.absent(),
+                Value<int?> accountId = const Value.absent(),
               }) => AssetsCompanion.insert(
                 id: id,
                 workspaceId: workspaceId,
@@ -17591,6 +18377,11 @@ class $$AssetsTableTableManager
                 cost: cost,
                 currency: currency,
                 maturity: maturity,
+                rate: rate,
+                payout: payout,
+                start: start,
+                payouts: payouts,
+                accountId: accountId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -17600,63 +18391,74 @@ class $$AssetsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({workspaceId = false, goalsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (goalsRefs) db.goals],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (workspaceId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.workspaceId,
-                        referencedTable: $$AssetsTableReferences
-                            ._workspaceIdTable(db),
-                        referencedColumn: $$AssetsTableReferences
-                            ._workspaceIdTable(db)
-                            .id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({workspaceId = false, accountId = false, goalsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [if (goalsRefs) db.goals],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (workspaceId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.workspaceId,
+                            referencedTable: $$AssetsTableReferences
+                                ._workspaceIdTable(db),
+                            referencedColumn: $$AssetsTableReferences
+                                ._workspaceIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (accountId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.accountId,
+                            referencedTable: $$AssetsTableReferences
+                                ._accountIdTable(db),
+                            referencedColumn: $$AssetsTableReferences
+                                ._accountIdTable(db)
+                                .id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (goalsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Asset,
+                          $AssetsTable,
+                          Goal,
+                          $GoalsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AssetsTableReferences
+                              ._goalsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AssetsTableReferences(db, table, p0).goalsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'asset_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (goalsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Asset,
-                      $AssetsTable,
-                      Goal,
-                      $GoalsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$AssetsTableReferences._goalsRefsTable(
-                        db,
-                      ),
-                      managerFromTypedResult: (p0) =>
-                          $$AssetsTableReferences(db, table, p0).goalsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'asset_id',
-                      typedResults: items,
-                    ),
-                ];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -17673,7 +18475,7 @@ typedef $$AssetsTableProcessedTableManager =
       $$AssetsTableUpdateCompanionBuilder,
       (Asset, $$AssetsTableReferences),
       Asset,
-      PrefetchHooks Function({bool workspaceId, bool goalsRefs})
+      PrefetchHooks Function({bool workspaceId, bool accountId, bool goalsRefs})
     >;
 typedef $$GoalsTableCreateCompanionBuilder = GoalsCompanion Function({
   Value<int> id,

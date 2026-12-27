@@ -355,36 +355,6 @@ class BalanceLine extends StatelessWidget {
   }
 }
 
-/// Parts of a whole on one line, with a legend that carries the numbers.
-class ShareBar extends StatelessWidget {
-  const ShareBar(this.parts, {super.key});
-  final List<(String, int, Color)> parts;
-
-  @override
-  Widget build(BuildContext context) {
-    final total = parts.fold(0, (s, p) => s + p.$2);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(4),
-        child: Row(spacing: 2, children: [
-          for (final (_, v, c) in parts)
-            // Flex is a 32-bit int, amounts are not.
-            Expanded(flex: (v * 1000 / total).ceil(), child: Container(height: 8, color: c)),
-        ]),
-      ),
-      Wrap(spacing: 14, runSpacing: 6, children: [
-        for (final (label, v, c) in parts)
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-            const SizedBox(width: 6),
-            Text('$label ', style: Theme.of(context).textTheme.bodySmall),
-            Text(v * 100 < total ? ltr('<1%') : '${(v * 100 / total).round()}%', style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 12)),
-          ]),
-      ]),
-    ]);
-  }
-}
-
 /// The budget month as an open dial, ticked like the edge of a coin. Spending fills it, bills still
 /// to come sit after that in shorter ticks, and the logo is today: a fill short of it is a month on track.
 class MonthArc extends StatelessWidget {

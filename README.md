@@ -35,7 +35,7 @@ Now tap the big **+** whenever you spend something.
 
 ### 🌿 Home: can I spend today?
 
-The leaf gauge shows how much you can spend today and still pay this month's bills. Below it are your balance, your accounts and your latest transactions. If your money may run out before the month ends, Mint tells you early.
+The leaf gauge shows how much you can spend today and still pay this month's bills. Below it are the money you can use, what you owe on cards, your accounts and your latest transactions. Your home, car and savings are never mixed in. If your money may run out before the month ends, Mint tells you early.
 
 Do not want others to see? Tap the eye to hide every amount.
 
@@ -68,7 +68,7 @@ Mint can read the SMS your bank sends and prepare the transaction for you. You c
 <img align="right" src="docs/images/en-goals.png" width="210" alt="Debts, gam'eya and goals">
 
 - **Bills and subscriptions** with a calendar and reminders. Mint also notices payments that repeat and offers to track them.
-- **Debts and installments:** what you owe, what others owe you, and what is left.
+- **Debts and installments:** what you owe, what others owe you, and what is left. Installments on a credit card go on it by themselves each month.
 - **Gam'eya:** the shares you paid, your turn, and the day you take the pot.
 - **Goals:** save for a car, a trip, Ramadan, Eid or school, and watch the branch grow leaves.
 - **Warranties:** keep the receipt photo and get a reminder before the warranty ends.
@@ -91,11 +91,23 @@ Turn reminders on in **Settings**, **Alerts**, **Due date reminders**.
 
 ### 💰 Wealth: everything you own
 
+<img align="right" src="docs/images/en-certificate.png" width="210" alt="A bank certificate with its interest and dates">
+
+Your wealth is shown in four parts, each with its own total. Turn off any part you do not want counted.
+
+- **Money you can use:** cash, bank accounts, cards and wallets, in any currency.
+- **Savings and investments:** bank certificates, gold, silver and funds.
+- **Property and belongings:** your home, land, car or business.
+- **Loans and debts:** what you owe, and what is owed to you.
+
+Tap **+** to add any of them.
+
+**Bank certificates:** type in the amount, the interest and the dates, and choose an account. Mint adds the interest to it on each date. When the certificate ends, the money goes back to the account.
+
+<br clear="right">
+
 <img align="right" src="docs/images/en-zakat.png" width="210" alt="Zakat">
 
-- Cash, bank accounts, cards and wallets in one place, in any currency.
-- Gold, silver, certificates, investments and things you own.
-- What you own, less what you owe, and how the money in your accounts changes.
 - **Zakat:** Mint works it out from what you choose to count, and reminds you when it is due.
 
 You type in gold prices and exchange rates yourself, because Mint does not fetch them from the internet.
@@ -149,6 +161,12 @@ This can happen with apps from outside the Play Store. Open your phone's setting
 **Is there an iPhone version?**
 No, only Android.
 
+**How do I bring my data from another app?**
+Export it there as a CSV file and choose all dates. In Mint, open **Settings**, **Import transactions**, and choose the file. If the file has accounts, Mint asks what each one is: a bank account, a flat, a car. Certificates, gold and budgets are usually not in such files, so add them yourself.
+
+**My home or car is counted as money. How do I fix it?**
+Open **Wealth**, tap that account, then the pencil, and choose **This is something I own, not an account**.
+
 ## What Mint asks for, and why
 
 | Permission | Why | When |
@@ -161,4 +179,4 @@ No, only Android.
 
 ---
 
-<sub>This page describes Mint 1.3.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>
+<sub>This page describes Mint 1.4.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>

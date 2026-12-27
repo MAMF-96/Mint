@@ -107,7 +107,7 @@ const arInsights = <String, String>{
   'Choose an account.': 'اختر حسابًا.',
   'Not in this file': 'غير موجود في الملف',
   'Import a CSV file': 'استيراد ملف CSV',
-  'This file was not made by Mint. Say which column is which, and check the first rows below.':
+  'This file was not made by Mint. Choose what each column is, and check the first rows below.':
       'هذا الملف ليس من Mint. حدد معنى كل عمود، ثم راجع الصفوف الأولى بالأسفل.',
   'File': 'الملف',
   'Columns are parted by': 'الفاصل بين الأعمدة',
