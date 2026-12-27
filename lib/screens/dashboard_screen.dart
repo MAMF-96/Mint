@@ -16,6 +16,7 @@ import '../widgets/theme.dart';
 import '../widgets/txn_tile.dart';
 import '../widgets/upcoming_tile.dart';
 import 'accounts_screen.dart';
+import 'asset_sheets.dart';
 import 'backup_screens.dart';
 import 'budgets_screen.dart';
 import 'home_cards.dart';
@@ -120,6 +121,7 @@ class DashboardScreen extends ConsumerWidget {
               text: 'Mint {version} is ready to install'.tr({'version': update.version}),
               onTap: () => offerUpdate(context, ref, update)),
         MissingRates({...worth.missing, ...month.missingRates}, onTap: () => openRates(context)),
+        const StaleValues(),
         if (forecast != null && forecast.line.first.$2 >= 0)
           if (forecast.line.where((d) => d.$2 < 0).firstOrNull case (final day, _))
             Notice(

@@ -32,7 +32,6 @@ const arHome = <String, String>{
       'أضف راتبك في الخطة كدخل متكرر لتعرف موعد وصوله.',
   'Add gold, certificates, a home or a car in Wealth.': 'أضف ذهبًا أو شهادات أو بيتًا أو سيارة في الثروة.',
   'Open account': 'فتح الحساب',
-  'Not in totals': 'غير محسوب في الإجمالي',
 
   // Budgets
   'Every month': 'كل الشهور',

@@ -369,7 +369,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               onChanged: (v) => setState(() => _toAccountId = v)),
         TextInput(_title, _type == TxType.transfer ? 'Title (optional)'.tr() : 'Title or merchant'.tr(), onChanged: (_) => _suggest()),
         DateField(_date, (d) => setState(() => _date = d)),
-        TextInput(_note, 'Note', lines: 3),
+        TextInput(_note, 'Note'.tr(), lines: 3),
         if (_mayHaveFee) ...[
           SwitchListTile(
               contentPadding: EdgeInsets.zero,
