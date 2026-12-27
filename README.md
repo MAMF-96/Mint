@@ -26,7 +26,7 @@ Building downloads packages. The app itself never goes online.
 | `lib/models` | Money, dates, enums, report calculations. No I/O |
 | `lib/repositories` | Rules that change data: ledger, planning, settings |
 | `lib/providers` | Riverpod state |
-| `lib/services` | PIN and biometrics, reminders, SMS and note parsing, Kotlin channel |
+| `lib/services` | PIN and biometrics, reminders, SMS and note parsing, bank message proposals (`capture.dart`), Kotlin channels |
 | `lib/services/backup` | JSON snapshot, CSV import and export |
 | `lib/screens`, `lib/widgets` | UI. Colours, type and icons are in `widgets/theme.dart` |
 | `assets/fonts` | Readex Pro (Latin and Arabic), bundled so nothing is fetched. SIL Open Font License |
@@ -44,7 +44,8 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 
 | Say | Mint |
 | --- | --- |
-| Bank SMS import | Yes. Read from the inbox when the app opens. You approve each one, or all matched ones |
+| Bank SMS import | Yes. Read from the inbox when the app opens, with an optional alert when one arrives. You approve each one, or all clear ones. Cash withdrawals, card payments and transfers between your accounts are not counted as spending. Likely duplicates are pointed out |
+| Bank and wallet app notifications | Yes, if you turn it on. Reviewed like bank SMS |
 | Voice entry | No voice engine. Type "coffee 85" or "قهوة ٨٥", or dictate with your keyboard's microphone |
 | Bills, subscriptions, recurring detection, reminders | Yes |
 | Installments, loans, credit card due dates | Yes |
@@ -87,6 +88,15 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 | `USE_BIOMETRIC` | Fingerprint or face unlock |
 | `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` | Due date reminders. Off until you turn them on |
 | `READ_SMS` | Bank SMS import. Off until you turn it on |
+| `RECEIVE_SMS` | "New bank message" alert, without the amount or any name. Off until you turn it on |
+| Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | Payments that bank and wallet apps tell you about in a notification. Off until you turn it on in Mint and in Android |
+
+What each optional part keeps:
+
+- **SMS alert**: nothing. The message is read from the inbox when you open Mint.
+- **Notification access**: Android lets Mint see every notification. Mint drops at once all that have no amount and no word such as "paid", and all that mention a code or password. Known SMS, chat and mail apps are never read. The rest (200 at most, 30 days at most) waits in Mint's private storage until you open the app. Turning it off deletes what is waiting. "Never read this app" blocks one app.
+
+Android 13 and later may block SMS or notification access for an app installed from an APK. Open App info for Mint, tap the menu, and choose "Allow restricted settings".
 
 ## Limits
 
@@ -94,4 +104,4 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 - Receipt photos are shrunk, kept in the database and included in backups, so many photos make the file large. Taking a photo opens the phone's own camera app, so Mint has no camera permission.
 - A backup without a passphrase is plain text. Anyone with the file can read it. One with a passphrase (AES-256-GCM, PBKDF2) cannot be opened if you forget the passphrase.
 - Alerts, widgets and the weekly backup are worked out when you open Mint. Reminders reach 45 days ahead and survive a restart of the phone. A widget says "Open Mint to update" once its numbers are out of date.
-- Google Play restricts `READ_SMS`. Remove it from the manifest if you publish there.
+- Google Play restricts `READ_SMS`, `RECEIVE_SMS` and notification access. Remove them from the manifest if you publish there.

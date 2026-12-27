@@ -3,7 +3,7 @@ import '../models/money.dart';
 /// Rule-based parsing of short notes and bank SMS. Runs on device, no AI.
 
 const _currencyWords = {
-  'EGP': r'EGP|L\.?E\.?|جنيه(?:ا)?|ج\.?\s?م\.?',
+  'EGP': r'EGP|L\.?E\.?|جنيه(?:ا|ات)?|ج\.?\s?م\.?',
   'USD': r'USD|US\$|\$|دولار',
   'EUR': r'EUR|€|يورو',
   'GBP': r'GBP|£',
@@ -54,7 +54,24 @@ QuickNote? parseQuickNote(String input, String defaultCurrency) {
   return (title: title, amount: amount, currency: currency, isIncome: isIncome);
 }
 
-typedef BankSms = ({int amount, String currency, bool isIncome, String merchant, String? cardDigits});
+/// What the wording says about where the money went.
+enum SmsShape { purchase, withdrawal, cardPayment, ownTransfer, other }
+
+/// [otherDigits] is the second account of a transfer, and [intoCard] says that
+/// the money went to [cardDigits]. [sure] is false when the wording leaves the
+/// kind open. [balance] is what the bank says is left.
+typedef BankSms = ({
+  int amount,
+  String currency,
+  bool isIncome,
+  String merchant,
+  String? cardDigits,
+  String? otherDigits,
+  bool intoCard,
+  SmsShape shape,
+  bool sure,
+  ({int amount, String currency})? balance,
+});
 
 final _ignore = RegExp(
     r'\bOTP\b|one[- ]time|verification code|passcode|declined|rejected|unsuccessful|failed|insufficient|كود|رمز (?:التحقق|السري|التفعيل)|الرقم السري|رفض|مرفوض|فشل|لم تتم|غير ناجح',
@@ -72,37 +89,115 @@ final _code = RegExp(
     r'|رمزك?(?: (?:هو|التأكيد|الدخول))*[ :]*\d{4,8}(?!\d)',
     caseSensitive: false);
 final _debit = RegExp(
-    r'purchase|spent|debited|deducted|withdraw|\bpaid\b|payment|charged|used at|transferred (?:to|from your)|\bsent\b|خصم|شراء|سحب|دفع|مشتريات|تحويل مبلغ|تم تحويل',
+    r'purchase|spent|debited|deducted|withdraw|\bpaid\b|payment|charged|used (?:at|for)|transferred (?:to(?! your)|from your)|\bsent\b|خصم|شراء|سحب|دفع|سداد|استخدام|مشتريات|[إا]رسال|تحويل مبلغ|تم تحويل',
     caseSensitive: false);
 final _credit = RegExp(
-    r'credited|deposit|received|refund|\bsalary\b|added to your|cashback|إيداع|ايداع|إضافة|اضافة|أضيف|استلام|استلمت|استرداد|مرتب|راتب',
+    r'credited|deposit|received|refund|\bsalary\b|added to your|transferred (?:in)?to your|cashback|[إا]يداع|[إا]ضاف[ةه]|[أا]ضيف|استلام|استلمت|استرداد|مرتب|راتب',
     caseSensitive: false);
+
+/// A transfer that came in, although it says "تم تحويل".
+final _incoming = RegExp(
+    r'(?<!من )(?<!من حسابك )(?:إلى |الى |ل)(?:حسابك|محفظتك|حسابكم|بطاقتك)(?![\u0621-\u064A])|تحويل (?:\S+ )?وارد|حوالة واردة|incoming transfer|inward',
+    caseSensitive: false);
+final _outgoing = RegExp(r'من (?:حساب|محفظ|بطاق)\S*|from your', caseSensitive: false);
+final _transfer = RegExp(r'\btransfer|تحويل|حوالة', caseSensitive: false);
+final _purchase = RegExp(r'purchase|\bPOS\b|\bspent\b|\bcharged\b|used (?:at|for(?! (?:an? )?(?:cash|ATM)))|شراء|مشتريات', caseSensitive: false);
+final _withdrawal = RegExp(r'\bATM\b|cash withdraw|withdraw\w* (?:of )?cash|سحب.{0,40}نقد|سحب كاش|صراف|ماكين[ةه]', caseSensitive: false);
+final _maybeWithdrawal = RegExp(r'withdraw|سحب', caseSensitive: false);
+final _withdrawalFee = RegExp(
+    r'(?:fees?|charges?|رسوم|عمول[ةه]|مصاريف)\s+(?:\S+\s+)?(?:withdraw|cash withdraw|ATM|(?:ال)?سحب|ماكين)|(?:withdrawal|ATM) (?:fee|charge)',
+    caseSensitive: false);
+
+/// Paying a credit card's bill, as told by the bank account or by the card. Not
+/// a payment made with the card.
+final _cardBill = RegExp(
+    r'received.{0,40}\bpayment\b.{0,50}\bcard\b|\bpayment\b.{0,50}\breceived\b.{0,50}\bcard\b|\bcard\b.{0,40}\bpayment\b.{0,30}\breceived\b'
+    r'|\bcredit card (?:bill |statement )?(?:payment|settlement)|(?:payment|paid|settlement)(?: of)?(?: \S+){0,3} (?:to|towards|for|of) (?:your )?(?:credit )?card'
+    r'|سداد(?:(?!فاتور|من (?!حساب)|باستخدام|بواسط).){0,45}?(?<![\u0621-\u064A])(?:لل|ل|ال)?بطاق',
+    caseSensitive: false);
+final _own = RegExp(
+    r'between your (?:own )?(?:bank )?accounts|\b(?:to|from) your (?:own|other) |\bown account|from your (?:(?! at ).){0,40} to your |to your (?:(?! at ).){0,40} from your (?:account|card|wallet|savings|current)'
+    r'|بين حسابات(?:ك|كم)(?![\u0621-\u064A])|حسابك ال[آأا]خر|من حساب(?:ك|كم) .{0,30}(?:إلى |الى |ل)حساب(?:ك|كم)(?![\u0621-\u064A])',
+    caseSensitive: false);
+
 final _balance = RegExp(r'(?:balance|available|avl|limit|رصيد\S*|الرصيد|المتاح|الحد)[^\d]{0,30}$', caseSensitive: false);
 final _card = RegExp(
     r'(?:card|account|acct?|a/c|ending|بطاق\S*|كارت|حساب\S*|المنتهي\S*|رقم)[^\d\n]{0,25}(?:\d{4}[ *xX.\-]+)?(\d{4})(?![\d,.]*\d)|[*xX]{2,}\s?(\d{4})(?!\d)',
     caseSensitive: false);
 final _merchant = RegExp(
-    r"(?:\bat\b|@|\bfrom\b(?! your)|(?<![\u0621-\u064A])(?:عند|لدى|من)(?![\u0621-\u064A])(?! حساب| بطاق| رصيد))\s*([A-Za-z\u0621-\u064A][A-Za-z0-9\u0621-\u064A &'*.\-_]{1,40}?)(?=\s+(?:on|using|with|via|in|dated|بتاريخ|في|يوم|باستخدام|بمبلغ|ببطاق\S*)(?:\s|$)|[,;:\n]|\.(?:\s|$)|\s+\d|$)",
+    r"(?:\bat\b|@|\bfrom\b(?! your)|(?<![\u0621-\u064A])(?:عند|لدى|من)(?![\u0621-\u064A])(?! حساب| بطاق| رصيد| محفظ| كارت| رقم))(?!\s+(?:an? |the )?(?:account|acct|a/c|card)\b)\s*([A-Za-z\u0621-\u064A][A-Za-z0-9\u0621-\u064A &'*.\-_]{1,40}?)(?=\s+(?:on|using|with|via|in|dated|بتاريخ|في|يوم|باستخدام|بمبلغ|ببطاق\S*|(?:و?ال)?رصيد\S*|available|avl|balance)(?:[\s.:,]|$)|[,;:\n]|\.(?:\s|$)|\s+\d|$)",
     caseSensitive: false);
 
 /// Reads a bank or wallet SMS. Null if it is not a completed money movement.
 BankSms? parseBankSms(String body) {
   final text = asciiDigits(body);
   if (_ignore.hasMatch(text) || _code.hasMatch(text)) return null;
-  final amount = _amounts(text).where((a) => !_balance.hasMatch(text.substring(0, a.start))).firstOrNull;
+  final amounts = _amounts(text);
+  final amount = amounts.where((a) => !_balance.hasMatch(text.substring(0, a.start))).firstOrNull;
   if (amount == null) return null;
   final debit = _debit.firstMatch(text), credit = _credit.firstMatch(text);
-  if (debit == null && credit == null) return null;
+  if (debit == null && credit == null && !_transfer.hasMatch(text)) return null;
   // When both appear ("refund for your purchase"), the first word decides.
-  final isIncome = debit == null || (credit != null && credit.start < debit.start);
-  final card = _card.firstMatch(text);
+  final isIncome = (_incoming.hasMatch(text) && !_outgoing.hasMatch(text)) ||
+      (credit != null && (debit == null || credit.start < debit.start));
+  final merchant = _merchant.firstMatch(text)?[1]?.trim() ?? '';
+  // "Card payment received: EGP 5000" has no card number.
+  final card = _card.allMatches(text).where((m) => !amounts.any((a) => m.end > a.start && m.end <= a.end && m.start < a.start)).firstOrNull;
+  final digits = card?[1] ?? card?[2];
+  final rest = card == null ? '' : text.substring(card.end);
+  final second = RegExp(r'^\s*(?:and|to|و|إلى|الى)\s*[*xX. ]*(\d{4})(?![\d,./:]*\d)').firstMatch(rest)?[1] ??
+      _card.allMatches(rest).where((m) => !_amounts(rest).any((a) => m.end > a.start && m.end <= a.end)).map((m) => m[1] ?? m[2]).where((d) => d != digits).firstOrNull;
+  bool into(String before) => RegExp(
+          r'(?:\b(?:to|into|for|towards)\b(?:\s+[a-z]+){0,3}\s*|(?:إلى|الى|على)\s+(?:\S+\s+)?|(?<![\u0621-\u064A])لل?)$',
+          caseSensitive: false)
+      .hasMatch(before);
+  final (shape, sure) = _shapeOf(text, amount.end, isIncome, merchant);
   return (
     amount: amount.amount,
     currency: amount.currency,
     isIncome: isIncome,
-    merchant: _merchant.firstMatch(text)?[1]?.trim() ?? '',
-    cardDigits: card?[1] ?? card?[2],
+    merchant: merchant,
+    cardDigits: digits,
+    otherDigits: second,
+    intoCard: card != null && into(text.substring(0, card.start)),
+    shape: shape,
+    sure: sure,
+    balance: _readBalance(text, amounts, amount.currency),
   );
+}
+
+(SmsShape, bool) _shapeOf(String text, int amountEnd, bool isIncome, String merchant) {
+  if (_purchase.hasMatch(text)) return (SmsShape.purchase, true);
+  if (_own.hasMatch(text)) return (SmsShape.ownTransfer, true);
+  if (_cardBill.hasMatch(text)) return merchant.isEmpty ? (SmsShape.cardPayment, true) : (SmsShape.other, false);
+  // A fee named after the amount's own sentence is another amount.
+  final stop = RegExp(r'\.\s|\n').firstMatch(text.substring(amountEnd))?.start;
+  final fee = _withdrawalFee.hasMatch(stop == null ? text : text.substring(0, amountEnd + stop));
+  if (fee) return (SmsShape.other, true);
+  // Cash put in at a machine may be the user's own.
+  if (_withdrawal.hasMatch(text)) return isIncome ? (SmsShape.other, false) : (SmsShape.withdrawal, true);
+  if (!isIncome && _maybeWithdrawal.hasMatch(text)) {
+    return (merchant.isEmpty ? SmsShape.withdrawal : SmsShape.other, false);
+  }
+  return (SmsShape.other, true);
+}
+
+final _balanceWord = RegExp(r'(?:\bbalance|\bbal\b|\bavl\b|رصيد\S*|الرصيد)([^\d\n]{0,30})$', caseSensitive: false);
+final _bareBalance = RegExp('(?:\\bbalance|\\bbal\\b|رصيد\\S*|الرصيد)([^\\d\\n]{0,30})($_number)(?![\\d/:-]|[.,]\\d)', caseSensitive: false);
+
+/// Words after "balance" that mean the number is something else, or its sign unclear.
+final _notBalance = RegExp(r'limit|\b(?:on|at|as of|dated|card|account|ending|due|points)\b|الحد|بتاريخ|يوم|رقم|بطاق|المنتهي|نقاط|[-−]$', caseSensitive: false);
+
+({int amount, String currency})? _readBalance(
+    String text, List<({int start, int end, int amount, String currency})> amounts, String currency) {
+  for (final a in amounts) {
+    final m = _balanceWord.firstMatch(text.substring(0, a.start));
+    if (m != null && !_notBalance.hasMatch(m[1]!)) return (amount: a.amount, currency: a.currency);
+  }
+  final m = _bareBalance.firstMatch(text);
+  if (m == null || _notBalance.hasMatch(m[1]!)) return null;
+  final amount = parseMoney(m[2]!, currency);
+  return amount == null ? null : (amount: amount, currency: currency);
 }
 
 const _categoryKeywords = {

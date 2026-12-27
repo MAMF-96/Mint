@@ -6,19 +6,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/money.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
+import '../services/capture.dart';
 import '../services/text_parser.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/photo_field.dart';
 
-/// Adds or edits a transaction. [sms] pre-fills from a bank message.
+/// Adds or edits a transaction. [capture] pre-fills from a bank message.
 class QuickEntrySheet extends ConsumerStatefulWidget {
-  const QuickEntrySheet({super.key, this.edit, this.sms, this.type, this.repeat});
+  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat});
   final Txn? edit;
-  final SmsItem? sms;
+  final Capture? capture;
+
+  /// Told which accounts a bank message was added to.
+  final void Function(Account account, Account? to)? onCaptured;
+  SmsItem? get sms => capture?.sms;
   final TxType? type;
   final Frequency? repeat;
 
@@ -35,6 +41,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   bool _categoryTouched = false;
   late Frequency? _repeat = widget.repeat;
   bool _subscription = false;
+  bool _remember = false;
 
   /// Saved only when changed here, so saving can never drop one that is not shown yet.
   Uint8List? _photo;
@@ -67,11 +74,17 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _categoryTouched = true;
       _loadPhoto(e.id);
     }
-    if (widget.sms case final sms?) {
-      final p = parseBankSms(sms.body)!;
-      _date = sms.date;
-      _type = p.isIncome ? TxType.income : TxType.expense;
-      _accountId = matchAccount(_accounts, p.cardDigits)?.id ?? _accountId;
+    if (widget.capture case final capture?) {
+      final p = capture.parsed;
+      _date = capture.sms.date;
+      _type = capture.type;
+      // Half of a transfer is left empty rather than guessed.
+      _accountId = capture.account?.id ?? (capture.isTransfer ? null : _accountId);
+      _toAccountId = capture.to?.id;
+      if (_categories.any((c) => c.id == capture.categoryId && c.isIncome == _type.isIncome)) {
+        _categoryId = capture.categoryId;
+        _categoryTouched = true;
+      }
       _currency = p.currency;
       _amount.text = moneyToInput(p.amount, p.currency);
       _title.text = p.merchant;
@@ -108,6 +121,16 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _suggest();
   }
 
+  /// Money that came in belongs to the receiving side of a transfer.
+  void _moveSides(TxType t) {
+    if (t == TxType.transfer && _type == TxType.income) {
+      _toAccountId = _accountId;
+      _accountId = null;
+    }
+    if (t == TxType.income && _type == TxType.transfer) _accountId = _toAccountId ?? _accountId;
+    if (t == TxType.expense && _type == TxType.transfer) _accountId ??= _toAccountId;
+  }
+
   void _setType(TxType t) {
     if (t.isIncome != _type.isIncome) {
       _categoryId = null;
@@ -116,18 +139,47 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _type = t;
   }
 
+  /// What the user changed in the proposal made for a bank message, as a rule
+  /// for later ones. Null when nothing worth keeping changed.
+  CaptureRulesCompanion? _learned() {
+    final c = widget.capture;
+    if (c == null || c.phrase.length < 2) return null;
+    final kind = _type != c.type;
+    final isTransfer = _type == TxType.transfer;
+    // The message's own digits find that account; a rule would only get in the way.
+    final account = _accountId != (c.account?.id ?? (c.isTransfer ? null : _accounts.where((a) => !a.archived).firstOrNull?.id)) &&
+        _accountId != c.matched?.id;
+    final to = isTransfer && _toAccountId != c.to?.id && _toAccountId != c.matched?.id;
+    final category = !isTransfer && _categoryTouched && _categoryId != null && (kind || _categoryId != c.categoryId);
+    if (!kind && !account && !to && !category) return null;
+    return CaptureRulesCompanion.insert(
+      workspaceId: ref.workspaceId,
+      phrase: c.phrase,
+      kind: kind
+          ? Value(switch (_type) {
+              TxType.transfer => CaptureKind.transfer,
+              TxType.income => CaptureKind.income,
+              _ => CaptureKind.expense,
+            })
+          : const Value.absent(),
+      categoryId: category ? Value(_categoryId) : const Value.absent(),
+      accountId: account ? Value(_accountId) : const Value.absent(),
+      toAccountId: to ? Value(_toAccountId) : const Value.absent(),
+    );
+  }
+
   Future<void> _save() async {
     final amount = readMoney(_amount, _currency);
     final account = _account(_accountId);
     final rates = ref.read(ratesProvider);
-    if (account == null) throw RuleException('Choose an account.');
+    if (account == null) throw RuleException('Choose an account.'.tr());
     if (_repeat case final f?) {
       // The rule posts its own first transaction if the date has come.
       final title = _title.text.trim().isNotEmpty
           ? _title.text.trim()
           : _categories.where((c) => c.id == _categoryId).firstOrNull?.name ?? _type.label;
       if (_type == TxType.transfer && (_toAccountId == null || _toAccountId == _accountId)) {
-        throw RuleException('Choose two different accounts.');
+        throw RuleException('Choose two different accounts.'.tr());
       }
       LedgerRepository.inCurrencyOf(account, amount, _currency, rates);
       final planning = ref.read(planningProvider);
@@ -155,7 +207,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final db = ref.read(dbProvider), ledger = ref.read(ledgerProvider), ws = ref.workspaceId;
     await db.transaction(() async {
       if (widget.sms case final sms? when !await db.settingsDao.setSmsStatus(sms.key, SmsStatus.imported)) {
-        throw RuleException('This message was already added or ignored.');
+        throw RuleException('This message was already added or ignored.'.tr());
+      }
+      if (widget.capture?.other case final other? when _type == TxType.transfer) {
+        await db.settingsDao.setSmsStatus(other.sms.key, SmsStatus.imported);
+      }
+      if (_remember) {
+        if (_learned() case final rule?) await ref.read(captureProvider).saveRule(rule);
       }
       final id = await ledger.saveTxn(
           id: e?.id,
@@ -175,6 +233,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         );
       if (_photoChanged) await db.ledgerDao.setPhoto(id, _photo == null ? null : base64Encode(_photo!));
     });
+    widget.onCaptured?.call(account, _type == TxType.transfer ? _account(_toAccountId) : null);
   }
 
   @override
@@ -188,12 +247,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final accounts = accountItems(ref.watch(accountsProvider).value ?? const [], selected: _accountId);
 
     return FormSheet(
-      title: widget.edit != null ? 'Edit transaction' : widget.sms != null ? 'Add from SMS' : widget.repeat != null ? 'Add something that repeats' : 'Add transaction',
+      title: widget.edit != null ? 'Edit transaction'.tr() : widget.sms != null ? 'Add from SMS'.tr() : widget.repeat != null ? 'Add something that repeats'.tr() : 'Add transaction'.tr(),
       onSave: _save,
       onDelete: widget.edit == null
           ? null
           : () async {
-              if (!await confirm(context, 'Delete this transaction?', 'The account balance will be recalculated.')) return false;
+              if (!await confirm(context, 'Delete this transaction?'.tr(), 'The account balance will be recalculated.'.tr())) return false;
               await ref.read(ledgerProvider).deleteTxn(widget.edit!);
               return true;
             },
@@ -204,22 +263,27 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 showCheckmark: false,
                 label: Text(t.label),
                 selected: t == _type,
-                onSelected: (_) => setState(() => _setType(t))),
+                onSelected: (_) => setState(() {
+                      if (widget.capture != null) _moveSides(t);
+                      _setType(t);
+                    })),
         ]),
         if (isNew && _type != TxType.transfer)
           TextField(
             onChanged: _quick,
-            decoration: const InputDecoration(
-                labelText: 'Type it: coffee 85', prefixIcon: Icon(Icons.edit_note)),
+            decoration: InputDecoration(
+                labelText: 'Type it: coffee 85'.tr(), prefixIcon: const Icon(Icons.edit_note)),
           ),
         if (widget.sms != null) Text(hideDigits(widget.sms!.body), style: Theme.of(context).textTheme.bodySmall),
+        if (widget.capture?.other case final other? when _type == TxType.transfer)
+          Text(hideDigits(other.sms.body), style: Theme.of(context).textTheme.bodySmall),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(() {}), large: true, autofocus: isNew)),
           const SizedBox(width: 8),
           SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
         if (converted != null)
-          Text('${formatMoney(converted, account!.currency)} in ${account.name}',
+          Text('{amount} in {account}'.tr({'amount': formatMoney(converted, account!.currency), 'account': account.name.tr()}),
               style: Theme.of(context).textTheme.bodySmall),
         if (_type != TxType.transfer)
           CategoryChips(
@@ -234,7 +298,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             }),
           ),
         Picker<int?>(
-          label: _type == TxType.transfer ? 'From account' : 'Account',
+          label: _type == TxType.transfer ? 'From account'.tr() : 'Account'.tr(),
           value: _accountId,
           items: accounts,
           onChanged: (v) => setState(() {
@@ -245,11 +309,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         ),
         if (_type == TxType.transfer)
           Picker<int?>(
-              label: 'To account',
+              label: 'To account'.tr(),
               value: _toAccountId,
               items: accounts,
               onChanged: (v) => setState(() => _toAccountId = v)),
-        TextInput(_title, _type == TxType.transfer ? 'Title (optional)' : 'Title or merchant', onChanged: (_) => _suggest()),
+        TextInput(_title, _type == TxType.transfer ? 'Title (optional)'.tr() : 'Title or merchant'.tr(), onChanged: (_) => _suggest()),
         DateField(_date, (d) => setState(() => _date = d)),
         TextInput(_note, 'Note', lines: 3),
         // A repeat posts many transactions, a receipt belongs to one.
@@ -260,25 +324,25 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               })),
         if (isNew)
           Picker<Frequency?>(
-            label: 'Repeat',
+            label: 'Repeat'.tr(),
             value: _repeat,
-            items: {null: 'Does not repeat', for (final f in Frequency.values) f: f.label},
+            items: {null: 'Does not repeat'.tr(), for (final f in Frequency.values) f: f.label},
             onChanged: (f) => setState(() => _repeat = f),
           ),
         if (_repeat != null && _type == TxType.expense)
           SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('This is a subscription'),
+              title: Text('This is a subscription'.tr()),
               value: _subscription,
               onChanged: (v) => setState(() => _subscription = v)),
+        if (_learned() != null)
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Remember for messages with “{phrase}”'.tr({'phrase': widget.capture!.phrase})),
+              subtitle: Text('Keeps the kind, account and category you changed'.tr()),
+              value: _remember,
+              onChanged: (v) => setState(() => _remember = v)),
       ],
     );
   }
 }
-
-/// The account whose card digits include [digits].
-Account? matchAccount(List<Account> accounts, String? digits) => digits == null
-    ? null
-    : accounts
-        .where((a) => !a.archived && a.cardDigits.split(',').any((d) => d.trim() == digits))
-        .firstOrNull;

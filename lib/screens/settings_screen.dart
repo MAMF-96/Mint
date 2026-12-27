@@ -14,6 +14,7 @@ import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../services/backup/sealed.dart';
 import '../services/glance_native.dart';
+import '../services/capture_native.dart';
 import '../services/native.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
@@ -22,6 +23,7 @@ import 'alerts_screen.dart';
 import 'backup_screens.dart';
 import 'export_sheet.dart';
 import 'import_screen.dart';
+import 'capture_rules_screen.dart';
 import 'lock_screen.dart';
 
 void openRates(BuildContext context) =>
@@ -147,12 +149,54 @@ class SettingsScreen extends ConsumerWidget {
                 throw RuleException('Allow SMS for Mint in your phone settings.');
               }
               await dao.put('smsImport', '$on');
+              await ref.read(captureProvider).applySettings();
               if (on) {
                 final n = await ref.read(settingsRepoProvider).scanSms(ref.read(settingsProvider), DateTime.now());
                 if (context.mounted) toast(context, n == 0 ? 'No bank messages found' : '$n messages to review on Home');
               }
             }),
           ),
+          if (s.smsImport)
+            SwitchListTile(
+              title: Text('Tell me when a bank SMS arrives'.tr()),
+              subtitle: _SwitchNote('A notification to tap, without the amount or any name. The message is read when you open Mint.'.tr(),
+                  on: s.liveSms,
+                  allowed: () async =>
+                      await CaptureNative.hasLiveSms() && await ref.read(reminderProvider).hasPermission()),
+              value: s.liveSms,
+              onChanged: (on) => guarded(context, () async {
+                if (on) {
+                  final lock = ref.read(lockProvider.notifier);
+                  if (!await lock.whileAway(CaptureNative.requestLiveSms)) {
+                    throw RuleException('Allow SMS for Mint in your phone settings.');
+                  }
+                  if (!await lock.whileAway(ref.read(reminderProvider).requestPermission)) {
+                    throw RuleException('Android does not let Mint show notifications, so it cannot tell you. Allow notifications for Mint in your phone settings.'.tr());
+                  }
+                }
+                await dao.put('liveSms', '$on');
+                await ref.read(captureProvider).applySettings();
+              }),
+            ),
+          SwitchListTile(
+            title: Text('Read payment notifications'.tr()),
+            subtitle: _SwitchNote('For banks and wallets that tell you in their app instead of by SMS. Kept on this phone only.'.tr(),
+                on: s.notificationImport, allowed: CaptureNative.hasNotificationAccess),
+            value: s.notificationImport,
+            onChanged: (on) => guarded(context, () => _setNotifications(context, ref, on)),
+          ),
+          if (s.notificationImport)
+            ListTile(
+              title: Text('Notification access in Android'.tr()),
+              trailing: const Icon(Icons.open_in_new),
+              onTap: () => guarded(
+                  context, () => ref.read(lockProvider.notifier).whileAway(CaptureNative.openNotificationAccess)),
+            ),
+          ListTile(
+              title: Text('Message rules'.tr()),
+              subtitle: Text('What Mint has learned about your bank messages'.tr()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openCaptureRules(context)),
         ]),
         const _BackupSection(),
         const Section('About', children: [
@@ -163,6 +207,40 @@ class SettingsScreen extends ConsumerWidget {
       ]),
     );
   }
+}
+
+Future<void> _setNotifications(BuildContext context, WidgetRef ref, bool on) async {
+  final capture = ref.read(captureProvider);
+  if (!on) {
+    final waiting = await capture.waitingNotifications();
+    if (!context.mounted) return;
+    if (waiting > 0 &&
+        !await confirm(context, 'Turn off and delete?'.tr(),
+            trCount(waiting, '1 payment from notifications is waiting for review. It will be deleted.',
+                '{n} payments from notifications are waiting for review. They will be deleted.'),
+            action: 'Turn off'.tr())) {
+      return;
+    }
+    return capture.setNotificationImport(false);
+  }
+  final hasAccess = await CaptureNative.hasNotificationAccess();
+  if (!context.mounted) return;
+  if (!await confirm(
+      context,
+      'Read payment notifications?'.tr(),
+      [
+        'Mint keeps only notifications with an amount and a word such as “paid” or “received”. It skips codes, SMS and chat apps, and you approve each payment.'.tr(),
+        if (!hasAccess) ...[
+          'Android opens its settings next. Turn Mint on there.'.tr(),
+          'If Android says the setting is restricted, open App info for Mint, tap the menu at the top, choose “Allow restricted settings” and try again.'.tr(),
+        ],
+      ].join('\n\n'),
+      action: 'Continue'.tr())) {
+    return;
+  }
+  // First, because Android lists only apps that have this switched on.
+  await capture.setNotificationImport(true);
+  if (!hasAccess) await ref.read(lockProvider.notifier).whileAway(CaptureNative.openNotificationAccess);
 }
 
 /// Text under a switch that needs an Android permission. Says so when the

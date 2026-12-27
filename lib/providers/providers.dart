@@ -7,6 +7,7 @@ import '../data/db/database.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
+import '../repositories/capture_repository.dart';
 import '../repositories/ledger_repository.dart';
 import '../repositories/planning_repository.dart';
 import '../repositories/settings_repository.dart';
@@ -22,6 +23,7 @@ final dbProvider = Provider<MintDatabase>((ref) {
 final ledgerProvider = Provider((ref) => LedgerRepository(ref.watch(dbProvider)));
 final planningProvider = Provider((ref) => PlanningRepository(ref.watch(dbProvider), ref.watch(ledgerProvider)));
 final settingsRepoProvider = Provider((ref) => SettingsRepository(ref.watch(dbProvider)));
+final captureProvider = Provider((ref) => CaptureRepository(ref.watch(dbProvider)));
 final backupProvider = Provider((ref) => BackupService(ref.watch(dbProvider)));
 final reminderProvider = Provider((ref) => ReminderService());
 
@@ -113,6 +115,7 @@ final photoIdsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao
 final firstDateProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchFirstDate(ref.watch(_ws)));
 
 final pendingSmsProvider = StreamProvider((ref) => ref.watch(dbProvider).settingsDao.watchPendingSms());
+final captureRulesProvider = StreamProvider((ref) => ref.watch(captureProvider).watchRules());
 
 // Derived
 

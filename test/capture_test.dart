@@ -1,0 +1,610 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mint/data/db/database.dart';
+import 'package:mint/l10n/ar.dart';
+import 'package:mint/providers/lock_provider.dart';
+import 'package:mint/providers/providers.dart';
+import 'package:mint/repositories/capture_repository.dart';
+import 'package:mint/repositories/ledger_repository.dart';
+import 'package:mint/repositories/settings_repository.dart';
+import 'package:mint/screens/capture_rules_screen.dart';
+import 'package:mint/screens/settings_screen.dart';
+import 'package:mint/screens/sms_review_screen.dart';
+import 'package:mint/services/capture.dart';
+import 'package:mint/services/text_parser.dart';
+import 'package:mint/widgets/theme.dart';
+
+import 'helpers.dart';
+
+class _Unlocked extends LockNotifier {
+  @override
+  AppLock build() => const AppLock(LockStatus.unlocked);
+}
+
+final _day = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day - 1, 12);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('what a bank message is about', () {
+    void check(String body, SmsShape shape, {bool sure = true, bool? income, int? amount, String? card, String? other, bool? into, String? merchant}) {
+      final p = parseBankSms(body);
+      expect(p, isNotNull, reason: body);
+      expect((p!.shape, p.sure), (shape, sure), reason: body);
+      if (income != null) expect(p.isIncome, income, reason: body);
+      if (amount != null) expect(p.amount, amount, reason: body);
+      if (card != null) expect(p.cardDigits, card, reason: body);
+      expect(p.otherDigits, other, reason: body);
+      if (into != null) expect(p.intoCard, into, reason: body);
+      if (merchant != null) expect(p.merchant, merchant, reason: body);
+    }
+
+    test('cash withdrawals', () {
+      const s = SmsShape.withdrawal;
+      check('CIB: ATM withdrawal of EGP 2,000.00 from your account ending 1122 on 12/11 at 14:05. Available balance EGP 5,230.00', s,
+          amount: 200000, card: '1122', income: false);
+      check('Your debit card **1122 was used for a cash withdrawal of EGP 500 on 12/11', s, card: '1122');
+      check('Cash withdrawal of EGP 500 using card ending 1122', s, card: '1122');
+      check('EGP 3000 was debited from card 1122 at ATM NASR CITY on 03/12', s, card: '1122');
+      check('البنك الأهلي: تم سحب نقدي بمبلغ 1000 جم من بطاقتك المنتهية ب 1122 من ماكينة مدينة نصر بتاريخ 12/11 الرصيد المتاح 4000 جم', s,
+          amount: 100000, card: '1122');
+      check('تم سحب مبلغ ٢٠٠٠ جنيه نقدا من حسابكم رقم 1122', s, amount: 200000);
+      check('بنك مصر: تم سحب 1500 جنيه من بطاقة رقم **** 1122 من الصراف الآلي', s, amount: 150000);
+      check('تم سحب 500 جنيه من محفظتك', s, sure: false);
+      check('QNB: EGP 700 withdrawn from your account 1122', s, sure: false);
+    });
+
+    test('machine fees, deposits and shops are not withdrawals', () {
+      check('تم خصم 5 جنيه رسوم سحب نقدي من بطاقة 1122', SmsShape.other, amount: 500);
+      check('EGP 5 debited from card 1122 as ATM withdrawal fee', SmsShape.other);
+      check('ATM withdrawal of EGP 2000 from card 1122. Withdrawal fee EGP 5', SmsShape.withdrawal, amount: 200000);
+      check('تم إيداع 5000 جنيه في حسابك 1122 من ماكينة ATM', SmsShape.other, sure: false, income: true);
+      check('تم سحب مبلغ 200 جم من بطاقة 1122 عند كارفور', SmsShape.other, sure: false, merchant: 'كارفور');
+      check('POS purchase of EGP 200 at ATM CAFE with card 1122', SmsShape.purchase);
+    });
+
+    test('credit card bills', () {
+      const s = SmsShape.cardPayment;
+      check('CIB: We have received your payment of EGP 5,000.00 for credit card ending 5678. Available limit EGP 20,000.00', s,
+          amount: 500000, card: '5678');
+      check('Payment of EGP 5000 received on your credit card **5678. Thank you', s, card: '5678');
+      check('Card payment received: EGP 5000, card 5678', s, card: '5678');
+      check('EGP 5000 was debited from your account 1122 for credit card payment 5678', s, card: '1122', other: '5678');
+      check('تم سداد مبلغ 3000 جم لبطاقتك الائتمانية المنتهية ب 5678', s, card: '5678', amount: 300000);
+      check('سداد بطاقة 5678 بمبلغ 3000 جنيه', s, card: '5678');
+      check('تم استلام سداد مستحقات بطاقتكم رقم 5678 بمبلغ 3000 جنيه', s, card: '5678');
+      check('تم خصم 3000 جنيه من حساب 1122 لسداد بطاقة 5678', s, card: '1122', other: '5678');
+    });
+
+    test('paying with a card is spending', () {
+      check('Card payment of EGP 100 at NOON with card 5678', SmsShape.other, income: false);
+      check('Payment of EGP 100 using card 5678 at KFC', SmsShape.other, income: false);
+      check('تم سداد فاتورة فوري بمبلغ 300 جنيه من بطاقة 5678', SmsShape.other, income: false, amount: 30000);
+      check('تم سداد 300 جنيه باستخدام بطاقتك 5678', SmsShape.other, income: false);
+      check('تم سداد 300 جنيه ببطاقتك 5678', SmsShape.other, income: false);
+      check('تم استخدام بطاقتكم الائتمانية رقم 5678 بمبلغ 500 جم لدى كارفور', SmsShape.other, income: false, merchant: 'كارفور');
+    });
+
+    test('between own accounts', () {
+      const s = SmsShape.ownTransfer;
+      check('Transfer of EGP 1000 between your accounts 1122 and 3344 was successful', s, card: '1122', other: '3344');
+      check('EGP 1000 transferred from your account 1122 to your account 3344', s, card: '1122', other: '3344', into: false);
+      check('EGP 1000 transferred to your account 3344 from your account 1122', s, card: '3344', other: '1122', into: true);
+      check('تم تحويل مبلغ 1000 جنيه بين حساباتك من حساب 1122 إلى حساب 3344', s, card: '1122', other: '3344', into: false);
+      check('تم تحويل 1000 جم من حسابك 1122 إلى حسابك 3344', s, card: '1122', other: '3344');
+    });
+
+    test('to and from other people', () {
+      const s = SmsShape.other;
+      check('InstaPay: You have sent EGP 500 to AHMED ALI from your account 1122. Ref 998877665544', s, income: false, card: '1122');
+      check('CIB: Your account **1122 was debited with IPN transfer of EGP 500.00 on 12-11 at 14:05', s, income: false, card: '1122');
+      check('CIB: Your account **1122 was credited with IPN transfer of EGP 500.00 from MONA SAID on 12-11', s, income: true, card: '1122', merchant: 'MONA SAID');
+      check('EGP 500 has been transferred to your account 1122 from AHMED', s, income: true, card: '1122');
+      check('Your transfer of EGP 500 to AHMED was successful', s, income: false);
+      check('فودافون كاش: تم تحويل 200 جنيه لرقم 01012345678؛ رصيدك الحالي 1500.5 جنيه', s, income: false, amount: 20000);
+      check('فودافون كاش: تم استلام مبلغ 300 جنيه من رقم 01098765432 المسجل باسم MONA. رصيدك 1800 جنيه', s, income: true, amount: 30000);
+      check('تم تحويل مبلغ 500 جنيه إلى حسابك 1122 من أحمد', s, income: true, card: '1122');
+      check('تم تحويل مبلغ 500 جنيه من حسابك 1122 إلى أحمد عبر انستاباي', s, income: false, card: '1122');
+      check('تم إضافة تحويل لحظي لحسابكم رقم 1122 بمبلغ 750 جم من منى سعيد', s, income: true, amount: 75000);
+      check('تم إرسال مبلغ 250 جنيه الى أحمد', s, income: false, amount: 25000);
+    });
+
+    test('ordinary purchases and money in from several banks', () {
+      check('Dear Customer, EGP 250.00 has been deducted from your QNB card ending 1234 at CARREFOUR on 12/11', SmsShape.other,
+          income: false, card: '1234', merchant: 'CARREFOUR');
+      check('بنك مصر: تم خصم مبلغ 150 جنيه من بطاقتك رقم 1234 لدى KFC الرصيد المتاح 2500 جنيه', SmsShape.other, income: false, merchant: 'KFC');
+      check('NBE: Purchase transaction of EGP 99.50 at SPINNEYS using card 1234', SmsShape.purchase, amount: 9950, merchant: 'SPINNEYS');
+      check('تم اضافه مرتب بمبلغ 20000 جنيه الى حسابكم رقم 1234', SmsShape.other, income: true);
+    });
+  });
+
+  test('the balance a message tells', () {
+    for (final (body, amount) in [
+      ('EGP 100 debited from card 1234 at NOON. Available balance 5,230', 523000),
+      ('EGP 100 debited from card 1234 at NOON. Available balance is EGP 5,230.75', 523075),
+      ('تم خصم 100 جنيه من بطاقة 1234 عند نون. رصيدك 5230 جنيه', 523000),
+      ('تم خصم ١٠٠ جنيه من بطاقة 1234 عند نون. رصيدك الحالي ٥٢٣٠', 523000),
+      ('تم خصم 100 جنيه عند نون الرصيد المتاح 1000 جم', 100000),
+      ('EGP 100 debited at NOON. Avl bal: 0', 0),
+      ('EGP 100 debited from card 1234 at NOON. Available limit EGP 5,230', null),
+      ('تم خصم 100 جنيه من بطاقة 1234 عند نون الحد المتاح 5000 جنيه', null),
+      ('EGP 100 debited at NOON. Balance on 12/11 was changed', null),
+      ('EGP 100 debited at NOON. Balance: -500', null),
+      ('EGP 100 debited at NOON', null),
+    ]) {
+      expect(parseBankSms(body)?.balance?.amount, amount, reason: body);
+    }
+  });
+
+  late MintDatabase db;
+  late int ws;
+  late Account cash, bank, nbe, visa;
+  final native = <MethodCall>[];
+  var kept = <String>[];
+
+  Future<Account> account(String name, AccountType type, String digits, {String currency = 'EGP'}) async =>
+      db.ledgerDao.account(await db.into(db.accounts).insert(AccountsCompanion.insert(
+          workspaceId: ws, name: name, type: type, currency: currency, cardDigits: Value(digits))));
+
+  Future<void> open() async {
+    db = await openTestDb();
+    ws = await db.ws();
+    cash = await db.cash(ws);
+    bank = await account('CIB', AccountType.bank, '1122');
+    nbe = await account('NBE', AccountType.bank, '3344');
+    visa = await account('Visa', AccountType.card, '5678');
+    native.clear();
+    kept = [];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('mint/capture'), (call) async {
+      native.add(call);
+      switch (call.method) {
+        case 'readNotifications':
+          return kept;
+        case 'forgetNotifications':
+          kept = [for (final l in kept) if (!(call.arguments as List).contains(l)) l];
+      }
+      return null;
+    });
+  }
+
+  var next = 0;
+  Future<void> message(String body, {String sender = 'BANK', DateTime? at, String? app}) => db.settingsDao.addSms([
+        SmsItemsCompanion.insert(
+            key: 'k${next++}', sender: sender, body: body, date: at ?? _day, status: SmsStatus.pending, app: Value(app)),
+      ]);
+
+  Future<List<Capture>> read({Set<String> apart = const {}}) async => readCaptures(
+      items: await db.settingsDao.watchPendingSms().first,
+      accounts: await db.ledgerDao.watchAccounts(ws).first,
+      rules: await db.select(db.captureRules).get(),
+      txns: await db.ledgerDao.watchTransactions(ws).first,
+      apart: apart);
+
+  Future<bool> add(Capture c) => SettingsRepository(db).importSms(c.sms, c.parsed, c.account!, const [], egp,
+      type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms);
+
+  Future<int> spend(int amount, {String title = '', Account? from, DateTime? at, TxType type = TxType.expense}) =>
+      LedgerRepository(db).saveTxn(
+          workspaceId: ws, type: type, amount: amount, currency: 'EGP', account: from ?? bank, date: at ?? _day, title: title, rates: egp);
+
+  (CaptureKind, int?, int?, bool) shape(Capture c) => (c.kind, c.account?.id, c.to?.id, c.isCertain);
+
+  group('proposals', () {
+    setUp(open);
+    tearDown(() => db.close());
+
+    Future<Capture> one(String body) async {
+      await message(body);
+      return (await read()).single;
+    }
+
+    test('a withdrawal goes to cash and is not spending', () async {
+      final c = await one('تم سحب نقدي بمبلغ 1000 جم من بطاقتك المنتهية ب 1122');
+      expect(shape(c), (CaptureKind.transfer, bank.id, cash.id, true));
+      expect(await add(c), isTrue);
+      expect(await db.balance(bank), -100000);
+      expect(await db.balance(cash), 100000);
+      expect((await db.ledgerDao.watchTransactions(ws).first).single.type, TxType.transfer);
+    });
+
+    test('a withdrawal is not certain with two cash accounts or loose wording', () async {
+      expect((await one('EGP 700 withdrawn from your account 1122')).isCertain, isFalse);
+      await account('Safe', AccountType.cash, '');
+      await message('Cash withdrawal of EGP 500 using card ending 1122', at: _day.add(const Duration(hours: 1)));
+      expect((await read()).first.isCertain, isFalse);
+    });
+
+    test('a card payment goes to the card; the paying account is asked for unless named', () async {
+      expect(shape(await one('We have received your payment of EGP 5,000 for credit card ending 5678')),
+          (CaptureKind.transfer, null, visa.id, false));
+      await message('EGP 900 was debited from your account 1122 for credit card payment 5678', at: _day.add(const Duration(hours: 1)));
+      expect(shape((await read()).first), (CaptureKind.transfer, bank.id, visa.id, true));
+    });
+
+    test('own accounts, either order, make one transfer', () async {
+      expect(shape(await one('EGP 1000 transferred to your account 3344 from your account 1122')),
+          (CaptureKind.transfer, bank.id, nbe.id, true));
+      await message('تم تحويل 2000 جنيه من حساب 3344 إلى حساب 1122', at: _day.add(const Duration(hours: 1)));
+      expect(shape((await read()).first), (CaptureKind.transfer, nbe.id, bank.id, true));
+    });
+
+    test('a transfer to a person stays an expense', () async {
+      expect(shape(await one('InstaPay: You have sent EGP 500 to AHMED ALI from your account 1122')),
+          (CaptureKind.expense, bank.id, null, true));
+    });
+
+    test('money leaving one account and reaching another within a day is one transfer', () async {
+      await message('EGP 750 was debited from your account 1122 by IPN');
+      await message('تم إضافة مبلغ 750 جنيه الى حسابكم رقم 3344', at: _day.add(const Duration(hours: 20)));
+      final c = (await read()).single;
+      expect(shape(c), (CaptureKind.transfer, bank.id, nbe.id, false), reason: 'chance is possible, so it is only offered');
+      expect(await read(apart: {c.sms.key}), hasLength(2));
+      expect(await add(c), isTrue);
+      expect((await db.balance(bank), await db.balance(nbe)), (-75000, 75000));
+      expect(await db.settingsDao.watchPendingSms().first, isEmpty);
+    });
+
+    test('the bank and the card telling one card payment are certain', () async {
+      await message('EGP 5000 debited from account 1122 by transfer');
+      await message('Payment of EGP 5000 received on your credit card **5678', at: _day.add(const Duration(hours: 2)));
+      expect(shape((await read()).single), (CaptureKind.transfer, bank.id, visa.id, true));
+    });
+
+    test('purchases, other amounts and later days do not pair', () async {
+      await message('Purchase of EGP 750 at NOON using card 1122');
+      await message('EGP 600 debited from your account 1122');
+      await message('EGP 600 credited to your account 3344', at: _day.subtract(const Duration(hours: 25)));
+      await message('EGP 750 credited to your account 3344');
+      expect([for (final c in await read()) c.other], everyElement(isNull));
+    });
+  });
+
+  group('duplicates', () {
+    setUp(open);
+    tearDown(() => db.close());
+
+    Future<Capture> netflix() async {
+      await message('Card 1122 charged EGP 200 at NETFLIX.COM');
+      return (await read()).single;
+    }
+
+    test('same account, amount and direction within two days', () async {
+      await spend(20000, title: 'Netflix', at: _day.subtract(const Duration(days: 2)));
+      final c = await netflix();
+      expect((c.sameAs?.title, c.isDuplicate, c.isCertain), ('Netflix', true, true));
+    });
+
+    test('not another account, amount, direction or week', () async {
+      await spend(20000, from: nbe);
+      await spend(20100);
+      await spend(20000, type: TxType.income);
+      await spend(20000, at: _day.subtract(const Duration(days: 3)));
+      expect((await netflix()).isDuplicate, isFalse);
+    });
+
+    test('a transfer typed by hand matches the message', () async {
+      await LedgerRepository(db).saveTxn(workspaceId: ws, type: TxType.transfer, amount: 100000, currency: 'EGP',
+          account: bank, toAccount: cash, date: _day, rates: egp);
+      await message('Cash withdrawal of EGP 1000 using card ending 1122');
+      expect((await read()).single.isDuplicate, isTrue);
+    });
+
+    test('an unknown account matches any', () async {
+      await spend(20000, title: 'Netflix');
+      await message('EGP 200 paid to Netflix');
+      expect((await read()).single.sameAs?.title, 'Netflix');
+    });
+
+    test('an SMS and a notification about one payment: the SMS stays', () async {
+      await message('Card 1122 charged EGP 200 at NETFLIX.COM', sender: 'CIB', app: 'com.cib');
+      await message('Card 1122 charged EGP 200 at NETFLIX.COM', sender: 'CIB', at: _day.add(const Duration(minutes: 1)));
+      final all = await read();
+      expect({for (final c in all) c.sms.app: c.isDuplicate}, {null: false, 'com.cib': true});
+    });
+
+    test('two equal messages from one source are two payments', () async {
+      await message('Card 1122 charged EGP 10 at METRO');
+      await message('Card 1122 charged EGP 10 at METRO', at: _day.add(const Duration(hours: 5)));
+      expect([for (final c in await read()) c.isDuplicate], [false, false]);
+    });
+  });
+
+  group('rules', () {
+    late CaptureRepository repo;
+    setUp(() async {
+      await open();
+      repo = CaptureRepository(db);
+    });
+    tearDown(() => db.close());
+
+    Future<void> rule(String phrase, {CaptureKind? kind, int? category, int? account, int? to}) =>
+        repo.saveRule(CaptureRulesCompanion.insert(
+            workspaceId: ws, phrase: phrase, kind: Value(kind), categoryId: Value(category), accountId: Value(account), toAccountId: Value(to)));
+
+    test('set the kind, category and accounts', () async {
+      final fun = (await db.ledgerDao.watchCategories(ws).first).firstWhere((c) => c.icon == 'fun');
+      await rule('netflix', category: fun.id, account: nbe.id);
+      await rule('Thndr', kind: CaptureKind.transfer, to: nbe.id);
+      await message('EGP 200 paid at NETFLIX.COM');
+      await message('EGP 300 debited from account 1122 at THNDR', at: _day.add(const Duration(hours: 1)));
+      final [thndr, netflix] = await read();
+      expect(shape(thndr), (CaptureKind.transfer, bank.id, nbe.id, true));
+      expect((shape(netflix), netflix.categoryId), ((CaptureKind.expense, nbe.id, null, true), fun.id));
+      await SettingsRepository(db).importSms(netflix.sms, netflix.parsed, nbe, [fun], egp, categoryId: netflix.categoryId);
+      expect((await db.ledgerDao.watchTransactions(ws).first).single.categoryId, fun.id);
+    });
+
+    test('the longest phrase wins, and short ones match whole words', () async {
+      await rule('noon', kind: CaptureKind.income);
+      await rule('noon food', kind: CaptureKind.expense);
+      await rule('we');
+      final rules = await db.select(db.captureRules).get();
+      expect(ruleFor(rules, 'BANK', 'Paid at NOON FOOD')?.phrase, 'noon food');
+      expect(ruleFor(rules, 'BANK', 'We were'), isNotNull);
+      expect(ruleFor(rules, 'BANK', 'You were'), isNull);
+      expect(ruleFor(rules, 'WE', 'فاتورة'), isNotNull);
+    });
+
+    test('ignore clears waiting messages and stops later ones', () async {
+      await message('EGP 200 paid at KFC', sender: 'Ads');
+      await rule('ads', kind: CaptureKind.ignore);
+      expect(await db.settingsDao.watchPendingSms().first, isEmpty);
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const channel = MethodChannel('mint/native');
+      messenger.setMockMethodCallHandler(channel, (_) async => [
+            {'sender': 'Ads', 'body': 'EGP 300 paid at KFC', 'date': _day.millisecondsSinceEpoch},
+            {'sender': 'CIB', 'body': 'EGP 300 paid at KFC', 'date': _day.millisecondsSinceEpoch},
+          ]);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      expect(await SettingsRepository(db).scanSms(AppSettings(const {}), DateTime.now()), 1);
+    });
+
+    test('one rule for a phrase', () async {
+      await rule('KFC', kind: CaptureKind.income);
+      await rule('kfc', kind: CaptureKind.expense);
+      expect((await db.select(db.captureRules).get()).single.kind, CaptureKind.expense);
+      expect(() => rule(' '), throwsA(isA<RuleException>()));
+    });
+  });
+
+  group('payment notifications', () {
+    late CaptureRepository repo;
+    setUp(() async {
+      await open();
+      repo = CaptureRepository(db);
+    });
+    tearDown(() => db.close());
+
+    String line(String app, String text) =>
+        jsonEncode({'app': app, 'label': 'Wallet $app', 'text': text, 'date': _day.millisecondsSinceEpoch});
+
+    test('move to the review list once and are deleted from the file', () async {
+      final lines = [line('a', 'Paid\nEGP 50 at KFC'), line('a', 'Your OTP is 1234 to pay EGP 50'), '{"app":"a'];
+      for (var i = 0; i < 2; i++) {
+        kept = [...lines];
+        await repo.drainNotifications();
+        expect(kept, isEmpty);
+      }
+      final s = (await db.select(db.smsItems).get()).single;
+      expect((s.app, s.sender, s.date), ('a', 'Wallet a', _day));
+    });
+
+    test('a blocked app is dropped and Android is told', () async {
+      await message('Paid EGP 50 at KFC', app: 'a');
+      await message('Paid EGP 60 at KFC', app: 'b');
+      await repo.blockApp('a', 'Wallet a');
+      expect((await db.select(db.smsItems).get()).single.app, 'b');
+      expect((native.last.arguments as Map)['blocked'], ['a']);
+      kept = [line('a', 'Paid EGP 70 at KFC')];
+      await repo.drainNotifications();
+      expect(await db.select(db.smsItems).get(), hasLength(1));
+      await repo.unblockApp('a');
+      expect((native.last.arguments as Map)['blocked'], isEmpty);
+    });
+
+    test('turning it off deletes what waits, but not SMS', () async {
+      await repo.setNotificationImport(true);
+      expect((native.last.arguments as Map)['notifications'], isTrue);
+      await message('Paid EGP 50 at KFC', app: 'a');
+      await message('Paid EGP 50 at KFC');
+      expect(await repo.waitingNotifications(), 1);
+      await repo.setNotificationImport(false);
+      expect((await db.select(db.smsItems).get()).single.app, isNull);
+      expect((native.last.arguments as Map)['notifications'], isFalse);
+    });
+
+    test('the SMS alert needs SMS import', () async {
+      await db.settingsDao.put('liveSms', 'true');
+      await repo.applySettings();
+      expect((native.last.arguments as Map)['liveSms'], isFalse);
+      await db.settingsDao.put('smsImport', 'true');
+      await repo.applySettings();
+      expect((native.last.arguments as Map)['liveSms'], isTrue);
+    });
+
+    test('a damaged blocked list is empty', () => expect(AppSettings({'blockedApps': '[1'}).blockedApps, isEmpty));
+  });
+
+  group('balance told by the bank', () {
+    setUp(open);
+    tearDown(() => db.close());
+
+    test('is compared only when nothing newer was added, and never for a card', () async {
+      await message('EGP 100 debited from card 1122 at KFC. Available balance 5,230');
+      final c = (await read()).single;
+      await add(c);
+      final (account, told) = toldBalance(c.sms, c.parsed, c.matched)!;
+      final repo = CaptureRepository(db);
+      expect((await repo.balanceGap(account.id, told))?.current, -10000);
+      await LedgerRepository(db).correctBalance(account, current: -10000, target: told.amount);
+      expect(await repo.balanceGap(account.id, told), isNull);
+      await spend(500, at: _day.add(const Duration(hours: 1)));
+      expect(await repo.balanceGap(account.id, told), isNull);
+      expect(toldBalance(c.sms, c.parsed, visa), isNull);
+    });
+  });
+
+  test('every string of this feature has an Arabic one', () {
+    final literal = RegExp(r"'((?:[^'\\]|\\.)*)'\s*\.tr\(");
+    final counted = RegExp(r"trCount\([^,]+,\s*'(?:[^'\\]|\\.)*',\s*'((?:[^'\\]|\\.)*)'");
+    for (final f in ['repositories/capture_repository', 'services/capture_native', 'screens/capture_rules_screen', 'screens/sms_review_screen', 'screens/settings_screen']) {
+      final code = File('lib/$f.dart').readAsStringSync();
+      for (final m in [...literal.allMatches(code), ...counted.allMatches(code)]) {
+        expect(ar, contains(m[1]!.replaceAll(r"\'", "'")), reason: f);
+      }
+    }
+  });
+
+  group('screens', () {
+    // Database work takes several turns, which a still screen does not wait for.
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> start(WidgetTester tester, Widget home, {TextDirection direction = TextDirection.ltr}) async {
+      tester.view
+        ..physicalSize = const Size(360, 1600)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [dbProvider.overrideWithValue(db), lockProvider.overrideWith(_Unlocked.new)],
+        child: MaterialApp(theme: mintTheme(Brightness.light), home: Directionality(textDirection: direction, child: home)),
+      ));
+      await settle(tester);
+      addTearDown(() => db.close());
+    }
+
+    Future<List<Txn>> txns(WidgetTester tester) async =>
+        (await tester.runAsync(() => db.ledgerDao.watchTransactions(ws).first))!;
+
+    testWidgets('add all takes the clear ones, leaves duplicates and offers the balance', (tester) async {
+      await tester.runAsync(() async {
+        await open();
+        await message('EGP 100 debited from card 1122 at KFC. Available balance 5,230', at: _day);
+        await message('EGP 75 paid at COSTA', at: _day.subtract(const Duration(hours: 1)));
+        await spend(20000, title: 'Netflix', from: nbe);
+        await message('Card 3344 charged EGP 200 at NETFLIX.COM', at: _day.subtract(const Duration(hours: 2)));
+      });
+      await start(tester, const SmsReviewScreen());
+      expect(find.textContaining('Looks like “Netflix”'), findsOneWidget);
+      await tester.tap(find.text('Add 1 that are clear'));
+      await settle(tester);
+      expect(find.text('Added 1. 1 was left because it looks already added.'), findsOneWidget);
+      expect(find.text('Correct the balance of CIB?'), findsOneWidget);
+      await tester.tap(find.text('Correct it'));
+      await settle(tester);
+      expect(await tester.runAsync(() => db.balance(bank)), 523000);
+      await tester.tap(find.text('Same one'));
+      await settle(tester);
+      expect(find.text('Same one'), findsNothing);
+      expect(await txns(tester), hasLength(2));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('an older waiting message holds the balance offer back', (tester) async {
+      await tester.runAsync(() async {
+        await open();
+        await message('EGP 100 debited from card 1122 at KFC. Available balance 5,230');
+        await message('EGP 60 withdrawn from card 1122. Available balance 5,330', at: _day.subtract(const Duration(hours: 1)));
+      });
+      await start(tester, const SmsReviewScreen(), direction: TextDirection.rtl);
+      await tester.tap(find.text('Add 1 that are clear'));
+      await settle(tester);
+      expect(find.text('Correct it'), findsNothing);
+      await tester.tap(find.text('Ignore'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Ignore'));
+      await settle(tester);
+      expect(find.text('Correct it'), findsOneWidget);
+      await tester.tap(find.text('Correct it'));
+      await settle(tester);
+      expect(await tester.runAsync(() => db.balance(bank)), 523000);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('changing the kind in review can be remembered', (tester) async {
+      await tester.runAsync(() async {
+        await open();
+        await message('EGP 300 credited to account 1122 from THNDR');
+      });
+      await start(tester, const SmsReviewScreen());
+      await tester.tap(find.text('Review'));
+      await settle(tester);
+      expect(find.textContaining('Remember for'), findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Transfer'));
+      await settle(tester);
+      await tester.tap(find.byType(DropdownButtonFormField<int?>).first);
+      await settle(tester);
+      await tester.tap(find.text('NBE (EGP)').last);
+      await settle(tester);
+      await tester.ensureVisible(find.text('Remember for messages with “THNDR”'));
+      await tester.tap(find.text('Remember for messages with “THNDR”'));
+      await settle(tester);
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      final t = (await txns(tester)).single;
+      expect((t.type, t.accountId, t.toAccountId), (TxType.transfer, nbe.id, bank.id));
+      final rule = (await tester.runAsync(() => db.select(db.captureRules).get()))!.single;
+      expect((rule.phrase, rule.kind, rule.accountId, rule.toAccountId), ('THNDR', CaptureKind.transfer, nbe.id, null));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('rules are listed, added and deleted', (tester) async {
+      await tester.runAsync(() async {
+        await open();
+        await db.settingsDao.put('blockedApps', '{"a":"Wallet a"}');
+      });
+      await start(tester, const CaptureRulesScreen());
+      expect(find.text('Wallet a'), findsOneWidget);
+      await tester.tap(find.text('Add'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).first, 'Netflix');
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      expect(find.text('Choose what the rule does.'), findsOneWidget);
+      await tester.tap(find.byType(DropdownButtonFormField<CaptureKind?>));
+      await settle(tester);
+      await tester.tap(find.text('Always ignore').last);
+      await settle(tester);
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(ListTile, 'Netflix'));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Delete'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await settle(tester);
+      expect(find.textContaining('No rules yet'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('settings explain notification access before Android opens', (tester) async {
+      await tester.runAsync(open);
+      await start(tester, const SettingsScreen());
+      expect(find.text('Tell me when a bank SMS arrives'), findsNothing);
+      await tester.scrollUntilVisible(find.text('Read payment notifications'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Read payment notifications'));
+      await settle(tester);
+      await tester.tap(find.text('Read payment notifications'));
+      await settle(tester);
+      expect(find.textContaining('Allow restricted settings'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(native.any((c) => c.method == 'openNotificationAccess'), isFalse);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+}

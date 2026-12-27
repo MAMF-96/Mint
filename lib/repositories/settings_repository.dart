@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../data/db/database.dart';
 import '../models/money.dart';
+import '../services/capture.dart';
 import '../services/native.dart';
 import '../services/text_parser.dart';
 import 'ledger_repository.dart';
@@ -57,6 +58,19 @@ class AppSettings {
 
   /// Why the last automatic backup failed. Null after one that worked.
   String? get autoBackupError => switch (_v['autoBackupError']) { null || '' => null, final e => e };
+
+  /// Tell the user when a bank SMS arrives. Needs [smsImport].
+  bool get liveSms => _v['liveSms'] == 'true';
+  bool get notificationImport => _v['notificationImport'] == 'true';
+
+  /// Names by package of the apps whose notifications are never read.
+  Map<String, String> get blockedApps {
+    try {
+      return (jsonDecode(_v['blockedApps'] ?? '{}') as Map).cast<String, String>().map(MapEntry.new);
+    } catch (_) {
+      return const {}; // From a damaged backup.
+    }
+  }
 
   /// When a full backup was last saved. After a restore, when that backup was made.
   DateTime? get lastBackupAt => DateTime.tryParse(_v['lastBackupAt'] ?? '');
@@ -117,9 +131,10 @@ class SettingsRepository {
         ? now.subtract(const Duration(days: 60))
         : (last.isAfter(now) ? now : last).subtract(const Duration(days: 1));
     final messages = await Native.readSms(since);
+    final rules = await db.select(db.captureRules).get();
     final rows = [
       for (final m in messages)
-        if (parseBankSms(m.body) != null)
+        if (parseBankSms(m.body) != null && ruleFor(rules, m.sender, m.body)?.kind != CaptureKind.ignore)
           SmsItemsCompanion.insert(
             key: sha256.convert(utf8.encode('${m.sender}|${m.date.millisecondsSinceEpoch}|${m.body}')).toString(),
             sender: m.sender,
@@ -134,22 +149,32 @@ class SettingsRepository {
   }
 
   /// Adds the transaction in a bank message, unless the message was already
-  /// imported or ignored.
-  Future<void> importSms(SmsItem s, BankSms p, Account account, List<Category> categories, Rates rates) {
+  /// imported or ignored. Without a [type] the message decides. [other] is the
+  /// message about the receiving end of a transfer. False if nothing was added.
+  Future<bool> importSms(SmsItem s, BankSms p, Account account, List<Category> categories, Rates rates,
+      {TxType? type, Account? to, int? categoryId, SmsItem? other}) {
+    final kind = type ?? (p.isIncome ? TxType.income : TxType.expense);
     final ledger = LedgerRepository(db);
     return db.transaction(() async {
-      if (!await db.settingsDao.setSmsStatus(s.key, SmsStatus.imported)) return;
+      if (!await db.settingsDao.setSmsStatus(s.key, SmsStatus.imported)) return false;
+      if (other != null && !await db.settingsDao.setSmsStatus(other.key, SmsStatus.imported)) {
+        throw RuleException('This message was already added or ignored.');
+      }
+      final chosen = categories.where((c) => c.id == categoryId && c.isIncome == kind.isIncome).firstOrNull;
       await ledger.saveTxn(
         workspaceId: account.workspaceId,
-        type: p.isIncome ? TxType.income : TxType.expense,
+        type: kind,
         amount: p.amount,
         currency: p.currency,
         account: account,
-        categoryId: await ledger.suggestCategory(account.workspaceId, p.merchant, categories, isIncome: p.isIncome),
+        toAccount: to,
+        categoryId: chosen?.id ??
+            await ledger.suggestCategory(account.workspaceId, p.merchant, categories, isIncome: kind.isIncome),
         date: s.date,
         title: p.merchant,
         rates: rates,
       );
+      return true;
     });
   }
 }
