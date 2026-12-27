@@ -1,7 +1,9 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
@@ -9,13 +11,14 @@ import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import 'plan_sheets.dart';
 
 String circleDetail(CircleStatus c, DateTime today) => c.isDone
     ? 'Finished'
     : [
         '${c.sharesPaid} of ${c.circle.members} paid',
         if (c.nextDue case final next?) nextDay(next, today),
-        c.isReceived ? 'pot received' : 'pot in turn ${c.circle.myTurn}, ${shortDate(c.payoutDate)}',
+        c.isReceived ? 'pot received' : 'pot in turn ${c.nextTurn}, ${shortDate(c.payoutDate)}',
       ].join(' · ');
 
 class CircleSheet extends ConsumerStatefulWidget {
@@ -27,6 +30,7 @@ class CircleSheet extends ConsumerStatefulWidget {
 class _CircleSheetState extends ConsumerState<CircleSheet> {
   final _name = TextEditingController(), _share = TextEditingController();
   final _members = TextEditingController(text: '10'), _turn = TextEditingController();
+  final _extra = TextEditingController(), _pots = TextEditingController(text: '0');
   final _paid = TextEditingController(text: '0');
   late String _currency = ref.read(settingsProvider).baseCurrency;
   DateTime _start = dayOf(DateTime.now());
@@ -34,7 +38,7 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
 
   @override
   void dispose() {
-    for (final c in [_name, _share, _members, _turn, _paid]) {
+    for (final c in [_name, _share, _members, _turn, _extra, _pots, _paid]) {
       c.dispose();
     }
     super.dispose();
@@ -45,6 +49,7 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
   @override
   Widget build(BuildContext context) {
     final running = _start.isBefore(dayOf(DateTime.now()));
+    final extra = asciiDigits(_extra.text).split(RegExp('[,،\\s]+')).where((t) => t.isNotEmpty).join(',');
     return FormSheet(
       title: "New gam'eya",
       onSave: () async {
@@ -58,10 +63,15 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
               currency: _currency,
               members: members,
               myTurn: _count(_turn),
+              extraTurns: Value(extra),
               startDate: _start,
             ),
             sharesPaid: running ? _count(_paid) : 0,
-            received: running && _received,
+            potsReceived: !running
+                ? 0
+                : extra.isEmpty
+                    ? (_received ? 1 : 0)
+                    : _count(_pots),
             rates: ref.read(ratesProvider));
       },
       children: [
@@ -73,14 +83,23 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
         ]),
         TextInput(_members, 'Number of shares', keyboard: TextInputType.number),
         TextInput(_turn, 'Your turn, from 1', keyboard: TextInputType.number),
+        TextInput(_extra, 'Your other turns, if you hold more shares'.tr(),
+            hint: '7, 9', keyboard: TextInputType.text, onChanged: (_) => setState(() {})),
+        if (extra.isNotEmpty)
+          Text('The share above is for one. You pay it once for each turn.'.tr(),
+              style: Theme.of(context).textTheme.bodySmall),
         DateField(_start, (d) => setState(() => _start = dayOf(d)), label: 'First payment'),
         if (running) ...[
-          TextInput(_paid, 'Shares you already paid', keyboard: TextInputType.number),
-          SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('I already took the pot'),
-              value: _received,
-              onChanged: (v) => setState(() => _received = v)),
+          TextInput(_paid, extra.isEmpty ? 'Shares you already paid' : 'Months you already paid'.tr(),
+              keyboard: TextInputType.number),
+          if (extra.isEmpty)
+            SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('I already took the pot'),
+                value: _received,
+                onChanged: (v) => setState(() => _received = v))
+          else
+            TextInput(_pots, 'Pots you already took'.tr(), keyboard: TextInputType.number),
           Text('These do not change your account balances.', style: Theme.of(context).textTheme.bodySmall),
         ],
       ],
@@ -110,7 +129,7 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
 
   String _suggested() {
     final c = _status()!;
-    final amount = _type == TxType.circleIn ? c.pot - c.received : c.nextAmount;
+    final amount = _type == TxType.circleIn ? c.potLeft : c.nextAmount;
     return moneyToInput(amount, c.circle.currency);
   }
 
@@ -150,7 +169,7 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
       onSave: () async {
         if (c.isDone) return;
         final amount = readMoney(_amount, circle.currency);
-        final left = c.pot - (_type == TxType.circleIn ? c.received : c.paid);
+        final left = c.total - (_type == TxType.circleIn ? c.received : c.paid);
         if (amount > left) throw RuleException('Only ${formatMoney(left, circle.currency)} is left.');
         await ref.read(planningProvider).moveCircle(circle, _type, amount,
             account: accounts.where((a) => a.id == _account).firstOrNull, date: _date, rates: ref.read(ratesProvider));
@@ -158,6 +177,20 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
       children: [
         Text(circleDetail(c, today)),
         Text('Pot: ${formatMoney(c.pot, circle.currency)}'),
+        if (c.turns.length > 1)
+          Text('You hold {n} shares, turns {turns}: {amount} a month'.tr({
+            'n': c.turns.length,
+            'turns': c.turns.join(', '),
+            'amount': formatMoney(c.monthly, circle.currency),
+          })),
+        if (!c.isPaid && c.nextAmount < c.monthly)
+          Text('{amount} already paid toward the next month'
+              .tr({'amount': formatMoney(c.monthly - c.nextAmount, circle.currency)})),
+        if (!c.isReceived && c.potLeft < c.pot)
+          Text('{got} of the pot received, {left} still to come'.tr({
+            'got': formatMoney(c.pot - c.potLeft, circle.currency),
+            'left': formatMoney(c.potLeft, circle.currency),
+          })),
         if (!c.isDone) ...[
           PillTabs<TxType>(
             items: {
@@ -177,12 +210,17 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
               items: {null: 'Do not change any balance', ...accountItems(accounts)},
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (d) => setState(() => _date = d)),
+          OutlinedButton.icon(
+              onPressed: () => showSheet(context, LinkTxnSheet(circle: circle)),
+              icon: const Icon(Icons.link),
+              label: Text('Use a transaction you already added'.tr())),
         ],
         if (c.moves.isNotEmpty) Text('History', style: Theme.of(context).textTheme.titleSmall),
         for (final t in c.moves)
           Row(children: [
             Expanded(child: Text('${shortDate(t.date)} · ${t.type == TxType.circleIn ? 'Pot' : 'Share'}')),
-            Text(formatMoney(t.amount, t.currency)),
+            RowMoney(formatMoney(t.amount, t.currency)),
+            UnlinkButton(t),
             IconButton(
                 tooltip: 'Delete payment',
                 icon: const Icon(Icons.close, size: 20),

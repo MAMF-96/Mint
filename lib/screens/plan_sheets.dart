@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
+import '../repositories/settings_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import 'plan_screen.dart';
@@ -25,6 +27,7 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
   late final r = widget.rule;
   late final _title = TextEditingController(text: r.title);
   late final _amount = TextEditingController(text: moneyToInput(r.amount, r.currency));
+  late final _once = TextEditingController(text: moneyToInput(r.amount, r.currency));
   late int _account = r.accountId;
   late bool _auto = r.autoPost, _active = r.active, _subscription = r.isSubscription;
   bool _busy = false;
@@ -33,6 +36,7 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
   void dispose() {
     _title.dispose();
     _amount.dispose();
+    _once.dispose();
     super.dispose();
   }
 
@@ -77,11 +81,13 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
                 Text('Next: ${shortDate(next)}'),
+                MoneyField(_once, r.currency, label: 'Amount this time'.tr()),
                 Row(spacing: 8, children: [
                   Expanded(
                       child: FilledButton.tonal(
                           onPressed: _busy ? null : () => act(() =>
-                              planning.payOccurrence(r, r.occurrence, ref.read(ratesProvider), date: DateTime.now())),
+                              planning.payOccurrence(r, r.occurrence, ref.read(ratesProvider),
+                                  date: DateTime.now(), amount: readMoney(_once, r.currency))),
                           child: Text(r.type == TxType.income ? 'Received' : 'Paid now'))),
                   Expanded(
                       child: OutlinedButton(
@@ -121,24 +127,46 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
 }
 
 class DebtSheet extends ConsumerStatefulWidget {
-  const DebtSheet({super.key});
+  const DebtSheet({super.key, this.edit});
+  final Debt? edit;
   @override
   ConsumerState<DebtSheet> createState() => _DebtSheetState();
 }
 
 class _DebtSheetState extends ConsumerState<DebtSheet> {
-  final _title = TextEditingController(), _amount = TextEditingController(), _count = TextEditingController(text: '12');
-  final _note = TextEditingController();
-  DebtDirection _direction = DebtDirection.owedByMe;
-  bool _installment = false;
-  late String _currency = ref.read(settingsProvider).baseCurrency;
+  late final d = widget.edit;
+  late final _title = TextEditingController(text: d?.title);
+  late final _amount = TextEditingController(text: d == null ? '' : moneyToInput(d!.principal, d!.currency));
+  late final _count = TextEditingController(text: '${d?.installments ?? 12}');
+  late final _note = TextEditingController(text: d?.note);
+  late final _price =
+      TextEditingController(text: d == null || d!.fees == 0 ? '' : moneyToInput(d!.principal - d!.fees, d!.currency));
+  late final _monthly = TextEditingController(
+      text: d == null ? '' : moneyToInput((d!.principal / d!.installments).ceil(), d!.currency));
+  late DebtDirection _direction = d?.direction ?? DebtDirection.owedByMe;
+  late bool _installment = d != null && (d!.isInstallment || d!.installments > 1);
+  late String _currency = d?.currency ?? ref.read(settingsProvider).baseCurrency;
   int? _account;
   DateTime _date = DateTime.now();
-  DateTime? _due;
+  late DateTime? _due = d?.firstDue;
+
+  /// Whether the monthly amount was typed last, so the total follows it.
+  bool _byMonth = false;
+
+  int get _months => int.tryParse(asciiDigits(_count.text.trim())) ?? 0;
+
+  void _workOut({bool? byMonth}) => setState(() {
+        _byMonth = byMonth ?? _byMonth;
+        final typed = parseMoney((_byMonth ? _monthly : _amount).text, _currency);
+        if (typed == null || typed <= 0 || _months < 1 || _months > 600) return;
+        _byMonth
+            ? _amount.text = moneyToInput(typed * _months, _currency)
+            : _monthly.text = moneyToInput((typed / _months).ceil(), _currency);
+      });
 
   @override
   void dispose() {
-    for (final c in [_title, _amount, _count, _note]) {
+    for (final c in [_title, _amount, _count, _note, _price, _monthly]) {
       c.dispose();
     }
     super.dispose();
@@ -148,18 +176,28 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   Widget build(BuildContext context) {
     final accounts = _accounts(ref);
     final toMe = _direction == DebtDirection.owedToMe;
+    final total = parseMoney(_amount.text, _currency), price = parseMoney(_price.text, _currency);
+    final cost = total == null || price == null || price <= 0 ? null : extraCostText(total - price, price, _currency);
     return FormSheet(
-      title: 'New debt or installment plan',
+      title: d == null ? 'New debt or installment plan' : 'Edit {name}'.tr({'name': d!.title}),
       onSave: () async {
-        final count = _installment ? int.tryParse(asciiDigits(_count.text)) ?? 0 : 1;
+        final count = _installment ? _months : 1;
         if (count < 1 || count > 600) throw RuleException('Enter how many installments there are.');
         if (_installment && _due == null) throw RuleException('Choose the first due date.');
+        final principal = readMoney(_amount, _currency);
+        final cash = _installment && !toMe ? readMoney(_price, _currency, allowZero: true, name: 'price') : 0;
+        final fees = cash == 0 ? 0 : principal - cash;
+        if (d != null) {
+          return ref.read(planningProvider).saveDebt(d!, title: readText(_title, 'name'), principal: principal,
+              installments: count, firstDue: _due, fees: fees, note: _note.text.trim());
+        }
         await ref.read(planningProvider).addDebt(
               DebtsCompanion.insert(
                 workspaceId: ref.workspaceId,
                 title: readText(_title, 'name'),
                 direction: _direction,
-                principal: readMoney(_amount, _currency),
+                principal: principal,
+                fees: Value(fees),
                 currency: _currency,
                 isInstallment: Value(_installment && !toMe),
                 installments: Value(count),
@@ -172,28 +210,43 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
             );
       },
       children: [
-        PillTabs<DebtDirection>(
-          items: {for (final d in DebtDirection.values) d: d.label},
-          value: _direction,
-          onChanged: (d) => setState(() => _direction = d),
-        ),
+        if (d == null)
+          PillTabs<DebtDirection>(
+            items: {for (final d in DebtDirection.values) d: d.label},
+            value: _direction,
+            onChanged: (d) => setState(() => _direction = d),
+          )
+        else
+          Text('Payments you recorded stay as they are.'.tr(), style: Theme.of(context).textTheme.bodySmall),
         TextInput(_title, toMe ? 'Who owes you' : 'Who or what for', hint: toMe ? null : 'Laptop, Ahmed, bank loan'),
+        if (d == null)
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Paid in monthly installments'),
+              subtitle: toMe ? null : const Text('Each payment counts as spending'),
+              value: _installment,
+              onChanged: (v) => setState(() => _installment = v)),
+        if (_installment) ...[
+          TextInput(_count, 'Number of installments', keyboard: TextInputType.number, onChanged: (_) => _workOut()),
+          MoneyField(_monthly, _currency, label: 'Each month'.tr(), onChanged: (_) => _workOut(byMonth: true)),
+        ],
         Row(children: [
-          Expanded(child: MoneyField(_amount, _currency, label: _installment ? 'Total amount' : 'Amount')),
+          Expanded(
+              child: MoneyField(_amount, _currency,
+                  label: _installment ? 'Total amount' : 'Amount', onChanged: (_) => _workOut(byMonth: false))),
           const SizedBox(width: 8),
-          SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
+          SizedBox(
+              width: currencyWidth(context),
+              child: CurrencyPicker(_currency, d == null ? (c) => setState(() => _currency = c) : null)),
         ]),
-        SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Paid in monthly installments'),
-            subtitle: toMe ? null : const Text('Each payment counts as spending'),
-            value: _installment,
-            onChanged: (v) => setState(() => _installment = v)),
-        if (_installment) TextInput(_count, 'Number of installments', keyboard: TextInputType.number),
+        if (_installment && !toMe) ...[
+          MoneyField(_price, _currency, label: 'Cash price (optional)'.tr(), onChanged: (_) => setState(() {})),
+          if (cost != null) Semantics(liveRegion: true, child: Text(cost)),
+        ],
         DateField(_due, (d) => setState(() => _due = dayOf(d)),
             label: _installment ? 'First due date' : 'Due date (optional)', onClear: () => setState(() => _due = null)),
         // An installment purchase brings goods, not cash, so it has no opening movement.
-        if (toMe || !_installment) ...[
+        if (d == null && (toMe || !_installment)) ...[
           Picker<int?>(
               label: toMe ? 'Paid out from' : 'Received into',
               value: _account,
@@ -206,6 +259,14 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     );
   }
 }
+
+/// "Costs EGP 2,400 more than cash (12%)", or null when it does not.
+String? extraCostText(int extra, int price, String currency) => extra <= 0
+    ? null
+    : price <= 0
+        ? 'Costs {amount} more than cash'.tr({'amount': formatMoney(extra, currency)})
+        : 'Costs {amount} more than cash ({percent}%)'
+            .tr({'amount': formatMoney(extra, currency), 'percent': (extra * 100 / price).round()});
 
 class DebtDetailSheet extends ConsumerStatefulWidget {
   const DebtDetailSheet(this.id, {super.key});
@@ -221,6 +282,14 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
   }());
   late int? _account = _firstAccount();
   DateTime _date = DateTime.now();
+  bool _payOff = false;
+
+  void _suggest() {
+    final d = ref.read(debtsProvider).where((d) => d.debt.id == widget.id).firstOrNull;
+    if (d == null) return;
+    setState(() => _amount.text =
+        d.isSettled ? '' : moneyToInput(_payOff ? d.remaining : d.nextAmount, d.debt.currency));
+  }
 
   int? _firstAccount() => (ref.read(accountsProvider).value ?? const []).where((a) => !a.archived).firstOrNull?.id;
 
@@ -234,7 +303,10 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
   Widget build(BuildContext context) {
     final d = ref.watch(debtsProvider).where((d) => d.debt.id == widget.id).firstOrNull;
     if (d == null) return const SizedBox.shrink();
+    // A payment linked, unlinked or deleted below changes what comes next.
+    ref.listen(debtsProvider, (_, _) => _suggest());
     final debt = d.debt;
+    final extra = extraCostText(d.extraCost, debt.principal - debt.fees, debt.currency);
     final accounts = _accounts(ref);
     Future<bool> delete() async {
       if (!await confirm(context, 'Delete "${debt.title}"?',
@@ -259,7 +331,8 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
         final category = (ref.read(categoriesProvider).value ?? const <Category>[])
             .where((c) => c.icon == 'installment' && !c.isIncome)
             .firstOrNull;
-        await ref.read(planningProvider).payDebt(debt, amount,
+        final planning = ref.read(planningProvider);
+        await (_payOff ? planning.payOffDebt : planning.payDebt)(debt, amount,
             account: accounts.where((a) => a.id == _account).firstOrNull,
             categoryId: category?.id,
             date: _date,
@@ -268,8 +341,19 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
       children: [
         Text(
             '${debt.direction.label}: ${formatMoney(d.remaining, debt.currency)} left of ${formatMoney(debt.principal, debt.currency)}'),
+        if (extra != null) Text(extra),
         if (debt.note.isNotEmpty) Text(debt.note),
         if (!d.isSettled) ...[
+          if (debt.isInstallment)
+            SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Pay it off early'.tr()),
+                subtitle: Text('Enter the amount you agreed on. What is let off is not spending'.tr()),
+                value: _payOff,
+                onChanged: (v) {
+                  _payOff = v;
+                  _suggest();
+                }),
           MoneyField(_amount, debt.currency, label: 'Payment'),
           Picker<int?>(
               label: debt.direction == DebtDirection.owedToMe ? 'Received into' : 'Paid from',
@@ -277,12 +361,26 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
               items: {null: 'Do not change any balance', ...accountItems(accounts)},
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (v) => setState(() => _date = v)),
+          OutlinedButton.icon(
+              onPressed: () => showSheet(context, LinkTxnSheet(debt: debt)),
+              icon: const Icon(Icons.link),
+              label: Text('Use a transaction you already added'.tr())),
         ],
+        OutlinedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              showSheet(context, DebtSheet(edit: debt));
+            },
+            child: Text('Edit'.tr())),
         if (d.payments.isNotEmpty) Text('Payments', style: Theme.of(context).textTheme.titleSmall),
         for (final p in d.payments)
           Row(children: [
-            Expanded(child: Text(shortDate(p.date))),
-            Text(formatMoney(p.amount, p.currency)),
+            Expanded(
+                child: Text(DebtStatus.isDiscount(debt, p)
+                    ? '{date} · Let off'.tr({'date': shortDate(p.date)})
+                    : shortDate(p.date))),
+            RowMoney(formatMoney(p.amount, p.currency)),
+            UnlinkButton(p),
             IconButton(
                 tooltip: 'Delete payment',
                 icon: const Icon(Icons.close, size: 20),
@@ -295,6 +393,82 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
       ],
     );
   }
+}
+
+/// Picks income or spending already in the list to count as a payment of [debt]
+/// or a share or pot of [circle].
+class LinkTxnSheet extends ConsumerStatefulWidget {
+  const LinkTxnSheet({super.key, this.debt, this.circle});
+  final Debt? debt;
+  final Circle? circle;
+  @override
+  ConsumerState<LinkTxnSheet> createState() => _LinkTxnSheetState();
+}
+
+class _LinkTxnSheetState extends ConsumerState<LinkTxnSheet> {
+  final _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final LinkTxnSheet(:debt, :circle) = widget;
+    final currency = debt?.currency ?? circle!.currency;
+    final accounts = {for (final a in _accounts(ref)) a.id: a.name};
+    final query = _query.text.trim().toLowerCase();
+    final fits = (ref.watch(historyProvider).value ?? const <Txn>[]).where((t) =>
+        t.debtId == null && t.circleId == null && t.currency == currency &&
+        (debt == null
+            ? t.type.isExpense || t.type.isIncome
+            : debt.direction == DebtDirection.owedToMe ? t.type.isIncome : t.type.isExpense) &&
+        t.title.toLowerCase().contains(query));
+    return FormSheet(
+      title: 'Choose a transaction'.tr(),
+      saveLabel: 'Close',
+      onSave: () async {},
+      children: [
+        TextInput(_query, 'Search by title'.tr(), onChanged: (_) => setState(() {})),
+        if (fits.isEmpty) EmptyHint('Nothing in {currency} fits here.'.tr({'currency': currency})),
+        // shortcut: the newest 30 of the last 12 months, page it if people link older ones.
+        for (final t in fits.take(30))
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t.title.isEmpty ? t.type.label : t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text([shortDate(t.date), ?accounts[t.accountId]].join(' · ')),
+            trailing: RowMoney(formatMoney(t.type.isIncome ? t.amount : -t.amount, t.currency, sign: true)),
+            onTap: () => guarded(context, () async {
+              await ref.read(planningProvider).linkTxn(t, debt: debt, circle: circle);
+              if (context.mounted) Navigator.pop(context);
+            }),
+          ),
+      ],
+    );
+  }
+}
+
+/// Makes a payment a plain transaction again. Nothing to show for one that
+/// never used an account.
+class UnlinkButton extends ConsumerWidget {
+  const UnlinkButton(this.txn, {super.key});
+  final Txn txn;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => txn.accountId == null
+      ? const SizedBox.shrink()
+      : IconButton(
+          tooltip: 'Unlink payment'.tr(),
+          icon: const Icon(Icons.link_off, size: 20),
+          onPressed: () async {
+            if (await confirm(context, 'Unlink this payment?'.tr(),
+                    'It stays in your transactions as normal spending or income.'.tr(), action: 'Unlink'.tr()) &&
+                context.mounted) {
+              await guarded(context, () => ref.read(planningProvider).unlinkTxn(txn));
+            }
+          });
 }
 
 class GoalSheet extends ConsumerStatefulWidget {
@@ -472,6 +646,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
   late final _price = TextEditingController(text: a == null ? '' : moneyToInput(a!.unitPrice, a!.currency));
   late final _cost = TextEditingController(text: a == null || a!.cost == 0 ? '' : moneyToInput(a!.cost, a!.currency));
   late DateTime? _maturity = a?.maturity;
+  late int? _karat = a == null ? null : karatOf(a!, ref.read(settingsProvider));
 
   @override
   void dispose() {
@@ -488,8 +663,11 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
       title: a == null ? 'New asset' : 'Edit asset',
       onSave: () async {
         final quantity = double.tryParse(plainNumber(_quantity.text)) ?? 0;
-        if (quantity <= 0 || !quantity.isFinite) throw RuleException('Enter how many ${_kind.unit} you own.');
+        // Zero once everything was sold.
+        final soldOut = a?.quantity == 0 && quantity == 0;
+        if (!soldOut && quantity <= 0 || !quantity.isFinite) throw RuleException('Enter how many ${_kind.unit} you own.');
         final row = AssetsCompanion(
+          id: a == null ? const Value.absent() : Value(a!.id),
           workspaceId: Value(ref.workspaceId),
           name: Value(_name.text.trim().isEmpty ? _kind.label : _name.text.trim()),
           kind: Value(_kind),
@@ -499,9 +677,8 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
           currency: Value(_currency),
           maturity: Value(_kind == AssetKind.certificate ? _maturity : null),
         );
-        a == null
-            ? await db.into(db.assets).insert(row)
-            : await (db.update(db.assets)..where((x) => x.id.equals(a!.id))).write(row);
+        await ref.read(planningProvider).saveAsset(row,
+            karat: _kind == AssetKind.gold ? _karat ?? karatIn(_name.text) : null, now: DateTime.now());
       },
       onDelete: a == null
           ? null
@@ -517,6 +694,15 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
                 showCheckmark: false, label: Text(k.label), selected: k == _kind, onSelected: (_) => setState(() => _kind = k)),
         ]),
         TextInput(_name, 'Name', hint: _kind == AssetKind.gold ? '21k bracelet' : _kind.label),
+        if (_kind == AssetKind.gold)
+          Wrap(spacing: 8, children: [
+            for (final k in goldKarats)
+              ChoiceChip(
+                  showCheckmark: false,
+                  label: Text('{n}k'.tr({'n': k})),
+                  selected: k == _karat,
+                  onSelected: (on) => setState(() => _karat = on ? k : null)),
+          ]),
         TextInput(_quantity, 'Quantity (${_kind.unit})', keyboard: const TextInputType.numberWithOptions(decimal: true)),
         Row(children: [
           Expanded(child: MoneyField(_price, _currency, label: 'Price today, each')),
@@ -528,6 +714,168 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
           DateField(_maturity, (d) => setState(() => _maturity = dayOf(d)),
               label: 'Maturity date', onClear: () => setState(() => _maturity = null)),
         Text('Mint has no internet access, so update prices yourself.', style: Theme.of(context).textTheme.bodySmall),
+        if (a != null && a!.kind != AssetKind.item)
+          OutlinedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                showSheet(context, TradeSheet(a!));
+              },
+              child: Text('Record more bought or sold'.tr())),
+      ],
+    );
+  }
+}
+
+/// More units of an asset bought, or some sold.
+class TradeSheet extends ConsumerStatefulWidget {
+  const TradeSheet(this.asset, {super.key});
+  final Asset asset;
+  @override
+  ConsumerState<TradeSheet> createState() => _TradeSheetState();
+}
+
+class _TradeSheetState extends ConsumerState<TradeSheet> {
+  late final a = widget.asset;
+  final _units = TextEditingController(), _total = TextEditingController();
+  bool _buying = true;
+  int? _account;
+  DateTime _date = DateTime.now();
+
+  double get _count => double.tryParse(plainNumber(_units.text)) ?? 0;
+
+  @override
+  void dispose() {
+    _units.dispose();
+    _total.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FormSheet(
+        title: a.name,
+        onSave: () => ref.read(planningProvider).tradeAsset(a,
+            buying: _buying,
+            units: _count,
+            total: readMoney(_total, a.currency, name: 'total'),
+            account: (ref.read(accountsProvider).value ?? const <Account>[]).where((x) => x.id == _account).firstOrNull,
+            date: _date,
+            rates: ref.read(ratesProvider)),
+        children: [
+          Text('You have {n} {unit}.'.tr({'n': _number(a.quantity), 'unit': a.kind.unit.tr()})),
+          if (a.cost > 0 && a.quantity > 0)
+            Text('They cost you {amount} each on average.'
+                .tr({'amount': formatMoney((a.cost / a.quantity).round(), a.currency)})),
+          PillTabs<bool>(
+              items: {true: 'Bought'.tr(), false: 'Sold'.tr()}, value: _buying, onChanged: (v) => setState(() => _buying = v)),
+          TextInput(_units, 'Quantity (${a.kind.unit})',
+              keyboard: const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() => _total.text =
+                  _count > 0 && _count.isFinite ? moneyToInput((_count * a.unitPrice).round(), a.currency) : '')),
+          MoneyField(_total, a.currency, label: _buying ? 'Total paid, with fees'.tr() : 'Total received, after fees'.tr()),
+          Picker<int?>(
+              label: _buying ? 'Paid from' : 'Received into',
+              value: _account,
+              items: {null: 'Do not change any balance', ...accountItems(_accounts(ref))},
+              onChanged: (v) => setState(() => _account = v)),
+          DateField(_date, (d) => setState(() => _date = d)),
+          Text('This moves money like a transfer. It is not spending or income.'.tr(),
+              style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
+}
+
+String _number(double n) => n % 1 == 0 ? '${n.toInt()}' : '$n';
+
+const goldKarats = [24, 21, 18];
+
+/// The karat in a name like "21k bracelet" or "سلسلة عيار 21".
+int? karatIn(String name) {
+  final m = RegExp(r'عيار\s*(24|21|18)(?!\d)|(?<!\d)(24|21|18)\s*(?:k|ct|ق)').firstMatch(asciiDigits(name).toLowerCase());
+  return m == null ? null : int.parse(m[1] ?? m[2]!);
+}
+
+int? karatOf(Asset a, AppSettings s) => a.kind == AssetKind.gold ? s.karat(a.id) ?? karatIn(a.name) : null;
+
+/// What the price of 24 karat gold makes a gram of [karat] worth.
+int goldPriceFor(int karat, int price24) => (price24 * karat / 24).round();
+
+/// Assets whose price moves from day to day.
+bool hasMarketPrice(Asset a) =>
+    a.quantity > 0 && const {AssetKind.gold, AssetKind.silver, AssetKind.investment}.contains(a.kind);
+
+/// Types today's prices in one place. The 24 karat price fills the other karats.
+class PricesSheet extends ConsumerStatefulWidget {
+  const PricesSheet({super.key});
+  @override
+  ConsumerState<PricesSheet> createState() => _PricesSheetState();
+}
+
+class _PricesSheetState extends ConsumerState<PricesSheet> {
+  late final _assets = (ref.read(assetsProvider).value ?? const <Asset>[]).where(hasMarketPrice).toList();
+  late final _base = ref.read(settingsProvider).baseCurrency;
+  late final _gold = TextEditingController(text: switch (ref.read(settingsProvider).goldPrice) {
+    final p? => moneyToInput(p, _base),
+    null => '',
+  });
+  late final _prices = {for (final a in _assets) a.id: TextEditingController(text: moneyToInput(a.unitPrice, a.currency))};
+  late final _karats = {for (final a in _assets) a.id: karatOf(a, ref.read(settingsProvider))};
+
+  /// The gold price in the asset's currency, or null without an exchange rate.
+  int? _goldIn(String currency) => switch (parseMoney(_gold.text, _base)) {
+        final p? when p > 0 => ref.read(ratesProvider).convert(p, _base, currency),
+        _ => null,
+      };
+
+  void _fill() => setState(() {
+        for (final a in _assets) {
+          if ((_karats[a.id], _goldIn(a.currency)) case (final karat?, final price?)) {
+            _prices[a.id]!.text = moneyToInput(goldPriceFor(karat, price), a.currency);
+          }
+        }
+      });
+
+  @override
+  void dispose() {
+    for (final c in [_gold, ..._prices.values]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final rates = ref.watch(ratesProvider);
+    return FormSheet(
+      title: 'Update prices'.tr(),
+      onSave: () async => ref.read(planningProvider).updatePrices(
+            {for (final a in _assets) a.id: readMoney(_prices[a.id]!, a.currency, name: 'price')},
+            karats: {for (final e in _karats.entries) e.key: ?e.value},
+            gold24: _gold.text.trim().isEmpty ? null : readMoney(_gold, _base, name: 'price'),
+            now: DateTime.now(),
+          ),
+      children: [
+        MoneyField(_gold, _base, label: 'Gold, one gram, 24k'.tr(), onChanged: (_) => _fill()),
+        Text('It fills 21k and 18k below, and is the price zakat uses.'.tr(), style: text.bodySmall),
+        for (final a in _assets) ...[
+          Text(a.name, style: text.titleSmall),
+          if (a.kind == AssetKind.gold && rates.convert(1, _base, a.currency) == null)
+            Text('Set the {currency} exchange rate to fill this price.'.tr({'currency': a.currency}), style: text.bodySmall),
+          Row(spacing: 12, children: [
+            if (a.kind == AssetKind.gold)
+              Expanded(
+                child: Picker<int?>(
+                    label: 'Karat'.tr(),
+                    value: _karats[a.id],
+                    items: {for (final k in goldKarats) k: '$k'},
+                    onChanged: (k) {
+                      _karats[a.id] = k;
+                      _fill();
+                    }),
+              ),
+            Expanded(flex: 2, child: MoneyField(_prices[a.id]!, a.currency, label: 'Price today, each')),
+          ]),
+        ],
       ],
     );
   }
@@ -535,3 +883,14 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
 
 /// Unrealised gain, or null when the purchase cost is unknown.
 int? assetGain(Asset a) => a.cost == 0 ? null : assetValue(a) - a.cost;
+
+/// "+EGP 500 (+10%) since bought", or null when the purchase cost is unknown.
+String? gainText(Asset a) {
+  final gain = assetGain(a);
+  if (gain == null) return null;
+  final percent = (gain.abs() * 100 / a.cost).round();
+  return '{amount} ({percent}%) since bought'.tr({
+    'amount': formatMoney(gain, a.currency, sign: true),
+    'percent': percent == 0 ? 0 : '${gain < 0 ? '−' : '+'}$percent',
+  });
+}

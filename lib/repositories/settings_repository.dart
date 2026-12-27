@@ -33,6 +33,12 @@ class AppSettings {
   /// One gram of 24 karat gold in the base currency.
   int? get goldPrice => int.tryParse(_v['goldPrice'] ?? '');
 
+  /// The karat of a gold asset, if it was chosen.
+  int? karat(int asset) => int.tryParse(_v['karat.$asset'] ?? '');
+
+  /// When the price of an asset was last typed in.
+  DateTime? pricedAt(int asset) => DateTime.tryParse(_v['priced.$asset'] ?? '');
+
   /// Debts are left out unless asked for: whether they lower zakat is disputed.
   Set<ZakatPart> get zakatSkip => switch (_v['zakatSkip']) {
         null => {ZakatPart.owedByMe},

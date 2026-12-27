@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
@@ -10,6 +11,7 @@ import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
+import 'bills_calendar.dart';
 import 'circle_sheets.dart';
 import 'plan_sheets.dart';
 import 'quick_entry_sheet.dart';
@@ -78,7 +80,10 @@ class PlanScreen extends ConsumerWidget {
         ),
       ]),
       children: [
-      Section('Coming up', children: [
+      Section('Coming up',
+          action: 'Calendar'.tr(),
+          onAction: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BillsCalendarPage())),
+          children: [
         if (upcoming.isEmpty) const EmptyHint('Bills, installments and card payments will show here.'),
         for (final u in upcoming) UpcomingTile(u),
       ]),
@@ -147,8 +152,8 @@ class PlanScreen extends ConsumerWidget {
           ShareRow(
             leading: const Mark(circleLook),
             label: c.circle.name,
-            value: formatMoney(c.circle.share, c.circle.currency),
-            fraction: c.paid / c.pot,
+            value: formatMoney(c.monthly, c.circle.currency),
+            fraction: c.paid / c.total,
             detail: circleDetail(c, today),
             onTap: () => showSheet(context, CircleDetailSheet(c.circle.id)),
           ),

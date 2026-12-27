@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/money.dart';
 import '../providers/providers.dart';
 import '../screens/quick_entry_sheet.dart';
@@ -17,7 +18,7 @@ class TxnTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a.name};
     final category =
-        (ref.watch(categoriesProvider).value ?? const []).where((c) => c.id == t.categoryId).firstOrNull;
+        (ref.watch(categoriesProvider).value ?? const []).where((c) => c.id == t.categoryId && (t.type.isExpense || t.type.isIncome)).firstOrNull;
     final text = Theme.of(context).textTheme;
     final account = accounts[t.accountId] ?? 'No account';
     final mark = switch (t.type) {
@@ -50,7 +51,11 @@ class TxnTile extends ConsumerWidget {
                 const SizedBox(width: 6),
                 Expanded(
                     child: Text(
-                        t.type == TxType.transfer ? '$account to ${accounts[t.toAccountId] ?? '?'}' : account,
+                        t.type != TxType.transfer
+                            ? account
+                            : isAssetMove(t)
+                                ? accounts[t.accountId ?? t.toAccountId] ?? '?'
+                                : '$account to ${accounts[t.toAccountId] ?? '?'}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: text.bodySmall)),
@@ -69,9 +74,19 @@ class TxnTile extends ConsumerWidget {
   }
 }
 
+/// Money that bought an asset or came from selling one: a transfer with one side.
+bool isAssetMove(Txn t) => t.type == TxType.transfer && (t.accountId == null || t.toAccountId == null);
+
 /// Plain transactions open for editing. Ones created by a debt or a gam'eya can only be
 /// deleted here, so both sides stay in step.
 Future<void> openTxn(BuildContext context, WidgetRef ref, Txn t) async {
+  if (isAssetMove(t)) {
+    if (await confirm(context, 'Delete "{name}"?'.tr({'name': t.title}),
+        'The account balance changes back. The asset does not, so correct it in Wealth.'.tr())) {
+      await ref.read(ledgerProvider).deleteTxn(t);
+    }
+    return;
+  }
   if (t.debtId == null && t.circleId == null) return showSheet(context, QuickEntrySheet(edit: t));
   if (await confirm(context, 'Delete "${t.title}"?',
       '${formatMoney(t.amount, t.currency)} · ${t.type.label}. The ${t.debtId == null ? "gam'eya" : 'debt'} will be recalculated.')) {

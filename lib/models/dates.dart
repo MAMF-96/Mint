@@ -55,15 +55,16 @@ class Period {
   int get hashCode => Object.hash(start, end);
 }
 
+/// This day of a month, or the month's last day if it is shorter.
+DateTime dayInMonth(int year, int month, int day) {
+  final last = DateTime(year, month + 1, 0).day;
+  return DateTime(year, month, day > last ? last : day);
+}
+
 /// The next date with this day of month, today included.
 DateTime nextDayOfMonth(int day, DateTime from) {
-  DateTime inMonth(int month) {
-    final last = DateTime(from.year, month + 1, 0).day;
-    return DateTime(from.year, month, day > last ? last : day);
-  }
-
-  final date = inMonth(from.month);
-  return date.isBefore(dayOf(from)) ? inMonth(from.month + 1) : date;
+  final date = dayInMonth(from.year, from.month, day);
+  return date.isBefore(dayOf(from)) ? dayInMonth(from.year, from.month + 1, day) : date;
 }
 
 /// The tabular Islamic calendar. Moon sighting can move the real day by one or two.

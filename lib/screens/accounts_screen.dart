@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
@@ -149,12 +150,22 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 title: Text(a.name),
                 subtitle: Text([
                   '${a.quantity % 1 == 0 ? a.quantity.toInt() : a.quantity} ${a.kind.unit}',
-                  if (assetGain(a) case final g?) '${formatMoney(g, a.currency, sign: true)} since bought',
+                  ?gainText(a),
+                  if (hasMarketPrice(a))
+                    if (settings.pricedAt(a.id) case final at? when daysBetween(at, today) > 30)
+                      trCount(daysBetween(at, today), 'Price is {n} day old', 'Price is {n} days old'),
                 ].join(' · ')),
                 trailing: RowMoney(formatMoney(assetValue(a), a.currency)),
                 onTap: () => showSheet(context, AssetSheet(edit: a)),
               ),
           ]),
+          if (assets.any(hasMarketPrice)) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+                onPressed: () => showSheet(context, const PricesSheet()),
+                icon: const Icon(Icons.price_change_outlined),
+                label: Text('Update prices'.tr())),
+          ],
           Section('Zakat', children: [
             ListTile(
               leading: const Mark(zakatLook),
@@ -195,15 +206,157 @@ class AccountPage extends ConsumerWidget {
               if (deleted == true && context.mounted) Navigator.pop(context);
             }),
       ]),
-      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: BigMoney(formatMoney(balance, a.currency), style: Theme.of(context).textTheme.headlineMedium),
-        ),
-        Expanded(child: TransactionsScreen(filter: TxFilter(accountId: id))),
-      ]),
+      body: NestedScrollView(
+        headerSliverBuilder: (_, _) => [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: BigMoney(formatMoney(balance, a.currency),
+                  alignment: AlignmentDirectional.centerStart.resolve(Directionality.of(context)),
+                  style: Theme.of(context).textTheme.headlineMedium),
+            ),
+          ),
+          if (a.creditLimit != null)
+            SliverToBoxAdapter(
+                child: _CardSummary(CardStatus(
+                    a, balance, ref.watch(historyProvider).value ?? const [], ref.watch(todayProvider)))),
+        ],
+        body: TransactionsScreen(filter: TxFilter(accountId: id)),
+      ),
     );
   }
+}
+
+/// The bill of a credit card: what to pay and when, what comes next, and how
+/// much of the limit is left.
+class _CardSummary extends ConsumerWidget {
+  const _CardSummary(this.c);
+  final CardStatus c;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(todayProvider);
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    String money(int v) => formatMoney(v, c.card.currency);
+    Widget row(String label, String value, [String? detail]) => Row(spacing: 12, children: [
+          Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: text.bodyMedium),
+            if (detail != null) Text(detail, style: text.bodySmall),
+          ])),
+          RowMoney(value),
+        ]);
+    String? due(DateTime? date) => date == null
+        ? null
+        : daysBetween(today, date) >= 7
+            ? 'Due {date}'.tr({'date': shortDate(date)})
+            : '{day}, {date}'.tr({'day': relativeDay(date, today), 'date': shortDate(date)});
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+            if (c.closed case final closed?) ...[
+              row('Left to pay on the {date} statement'.tr({'date': shortDate(closed)}), money(c.statementLeft),
+                  c.statementLeft > 0
+                      ? due(c.dueDate)
+                      : c.statement > 0
+                          ? 'Paid in full'.tr()
+                          : 'Nothing to pay'.tr()),
+              if (c.minimumLeft case final least? when c.statementLeft > 0) row('Minimum left to pay'.tr(), money(least)),
+              row('Spent since then'.tr(), money(c.nextStatement),
+                  c.nextDueDate == null ? null : 'Due {date}'.tr({'date': shortDate(c.nextDueDate!)})),
+            ] else if (c.card.dueDay != null)
+              Text('Add the statement day in Edit account to see what each bill is.'.tr(), style: text.bodySmall),
+            LinearProgressIndicator(
+                value: c.used.clamp(0, 1),
+                minHeight: 8,
+                color: c.used > 1 ? scheme.error : null,
+                backgroundColor: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(4)),
+            Text(c.available < 0
+                ? 'Over the limit by {amount}'.tr({'amount': money(-c.available)})
+                : '{amount} available, {percent}% of the limit used'
+                    .tr({'amount': money(c.available), 'percent': (c.used * 100).round()})),
+            if (c.owed > 0)
+              FilledButton(onPressed: () => showSheet(context, PayCardSheet(c)), child: Text('Pay the bill'.tr())),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A transfer to a credit card, filled with what the bill says.
+class PayCardSheet extends ConsumerStatefulWidget {
+  const PayCardSheet(this.status, {super.key});
+  final CardStatus status;
+  @override
+  ConsumerState<PayCardSheet> createState() => _PayCardSheetState();
+}
+
+class _PayCardSheetState extends ConsumerState<PayCardSheet> {
+  late final _card = widget.status.card;
+  late final Map<int, String> _choices = {
+    if (widget.status.statementLeft > 0) widget.status.statementLeft: 'Statement'.tr(),
+    if (widget.status.minimumLeft case final least? when least > 0 && least < widget.status.statementLeft)
+      least: 'Minimum'.tr(),
+    if (widget.status.owed != widget.status.statementLeft) widget.status.owed: 'Everything'.tr(),
+  };
+  late int _choice = _choices.keys.first;
+  late final _amount = TextEditingController(text: moneyToInput(_choice, _card.currency));
+  late final _from = [
+    for (final a in ref.read(accountsProvider).value ?? const <Account>[])
+      if (!a.archived && a.creditLimit == null) a,
+  ];
+  late int? _account = _from.firstOrNull?.id;
+  DateTime _date = DateTime.now();
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FormSheet(
+        title: 'Pay {name}'.tr({'name': _card.name}),
+        saveLabel: 'Record payment',
+        onSave: () async {
+          final from = _from.where((a) => a.id == _account).firstOrNull ?? (throw RuleException('Choose an account.'));
+          await ref.read(ledgerProvider).saveTxn(
+              workspaceId: ref.workspaceId,
+              type: TxType.transfer,
+              amount: readMoney(_amount, _card.currency),
+              currency: _card.currency,
+              account: from,
+              toAccount: _card,
+              date: _date,
+              rates: ref.read(ratesProvider));
+        },
+        children: [
+          if (_choices.length > 1)
+            PillTabs<int>(
+                items: _choices,
+                value: _choice,
+                onChanged: (v) => setState(() {
+                      _choice = v;
+                      _amount.text = moneyToInput(v, _card.currency);
+                    })),
+          MoneyField(_amount, _card.currency),
+          Picker<int?>(
+              label: 'Paid from',
+              value: _account,
+              items: {...accountItems(_from)},
+              onChanged: (v) => setState(() => _account = v)),
+          DateField(_date, (d) => setState(() => _date = d)),
+          Text('Saved as a transfer, because the purchases already count as spending.'.tr(),
+              style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
 }
 
 class AccountSheet extends ConsumerStatefulWidget {
@@ -224,11 +377,13 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
   late final _limit =
       TextEditingController(text: a?.creditLimit == null ? '' : moneyToInput(a!.creditLimit!, a!.currency));
   late final _dueDay = TextEditingController(text: a?.dueDay?.toString());
+  late final _statementDay = TextEditingController(text: a?.statementDay?.toString());
+  late final _minPercent = TextEditingController(text: a?.minPercent?.toString());
   late final _digits = TextEditingController(text: a?.cardDigits);
 
   @override
   void dispose() {
-    for (final c in [_name, _balance, _limit, _dueDay, _digits]) {
+    for (final c in [_name, _balance, _limit, _dueDay, _statementDay, _minPercent, _digits]) {
       c.dispose();
     }
     super.dispose();
@@ -242,6 +397,15 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     if (credit && _dueDay.text.isNotEmpty && (day == null || day < 1 || day > 31)) {
       throw RuleException('The due day is between 1 and 31.');
     }
+    int? number(TextEditingController c, int max, String error) {
+      if (!credit || c.text.trim().isEmpty) return null;
+      final n = int.tryParse(asciiDigits(c.text.trim()));
+      return n == null || n < 1 || n > max ? throw RuleException(error.tr()) : n;
+    }
+
+    final statementDay = number(_statementDay, 31, 'The statement day is between 1 and 31.');
+    final minPercent = number(_minPercent, 100, 'The minimum is between 1 and 100 percent.');
+    if (statementDay != null && day == null) throw RuleException('Enter the due day too.'.tr());
     final digits = RegExp(r'\d{4}').allMatches(asciiDigits(_digits.text)).map((m) => m[0]!).join(',');
     if (digits.isEmpty && _digits.text.trim().isNotEmpty) throw RuleException('Enter the last 4 digits of each card.');
     await ref.read(dbProvider).transaction(() async {
@@ -254,6 +418,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
         openingBalance: a == null ? Value(target) : const Value.absent(),
         creditLimit: Value(credit ? readMoney(_limit, _currency, name: 'credit limit') : null),
         dueDay: Value(credit ? day : null),
+        statementDay: Value(statementDay),
+        minPercent: Value(minPercent),
         cardDigits: Value(digits),
         archived: const Value(false),
       ));
@@ -299,11 +465,19 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                 subtitle: const Text('Enter what you owe as a minus balance'),
                 value: _credit,
                 onChanged: (v) => setState(() => _credit = v)),
-            if (_credit)
+            if (_credit) ...[
               Row(spacing: 12, children: [
                 Expanded(flex: 2, child: MoneyField(_limit, _currency, label: 'Credit limit')),
                 Expanded(child: TextInput(_dueDay, 'Due day', keyboard: TextInputType.number)),
               ]),
+              Row(spacing: 12, children: [
+                Expanded(
+                    child: TextInput(_statementDay, 'Statement day'.tr(), hint: '25', keyboard: TextInputType.number)),
+                Expanded(child: TextInput(_minPercent, 'Minimum %'.tr(), hint: '5', keyboard: TextInputType.number)),
+              ]),
+              Text('The statement day is when the bank closes the bill. Spending after it goes on the next bill.'.tr(),
+                  style: Theme.of(context).textTheme.bodySmall),
+            ],
           ],
           if (_type != AccountType.cash)
             TextInput(_digits, 'Card or account last 4 digits', hint: '1234, 5678', keyboard: TextInputType.text),
