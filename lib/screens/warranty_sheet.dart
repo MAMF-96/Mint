@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
@@ -53,16 +54,16 @@ class _WarrantySheetState extends ConsumerState<WarrantySheet> {
   Widget build(BuildContext context) {
     final db = ref.read(dbProvider);
     return FormSheet(
-      title: w == null ? 'New warranty' : 'Edit warranty',
+      title: w == null ? 'New warranty'.tr() : 'Edit warranty'.tr(),
       onDelete: w == null
           ? null
           : () async {
-              if (!await confirm(context, 'Delete this warranty?', 'The receipt photo is deleted too.')) return false;
+              if (!await confirm(context, 'Delete this warranty?'.tr(), 'The receipt photo is deleted too.'.tr())) return false;
               await (db.delete(db.warranties)..where((x) => x.id.equals(w!.id))).go();
               return true;
             },
       onSave: () {
-        if (_expires.isBefore(_bought)) throw RuleException('The warranty cannot end before you bought it.');
+        if (_expires.isBefore(_bought)) throw RuleException('The warranty cannot end before you bought it.'.tr());
         return db.planningDao.saveWarranty(
             WarrantiesCompanion(
               id: w == null ? const Value.absent() : Value(w!.id),
@@ -75,21 +76,21 @@ class _WarrantySheetState extends ConsumerState<WarrantySheet> {
             _photo == null ? null : base64Encode(_photo!));
       },
       children: [
-        TextInput(_name, 'Item', hint: 'Washing machine'),
-        TextInput(_store, 'Shop (optional)'),
-        DateField(_bought, (d) => _cover(_years, dayOf(d)), label: 'Bought on'),
+        TextInput(_name, 'Item'.tr(), hint: 'Washing machine'.tr()),
+        TextInput(_store, 'Shop (optional)'.tr()),
+        DateField(_bought, (d) => _cover(_years, dayOf(d)), label: 'Bought on'.tr()),
         Wrap(spacing: 8, children: [
-          for (final (years, label) in const [(1, '1 year'), (2, '2 years'), (3, '3 years'), (5, '5 years')])
+          for (final years in const [1, 2, 3, 5])
             ChoiceChip(
                 showCheckmark: false,
-                label: Text(label),
+                label: Text(trCount(years, '1 year', '{n} years')),
                 selected: years == _years,
                 onSelected: (_) => _cover(years, _bought)),
         ]),
         DateField(_expires, (d) => setState(() {
               _expires = dayOf(d);
               _years = null;
-            }), label: 'Warranty ends'),
+            }), label: 'Warranty ends'.tr()),
         PhotoField(_photo, (p) => setState(() => _photo = p)),
       ],
     );

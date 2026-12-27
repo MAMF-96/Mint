@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/insights.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
@@ -22,7 +22,7 @@ import 'week_screen.dart';
 import 'year_screen.dart';
 
 Map<int, ({String name, String icon})> categoryMap(WidgetRef ref) => {
-      for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: (name: c.name, icon: c.icon),
+      for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: (name: c.name.tr(), icon: c.icon),
     };
 
 class BudgetsScreen extends ConsumerStatefulWidget {
@@ -54,13 +54,13 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     final change = month.expense - previous.expense;
     final lastDay = DateTime(period.end.year, period.end.month, period.end.day - 1);
 
-    return TitledPage('Insights', children: [
+    return TitledPage('Insights'.tr(), children: [
       Pager(
           period.start.day == 1
-              ? DateFormat.yMMMM().format(period.start)
+              ? monthYear(period.start)
               : '${shortDate(period.start)} – ${shortDate(lastDay)}',
-          previous: 'Previous month',
-          next: 'Next month',
+          previous: 'Previous month'.tr(),
+          next: 'Next month'.tr(),
           onPrevious: _offset <= -11 ? null : () => setState(() => _offset--),
           onNext: _offset >= 0 ? null : () => setState(() => _offset++)),
       gap,
@@ -69,17 +69,18 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             MoneyStats([
-              ('Income', month.income),
-              ('Spending', month.expense),
-              ('Saved', month.income - month.expense),
+              ('Income'.tr(), month.income),
+              ('Spending'.tr(), month.expense),
+              ('Saved'.tr(), month.income - month.expense),
             ], base),
             if (previous.expense > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                     change == 0
-                        ? 'Same spending as the month before'
-                        : '${formatMoney(change.abs(), base)} ${change > 0 ? 'more' : 'less'} than the month before',
+                        ? 'Same spending as the month before'.tr()
+                        : (change > 0 ? '{amount} more than the month before' : '{amount} less than the month before')
+                            .tr({'amount': formatMoney(change.abs(), base)}),
                     style: Theme.of(context).textTheme.bodySmall),
               ),
             const SizedBox(height: 20),
@@ -98,7 +99,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
       ),
       MissingRates(month.missingRates, onTap: () => openRates(context)),
       if (_offset == 0 && forecast != null)
-        Section('Next ${upcomingWindow.inDays} days', children: [
+        Section('Next {n} days'.tr({'n': upcomingWindow.inDays}), children: [
           Padding(padding: const EdgeInsets.all(16), child: _Forecast(forecast.line, forecast.daily, base, now.end)),
         ]),
       Section('Look back'.tr(), children: [
@@ -113,8 +114,8 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page))),
       ]),
-      Section('Budgets', action: 'Add', onAction: () => showSheet(context, const BudgetSheet()), children: [
-        if (budgets.isEmpty) const EmptyHint('Set a monthly limit, overall or per category, and Mint warns you before you pass it.'),
+      Section('Budgets'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const BudgetSheet()), children: [
+        if (budgets.isEmpty) EmptyHint('Set a monthly limit, overall or per category, and Mint warns you before you pass it.'.tr()),
         for (final b in budgets)
           ShareRow(
             leading: b.isOverall
@@ -122,36 +123,39 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                 : b.budget.name != null
                     ? const Mark(('🗂️', Color(0xFF6366F1)), size: 36)
                     : Mark.category(categories[b.budget.categoryId]?.icon, size: 36),
-            label: b.isOverall ? 'Whole month' : b.budget.name ?? categories[b.budget.categoryId]?.name ?? 'Budget',
+            label: b.isOverall ? 'Whole month'.tr() : b.budget.name ?? categories[b.budget.categoryId]?.name ?? 'Budget'.tr(),
             value: formatMoney(b.spent, base),
             fraction: b.ratio,
             state: b.state,
-            detail: '${formatMoney(b.remaining.abs(), base)} ${b.remaining >= 0 ? 'left of' : 'over'} '
-                '${formatMoney(b.budget.amount, base)}, ${(b.ratio * 100).round()}% used',
+            detail: (b.remaining >= 0 ? '{amount} left of {limit}, {percent}% used' : '{amount} over {limit}, {percent}% used').tr({
+              'amount': formatMoney(b.remaining.abs(), base),
+              'limit': formatMoney(b.budget.amount, base),
+              'percent': (b.ratio * 100).round(),
+            }),
             onTap: () => showSheet(context, BudgetSheet(edit: b.budget)),
           ),
       ]),
-      Section('Prices', action: 'Add', onAction: () => showSheet(context, const PriceSheet()), children: [
-        if (prices.isEmpty) const EmptyHint('Note what you pay for oil, rice or fuel and see how much dearer it gets.'),
+      Section('Prices'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const PriceSheet()), children: [
+        if (prices.isEmpty) EmptyHint('Note what you pay for oil, rice or fuel and see how much dearer it gets.'.tr()),
         if (inflation != null)
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Your own inflation', style: Theme.of(context).textTheme.bodySmall),
+              Text('Your own inflation'.tr(), style: Theme.of(context).textTheme.bodySmall),
               Text(formatChange(inflation), style: Theme.of(context).textTheme.headlineSmall),
-              Text('Average change against the oldest price of the last 12 months',
+              Text('Average change against the oldest price of the last 12 months'.tr(),
                   style: Theme.of(context).textTheme.bodySmall),
             ]),
           ),
         for (final p in prices) PriceTile(p),
       ]),
-      Section('Where it went', children: [
+      Section('Where it went'.tr(), children: [
         CategoryBreakdown(
           summary: month,
           categories: categories,
           currency: base,
           rows: true,
-          onTap: (id) => openTxns(context, categories[id]?.name ?? 'Category',
+          onTap: (id) => openTxns(context, categories[id]?.name ?? 'Category'.tr(),
               TxFilter(categoryId: id, from: period.start, to: period.end)),
         ),
       ]),
@@ -193,7 +197,7 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
       for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) if (!c.isIncome) c,
     ];
     return FormSheet(
-      title: widget.edit == null ? 'New budget' : 'Edit budget',
+      title: widget.edit == null ? 'New budget'.tr() : 'Edit budget'.tr(),
       onSave: () {
         final amount = readMoney(_amount, _base);
         if (!_isGroup) return dao.setBudget(ref.workspaceId, _category, amount, _alert.round());
@@ -212,12 +216,12 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
             },
       children: [
         Picker<int?>(
-          label: 'For',
+          label: 'For'.tr(),
           value: _isGroup ? _several : _category,
           items: {
-            null: 'Whole month',
+            null: 'Whole month'.tr(),
             _several: 'Several categories together'.tr(),
-            for (final c in categories) c.id: c.name,
+            for (final c in categories) c.id: c.name.tr(),
           },
           onChanged: widget.edit != null
               ? null
@@ -227,17 +231,17 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
                   }),
         ),
         if (_isGroup) ...[
-          TextInput(_name, 'Name', hint: 'Eating'.tr()),
+          TextInput(_name, 'Name'.tr(), hint: 'Eating'.tr()),
           Wrap(spacing: 8, runSpacing: 4, children: [
             for (final c in categories)
               FilterChip(
-                  label: Text(c.name),
+                  label: Text(c.name.tr()),
                   selected: _members.contains(c.id),
                   onSelected: (on) => setState(() => on ? _members.add(c.id) : _members.remove(c.id))),
           ]),
         ],
-        MoneyField(_amount, _base, label: 'Monthly limit'),
-        Text('Warn me at ${_alert.round()}%'),
+        MoneyField(_amount, _base, label: 'Monthly limit'.tr()),
+        Text('Warn me at {percent}%'.tr({'percent': _alert.round()})),
         Slider(
             value: _alert, min: 50, max: 100, divisions: 10, label: '${_alert.round()}%', onChanged: (v) => setState(() => _alert = v)),
       ],
@@ -258,7 +262,7 @@ class _Forecast extends StatelessWidget {
     final below = line.where((d) => d.$2 < 0).firstOrNull;
     final end = line.lastWhere((d) => d.$1.isBefore(monthEnd), orElse: () => line.first);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Expected at the end of this month', style: text.bodySmall),
+      Text('Expected at the end of this month'.tr(), style: text.bodySmall),
       BigMoney(formatMoney(end.$2, currency), style: text.headlineSmall),
       if (below != null)
         Padding(
@@ -266,14 +270,15 @@ class _Forecast extends StatelessWidget {
           child: Row(spacing: 6, children: [
             Icon(Icons.warning_amber_rounded, size: 18, color: Theme.of(context).colorScheme.error),
             Expanded(
-                child: Text(below == line.first ? 'Below zero now' : 'Below zero from ${shortDate(below.$1)}',
+                child: Text(below == line.first ? 'Below zero now'.tr() : 'Below zero from {date}'.tr({'date': shortDate(below.$1)}),
                     style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error))),
           ]),
         ),
       const SizedBox(height: 12),
       BalanceLine(line, currency),
       const SizedBox(height: 8),
-      Text('Bills and income in your plan, and ${formatMoney(daily, currency)} a day of usual spending. Credit cards are left out.',
+      Text('Bills and income in your plan, and {amount} a day of usual spending. Credit cards are left out.'
+              .tr({'amount': formatMoney(daily, currency)}),
           style: text.bodySmall),
     ]);
   }

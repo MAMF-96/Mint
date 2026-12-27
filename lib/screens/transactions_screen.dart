@@ -21,10 +21,10 @@ class ActivityPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Transactions')),
+        appBar: AppBar(title: Text('Transactions'.tr())),
         body: const TransactionsScreen(),
         floatingActionButton: FloatingActionButton(
-            tooltip: 'Add transaction',
+            tooltip: 'Add transaction'.tr(),
             onPressed: () => showSheet(context, const QuickEntrySheet()),
             child: const Icon(Icons.add)),
       );
@@ -123,18 +123,18 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       },
       child: Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 4),
         child: Row(children: [
           Expanded(
             child: TextField(
               onChanged: _search,
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
-                  hintText: 'Search title, note or category', prefixIcon: Icon(Icons.search), isDense: true),
+              decoration: InputDecoration(
+                  hintText: 'Search title, note or category'.tr(), prefixIcon: const Icon(Icons.search), isDense: true),
             ),
           ),
           IconButton(
-            tooltip: _filter.isActive ? 'Filters (on)' : 'Filters',
+            tooltip: _filter.isActive ? 'Filters (on)'.tr() : 'Filters'.tr(),
             icon: Badge(isLabelVisible: _filter.isActive, child: const Icon(Icons.tune)),
             onPressed: () async {
               final f = await showSheet<TxFilter>(context, _FilterSheet(_filter, base: widget.filter));
@@ -181,20 +181,21 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
           child: Wrap(spacing: 16, alignment: WrapAlignment.spaceBetween, children: [
-            Text('${txns.length} items', style: Theme.of(context).textTheme.bodySmall),
-            Text('In ${formatMoney(total.income, base)}   Out ${formatMoney(total.expense, base)}',
+            Text(trCount(txns.length, '{n} items', '{n} items'), style: Theme.of(context).textTheme.bodySmall),
+            Text('In {income}   Out {spending}'
+                    .tr({'income': formatMoney(total.income, base), 'spending': formatMoney(total.expense, base)}),
                 style: Theme.of(context).textTheme.bodySmall),
           ]),
         ),
       Expanded(
         child: async.hasError
-            ? EmptyHint('Could not load: ${async.error}')
+            ? EmptyHint('Could not load: {error}'.tr({'error': '${async.error}'}))
             : txns == null
                 ? const Center(child: CircularProgressIndicator())
                 : txns.isEmpty
                     ? EmptyHint(_filter.isActive || _filter.query.isNotEmpty
-                        ? 'Nothing matches. Try fewer filters.'
-                        : 'No transactions yet. Tap + to add one.')
+                        ? 'Nothing matches. Try fewer filters.'.tr()
+                        : 'No transactions yet. Tap + to add one.'.tr())
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
                         itemCount: rows.length,
@@ -340,7 +341,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, spacing: 12, children: [
-          Text('Filters', style: Theme.of(context).textTheme.headlineSmall),
+          Text('Filters'.tr(), style: Theme.of(context).textTheme.headlineSmall),
           Wrap(spacing: 8, children: [
             for (final t in TxType.values)
               FilterChip(
@@ -349,26 +350,26 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                   onSelected: (on) => setState(() => on ? _types.add(t) : _types.remove(t))),
           ]),
           Picker<int?>(
-              label: 'Account',
+              label: 'Account'.tr(),
               value: _account,
-              items: {null: 'All accounts', for (final a in accounts) a.id: a.name},
+              items: {null: 'All accounts'.tr(), for (final Account a in accounts) a.id: a.name.tr()},
               onChanged: (v) => setState(() => _account = v)),
           Picker<int?>(
-              label: 'Category',
+              label: 'Category'.tr(),
               value: _category,
-              items: {null: 'All categories', for (final c in categories) c.id: c.name},
+              items: {null: 'All categories'.tr(), for (final Category c in categories) c.id: c.name.tr()},
               onChanged: (v) => setState(() => _category = v)),
           Wrap(spacing: 8, children: [
-            ActionChip(label: const Text('This month'), onPressed: () => range(period)),
-            ActionChip(label: const Text('Last month'), onPressed: () => range(period.shift(-1))),
+            ActionChip(label: Text('This month'.tr()), onPressed: () => range(period)),
+            ActionChip(label: Text('Last month'.tr()), onPressed: () => range(period.shift(-1))),
           ]),
           Row(spacing: 12, children: [
             Expanded(
                 child: DateField(_from, (d) => setState(() => _from = dayOf(d)),
-                    label: 'From', onClear: () => setState(() => _from = null))),
+                    label: 'From'.tr(), onClear: () => setState(() => _from = null))),
             Expanded(
                 child: DateField(_lastDay, (d) => setState(() => _lastDay = d),
-                    label: 'To', onClear: () => setState(() => _lastDay = null))),
+                    label: 'To'.tr(), onClear: () => setState(() => _lastDay = null))),
           ]),
           Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
             for (final (c, label) in [(_min, 'Amount from'), (_max, 'Amount to')])
@@ -394,11 +395,11 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
             Expanded(
                 child: OutlinedButton(
                     onPressed: () => Navigator.pop(context, widget.base.withQuery(widget.initial.query)),
-                    child: const Text('Clear all'))),
+                    child: Text('Clear all'.tr()))),
             Expanded(
               child: FilledButton(
                 onPressed: _show,
-                child: const Text('Show results'),
+                child: Text('Show results'.tr()),
               ),
             ),
           ]),

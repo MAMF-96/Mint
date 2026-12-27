@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mint/data/db/database.dart';
-import 'package:mint/l10n/ar_planning.dart';
+import 'package:mint/l10n/ar.dart';
 import 'package:mint/l10n/tr.dart';
 import 'package:mint/models/dates.dart';
 import 'package:mint/models/reports.dart';
@@ -341,11 +341,11 @@ void main() {
     final call = RegExp(r"'((?:[^'\\]|\\.)*)'\s*\.tr\(");
     for (final f in ['accounts_screen', 'plan_screen', 'plan_sheets', 'circle_sheets', 'bills_calendar']) {
       for (final m in call.allMatches(File('lib/screens/$f.dart').readAsStringSync())) {
-        expect(arPlanning, contains(m[1]), reason: f);
+        expect(ar, contains(m[1]), reason: f);
       }
     }
     for (final m in call.allMatches(File('lib/repositories/planning_repository.dart').readAsStringSync())) {
-      expect(arPlanning, contains(m[1]));
+      expect(ar, contains(m[1]));
     }
   });
 

@@ -263,7 +263,7 @@ class PlanningRepository {
       db.transaction(() async {
         final a = await (db.select(db.assets)..where((x) => x.id.equals(asset.id))).getSingle();
         if (units <= 0 || !units.isFinite) throw RuleException('Enter how many.'.tr());
-        if (total <= 0) throw RuleException('Enter an amount above zero.');
+        if (total <= 0) throw RuleException('Enter an amount above zero.'.tr());
         if (!buying && units > a.quantity) throw RuleException('You do not own that many.'.tr());
         // Rounded, so 0.1 + 0.2 is 0.3.
         final quantity = double.parse((buying ? a.quantity + units : a.quantity - units).toStringAsFixed(8));
@@ -315,7 +315,7 @@ class PlanningRepository {
   /// [sharesPaid] counts months, each for all the shares held.
   Future<void> addCircle(CirclesCompanion row, {int sharesPaid = 0, int potsReceived = 0, required Rates rates}) async {
     if (row.myTurn.value < 1 || row.myTurn.value > row.members.value) {
-      throw RuleException('Your turn must be between 1 and ${row.members.value}.');
+      throw RuleException('Your turn must be between 1 and {n}.'.tr({'n': row.members.value}));
     }
     final seen = {row.myTurn.value};
     for (final t in row.extraTurns.present ? row.extraTurns.value.split(',') : const <String>[]) {
@@ -324,7 +324,7 @@ class PlanningRepository {
         throw RuleException('Your other turns must be different months between 1 and {n}.'.tr({'n': row.members.value}));
       }
     }
-    if (sharesPaid < 0 || sharesPaid > row.members.value) throw RuleException('Check how many shares you have paid.');
+    if (sharesPaid < 0 || sharesPaid > row.members.value) throw RuleException('Check how many shares you have paid.'.tr());
     await db.transaction(() async {
       final id = await db.into(db.circles).insert(row);
       final circle = await (db.select(db.circles)..where((c) => c.id.equals(id))).getSingle();
@@ -389,7 +389,7 @@ class PlanningRepository {
     required DateTime date,
     required Rates rates,
   }) async {
-    if (amount <= 0) throw RuleException('Enter an amount above zero.');
+    if (amount <= 0) throw RuleException('Enter an amount above zero.'.tr());
     await db.into(db.transactions).insert(TransactionsCompanion.insert(
           workspaceId: ws,
           type: type,

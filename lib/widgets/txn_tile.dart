@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/money.dart';
+import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../screens/quick_entry_sheet.dart';
 import 'common.dart';
@@ -23,11 +24,11 @@ class TxnTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a.name};
+    final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a.name.tr()};
     final category =
         (ref.watch(categoriesProvider).value ?? const []).where((c) => c.id == t.categoryId && (t.type.isExpense || t.type.isIncome)).firstOrNull;
     final text = Theme.of(context).textTheme;
-    final account = accounts[t.accountId] ?? 'No account';
+    final account = accounts[t.accountId] ?? 'No account'.tr();
     final mark = switch (t.type) {
       TxType.transfer => const Mark(('🔄', Color(0xFF0A7EA4))),
       TxType.debtIn || TxType.debtOut => const Mark(('🤝', Color(0xFFF59E0B))),
@@ -54,13 +55,13 @@ class TxnTile extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 2, children: [
               Row(spacing: 4, children: [
                 Flexible(
-                    child: Text(t.title.isNotEmpty ? t.title : category?.name ?? t.type.label,
+                    child: Text(t.title.isNotEmpty ? shownTitle(t.title) : category?.name.tr() ?? t.type.label,
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyLarge)),
                 if (receipt)
                   Icon(Icons.attach_file, size: 16, semanticLabel: 'Has a receipt'.tr(),
                       color: Theme.of(context).colorScheme.onSurfaceVariant),
               ]),
-              Text(category?.name ?? t.type.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall),
+              Text(category?.name.tr() ?? t.type.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall),
               Row(children: [
                 Container(
                     width: 6,
@@ -75,7 +76,7 @@ class TxnTile extends ConsumerWidget {
                             ? account
                             : isAssetMove(t)
                                 ? accounts[t.accountId ?? t.toAccountId] ?? '?'
-                                : '$account to ${accounts[t.toAccountId] ?? '?'}',
+                                : '{from} to {to}'.tr({'from': account, 'to': accounts[t.toAccountId] ?? '?'}),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: text.bodySmall)),
@@ -108,8 +109,11 @@ Future<void> openTxn(BuildContext context, WidgetRef ref, Txn t) async {
     return;
   }
   if (t.debtId == null && t.circleId == null) return showSheet(context, QuickEntrySheet(edit: t));
-  if (await confirm(context, 'Delete "${t.title}"?',
-      '${formatMoney(t.amount, t.currency)} · ${t.type.label}. The ${t.debtId == null ? "gam'eya" : 'debt'} will be recalculated.')) {
+  if (await confirm(context, 'Delete "{name}"?'.tr({'name': t.title}),
+      (t.debtId == null
+              ? "{amount} · {type}. The gam'eya will be recalculated."
+              : '{amount} · {type}. The debt will be recalculated.')
+          .tr({'amount': formatMoney(t.amount, t.currency), 'type': t.type.label}))) {
     await ref.read(ledgerProvider).deleteTxn(t);
   }
 }

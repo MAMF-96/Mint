@@ -19,19 +19,19 @@ export '../services/backup/csv_mapping.dart' show CsvTable;
 /// False when the user stops there.
 Future<bool> confirmImport(BuildContext context, BackupService backup, CsvImport result, Account account) async {
   final details = [
-    if (result.duplicates > 0) '${result.duplicates} already in Mint and skipped.',
-    if (result.problems.isNotEmpty) '${result.problems.length} rows cannot be read:',
+    if (result.duplicates > 0) trCount(result.duplicates, '{n} already in Mint and skipped.', '{n} already in Mint and skipped.'),
+    if (result.problems.isNotEmpty) trCount(result.problems.length, '{n} rows cannot be read:', '{n} rows cannot be read:'),
     ...result.problems.take(5),
-    if (result.problems.length > 5) 'and ${result.problems.length - 5} more',
+    if (result.problems.length > 5) 'and {n} more'.tr({'n': result.problems.length - 5}),
   ].join('\n');
-  if (result.rows.isEmpty) throw RuleException('Nothing to import.\n$details');
-  if (!await confirm(context, 'Import ${result.rows.length} transactions?',
-      'Rows without a matching account go to ${account.name}.\n$details',
-      action: 'Import')) {
+  if (result.rows.isEmpty) throw RuleException('${'Nothing to import.'.tr()}\n$details');
+  if (!await confirm(context, trCount(result.rows.length, 'Import {n} transactions?', 'Import {n} transactions?'),
+      '${'Rows without a matching account go to {account}.'.tr({'account': account.name.tr()})}\n$details',
+      action: 'Import'.tr())) {
     return false;
   }
   await backup.saveCsv(result);
-  if (context.mounted) toast(context, 'Imported ${result.rows.length} transactions');
+  if (context.mounted) toast(context, trCount(result.rows.length, 'Imported {n} transactions', 'Imported {n} transactions'));
   return true;
 }
 
@@ -205,6 +205,8 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     );
   }
 
+  static String _fullDate(DateTime d) => '${d.day} ${DateFormat.MMM().format(d).tr()} ${d.year}';
+
   /// [r] is in the order of [CsvTable.readHeader].
   Widget _row(BuildContext context, List<String> r, String fallback) {
     final [date, type, title, amount, currency, account, category] = r;
@@ -215,8 +217,8 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       title: Text(title.isEmpty ? 'No title'.tr() : title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text([
         // Always with the year: a wrong date order shows there.
-        DateFormat('d MMM yyyy').format(DateTime.parse(date)),
-        (income ? TxType.income : TxType.expense).label.tr(),
+        _fullDate(DateTime.parse(date)),
+        (income ? TxType.income : TxType.expense).label,
         if (category.isNotEmpty) category,
         if (account.isNotEmpty) account,
       ].join(' · ')),

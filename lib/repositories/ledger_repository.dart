@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/money.dart';
 import '../services/text_parser.dart';
 
@@ -19,7 +20,7 @@ class LedgerRepository {
   /// [amount] in [account]'s currency, or an error naming the missing rate.
   static int inCurrencyOf(Account account, int amount, String currency, Rates rates) =>
       rates.convert(amount, currency, account.currency) ??
-      (throw RuleException('Set the $currency to ${account.currency} exchange rate in Settings first.'));
+      (throw RuleException('Set the {from} to {to} exchange rate in Settings first.'.tr({'from': currency, 'to': account.currency})));
 
   /// Inserts when [id] is null, otherwise replaces the row. Amounts for the
   /// accounts are converted at today's rate unless given.
@@ -40,10 +41,10 @@ class LedgerRepository {
     int? recurringId,
     required Rates rates,
   }) async {
-    if (amount <= 0) throw RuleException('Enter an amount above zero.');
+    if (amount <= 0) throw RuleException('Enter an amount above zero.'.tr());
     if (type == TxType.transfer) {
-      if (toAccount == null) throw RuleException('Choose the account to transfer to.');
-      if (toAccount.id == account.id) throw RuleException('Choose two different accounts.');
+      if (toAccount == null) throw RuleException('Choose the account to transfer to.'.tr());
+      if (toAccount.id == account.id) throw RuleException('Choose two different accounts.'.tr());
     }
     final row = TransactionsCompanion(
       workspaceId: Value(workspaceId),
@@ -77,7 +78,7 @@ class LedgerRepository {
 
   Future<void> setCategory(Iterable<Txn> txns, Category category) {
     if (txns.any((t) => category.isIncome ? !t.type.isIncome : !t.type.isExpense)) {
-      throw RuleException('This category does not fit every transaction you chose.');
+      throw RuleException('This category does not fit every transaction you chose.'.tr());
     }
     return db.batch((b) {
       for (final t in txns) {
@@ -93,7 +94,7 @@ class LedgerRepository {
     }
     final old = await db.ledgerDao.account(row.id.value);
     if (row.currency.present && row.currency.value != old.currency && await db.ledgerDao.accountInUse(old.id)) {
-      throw RuleException('This account has transactions, so its currency cannot change.');
+      throw RuleException('This account has transactions, so its currency cannot change.'.tr());
     }
     await (db.update(db.accounts)..where((a) => a.id.equals(old.id))).write(row);
   }

@@ -68,7 +68,7 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
         await planning.postDue(DateTime.now(), ref.read(ratesProvider));
       },
       onDelete: () async {
-        if (!await confirm(context, 'Stop tracking this?', 'Transactions it already added stay.', action: 'Stop')) return false;
+        if (!await confirm(context, 'Stop tracking this?'.tr(), 'Transactions it already added stay.'.tr(), action: 'Stop'.tr())) return false;
         final db = ref.read(dbProvider);
         await (db.delete(db.recurringRules)..where((x) => x.id.equals(r.id))).go();
         return true;
@@ -80,7 +80,7 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
-                Text('Next: ${shortDate(next)}'),
+                Text('Next: {date}'.tr({'date': shortDate(next)})),
                 MoneyField(_once, r.currency, label: 'Amount this time'.tr()),
                 Row(spacing: 8, children: [
                   Expanded(
@@ -88,37 +88,37 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
                           onPressed: _busy ? null : () => act(() =>
                               planning.payOccurrence(r, r.occurrence, ref.read(ratesProvider),
                                   date: DateTime.now(), amount: readMoney(_once, r.currency))),
-                          child: Text(r.type == TxType.income ? 'Received' : 'Paid now'))),
+                          child: Text(r.type == TxType.income ? 'Received'.tr() : 'Paid now'.tr()))),
                   Expanded(
                       child: OutlinedButton(
                           onPressed: _busy ? null : () => act(() => planning.setOccurrence(r, r.occurrence + 1)),
-                          child: const Text('Skip once'))),
+                          child: Text('Skip once'.tr()))),
                 ]),
               ]),
             ),
           ),
-        TextInput(_title, 'Title'),
+        TextInput(_title, 'Title'.tr()),
         MoneyField(_amount, r.currency),
         Picker<int>(
-            label: 'Account',
+            label: 'Account'.tr(),
             value: _account,
             items: accountItems(_accounts(ref), selected: _account),
             onChanged: (v) => setState(() => _account = v)),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Add automatically'),
-            subtitle: const Text('Off: it waits in Coming up until you confirm'),
+            title: Text('Add automatically'.tr()),
+            subtitle: Text('Off: it waits in Coming up until you confirm'.tr()),
             value: _auto,
             onChanged: (v) => setState(() => _auto = v)),
         if (r.type == TxType.expense)
           SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Subscription'),
+              title: Text('Subscription'.tr()),
               value: _subscription,
               onChanged: (v) => setState(() => _subscription = v)),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Active'),
+            title: Text('Active'.tr()),
             value: _active,
             onChanged: (v) => setState(() => _active = v)),
       ],
@@ -179,11 +179,11 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     final total = parseMoney(_amount.text, _currency), price = parseMoney(_price.text, _currency);
     final cost = total == null || price == null || price <= 0 ? null : extraCostText(total - price, price, _currency);
     return FormSheet(
-      title: d == null ? 'New debt or installment plan' : 'Edit {name}'.tr({'name': d!.title}),
+      title: d == null ? 'New debt or installment plan'.tr() : 'Edit {name}'.tr({'name': d!.title}),
       onSave: () async {
         final count = _installment ? _months : 1;
-        if (count < 1 || count > 600) throw RuleException('Enter how many installments there are.');
-        if (_installment && _due == null) throw RuleException('Choose the first due date.');
+        if (count < 1 || count > 600) throw RuleException('Enter how many installments there are.'.tr());
+        if (_installment && _due == null) throw RuleException('Choose the first due date.'.tr());
         final principal = readMoney(_amount, _currency);
         final cash = _installment && !toMe ? readMoney(_price, _currency, allowZero: true, name: 'price') : 0;
         final fees = cash == 0 ? 0 : principal - cash;
@@ -218,22 +218,22 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
           )
         else
           Text('Payments you recorded stay as they are.'.tr(), style: Theme.of(context).textTheme.bodySmall),
-        TextInput(_title, toMe ? 'Who owes you' : 'Who or what for', hint: toMe ? null : 'Laptop, Ahmed, bank loan'),
+        TextInput(_title, toMe ? 'Who owes you'.tr() : 'Who or what for'.tr(), hint: toMe ? null : 'Laptop, Ahmed, bank loan'.tr()),
         if (d == null)
           SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Paid in monthly installments'),
-              subtitle: toMe ? null : const Text('Each payment counts as spending'),
+              title: Text('Paid in monthly installments'.tr()),
+              subtitle: toMe ? null : Text('Each payment counts as spending'.tr()),
               value: _installment,
               onChanged: (v) => setState(() => _installment = v)),
         if (_installment) ...[
-          TextInput(_count, 'Number of installments', keyboard: TextInputType.number, onChanged: (_) => _workOut()),
+          TextInput(_count, 'Number of installments'.tr(), keyboard: TextInputType.number, onChanged: (_) => _workOut()),
           MoneyField(_monthly, _currency, label: 'Each month'.tr(), onChanged: (_) => _workOut(byMonth: true)),
         ],
         Row(children: [
           Expanded(
               child: MoneyField(_amount, _currency,
-                  label: _installment ? 'Total amount' : 'Amount', onChanged: (_) => _workOut(byMonth: false))),
+                  label: _installment ? 'Total amount'.tr() : 'Amount'.tr(), onChanged: (_) => _workOut(byMonth: false))),
           const SizedBox(width: 8),
           SizedBox(
               width: currencyWidth(context),
@@ -244,17 +244,17 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
           if (cost != null) Semantics(liveRegion: true, child: Text(cost)),
         ],
         DateField(_due, (d) => setState(() => _due = dayOf(d)),
-            label: _installment ? 'First due date' : 'Due date (optional)', onClear: () => setState(() => _due = null)),
+            label: _installment ? 'First due date'.tr() : 'Due date (optional)'.tr(), onClear: () => setState(() => _due = null)),
         // An installment purchase brings goods, not cash, so it has no opening movement.
         if (d == null && (toMe || !_installment)) ...[
           Picker<int?>(
-              label: toMe ? 'Paid out from' : 'Received into',
+              label: toMe ? 'Paid out from'.tr() : 'Received into'.tr(),
               value: _account,
-              items: {null: 'Do not change any balance', ...accountItems(accounts)},
+              items: {null: 'Do not change any balance'.tr(), ...accountItems(accounts)},
               onChanged: (v) => setState(() => _account = v)),
           if (_account != null) DateField(_date, (d) => setState(() => _date = d)),
         ],
-        TextInput(_note, 'Note', lines: 3),
+        TextInput(_note, 'Note'.tr(), lines: 3),
       ],
     );
   }
@@ -309,8 +309,9 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
     final extra = extraCostText(d.extraCost, debt.principal - debt.fees, debt.currency);
     final accounts = _accounts(ref);
     Future<bool> delete() async {
-      if (!await confirm(context, 'Delete "${debt.title}"?',
-          'Its ${d.payments.length} payments are deleted too, and account balances change back.')) {
+      if (!await confirm(context, 'Delete "{name}"?'.tr({'name': debt.title}),
+          trCount(d.payments.length, 'Its {n} payments are deleted too, and account balances change back.',
+              'Its {n} payments are deleted too, and account balances change back.'))) {
         return false;
       }
       final db = ref.read(dbProvider);
@@ -320,13 +321,13 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
 
     return FormSheet(
       title: debt.title,
-      saveLabel: d.isSettled ? 'Close' : 'Record payment',
+      saveLabel: d.isSettled ? 'Close'.tr() : 'Record payment'.tr(),
       onDelete: delete,
       onSave: () async {
         if (d.isSettled) return;
         final amount = readMoney(_amount, debt.currency);
         if (amount > d.remaining) {
-          throw RuleException('Only ${formatMoney(d.remaining, debt.currency)} is left.');
+          throw RuleException('Only {amount} is left.'.tr({'amount': formatMoney(d.remaining, debt.currency)}));
         }
         final category = (ref.read(categoriesProvider).value ?? const <Category>[])
             .where((c) => c.icon == 'installment' && !c.isIncome)
@@ -339,8 +340,11 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
             rates: ref.read(ratesProvider));
       },
       children: [
-        Text(
-            '${debt.direction.label}: ${formatMoney(d.remaining, debt.currency)} left of ${formatMoney(debt.principal, debt.currency)}'),
+        Text('{direction}: {left} left of {total}'.tr({
+          'direction': debt.direction.label,
+          'left': formatMoney(d.remaining, debt.currency),
+          'total': formatMoney(debt.principal, debt.currency),
+        })),
         if (extra != null) Text(extra),
         if (debt.note.isNotEmpty) Text(debt.note),
         if (!d.isSettled) ...[
@@ -354,11 +358,11 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
                   _payOff = v;
                   _suggest();
                 }),
-          MoneyField(_amount, debt.currency, label: 'Payment'),
+          MoneyField(_amount, debt.currency, label: 'Payment'.tr()),
           Picker<int?>(
-              label: debt.direction == DebtDirection.owedToMe ? 'Received into' : 'Paid from',
+              label: debt.direction == DebtDirection.owedToMe ? 'Received into'.tr() : 'Paid from'.tr(),
               value: _account,
-              items: {null: 'Do not change any balance', ...accountItems(accounts)},
+              items: {null: 'Do not change any balance'.tr(), ...accountItems(accounts)},
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (v) => setState(() => _date = v)),
           OutlinedButton.icon(
@@ -372,7 +376,7 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
               showSheet(context, DebtSheet(edit: debt));
             },
             child: Text('Edit'.tr())),
-        if (d.payments.isNotEmpty) Text('Payments', style: Theme.of(context).textTheme.titleSmall),
+        if (d.payments.isNotEmpty) Text('Payments'.tr(), style: Theme.of(context).textTheme.titleSmall),
         for (final p in d.payments)
           Row(children: [
             Expanded(
@@ -382,10 +386,10 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
             RowMoney(formatMoney(p.amount, p.currency)),
             UnlinkButton(p),
             IconButton(
-                tooltip: 'Delete payment',
+                tooltip: 'Delete payment'.tr(),
                 icon: const Icon(Icons.close, size: 20),
                 onPressed: () async {
-                  if (await confirm(context, 'Delete this payment?', 'The balance will be recalculated.')) {
+                  if (await confirm(context, 'Delete this payment?'.tr(), 'The balance will be recalculated.'.tr())) {
                     await ref.read(ledgerProvider).deleteTxn(p);
                   }
                 }),
@@ -418,7 +422,7 @@ class _LinkTxnSheetState extends ConsumerState<LinkTxnSheet> {
   Widget build(BuildContext context) {
     final LinkTxnSheet(:debt, :circle) = widget;
     final currency = debt?.currency ?? circle!.currency;
-    final accounts = {for (final a in _accounts(ref)) a.id: a.name};
+    final accounts = {for (final a in _accounts(ref)) a.id: a.name.tr()};
     final query = _query.text.trim().toLowerCase();
     final fits = (ref.watch(historyProvider).value ?? const <Txn>[]).where((t) =>
         t.debtId == null && t.circleId == null && t.currency == currency &&
@@ -428,7 +432,7 @@ class _LinkTxnSheetState extends ConsumerState<LinkTxnSheet> {
         t.title.toLowerCase().contains(query));
     return FormSheet(
       title: 'Choose a transaction'.tr(),
-      saveLabel: 'Close',
+      saveLabel: 'Close'.tr(),
       onSave: () async {},
       children: [
         TextInput(_query, 'Search by title'.tr(), onChanged: (_) => setState(() {})),
@@ -437,7 +441,7 @@ class _LinkTxnSheetState extends ConsumerState<LinkTxnSheet> {
         for (final t in fits.take(30))
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(t.title.isEmpty ? t.type.label : t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(t.title.isEmpty ? t.type.label : shownTitle(t.title), maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text([shortDate(t.date), ?accounts[t.accountId]].join(' · ')),
             trailing: RowMoney(formatMoney(t.type.isIncome ? t.amount : -t.amount, t.currency, sign: true)),
             onTap: () => guarded(context, () async {
@@ -488,8 +492,7 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
   late Season? _season = g?.season;
 
   void _pick(Season? season) => setState(() {
-        final old = _season?.label ?? '';
-        if (_name.text.trim().isEmpty || _name.text == old) _name.text = season?.label ?? '';
+        if (_name.text.trim().isEmpty || (_season?.isNameOf(_name.text) ?? false)) _name.text = season?.label ?? '';
         if (season != null) _deadline = nextSeason(season, dayOf(DateTime.now()));
         _season = season;
       });
@@ -505,7 +508,7 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
   Widget build(BuildContext context) {
     final db = ref.read(dbProvider);
     return FormSheet(
-      title: g == null ? 'New goal' : 'Edit goal',
+      title: g == null ? 'New goal'.tr() : 'Edit goal'.tr(),
       onSave: () async {
         final row = GoalsCompanion(
           workspaceId: Value(ref.workspaceId),
@@ -530,23 +533,23 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
                 selected: v == _season,
                 onSelected: (on) => _pick(on ? v : null)),
         ]),
-        TextInput(_name, 'Name', hint: 'New car'),
+        TextInput(_name, 'Name'.tr(), hint: 'New car'.tr()),
         Row(children: [
-          Expanded(child: MoneyField(_target, _currency, label: 'Target')),
+          Expanded(child: MoneyField(_target, _currency, label: 'Target'.tr())),
           const SizedBox(width: 8),
           SizedBox(
               width: currencyWidth(context),
               child: CurrencyPicker(_currency, g == null ? (c) => setState(() => _currency = c) : null)),
         ]),
         DateField(_deadline, (d) => setState(() => _deadline = d),
-            label: 'Target date (optional)', onClear: () => setState(() => _deadline = null)),
+            label: 'Target date (optional)'.tr(), onClear: () => setState(() => _deadline = null)),
         if (_season != null && _season != Season.school)
-          Text('Worked out from the Islamic calendar. The moon sighting can move it by a day or two.',
+          Text('Worked out from the Islamic calendar. The moon sighting can move it by a day or two.'.tr(),
               style: Theme.of(context).textTheme.bodySmall),
         Picker<int?>(
-            label: 'Backed by asset (optional)',
+            label: 'Backed by asset (optional)'.tr(),
             value: _asset,
-            items: {null: 'None', for (final a in ref.watch(assetsProvider).value ?? const <Asset>[]) a.id: a.name},
+            items: {null: 'None'.tr(), for (final a in ref.watch(assetsProvider).value ?? const <Asset>[]) a.id: a.name},
             onChanged: (v) => setState(() => _asset = v)),
       ],
     );
@@ -578,32 +581,33 @@ class _GoalDetailSheetState extends ConsumerState<GoalDetailSheet> {
     final history = (ref.watch(contributionsProvider).value ?? const []).where((c) => c.goalId == g.id);
     return FormSheet(
       title: g.name,
-      saveLabel: 'Add to goal',
+      saveLabel: 'Add to goal'.tr(),
       onSave: () async {
         final amount = readMoney(_amount, g.currency, allowZero: true);
-        if (amount == 0) throw RuleException('Enter an amount. Use minus to take money out.');
-        if (total + amount < 0) throw RuleException('The goal only has ${formatMoney(total, g.currency)}.');
+        if (amount == 0) throw RuleException('Enter an amount. Use minus to take money out.'.tr());
+        if (total + amount < 0) throw RuleException('The goal only has {amount}.'.tr({'amount': formatMoney(total, g.currency)}));
         await db.into(db.goalContributions).insert(
             GoalContributionsCompanion.insert(goalId: g.id, amount: amount, date: DateTime.now()));
       },
       onDelete: () async {
-        if (!await confirm(context, 'Delete this goal?', 'Your account balances do not change.')) return false;
+        if (!await confirm(context, 'Delete this goal?'.tr(), 'Your account balances do not change.'.tr())) return false;
         await (db.delete(db.goals)..where((x) => x.id.equals(g.id))).go();
         return true;
       },
       children: [
-        Text('${formatMoney(total, g.currency)} of ${formatMoney(g.target, g.currency)}'),
+        Text('{saved} of {target}'
+            .tr({'saved': formatMoney(total, g.currency), 'target': formatMoney(g.target, g.currency)})),
         MoneyField(_amount, g.currency),
-        Text('This marks money as set aside. It stays in its account.', style: Theme.of(context).textTheme.bodySmall),
+        Text('This marks money as set aside. It stays in its account.'.tr(), style: Theme.of(context).textTheme.bodySmall),
         for (final c in history)
           Row(children: [
             Expanded(child: Text(shortDate(c.date))),
             Text(formatMoney(c.amount, g.currency, sign: true)),
             IconButton(
-                tooltip: 'Remove',
+                tooltip: 'Remove'.tr(),
                 icon: const Icon(Icons.close, size: 20),
                 onPressed: () async {
-                  if (await confirm(context, 'Remove this amount?', 'Your account balances do not change.', action: 'Remove')) {
+                  if (await confirm(context, 'Remove this amount?'.tr(), 'Your account balances do not change.'.tr(), action: 'Remove'.tr())) {
                     await (db.delete(db.goalContributions)..where((x) => x.id.equals(c.id))).go();
                   }
                 }),
@@ -611,18 +615,18 @@ class _GoalDetailSheetState extends ConsumerState<GoalDetailSheet> {
         if (g.season != null && g.deadline != null && g.deadline!.isBefore(ref.watch(todayProvider)))
           FilledButton.tonal(
               onPressed: () async {
-                if (await confirm(context, 'Start again for next year?',
-                    'The saved amount goes back to zero. Your account balances do not change.', action: 'Start again')) {
+                if (await confirm(context, 'Start again for next year?'.tr(),
+                    'The saved amount goes back to zero. Your account balances do not change.'.tr(), action: 'Start again'.tr())) {
                   await ref.read(planningProvider).restartSeason(g, DateTime.now());
                 }
               },
-              child: const Text('Start again for next year')),
+              child: Text('Start again for next year'.tr())),
         OutlinedButton(
             onPressed: () {
               Navigator.pop(context);
               showSheet(context, GoalSheet(edit: g));
             },
-            child: const Text('Edit goal')),
+            child: Text('Edit goal'.tr())),
       ],
     );
   }
@@ -660,12 +664,12 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
   Widget build(BuildContext context) {
     final db = ref.read(dbProvider);
     return FormSheet(
-      title: a == null ? 'New asset' : 'Edit asset',
+      title: a == null ? 'New asset'.tr() : 'Edit asset'.tr(),
       onSave: () async {
         final quantity = double.tryParse(plainNumber(_quantity.text)) ?? 0;
         // Zero once everything was sold.
         final soldOut = a?.quantity == 0 && quantity == 0;
-        if (!soldOut && quantity <= 0 || !quantity.isFinite) throw RuleException('Enter how many ${_kind.unit} you own.');
+        if (!soldOut && quantity <= 0 || !quantity.isFinite) throw RuleException('Enter how many {unit} you own.'.tr({'unit': _kind.unit}));
         final row = AssetsCompanion(
           id: a == null ? const Value.absent() : Value(a!.id),
           workspaceId: Value(ref.workspaceId),
@@ -683,7 +687,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
       onDelete: a == null
           ? null
           : () async {
-              if (!await confirm(context, 'Delete this asset?', 'It will no longer count in your net worth.')) return false;
+              if (!await confirm(context, 'Delete this asset?'.tr(), 'It will no longer count in your net worth.'.tr())) return false;
               await (db.delete(db.assets)..where((x) => x.id.equals(a!.id))).go();
               return true;
             },
@@ -693,7 +697,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
             ChoiceChip(
                 showCheckmark: false, label: Text(k.label), selected: k == _kind, onSelected: (_) => setState(() => _kind = k)),
         ]),
-        TextInput(_name, 'Name', hint: _kind == AssetKind.gold ? '21k bracelet' : _kind.label),
+        TextInput(_name, 'Name'.tr(), hint: _kind == AssetKind.gold ? '21k bracelet'.tr() : _kind.label),
         if (_kind == AssetKind.gold)
           Wrap(spacing: 8, children: [
             for (final k in goldKarats)
@@ -703,17 +707,17 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
                   selected: k == _karat,
                   onSelected: (on) => setState(() => _karat = on ? k : null)),
           ]),
-        TextInput(_quantity, 'Quantity (${_kind.unit})', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+        TextInput(_quantity, 'Quantity ({unit})'.tr({'unit': _kind.unit}), keyboard: const TextInputType.numberWithOptions(decimal: true)),
         Row(children: [
-          Expanded(child: MoneyField(_price, _currency, label: 'Price today, each')),
+          Expanded(child: MoneyField(_price, _currency, label: 'Price today, each'.tr())),
           const SizedBox(width: 8),
           SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
-        MoneyField(_cost, _currency, label: 'Total paid for it (optional)'),
+        MoneyField(_cost, _currency, label: 'Total paid for it (optional)'.tr()),
         if (_kind == AssetKind.certificate)
           DateField(_maturity, (d) => setState(() => _maturity = dayOf(d)),
-              label: 'Maturity date', onClear: () => setState(() => _maturity = null)),
-        Text('Mint has no internet access, so update prices yourself.', style: Theme.of(context).textTheme.bodySmall),
+              label: 'Maturity date'.tr(), onClear: () => setState(() => _maturity = null)),
+        Text('Mint has no internet access, so update prices yourself.'.tr(), style: Theme.of(context).textTheme.bodySmall),
         if (a != null && a!.kind != AssetKind.item)
           OutlinedButton(
               onPressed: () {
@@ -761,21 +765,21 @@ class _TradeSheetState extends ConsumerState<TradeSheet> {
             date: _date,
             rates: ref.read(ratesProvider)),
         children: [
-          Text('You have {n} {unit}.'.tr({'n': _number(a.quantity), 'unit': a.kind.unit.tr()})),
+          Text('You have {n} {unit}.'.tr({'n': _number(a.quantity), 'unit': a.kind.unit})),
           if (a.cost > 0 && a.quantity > 0)
             Text('They cost you {amount} each on average.'
                 .tr({'amount': formatMoney((a.cost / a.quantity).round(), a.currency)})),
           PillTabs<bool>(
               items: {true: 'Bought'.tr(), false: 'Sold'.tr()}, value: _buying, onChanged: (v) => setState(() => _buying = v)),
-          TextInput(_units, 'Quantity (${a.kind.unit})',
+          TextInput(_units, 'Quantity ({unit})'.tr({'unit': a.kind.unit}),
               keyboard: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() => _total.text =
                   _count > 0 && _count.isFinite ? moneyToInput((_count * a.unitPrice).round(), a.currency) : '')),
           MoneyField(_total, a.currency, label: _buying ? 'Total paid, with fees'.tr() : 'Total received, after fees'.tr()),
           Picker<int?>(
-              label: _buying ? 'Paid from' : 'Received into',
+              label: _buying ? 'Paid from'.tr() : 'Received into'.tr(),
               value: _account,
-              items: {null: 'Do not change any balance', ...accountItems(_accounts(ref))},
+              items: {null: 'Do not change any balance'.tr(), ...accountItems(_accounts(ref))},
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (d) => setState(() => _date = d)),
           Text('This moves money like a transfer. It is not spending or income.'.tr(),
@@ -873,7 +877,7 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
                       _fill();
                     }),
               ),
-            Expanded(flex: 2, child: MoneyField(_prices[a.id]!, a.currency, label: 'Price today, each')),
+            Expanded(flex: 2, child: MoneyField(_prices[a.id]!, a.currency, label: 'Price today, each'.tr())),
           ]),
         ],
       ],
@@ -891,6 +895,6 @@ String? gainText(Asset a) {
   final percent = (gain.abs() * 100 / a.cost).round();
   return '{amount} ({percent}%) since bought'.tr({
     'amount': formatMoney(gain, a.currency, sign: true),
-    'percent': percent == 0 ? 0 : '${gain < 0 ? '−' : '+'}$percent',
+    'percent': percent == 0 ? 0 : '${useArabic ? '\u200e' : ''}${gain < 0 ? '−' : '+'}$percent',
   });
 }
