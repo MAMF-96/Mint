@@ -100,5 +100,5 @@ class WeekScreen extends ConsumerWidget {
   }
 
   static String _day(DateTime d, DateTime today) =>
-      daysBetween(d, today) == 0 ? 'Today, so far'.tr() : '${DateFormat.EEEE().format(d)}, ${shortDate(d)}';
+      daysBetween(d, today) == 0 ? 'Today, so far'.tr() : '{day}, {date}'.tr({'day': DateFormat.EEEE().format(d).tr(), 'date': shortDate(d)});
 }

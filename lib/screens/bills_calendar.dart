@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/tr.dart';
 import '../models/dates.dart';
+import '../models/insights.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/common.dart';
@@ -57,7 +58,7 @@ class _BillsCalendarPageState extends ConsumerState<BillsCalendarPage> {
                 child: Semantics(
                     header: true,
                     liveRegion: true,
-                    child: Text(DateFormat.yMMMM().format(_month), textAlign: TextAlign.center, style: text.titleMedium))),
+                    child: Text(monthYear(_month), textAlign: TextAlign.center, style: text.titleMedium))),
             IconButton(
                 tooltip: 'Next month'.tr(),
                 onPressed: _month.isBefore(DateTime(now.year + 1, now.month)) ? () => go(1) : null,
@@ -104,7 +105,7 @@ class _BillsCalendarPageState extends ConsumerState<BillsCalendarPage> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Section(relativeDay(_day, today) == shortDate(_day) ? shortDate(_day) : '${relativeDay(_day, today)}, ${shortDate(_day)}', children: [
+          child: Section(relativeDay(_day, today) == shortDate(_day) ? shortDate(_day) : '{day}, {date}'.tr({'day': relativeDay(_day, today), 'date': shortDate(_day)}), children: [
             if (byDay[_day] == null) EmptyHint('Nothing on this day.'.tr()),
             for (final u in byDay[_day] ?? const <Upcoming>[]) UpcomingTile(u),
           ]),
@@ -132,7 +133,7 @@ class _DayCell extends StatelessWidget {
       button: true,
       selected: selected,
       label: [
-        DateFormat.MMMMd().format(day),
+        '{month} {day}'.tr({'month': DateFormat.MMMM().format(day).tr(), 'day': day.day}),
         if (isToday) 'Today'.tr(),
         if (bills) 'To pay'.tr(),
         if (money) 'Money in'.tr(),

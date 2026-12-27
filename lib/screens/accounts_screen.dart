@@ -56,37 +56,37 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     int sumOf(Iterable<(int, String)> amounts) => sumInBase(amounts, rates).total;
     final colors = context.series;
     final parts = [
-      ('In accounts', worth.cash, colors[0]),
+      ('In accounts'.tr(), worth.cash, colors[0]),
       for (final (i, (label, kinds)) in const [
         ('Gold & silver', {AssetKind.gold, AssetKind.silver}),
         ('Owned items', {AssetKind.item}),
         ('Certificates', {AssetKind.certificate}),
         ('Investments', {AssetKind.investment}),
       ].indexed)
-        (label, sumOf([for (final a in assets) if (kinds.contains(a.kind)) (assetValue(a), a.currency)]), colors[i + 1]),
+        (label.tr(), sumOf([for (final a in assets) if (kinds.contains(a.kind)) (assetValue(a), a.currency)]), colors[i + 1]),
     ].where((p) => p.$2 > 0).toList();
 
     Widget tile(Account a) {
       final balance = balances[a.id] ?? 0;
       return ListTile(
         leading: Mark(accountEmoji[a.type]!),
-        title: Text(a.name),
+        title: Text(a.name.tr()),
         subtitle: Text(a.archived
-            ? 'Archived'
+            ? 'Archived'.tr()
             : a.creditLimit != null
-                ? '${formatMoney(a.creditLimit! + balance, a.currency)} available'
-                    '${a.dueDay == null ? '' : ', due on day ${a.dueDay}'}'
+                ? (a.dueDay == null ? '{amount} available' : '{amount} available, due on day {day}')
+                    .tr({'amount': formatMoney(a.creditLimit! + balance, a.currency), 'day': '${a.dueDay}'})
                 : a.cardDigits.isEmpty
                     ? a.type.label
-                    : a.cardDigits.split(',').map((d) => '•••• $d').join('  ')),
+                    : a.cardDigits.split(',').map((d) => '•••• {digits}'.tr({'digits': d})).join('  ')),
         trailing: RowMoney(formatMoney(balance, a.currency)),
         onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AccountPage(a.id))),
       );
     }
 
-    return TitledPage('Wealth',
+    return TitledPage('Wealth'.tr(),
         action: IconButton(
-            tooltip: 'Add account',
+            tooltip: 'Add account'.tr(),
             color: Theme.of(context).colorScheme.primary,
             onPressed: () => showSheet(context, const AccountSheet()),
             icon: const Icon(Icons.add, size: 28)),
@@ -94,7 +94,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 6, children: [
-              Text('Net worth', style: text.bodySmall),
+              Text('Net worth'.tr(), style: text.bodySmall),
               BigMoney(formatMoney(worth.total, base), style: text.displaySmall),
               if (line.length > 1)
                 Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -112,27 +112,36 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                           style: text.labelLarge?.copyWith(fontSize: 13, color: change < 0 ? null : context.gain)),
                     ]),
                   ),
-                  Text('in accounts since ${shortDate(line.first.$1)}', style: text.bodySmall),
+                  Text('in accounts since {date}'.tr({'date': shortDate(line.first.$1)}), style: text.bodySmall),
                 ]),
               if (worth.debts != 0)
-                Text('${worth.debts < 0 ? 'You owe' : 'Owed to you'} ${formatMoney(worth.debts.abs(), base)}, counted above',
+                Text(
+                    (worth.debts < 0 ? 'You owe {amount}, counted above' : 'Owed to you {amount}, counted above')
+                        .tr({'amount': formatMoney(worth.debts.abs(), base)}),
                     style: text.bodySmall),
             ]),
           ),
           MissingRates(worth.missing, onTap: () => openRates(context)),
           if (line.length > 1) ...[
             const SizedBox(height: 16),
-            Text('MONEY IN ACCOUNTS', semanticsLabel: 'Money in accounts', style: text.labelMedium),
+            Text('MONEY IN ACCOUNTS'.tr(), semanticsLabel: 'Money in accounts'.tr(), style: text.labelMedium),
             const SizedBox(height: 8),
             BalanceLine(line, base),
             gap,
             PillTabs<int>(
-                items: const {1: '1M', 3: '3M', 12: '1Y'}, value: _months, onChanged: (m) => setState(() => _months = m)),
+                items: {1: '1M'.tr(), 3: '3M'.tr(), 12: '1Y'.tr()}, value: _months, onChanged: (m) => setState(() => _months = m)),
           ],
           if (parts.length > 1) ...[const SizedBox(height: 20), ShareBar(parts)],
           for (final type in AccountType.values)
             if (accounts.where((a) => a.type == type && !a.archived).toList() case final group when group.isNotEmpty)
-              Section('${type.label}${type == AccountType.cash ? '' : 's'}',
+              Section(
+                  switch (type) {
+                    AccountType.cash => 'Cash',
+                    AccountType.card => 'Cards',
+                    AccountType.wallet => 'E-wallets',
+                    AccountType.bank => 'Bank accounts',
+                  }
+                      .tr(),
                   total: formatMoney(sumOf([for (final a in group) (balances[a.id] ?? 0, a.currency)]), base),
                   children: [for (final a in group) tile(a)]),
           if (accounts.where((a) => !a.archived).length > 1) ...[
@@ -140,16 +149,17 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             OutlinedButton.icon(
                 onPressed: () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)),
                 icon: const Icon(Icons.swap_horiz),
-                label: const Text('Transfer between accounts')),
+                label: Text('Transfer between accounts'.tr())),
           ],
-          Section('Assets', action: 'Add', onAction: () => showSheet(context, const AssetSheet()), children: [
-            if (assets.isEmpty) const EmptyHint('Gold, silver, bank certificates, investments and things you own.'),
+          Section('Assets'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const AssetSheet()), children: [
+            if (assets.isEmpty) EmptyHint('Gold, silver, bank certificates, investments and things you own.'.tr()),
             for (final a in assets)
               ListTile(
                 leading: Mark(assetEmoji[a.kind]!),
                 title: Text(a.name),
                 subtitle: Text([
-                  '${a.quantity % 1 == 0 ? a.quantity.toInt() : a.quantity} ${a.kind.unit}',
+                  '{n} {unit}'
+                      .tr({'n': a.quantity % 1 == 0 ? a.quantity.toInt() : a.quantity, 'unit': a.kind.unit}),
                   ?gainText(a),
                   if (hasMarketPrice(a))
                     if (settings.pricedAt(a.id) case final at? when daysBetween(at, today) > 30)
@@ -166,23 +176,23 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 icon: const Icon(Icons.price_change_outlined),
                 label: Text('Update prices'.tr())),
           ],
-          Section('Zakat', children: [
+          Section('Zakat'.tr(), children: [
             ListTile(
               leading: const Mark(zakatLook),
               title: Text(zakat.nisab == null
-                  ? 'Work out your zakat'
+                  ? 'Work out your zakat'.tr()
                   : !zakat.reached
-                      ? 'Below nisab, nothing due'
+                      ? 'Below nisab, nothing due'.tr()
                       : settings.zakatDue?.isAfter(today) ?? false
-                          ? 'Zakat so far'
-                          : 'Zakat due'),
+                          ? 'Zakat so far'.tr()
+                          : 'Zakat due'.tr()),
               subtitle: settings.zakatDue == null ? null : Text(relativeDay(settings.zakatDue!, today)),
               trailing: zakat.reached ? RowMoney(formatMoney(zakat.due, base)) : const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ZakatPage())),
             ),
           ]),
           if (accounts.any((a) => a.archived))
-            Section('Archived', children: [for (final a in accounts) if (a.archived) tile(a)]),
+            Section('Archived'.tr(), children: [for (final a in accounts) if (a.archived) tile(a)]),
         ]);
   }
 }
@@ -197,9 +207,9 @@ class AccountPage extends ConsumerWidget {
     if (a == null) return const Scaffold();
     final balance = ref.watch(balancesProvider).value?[id] ?? 0;
     return Scaffold(
-      appBar: AppBar(title: Text(a.name), actions: [
+      appBar: AppBar(title: Text(a.name.tr()), actions: [
         IconButton(
-            tooltip: 'Edit account',
+            tooltip: 'Edit account'.tr(),
             icon: const Icon(Icons.edit_outlined),
             onPressed: () async {
               final deleted = await showSheet<bool>(context, AccountSheet(edit: a));
@@ -323,10 +333,10 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
 
   @override
   Widget build(BuildContext context) => FormSheet(
-        title: 'Pay {name}'.tr({'name': _card.name}),
-        saveLabel: 'Record payment',
+        title: 'Pay {name}'.tr({'name': _card.name.tr()}),
+        saveLabel: 'Record payment'.tr(),
         onSave: () async {
-          final from = _from.where((a) => a.id == _account).firstOrNull ?? (throw RuleException('Choose an account.'));
+          final from = _from.where((a) => a.id == _account).firstOrNull ?? (throw RuleException('Choose an account.'.tr()));
           await ref.read(ledgerProvider).saveTxn(
               workspaceId: ref.workspaceId,
               type: TxType.transfer,
@@ -348,7 +358,7 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
                     })),
           MoneyField(_amount, _card.currency),
           Picker<int?>(
-              label: 'Paid from',
+              label: 'Paid from'.tr(),
               value: _account,
               items: {...accountItems(_from)},
               onChanged: (v) => setState(() => _account = v)),
@@ -395,7 +405,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     final target = readMoney(_balance, _currency, allowZero: true, name: 'balance');
     final day = int.tryParse(asciiDigits(_dueDay.text));
     if (credit && _dueDay.text.isNotEmpty && (day == null || day < 1 || day > 31)) {
-      throw RuleException('The due day is between 1 and 31.');
+      throw RuleException('The due day is between 1 and 31.'.tr());
     }
     int? number(TextEditingController c, int max, String error) {
       if (!credit || c.text.trim().isEmpty) return null;
@@ -407,7 +417,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     final minPercent = number(_minPercent, 100, 'The minimum is between 1 and 100 percent.');
     if (statementDay != null && day == null) throw RuleException('Enter the due day too.'.tr());
     final digits = RegExp(r'\d{4}').allMatches(asciiDigits(_digits.text)).map((m) => m[0]!).join(',');
-    if (digits.isEmpty && _digits.text.trim().isNotEmpty) throw RuleException('Enter the last 4 digits of each card.');
+    if (digits.isEmpty && _digits.text.trim().isNotEmpty) throw RuleException('Enter the last 4 digits of each card.'.tr());
     await ref.read(dbProvider).transaction(() async {
       await ledger.saveAccount(AccountsCompanion(
         id: a == null ? const Value.absent() : Value(a!.id),
@@ -429,14 +439,14 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
 
   @override
   Widget build(BuildContext context) => FormSheet(
-        title: a == null ? 'New account' : a!.archived ? 'Restore account' : 'Edit account',
-        saveLabel: a?.archived ?? false ? 'Restore' : 'Save',
+        title: a == null ? 'New account'.tr() : a!.archived ? 'Restore account'.tr() : 'Edit account'.tr(),
+        saveLabel: a?.archived ?? false ? 'Restore'.tr() : 'Save'.tr(),
         onSave: _save,
         onDelete: a == null
             ? null
             : () async {
-                if (!await confirm(context, 'Remove this account?',
-                    'If it has transactions or repeats it is archived instead, and its history stays.', action: 'Remove')) {
+                if (!await confirm(context, 'Remove this account?'.tr(),
+                    'If it has transactions or repeats it is archived instead, and its history stays.'.tr(), action: 'Remove'.tr())) {
                   return false;
                 }
                 final deleted = await ref.read(ledgerProvider).removeAccount(a!);
@@ -449,26 +459,26 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
               ChoiceChip(
                   showCheckmark: false, label: Text(t.label), selected: t == _type, onSelected: (_) => setState(() => _type = t)),
           ]),
-          TextInput(_name, 'Name', hint: 'CIB, Vodafone Cash, Wallet'),
+          TextInput(_name, 'Name'.tr(), hint: 'CIB, Vodafone Cash, Wallet'.tr()),
           Row(children: [
-            Expanded(child: MoneyField(_balance, _currency, label: 'Balance now')),
+            Expanded(child: MoneyField(_balance, _currency, label: 'Balance now'.tr())),
             const SizedBox(width: 8),
             SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
           ]),
           if (a != null)
-            Text('Changing the balance corrects it without adding a transaction.',
+            Text('Changing the balance corrects it without adding a transaction.'.tr(),
                 style: Theme.of(context).textTheme.bodySmall),
           if (_type == AccountType.card) ...[
             SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Credit card'),
-                subtitle: const Text('Enter what you owe as a minus balance'),
+                title: Text('Credit card'.tr()),
+                subtitle: Text('Enter what you owe as a minus balance'.tr()),
                 value: _credit,
                 onChanged: (v) => setState(() => _credit = v)),
             if (_credit) ...[
               Row(spacing: 12, children: [
-                Expanded(flex: 2, child: MoneyField(_limit, _currency, label: 'Credit limit')),
-                Expanded(child: TextInput(_dueDay, 'Due day', keyboard: TextInputType.number)),
+                Expanded(flex: 2, child: MoneyField(_limit, _currency, label: 'Credit limit'.tr())),
+                Expanded(child: TextInput(_dueDay, 'Due day'.tr(), keyboard: TextInputType.number)),
               ]),
               Row(spacing: 12, children: [
                 Expanded(
@@ -480,7 +490,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
             ],
           ],
           if (_type != AccountType.cash)
-            TextInput(_digits, 'Card or account last 4 digits', hint: '1234, 5678', keyboard: TextInputType.text),
+            TextInput(_digits, 'Card or account last 4 digits'.tr(), hint: '1234, 5678', keyboard: TextInputType.text),
         ],
       );
 }

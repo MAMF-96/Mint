@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
@@ -11,7 +12,11 @@ import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/theme.dart';
 
-String formatChange(double v) => '${v < 0 ? '−' : '+'}${(v.abs() * 100).round()}%';
+String formatChange(double v) {
+  final text = '${v < 0 ? '−' : '+'}${(v.abs() * 100).round()}%';
+  // Isolated, or right-to-left text moves the sign to the other end.
+  return useArabic ? '\u2066$text\u2069' : text;
+}
 
 class PriceTile extends StatelessWidget {
   const PriceTile(this.p, {super.key});
@@ -26,11 +31,16 @@ class PriceTile extends StatelessWidget {
       title: Text(p.item.name),
       subtitle: last == null
           ? null
-          : Text(p.change == null ? shortDate(last.date) : 'Was ${money(p.from!)} on ${shortDate(p.from!.date)}'),
-      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-        if (last != null) RowMoney(money(last)),
-        if (p.change case final c?) Text(formatChange(c), style: Theme.of(context).textTheme.bodySmall),
-      ]),
+          : Text(p.change == null ? shortDate(last.date) : 'Was {amount} on {date}'
+              .tr({'amount': money(p.from!), 'date': shortDate(p.from!.date)})),
+      // Shrinks with large text: a ListTile gives its end a fixed height.
+      trailing: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          if (last != null) RowMoney(money(last)),
+          if (p.change case final c?) Text(formatChange(c), style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      ),
       onTap: () => showSheet(context, PriceSheet(id: p.item.id)),
     );
   }
@@ -64,12 +74,12 @@ class _PriceSheetState extends ConsumerState<PriceSheet> {
     if (widget.id != null && p == null) return const SizedBox.shrink();
     final currency = p?.item.currency ?? _currency;
     return FormSheet(
-      title: p?.item.name ?? 'Track a price',
-      saveLabel: p == null ? 'Save' : 'Add price',
+      title: p?.item.name ?? 'Track a price'.tr(),
+      saveLabel: p == null ? 'Save'.tr() : 'Add price'.tr(),
       onDelete: p == null
           ? null
           : () async {
-              if (!await confirm(context, 'Delete "${p.item.name}"?', 'All its prices are deleted.')) return false;
+              if (!await confirm(context, 'Delete "{name}"?'.tr({'name': p.item.name}), 'All its prices are deleted.'.tr())) return false;
               await (db.delete(db.priceItems)..where((x) => x.id.equals(p.item.id))).go();
               return true;
             },
@@ -82,27 +92,27 @@ class _PriceSheetState extends ConsumerState<PriceSheet> {
             itemId: item, amount: amount, date: dayOf(_date), place: Value(_place.text.trim())));
       }),
       children: [
-        if (p == null) TextInput(_name, 'Item and size', hint: 'Cooking oil, 1 litre'),
+        if (p == null) TextInput(_name, 'Item and size'.tr(), hint: 'Cooking oil, 1 litre'.tr()),
         Row(children: [
-          Expanded(child: MoneyField(_amount, currency, label: p == null ? 'Price' : 'Price now')),
+          Expanded(child: MoneyField(_amount, currency, label: p == null ? 'Price'.tr() : 'Price now'.tr())),
           if (p == null) ...[
             const SizedBox(width: 8),
             SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
           ],
         ]),
-        TextInput(_place, 'Shop (optional)'),
+        TextInput(_place, 'Shop (optional)'.tr()),
         DateField(_date, (d) => setState(() => _date = d)),
         if (p != null) ...[
-          Text('Prices', style: Theme.of(context).textTheme.titleSmall),
+          Text('Prices'.tr(), style: Theme.of(context).textTheme.titleSmall),
           for (final x in p.points.reversed)
             Row(children: [
               Expanded(child: Text([shortDate(x.date), if (x.place.isNotEmpty) x.place].join(' · '))),
               Text(formatMoney(x.amount, currency)),
               IconButton(
-                  tooltip: 'Delete price',
+                  tooltip: 'Delete price'.tr(),
                   icon: const Icon(Icons.close, size: 20),
                   onPressed: () async {
-                    if (await confirm(context, 'Delete this price?', '${shortDate(x.date)}, ${formatMoney(x.amount, currency)}')) {
+                    if (await confirm(context, 'Delete this price?'.tr(), '${shortDate(x.date)}, ${formatMoney(x.amount, currency)}')) {
                       await (db.delete(db.pricePoints)..where((q) => q.id.equals(x.id))).go();
                     }
                   }),

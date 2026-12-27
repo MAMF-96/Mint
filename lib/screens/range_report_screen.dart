@@ -7,6 +7,7 @@ import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/insights.dart';
 import '../models/money.dart';
+import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
@@ -66,8 +67,8 @@ class _RangeReportScreenState extends ConsumerState<RangeReportScreen> {
 
     String nameOf(Slice<Object?> s) => switch (_by) {
           _By.category => categories[s.key]?.name ?? 'No category'.tr(),
-          _By.account => accounts[s.key]?.name ?? 'No account'.tr(),
-          _By.title => s.label.isEmpty ? 'No title'.tr() : s.label,
+          _By.account => accounts[s.key]?.name.tr() ?? 'No account'.tr(),
+          _By.title => s.label.isEmpty ? 'No title'.tr() : shownTitle(s.label),
         };
     void open(Slice<Object?> s) => openTxns(
         context,

@@ -1,5 +1,8 @@
+import 'package:intl/intl.dart';
+
 import '../data/db/daos/ledger_dao.dart' show titleKey;
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import 'dates.dart';
 import 'money.dart';
 import 'reports.dart';
@@ -45,6 +48,9 @@ List<Txn> biggest(Iterable<Txn> txns, Rates rates, int count) => ([
 
 /// The day after [d], or [days] later. Counts days, not hours, so it survives daylight saving.
 DateTime plusDays(DateTime d, int days) => DateTime(d.year, d.month, d.day + days);
+
+/// "January 2027".
+String monthYear(DateTime d) => '${DateFormat.MMMM().format(d).tr()} ${d.year}';
 
 /// Days from [from] inclusive to [to] exclusive with no spending in any currency.
 List<DateTime> noSpendDays(Iterable<Txn> txns, DateTime from, DateTime to) {

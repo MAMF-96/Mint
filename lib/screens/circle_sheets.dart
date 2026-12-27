@@ -14,11 +14,11 @@ import '../widgets/fields.dart';
 import 'plan_sheets.dart';
 
 String circleDetail(CircleStatus c, DateTime today) => c.isDone
-    ? 'Finished'
+    ? 'Finished'.tr()
     : [
-        '${c.sharesPaid} of ${c.circle.members} paid',
+        '{n} of {m} paid'.tr({'n': c.sharesPaid, 'm': c.circle.members}),
         if (c.nextDue case final next?) nextDay(next, today),
-        c.isReceived ? 'pot received' : 'pot in turn ${c.nextTurn}, ${shortDate(c.payoutDate)}',
+        c.isReceived ? 'pot received'.tr() : 'pot in turn {n}, {date}'.tr({'n': c.nextTurn, 'date': shortDate(c.payoutDate)}),
       ].join(' · ');
 
 class CircleSheet extends ConsumerStatefulWidget {
@@ -51,10 +51,10 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
     final running = _start.isBefore(dayOf(DateTime.now()));
     final extra = asciiDigits(_extra.text).split(RegExp('[,،\\s]+')).where((t) => t.isNotEmpty).join(',');
     return FormSheet(
-      title: "New gam'eya",
+      title: "New gam'eya".tr(),
       onSave: () async {
         final members = _count(_members);
-        if (members < 2 || members > 120) throw RuleException('Enter how many shares there are, from 2 to 120.');
+        if (members < 2 || members > 120) throw RuleException('Enter how many shares there are, from 2 to 120.'.tr());
         await ref.read(planningProvider).addCircle(
             CirclesCompanion.insert(
               workspaceId: ref.workspaceId,
@@ -75,32 +75,32 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
             rates: ref.read(ratesProvider));
       },
       children: [
-        TextInput(_name, 'Name', hint: "Work gam'eya"),
+        TextInput(_name, 'Name'.tr(), hint: "Work gam'eya".tr()),
         Row(children: [
-          Expanded(child: MoneyField(_share, _currency, label: 'Monthly share')),
+          Expanded(child: MoneyField(_share, _currency, label: 'Monthly share'.tr())),
           const SizedBox(width: 8),
           SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
-        TextInput(_members, 'Number of shares', keyboard: TextInputType.number),
-        TextInput(_turn, 'Your turn, from 1', keyboard: TextInputType.number),
+        TextInput(_members, 'Number of shares'.tr(), keyboard: TextInputType.number),
+        TextInput(_turn, 'Your turn, from 1'.tr(), keyboard: TextInputType.number),
         TextInput(_extra, 'Your other turns, if you hold more shares'.tr(),
             hint: '7, 9', keyboard: TextInputType.text, onChanged: (_) => setState(() {})),
         if (extra.isNotEmpty)
           Text('The share above is for one. You pay it once for each turn.'.tr(),
               style: Theme.of(context).textTheme.bodySmall),
-        DateField(_start, (d) => setState(() => _start = dayOf(d)), label: 'First payment'),
+        DateField(_start, (d) => setState(() => _start = dayOf(d)), label: 'First payment'.tr()),
         if (running) ...[
-          TextInput(_paid, extra.isEmpty ? 'Shares you already paid' : 'Months you already paid'.tr(),
+          TextInput(_paid, extra.isEmpty ? 'Shares you already paid'.tr() : 'Months you already paid'.tr(),
               keyboard: TextInputType.number),
           if (extra.isEmpty)
             SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('I already took the pot'),
+                title: Text('I already took the pot'.tr()),
                 value: _received,
                 onChanged: (v) => setState(() => _received = v))
           else
             TextInput(_pots, 'Pots you already took'.tr(), keyboard: TextInputType.number),
-          Text('These do not change your account balances.', style: Theme.of(context).textTheme.bodySmall),
+          Text('These do not change your account balances.'.tr(), style: Theme.of(context).textTheme.bodySmall),
         ],
       ],
     );
@@ -156,10 +156,11 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
     final today = ref.watch(todayProvider);
     return FormSheet(
       title: circle.name,
-      saveLabel: c.isDone ? 'Close' : 'Save',
+      saveLabel: c.isDone ? 'Close'.tr() : 'Save'.tr(),
       onDelete: () async {
-        if (!await confirm(context, 'Delete "${circle.name}"?',
-            'Its ${c.moves.length} transactions are deleted too, and account balances change back.')) {
+        if (!await confirm(context, 'Delete "{name}"?'.tr({'name': circle.name}),
+            trCount(c.moves.length, 'Its {n} transactions are deleted too, and account balances change back.',
+              'Its {n} transactions are deleted too, and account balances change back.'))) {
           return false;
         }
         final db = ref.read(dbProvider);
@@ -170,13 +171,13 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
         if (c.isDone) return;
         final amount = readMoney(_amount, circle.currency);
         final left = c.total - (_type == TxType.circleIn ? c.received : c.paid);
-        if (amount > left) throw RuleException('Only ${formatMoney(left, circle.currency)} is left.');
+        if (amount > left) throw RuleException('Only {amount} is left.'.tr({'amount': formatMoney(left, circle.currency)}));
         await ref.read(planningProvider).moveCircle(circle, _type, amount,
             account: accounts.where((a) => a.id == _account).firstOrNull, date: _date, rates: ref.read(ratesProvider));
       },
       children: [
         Text(circleDetail(c, today)),
-        Text('Pot: ${formatMoney(c.pot, circle.currency)}'),
+        Text('Pot: {amount}'.tr({'amount': formatMoney(c.pot, circle.currency)})),
         if (c.turns.length > 1)
           Text('You hold {n} shares, turns {turns}: {amount} a month'.tr({
             'n': c.turns.length,
@@ -194,8 +195,8 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
         if (!c.isDone) ...[
           PillTabs<TxType>(
             items: {
-              if (!c.isPaid) TxType.circleOut: 'Pay a share',
-              if (!c.isReceived) TxType.circleIn: 'Take the pot',
+              if (!c.isPaid) TxType.circleOut: 'Pay a share'.tr(),
+              if (!c.isReceived) TxType.circleIn: 'Take the pot'.tr(),
             },
             value: _type,
             onChanged: (t) => setState(() {
@@ -205,9 +206,9 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
           ),
           MoneyField(_amount, circle.currency),
           Picker<int?>(
-              label: _type == TxType.circleIn ? 'Received into' : 'Paid from',
+              label: _type == TxType.circleIn ? 'Received into'.tr() : 'Paid from'.tr(),
               value: _account,
-              items: {null: 'Do not change any balance', ...accountItems(accounts)},
+              items: {null: 'Do not change any balance'.tr(), ...accountItems(accounts)},
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (d) => setState(() => _date = d)),
           OutlinedButton.icon(
@@ -215,17 +216,17 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
               icon: const Icon(Icons.link),
               label: Text('Use a transaction you already added'.tr())),
         ],
-        if (c.moves.isNotEmpty) Text('History', style: Theme.of(context).textTheme.titleSmall),
+        if (c.moves.isNotEmpty) Text('History'.tr(), style: Theme.of(context).textTheme.titleSmall),
         for (final t in c.moves)
           Row(children: [
-            Expanded(child: Text('${shortDate(t.date)} · ${t.type == TxType.circleIn ? 'Pot' : 'Share'}')),
+            Expanded(child: Text('${shortDate(t.date)} · ${(t.type == TxType.circleIn ? 'Pot' : 'Share').tr()}')),
             RowMoney(formatMoney(t.amount, t.currency)),
             UnlinkButton(t),
             IconButton(
-                tooltip: 'Delete payment',
+                tooltip: 'Delete payment'.tr(),
                 icon: const Icon(Icons.close, size: 20),
                 onPressed: () async {
-                  if (await confirm(context, 'Delete this payment?', 'The balance will be recalculated.')) {
+                  if (await confirm(context, 'Delete this payment?'.tr(), 'The balance will be recalculated.'.tr())) {
                     await ref.read(ledgerProvider).deleteTxn(t);
                   }
                 }),

@@ -7,6 +7,7 @@ import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/insights.dart';
 import '../models/money.dart';
+import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
@@ -95,7 +96,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
               selected: busiest == null
                   ? y.months.first.$1
                   : y.months[busiest.month.month - 1].$1,
-              onSelect: (p) => openTxns(context, DateFormat.yMMMM().format(p.start), TxFilter(from: p.start, to: p.end)),
+              onSelect: (p) => openTxns(context, monthYear(p.start), TxFilter(from: p.start, to: p.end)),
             ),
           ]),
         ),
@@ -119,11 +120,11 @@ class _YearScreenState extends ConsumerState<YearScreen> {
           for (final s in y.shops.take(5))
             ShareRow(
               leading: const Mark(('🏪', Color(0xFFEC4899)), size: 36),
-              label: s.label,
+              label: shownTitle(s.label),
               value: formatMoney(s.total, base),
               fraction: s.total / y.total.expense,
               detail: trCount(s.count, '1 payment', '{n} payments'),
-              onTap: () => openTxns(context, s.label, spending(title: s.key)),
+              onTap: () => openTxns(context, shownTitle(s.label), spending(title: s.key)),
             ),
         ]),
       if (big != null) Section('Biggest purchase'.tr(), children: [TxnTile(big, showDate: true)]),
@@ -141,7 +142,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
             leading: const Mark(('📆', Color(0xFF3B82F6)), size: 36),
             title: Text('Busiest month'.tr()),
             subtitle: Text(trCount(busiest.count, '1 payment', '{n} payments')),
-            trailing: Text(DateFormat.MMMM().format(busiest.month)),
+            trailing: Text(DateFormat.MMMM().format(busiest.month).tr()),
           ),
         ListTile(
           leading: const Mark(('🌿', Color(0xFF10B981)), size: 36),

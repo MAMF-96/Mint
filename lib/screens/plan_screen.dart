@@ -57,18 +57,18 @@ class PlanScreen extends ConsumerWidget {
       header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
-              child: Semantics(header: true, child: Text('Plan', style: text.headlineMedium?.copyWith(color: context.hero.ink)))),
-          HeroButton(Icons.add, 'Add to your plan', () => _add(context, ref)),
+              child: Semantics(header: true, child: Text('Plan'.tr(), style: text.headlineMedium?.copyWith(color: context.hero.ink)))),
+          HeroButton(Icons.add, 'Add to your plan'.tr(), () => _add(context, ref)),
         ]),
         const SizedBox(height: 16),
-        Text('To pay in the next 45 days', style: text.bodyMedium?.copyWith(color: context.hero.soft)),
+        Text('To pay in the next 45 days'.tr(), style: text.bodyMedium?.copyWith(color: context.hero.soft)),
         BigMoney(formatMoney(due.total, base), style: text.displaySmall?.copyWith(color: context.hero.ink)),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: context.hero.button, borderRadius: BorderRadius.circular(16)),
           child: Row(spacing: 12, children: [
-            for (final (label, amount) in [('Subscriptions a month', monthly.total), ('Left to pay off', owed.total)])
+            for (final (label, amount) in [('Subscriptions a month'.tr(), monthly.total), ('Left to pay off'.tr(), owed.total)])
               Expanded(
                 child: Column(children: [
                   BigMoney(formatMoney(amount, base),
@@ -80,65 +80,68 @@ class PlanScreen extends ConsumerWidget {
         ),
       ]),
       children: [
-      Section('Coming up',
+      Section('Coming up'.tr(),
           action: 'Calendar'.tr(),
           onAction: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BillsCalendarPage())),
           children: [
-        if (upcoming.isEmpty) const EmptyHint('Bills, installments and card payments will show here.'),
+        if (upcoming.isEmpty) EmptyHint('Bills, installments and card payments will show here.'.tr()),
         for (final u in upcoming) UpcomingTile(u),
       ]),
       if (suggestions.isNotEmpty)
-        Section('Looks recurring', children: [
+        Section('Looks recurring'.tr(), children: [
           for (final s in suggestions)
             ListTile(
               leading: const Mark(('🔁', Color(0xFF06B6D4))),
               title: Text(s.last.title),
-              subtitle: Text('${formatMoney(s.last.amount, s.last.currency)} every ${s.frequency.unit}'),
+              subtitle: Text('{amount} every {unit}'
+                  .tr({'amount': formatMoney(s.last.amount, s.last.currency), 'unit': s.frequency.unit})),
               trailing: TextButton(
                   onPressed: () => guarded(context, () => ref.read(planningProvider).trackSuggestion(s)),
-                  child: const Text('Track')),
+                  child: Text('Track'.tr())),
             ),
         ]),
       Section(
-        'Recurring & subscriptions',
-        action: 'Add',
+        'Recurring & subscriptions'.tr(),
+        action: 'Add'.tr(),
         onAction: () => showSheet(context, const QuickEntrySheet(repeat: Frequency.monthly)),
         children: [
-          if (rules.isEmpty) const EmptyHint('Rent, salary, subscriptions and anything that repeats.'),
+          if (rules.isEmpty) EmptyHint('Rent, salary, subscriptions and anything that repeats.'.tr()),
           for (final r in rules)
             ListTile(
               leading: Mark((r.active ? '🔁' : '⏸️', const Color(0xFF06B6D4))),
               title: Text(r.title),
               subtitle: Text(r.active
-                  ? '${r.frequency.label}, next ${shortDate(occurrenceDate(r.startDate, r.frequency, r.occurrence))}'
-                      '${r.autoPost ? '' : ', confirm by hand'}'
-                  : 'Paused'),
+                  ? (r.autoPost ? '{frequency}, next {date}' : '{frequency}, next {date}, confirm by hand').tr({
+                      'frequency': r.frequency.label,
+                      'date': shortDate(occurrenceDate(r.startDate, r.frequency, r.occurrence)),
+                    })
+                  : 'Paused'.tr()),
               trailing: RowMoney(formatMoney(r.amount, r.currency)),
               onTap: () => showSheet(context, RuleSheet(r)),
             ),
         ],
       ),
-      Section('Debts & installments',
-          action: 'Add',
+      Section('Debts & installments'.tr(),
+          action: 'Add'.tr(),
           boxed: debts.isEmpty,
           onAction: () => showSheet(context, const DebtSheet()),
           children: [
-            if (debts.isEmpty) const EmptyHint('Track money you lent, money you owe, and installment plans.'),
+            if (debts.isEmpty) EmptyHint('Track money you lent, money you owe, and installment plans.'.tr()),
             for (final (i, d) in debts.indexed)
               Card(
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(border: Border(left: BorderSide(color: edges[i % edges.length], width: 4))),
+                  decoration: BoxDecoration(border: BorderDirectional(start: BorderSide(color: edges[i % edges.length], width: 4))),
                   child: ShareRow(
                     leading: Mark(d.debt.direction == DebtDirection.owedToMe
                         ? ('🤝', const Color(0xFF10B981))
                         : ('📅', const Color(0xFF6366F1))),
                     label: d.debt.title,
-                    value: d.isSettled ? 'Settled' : formatMoney(d.remaining, d.debt.currency),
+                    value: d.isSettled ? 'Settled'.tr() : formatMoney(d.remaining, d.debt.currency),
                     fraction: d.paid / d.debt.principal,
                     detail: [
                       d.debt.direction.label,
-                      if (d.debt.installments > 1) '${d.paidInstallments} of ${d.debt.installments} paid',
+                      if (d.debt.installments > 1) '{n} of {m} paid'.tr({'n': d.paidInstallments, 'm': d.debt.installments}),
                       if (d.nextDue case final n?) nextDay(n, today),
                     ].join(' · '),
                     onTap: () => showSheet(context, DebtDetailSheet(d.debt.id)),
@@ -146,8 +149,8 @@ class PlanScreen extends ConsumerWidget {
                 ),
               ),
           ]),
-      Section("Gam'eya", action: 'Add', onAction: () => showSheet(context, const CircleSheet()), children: [
-        if (circles.isEmpty) const EmptyHint('Track the shares you pay and the month you take the pot.'),
+      Section("Gam'eya".tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const CircleSheet()), children: [
+        if (circles.isEmpty) EmptyHint('Track the shares you pay and the month you take the pot.'.tr()),
         for (final c in circles)
           ShareRow(
             leading: const Mark(circleLook),
@@ -158,26 +161,28 @@ class PlanScreen extends ConsumerWidget {
             onTap: () => showSheet(context, CircleDetailSheet(c.circle.id)),
           ),
       ]),
-      Section('Goals', action: 'Add', onAction: () => showSheet(context, const GoalSheet()), children: [
-        if (goals.isEmpty) const EmptyHint('Save toward something, or for Ramadan, Eid and school before they come.'),
+      Section('Goals'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const GoalSheet()), children: [
+        if (goals.isEmpty) EmptyHint('Save toward something, or for Ramadan, Eid and school before they come.'.tr()),
         for (final g in goals)
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             leading: RingMark(g.season?.emoji ?? '🎯', saved[g.id]! / g.target),
             title: Text(g.name),
-            subtitle: Text('${formatMoney(saved[g.id]!, g.currency)} of ${formatMoney(g.target, g.currency)}\n'
-                '${_goalDetail(g, saved[g.id]!, today)}'),
+            subtitle: Text('${'{saved} of {target}'.tr({
+                  'saved': formatMoney(saved[g.id]!, g.currency),
+                  'target': formatMoney(g.target, g.currency),
+                })}\n${_goalDetail(g, saved[g.id]!, today)}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showSheet(context, GoalDetailSheet(g.id)),
           ),
       ]),
-      Section('Warranties', action: 'Add', onAction: () => showSheet(context, const WarrantySheet()), children: [
-        if (warranties.isEmpty) const EmptyHint('Keep the receipt photo here and know before the warranty ends.'),
+      Section('Warranties'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const WarrantySheet()), children: [
+        if (warranties.isEmpty) EmptyHint('Keep the receipt photo here and know before the warranty ends.'.tr()),
         for (final w in warranties)
           ListTile(
             leading: const Mark(warrantyLook),
             title: Text(w.name),
-            subtitle: Text(w.expires.isBefore(today) ? 'Ended ${shortDate(w.expires)}' : 'Until ${shortDate(w.expires)}'),
+            subtitle: Text((w.expires.isBefore(today) ? 'Ended {date}' : 'Until {date}').tr({'date': shortDate(w.expires)})),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openWarranty(context, ref, w),
           ),
@@ -203,7 +208,7 @@ class PlanScreen extends ConsumerWidget {
             (('🎯', Color(0xFF10B981)), 'Goal', GoalSheet()),
             (warrantyLook, 'Warranty', WarrantySheet()),
           ])
-            ListTile(leading: Mark(look), title: Text(label), onTap: () => Navigator.pop(context, sheet)),
+            ListTile(leading: Mark(look), title: Text(label.tr()), onTap: () => Navigator.pop(context, sheet)),
           const SizedBox(height: 12),
         ]),
       ),
@@ -212,12 +217,13 @@ class PlanScreen extends ConsumerWidget {
   }
 
   static String _goalDetail(Goal g, int saved, DateTime today) {
-    if (saved >= g.target) return 'Reached';
-    if (g.deadline == null) return '${(saved * 100 / g.target).floor()}% saved';
+    if (saved >= g.target) return 'Reached'.tr();
+    if (g.deadline == null) return '{percent}% saved'.tr({'percent': (saved * 100 / g.target).floor()});
     final months = (daysBetween(today, g.deadline!) / 30.4).ceil();
     return months <= 0
-        ? 'Target date passed'
-        : 'Save ${formatMoney((g.target - saved) ~/ months, g.currency)} a month to finish by ${shortDate(g.deadline!)}';
+        ? 'Target date passed'.tr()
+        : 'Save {amount} a month to finish by {date}'
+            .tr({'amount': formatMoney((g.target - saved) ~/ months, g.currency), 'date': shortDate(g.deadline!)});
   }
 }
 

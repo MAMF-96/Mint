@@ -1,3 +1,6 @@
+import '../l10n/ar.dart';
+import '../l10n/tr.dart';
+
 /// Stored by name in SQLite and in backups: renaming a value needs a migration.
 enum AccountType {
   cash('Cash'),
@@ -5,8 +8,9 @@ enum AccountType {
   wallet('E-wallet'),
   bank('Bank account');
 
-  const AccountType(this.label);
-  final String label;
+  const AccountType(this._label);
+  final String _label;
+  String get label => _label.tr();
 }
 
 /// How a transaction moves money.
@@ -23,8 +27,9 @@ enum TxType {
   circleOut("Gam'eya share", isOut: true),
   circleIn("Gam'eya payout", isOut: false);
 
-  const TxType(this.label, {required this.isOut, this.isExpense = false, this.isIncome = false});
-  final String label;
+  const TxType(this._label, {required this.isOut, this.isExpense = false, this.isIncome = false});
+  final String _label;
+  String get label => _label.tr();
   final bool isOut, isExpense, isIncome;
 }
 
@@ -36,16 +41,19 @@ enum Frequency {
   halfYearly('Every 6 months', '6 months'),
   yearly('Yearly', 'year');
 
-  const Frequency(this.label, this.unit);
-  final String label, unit;
+  const Frequency(this._label, this._unit);
+  final String _label, _unit;
+  String get label => _label.tr();
+  String get unit => _unit.tr();
 }
 
 enum DebtDirection {
   owedToMe('Owed to me'),
   owedByMe('Owed by me');
 
-  const DebtDirection(this.label);
-  final String label;
+  const DebtDirection(this._label);
+  final String _label;
+  String get label => _label.tr();
 }
 
 /// Times of year that cost more than usual.
@@ -55,8 +63,12 @@ enum Season {
   eidAdha('Eid al-Adha', '🐑'),
   school('Back to school', '🎒');
 
-  const Season(this.label, this.emoji);
-  final String label, emoji;
+  const Season(this._label, this.emoji);
+  final String _label, emoji;
+  String get label => _label.tr();
+
+  /// Whether [name] is the name this season gives a goal, in either language.
+  bool isNameOf(String name) => name == _label || name == ar[_label];
 }
 
 /// What zakat is counted on.
@@ -69,8 +81,9 @@ enum ZakatPart {
   owedToMe('Owed to you'),
   owedByMe('Less what you owe');
 
-  const ZakatPart(this.label);
-  final String label;
+  const ZakatPart(this._label);
+  final String _label;
+  String get label => _label.tr();
 }
 
 enum AssetKind {
@@ -80,8 +93,10 @@ enum AssetKind {
   investment('Investment', 'units'),
   item('Owned item', 'items');
 
-  const AssetKind(this.label, this.unit);
-  final String label, unit;
+  const AssetKind(this._label, this._unit);
+  final String _label, _unit;
+  String get label => _label.tr();
+  String get unit => _unit.tr();
 }
 
 enum SmsStatus { pending, imported, ignored }
@@ -93,6 +108,7 @@ enum CaptureKind {
   transfer('Transfer between my accounts'),
   ignore('Always ignore');
 
-  const CaptureKind(this.label);
-  final String label;
+  const CaptureKind(this._label);
+  final String _label;
+  String get label => _label.tr();
 }

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import 'dates.dart';
 import 'money.dart';
 
@@ -355,6 +356,9 @@ double? averageChange(Iterable<PriceStatus> prices) {
 
 const zakatTitle = 'Zakat';
 
+/// A transaction's title on screen: zakat is stored in English.
+String shownTitle(String title) => title == zakatTitle ? title.tr() : title;
+
 /// Expected money in every account but credit cards, for each day from [today]
 /// until [until]: known bills and income, plus everyday spending at the pace of
 /// the last 60 days. Null with under two weeks of history.
@@ -408,11 +412,15 @@ const zakatTitle = 'Zakat';
 enum UpcomingKind { recurring, debt, card, maturity, circle, zakat, warranty }
 
 class Upcoming {
-  Upcoming(this.kind, this.id, this.title, this.date, this.amount, this.currency, {this.incoming = false, this.isSpending = false});
+  Upcoming(this.kind, this.id, this._name, this.date, this.amount, this.currency,
+      {this.incoming = false, this.isSpending = false, this._title = '{name}'});
   final UpcomingKind kind;
   final int id;
-  final String title;
+  final String _name, _title;
   final DateTime date;
+
+  /// Translated when read, so a new language shows at once.
+  String get title => _title.tr({'name': _name});
 
   /// Zero when there is nothing to pay, as when a warranty ends.
   final int amount;
@@ -453,17 +461,17 @@ List<Upcoming> upcomingItems({
     for (final (i, turn) in c.turns.indexed.skip(c.potsReceived)) {
       final date = addMonths(startDate, turn - 1);
       if (!date.isBefore(until)) break;
-      out.add(Upcoming(UpcomingKind.circle, id, '$name payout', date, i == c.potsReceived ? c.potLeft : c.pot, currency,
-          incoming: true));
+      out.add(Upcoming(UpcomingKind.circle, id, name, date, i == c.potsReceived ? c.potLeft : c.pot, currency,
+          incoming: true, title: '{name} payout'));
     }
   }
   for (final w in warranties) {
     if (!w.expires.isBefore(dayOf(now)) && w.expires.isBefore(until)) {
-      out.add(Upcoming(UpcomingKind.warranty, w.id, '${w.name} warranty ends', w.expires, 0, ''));
+      out.add(Upcoming(UpcomingKind.warranty, w.id, w.name, w.expires, 0, '', title: '{name} warranty ends'));
     }
   }
   if (zakat != null && zakat.date.isBefore(until)) {
-    out.add(Upcoming(UpcomingKind.zakat, 0, zakatTitle, zakat.date, zakat.amount, zakat.currency, isSpending: true));
+    out.add(Upcoming(UpcomingKind.zakat, 0, '', zakat.date, zakat.amount, zakat.currency, isSpending: true, title: zakatTitle));
   }
   for (final r in rules.where((r) => r.active)) {
     for (var n = r.occurrence;; n++) {
@@ -493,13 +501,13 @@ List<Upcoming> upcomingItems({
         ? [(nextDayOfMonth(a.dueDay!, now), -balance)]
         : [(card.dueDate!, card.statementLeft), (card.nextDueDate!, card.nextStatement)]) {
       if (amount > 0 && due.isBefore(until)) {
-        out.add(Upcoming(UpcomingKind.card, a.id, '${a.name} bill', due, amount, a.currency));
+        out.add(Upcoming(UpcomingKind.card, a.id, a.name, due, amount, a.currency, title: '{name} bill'));
       }
     }
   }
   for (final a in assets) {
     if (a.maturity case final m? when !m.isBefore(dayOf(now)) && m.isBefore(until)) {
-      out.add(Upcoming(UpcomingKind.maturity, a.id, '${a.name} matures', m, assetValue(a), a.currency, incoming: true));
+      out.add(Upcoming(UpcomingKind.maturity, a.id, a.name, m, assetValue(a), a.currency, incoming: true, title: '{name} matures'));
     }
   }
   return out..sort((a, b) => a.date.compareTo(b.date));
