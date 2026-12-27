@@ -51,21 +51,19 @@ class PlanningRepository {
   Future<void> setOccurrence(RecurringRule r, int n) =>
       (db.update(db.recurringRules)..where((x) => x.id.equals(r.id))).write(RecurringRulesCompanion(occurrence: Value(n)));
 
-  Future<List<Upcoming>> upcomingEverywhere(DateTime now) async => [
-        for (final w in await db.select(db.workspaces).get())
-          ...upcomingItems(
-            now: now,
-            until: now.add(upcomingWindow),
-            rules: await db.planningDao.watchRules(w.id).first,
-            debts: await () async {
-              final linked = await db.planningDao.watchDebtTransactions(w.id).first;
-              return [for (final d in await db.planningDao.watchDebts(w.id).first) DebtStatus(d, linked)];
-            }(),
-            accounts: await db.ledgerDao.watchAccounts(w.id).first,
-            balances: await db.ledgerDao.watchBalances(w.id).first,
-            assets: await db.planningDao.watchAssets(w.id).first,
-          ),
-      ]..sort((a, b) => a.date.compareTo(b.date));
+  Future<List<Upcoming>> upcoming(DateTime now) async {
+    final ws = (await db.ledgerDao.watchWorkspace().first).id;
+    final linked = await db.planningDao.watchDebtTransactions(ws).first;
+    return upcomingItems(
+      now: now,
+      until: now.add(upcomingWindow),
+      rules: await db.planningDao.watchRules(ws).first,
+      debts: [for (final d in await db.planningDao.watchDebts(ws).first) DebtStatus(d, linked)],
+      accounts: await db.ledgerDao.watchAccounts(ws).first,
+      balances: await db.ledgerDao.watchBalances(ws).first,
+      assets: await db.planningDao.watchAssets(ws).first,
+    );
+  }
 
   Future<void> saveRule(RecurringRulesCompanion row) => row.id.present
       ? (db.update(db.recurringRules)..where((r) => r.id.equals(row.id.value))).write(row)

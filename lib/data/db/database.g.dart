@@ -32,16 +32,7 @@ class $WorkspacesTable extends Workspaces
     requiredDuringInsert: true,
   );
   @override
-  late final GeneratedColumnWithTypeConverter<WorkspaceKind, String> kind =
-      GeneratedColumn<String>(
-        'kind',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-      ).withConverter<WorkspaceKind>($WorkspacesTable.$converterkind);
-  @override
-  List<GeneratedColumn> get $columns => [id, name, kind];
+  List<GeneratedColumn> get $columns => [id, name];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -82,12 +73,6 @@ class $WorkspacesTable extends Workspaces
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
-      kind: $WorkspacesTable.$converterkind.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}kind'],
-        )!,
-      ),
     );
   }
 
@@ -95,35 +80,22 @@ class $WorkspacesTable extends Workspaces
   $WorkspacesTable createAlias(String alias) {
     return $WorkspacesTable(attachedDatabase, alias);
   }
-
-  static JsonTypeConverter2<WorkspaceKind, String, String> $converterkind =
-      const EnumNameConverter<WorkspaceKind>(WorkspaceKind.values);
 }
 
 class Workspace extends DataClass implements Insertable<Workspace> {
   final int id;
   final String name;
-  final WorkspaceKind kind;
-  const Workspace({required this.id, required this.name, required this.kind});
+  const Workspace({required this.id, required this.name});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
-    {
-      map['kind'] = Variable<String>(
-        $WorkspacesTable.$converterkind.toSql(kind),
-      );
-    }
     return map;
   }
 
   WorkspacesCompanion toCompanion(bool nullToAbsent) {
-    return WorkspacesCompanion(
-      id: Value(id),
-      name: Value(name),
-      kind: Value(kind),
-    );
+    return WorkspacesCompanion(id: Value(id), name: Value(name));
   }
 
   factory Workspace.fromJson(
@@ -134,9 +106,6 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     return Workspace(
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
-      kind: $WorkspacesTable.$converterkind.fromJson(
-        serializer.fromJson<String>(json['kind']),
-      ),
     );
   }
   @override
@@ -145,22 +114,15 @@ class Workspace extends DataClass implements Insertable<Workspace> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
-      'kind': serializer.toJson<String>(
-        $WorkspacesTable.$converterkind.toJson(kind),
-      ),
     };
   }
 
-  Workspace copyWith({int? id, String? name, WorkspaceKind? kind}) => Workspace(
-    id: id ?? this.id,
-    name: name ?? this.name,
-    kind: kind ?? this.kind,
-  );
+  Workspace copyWith({int? id, String? name}) =>
+      Workspace(id: id ?? this.id, name: name ?? this.name);
   Workspace copyWithCompanion(WorkspacesCompanion data) {
     return Workspace(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
-      kind: data.kind.present ? data.kind.value : this.kind,
     );
   }
 
@@ -168,60 +130,42 @@ class Workspace extends DataClass implements Insertable<Workspace> {
   String toString() {
     return (StringBuffer('Workspace(')
           ..write('id: $id, ')
-          ..write('name: $name, ')
-          ..write('kind: $kind')
+          ..write('name: $name')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, kind);
+  int get hashCode => Object.hash(id, name);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Workspace &&
-          other.id == this.id &&
-          other.name == this.name &&
-          other.kind == this.kind);
+      (other is Workspace && other.id == this.id && other.name == this.name);
 }
 
 class WorkspacesCompanion extends UpdateCompanion<Workspace> {
   final Value<int> id;
   final Value<String> name;
-  final Value<WorkspaceKind> kind;
   const WorkspacesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
-    this.kind = const Value.absent(),
   });
   WorkspacesCompanion.insert({
     this.id = const Value.absent(),
     required String name,
-    required WorkspaceKind kind,
-  }) : name = Value(name),
-       kind = Value(kind);
+  }) : name = Value(name);
   static Insertable<Workspace> custom({
     Expression<int>? id,
     Expression<String>? name,
-    Expression<String>? kind,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
-      if (kind != null) 'kind': kind,
     });
   }
 
-  WorkspacesCompanion copyWith({
-    Value<int>? id,
-    Value<String>? name,
-    Value<WorkspaceKind>? kind,
-  }) {
-    return WorkspacesCompanion(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      kind: kind ?? this.kind,
-    );
+  WorkspacesCompanion copyWith({Value<int>? id, Value<String>? name}) {
+    return WorkspacesCompanion(id: id ?? this.id, name: name ?? this.name);
   }
 
   @override
@@ -233,11 +177,6 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
-    if (kind.present) {
-      map['kind'] = Variable<String>(
-        $WorkspacesTable.$converterkind.toSql(kind.value),
-      );
-    }
     return map;
   }
 
@@ -245,8 +184,7 @@ class WorkspacesCompanion extends UpdateCompanion<Workspace> {
   String toString() {
     return (StringBuffer('WorkspacesCompanion(')
           ..write('id: $id, ')
-          ..write('name: $name, ')
-          ..write('kind: $kind')
+          ..write('name: $name')
           ..write(')'))
         .toString();
   }
@@ -1215,1347 +1153,6 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
           ..write('name: $name, ')
           ..write('isIncome: $isIncome, ')
           ..write('icon: $icon')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $EmployeesTable extends Employees
-    with TableInfo<$EmployeesTable, Employee> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $EmployeesTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-    'id',
-    aliasedName,
-    false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
-  );
-  static const VerificationMeta _workspaceIdMeta = const VerificationMeta(
-    'workspaceId',
-  );
-  @override
-  late final GeneratedColumn<int> workspaceId = GeneratedColumn<int>(
-    'workspace_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES workspaces (id) ON DELETE CASCADE',
-    ),
-  );
-  static const VerificationMeta _nameMeta = const VerificationMeta('name');
-  @override
-  late final GeneratedColumn<String> name = GeneratedColumn<String>(
-    'name',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _roleMeta = const VerificationMeta('role');
-  @override
-  late final GeneratedColumn<String> role = GeneratedColumn<String>(
-    'role',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(''),
-  );
-  static const VerificationMeta _phoneMeta = const VerificationMeta('phone');
-  @override
-  late final GeneratedColumn<String> phone = GeneratedColumn<String>(
-    'phone',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(''),
-  );
-  static const VerificationMeta _salaryMeta = const VerificationMeta('salary');
-  @override
-  late final GeneratedColumn<int> salary = GeneratedColumn<int>(
-    'salary',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(0),
-  );
-  static const VerificationMeta _currencyMeta = const VerificationMeta(
-    'currency',
-  );
-  @override
-  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
-    'currency',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _noteMeta = const VerificationMeta('note');
-  @override
-  late final GeneratedColumn<String> note = GeneratedColumn<String>(
-    'note',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(''),
-  );
-  static const VerificationMeta _archivedMeta = const VerificationMeta(
-    'archived',
-  );
-  @override
-  late final GeneratedColumn<bool> archived = GeneratedColumn<bool>(
-    'archived',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("archived" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    workspaceId,
-    name,
-    role,
-    phone,
-    salary,
-    currency,
-    note,
-    archived,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'employees';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<Employee> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    }
-    if (data.containsKey('workspace_id')) {
-      context.handle(
-        _workspaceIdMeta,
-        workspaceId.isAcceptableOrUnknown(
-          data['workspace_id']!,
-          _workspaceIdMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_workspaceIdMeta);
-    }
-    if (data.containsKey('name')) {
-      context.handle(
-        _nameMeta,
-        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_nameMeta);
-    }
-    if (data.containsKey('role')) {
-      context.handle(
-        _roleMeta,
-        role.isAcceptableOrUnknown(data['role']!, _roleMeta),
-      );
-    }
-    if (data.containsKey('phone')) {
-      context.handle(
-        _phoneMeta,
-        phone.isAcceptableOrUnknown(data['phone']!, _phoneMeta),
-      );
-    }
-    if (data.containsKey('salary')) {
-      context.handle(
-        _salaryMeta,
-        salary.isAcceptableOrUnknown(data['salary']!, _salaryMeta),
-      );
-    }
-    if (data.containsKey('currency')) {
-      context.handle(
-        _currencyMeta,
-        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_currencyMeta);
-    }
-    if (data.containsKey('note')) {
-      context.handle(
-        _noteMeta,
-        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
-      );
-    }
-    if (data.containsKey('archived')) {
-      context.handle(
-        _archivedMeta,
-        archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  Employee map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Employee(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}id'],
-      )!,
-      workspaceId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}workspace_id'],
-      )!,
-      name: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}name'],
-      )!,
-      role: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}role'],
-      )!,
-      phone: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}phone'],
-      )!,
-      salary: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}salary'],
-      )!,
-      currency: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}currency'],
-      )!,
-      note: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}note'],
-      )!,
-      archived: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}archived'],
-      )!,
-    );
-  }
-
-  @override
-  $EmployeesTable createAlias(String alias) {
-    return $EmployeesTable(attachedDatabase, alias);
-  }
-}
-
-class Employee extends DataClass implements Insertable<Employee> {
-  final int id;
-  final int workspaceId;
-  final String name;
-  final String role;
-  final String phone;
-  final int salary;
-  final String currency;
-  final String note;
-  final bool archived;
-  const Employee({
-    required this.id,
-    required this.workspaceId,
-    required this.name,
-    required this.role,
-    required this.phone,
-    required this.salary,
-    required this.currency,
-    required this.note,
-    required this.archived,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['workspace_id'] = Variable<int>(workspaceId);
-    map['name'] = Variable<String>(name);
-    map['role'] = Variable<String>(role);
-    map['phone'] = Variable<String>(phone);
-    map['salary'] = Variable<int>(salary);
-    map['currency'] = Variable<String>(currency);
-    map['note'] = Variable<String>(note);
-    map['archived'] = Variable<bool>(archived);
-    return map;
-  }
-
-  EmployeesCompanion toCompanion(bool nullToAbsent) {
-    return EmployeesCompanion(
-      id: Value(id),
-      workspaceId: Value(workspaceId),
-      name: Value(name),
-      role: Value(role),
-      phone: Value(phone),
-      salary: Value(salary),
-      currency: Value(currency),
-      note: Value(note),
-      archived: Value(archived),
-    );
-  }
-
-  factory Employee.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Employee(
-      id: serializer.fromJson<int>(json['id']),
-      workspaceId: serializer.fromJson<int>(json['workspaceId']),
-      name: serializer.fromJson<String>(json['name']),
-      role: serializer.fromJson<String>(json['role']),
-      phone: serializer.fromJson<String>(json['phone']),
-      salary: serializer.fromJson<int>(json['salary']),
-      currency: serializer.fromJson<String>(json['currency']),
-      note: serializer.fromJson<String>(json['note']),
-      archived: serializer.fromJson<bool>(json['archived']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'workspaceId': serializer.toJson<int>(workspaceId),
-      'name': serializer.toJson<String>(name),
-      'role': serializer.toJson<String>(role),
-      'phone': serializer.toJson<String>(phone),
-      'salary': serializer.toJson<int>(salary),
-      'currency': serializer.toJson<String>(currency),
-      'note': serializer.toJson<String>(note),
-      'archived': serializer.toJson<bool>(archived),
-    };
-  }
-
-  Employee copyWith({
-    int? id,
-    int? workspaceId,
-    String? name,
-    String? role,
-    String? phone,
-    int? salary,
-    String? currency,
-    String? note,
-    bool? archived,
-  }) => Employee(
-    id: id ?? this.id,
-    workspaceId: workspaceId ?? this.workspaceId,
-    name: name ?? this.name,
-    role: role ?? this.role,
-    phone: phone ?? this.phone,
-    salary: salary ?? this.salary,
-    currency: currency ?? this.currency,
-    note: note ?? this.note,
-    archived: archived ?? this.archived,
-  );
-  Employee copyWithCompanion(EmployeesCompanion data) {
-    return Employee(
-      id: data.id.present ? data.id.value : this.id,
-      workspaceId: data.workspaceId.present
-          ? data.workspaceId.value
-          : this.workspaceId,
-      name: data.name.present ? data.name.value : this.name,
-      role: data.role.present ? data.role.value : this.role,
-      phone: data.phone.present ? data.phone.value : this.phone,
-      salary: data.salary.present ? data.salary.value : this.salary,
-      currency: data.currency.present ? data.currency.value : this.currency,
-      note: data.note.present ? data.note.value : this.note,
-      archived: data.archived.present ? data.archived.value : this.archived,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('Employee(')
-          ..write('id: $id, ')
-          ..write('workspaceId: $workspaceId, ')
-          ..write('name: $name, ')
-          ..write('role: $role, ')
-          ..write('phone: $phone, ')
-          ..write('salary: $salary, ')
-          ..write('currency: $currency, ')
-          ..write('note: $note, ')
-          ..write('archived: $archived')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    workspaceId,
-    name,
-    role,
-    phone,
-    salary,
-    currency,
-    note,
-    archived,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is Employee &&
-          other.id == this.id &&
-          other.workspaceId == this.workspaceId &&
-          other.name == this.name &&
-          other.role == this.role &&
-          other.phone == this.phone &&
-          other.salary == this.salary &&
-          other.currency == this.currency &&
-          other.note == this.note &&
-          other.archived == this.archived);
-}
-
-class EmployeesCompanion extends UpdateCompanion<Employee> {
-  final Value<int> id;
-  final Value<int> workspaceId;
-  final Value<String> name;
-  final Value<String> role;
-  final Value<String> phone;
-  final Value<int> salary;
-  final Value<String> currency;
-  final Value<String> note;
-  final Value<bool> archived;
-  const EmployeesCompanion({
-    this.id = const Value.absent(),
-    this.workspaceId = const Value.absent(),
-    this.name = const Value.absent(),
-    this.role = const Value.absent(),
-    this.phone = const Value.absent(),
-    this.salary = const Value.absent(),
-    this.currency = const Value.absent(),
-    this.note = const Value.absent(),
-    this.archived = const Value.absent(),
-  });
-  EmployeesCompanion.insert({
-    this.id = const Value.absent(),
-    required int workspaceId,
-    required String name,
-    this.role = const Value.absent(),
-    this.phone = const Value.absent(),
-    this.salary = const Value.absent(),
-    required String currency,
-    this.note = const Value.absent(),
-    this.archived = const Value.absent(),
-  }) : workspaceId = Value(workspaceId),
-       name = Value(name),
-       currency = Value(currency);
-  static Insertable<Employee> custom({
-    Expression<int>? id,
-    Expression<int>? workspaceId,
-    Expression<String>? name,
-    Expression<String>? role,
-    Expression<String>? phone,
-    Expression<int>? salary,
-    Expression<String>? currency,
-    Expression<String>? note,
-    Expression<bool>? archived,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (workspaceId != null) 'workspace_id': workspaceId,
-      if (name != null) 'name': name,
-      if (role != null) 'role': role,
-      if (phone != null) 'phone': phone,
-      if (salary != null) 'salary': salary,
-      if (currency != null) 'currency': currency,
-      if (note != null) 'note': note,
-      if (archived != null) 'archived': archived,
-    });
-  }
-
-  EmployeesCompanion copyWith({
-    Value<int>? id,
-    Value<int>? workspaceId,
-    Value<String>? name,
-    Value<String>? role,
-    Value<String>? phone,
-    Value<int>? salary,
-    Value<String>? currency,
-    Value<String>? note,
-    Value<bool>? archived,
-  }) {
-    return EmployeesCompanion(
-      id: id ?? this.id,
-      workspaceId: workspaceId ?? this.workspaceId,
-      name: name ?? this.name,
-      role: role ?? this.role,
-      phone: phone ?? this.phone,
-      salary: salary ?? this.salary,
-      currency: currency ?? this.currency,
-      note: note ?? this.note,
-      archived: archived ?? this.archived,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<int>(id.value);
-    }
-    if (workspaceId.present) {
-      map['workspace_id'] = Variable<int>(workspaceId.value);
-    }
-    if (name.present) {
-      map['name'] = Variable<String>(name.value);
-    }
-    if (role.present) {
-      map['role'] = Variable<String>(role.value);
-    }
-    if (phone.present) {
-      map['phone'] = Variable<String>(phone.value);
-    }
-    if (salary.present) {
-      map['salary'] = Variable<int>(salary.value);
-    }
-    if (currency.present) {
-      map['currency'] = Variable<String>(currency.value);
-    }
-    if (note.present) {
-      map['note'] = Variable<String>(note.value);
-    }
-    if (archived.present) {
-      map['archived'] = Variable<bool>(archived.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('EmployeesCompanion(')
-          ..write('id: $id, ')
-          ..write('workspaceId: $workspaceId, ')
-          ..write('name: $name, ')
-          ..write('role: $role, ')
-          ..write('phone: $phone, ')
-          ..write('salary: $salary, ')
-          ..write('currency: $currency, ')
-          ..write('note: $note, ')
-          ..write('archived: $archived')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $StaffEntriesTable extends StaffEntries
-    with TableInfo<$StaffEntriesTable, StaffEntry> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $StaffEntriesTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-    'id',
-    aliasedName,
-    false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
-  );
-  static const VerificationMeta _employeeIdMeta = const VerificationMeta(
-    'employeeId',
-  );
-  @override
-  late final GeneratedColumn<int> employeeId = GeneratedColumn<int>(
-    'employee_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES employees (id) ON DELETE CASCADE',
-    ),
-  );
-  @override
-  late final GeneratedColumnWithTypeConverter<StaffEntryKind, String> kind =
-      GeneratedColumn<String>(
-        'kind',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-      ).withConverter<StaffEntryKind>($StaffEntriesTable.$converterkind);
-  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
-  @override
-  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
-    'amount',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _dateMeta = const VerificationMeta('date');
-  @override
-  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
-    'date',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _noteMeta = const VerificationMeta('note');
-  @override
-  late final GeneratedColumn<String> note = GeneratedColumn<String>(
-    'note',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(''),
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    employeeId,
-    kind,
-    amount,
-    date,
-    note,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'staff_entries';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<StaffEntry> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    }
-    if (data.containsKey('employee_id')) {
-      context.handle(
-        _employeeIdMeta,
-        employeeId.isAcceptableOrUnknown(data['employee_id']!, _employeeIdMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_employeeIdMeta);
-    }
-    if (data.containsKey('amount')) {
-      context.handle(
-        _amountMeta,
-        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_amountMeta);
-    }
-    if (data.containsKey('date')) {
-      context.handle(
-        _dateMeta,
-        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_dateMeta);
-    }
-    if (data.containsKey('note')) {
-      context.handle(
-        _noteMeta,
-        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  StaffEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return StaffEntry(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}id'],
-      )!,
-      employeeId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}employee_id'],
-      )!,
-      kind: $StaffEntriesTable.$converterkind.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}kind'],
-        )!,
-      ),
-      amount: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}amount'],
-      )!,
-      date: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}date'],
-      )!,
-      note: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}note'],
-      )!,
-    );
-  }
-
-  @override
-  $StaffEntriesTable createAlias(String alias) {
-    return $StaffEntriesTable(attachedDatabase, alias);
-  }
-
-  static JsonTypeConverter2<StaffEntryKind, String, String> $converterkind =
-      const EnumNameConverter<StaffEntryKind>(StaffEntryKind.values);
-}
-
-class StaffEntry extends DataClass implements Insertable<StaffEntry> {
-  final int id;
-  final int employeeId;
-  final StaffEntryKind kind;
-  final int amount;
-  final DateTime date;
-  final String note;
-  const StaffEntry({
-    required this.id,
-    required this.employeeId,
-    required this.kind,
-    required this.amount,
-    required this.date,
-    required this.note,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['employee_id'] = Variable<int>(employeeId);
-    {
-      map['kind'] = Variable<String>(
-        $StaffEntriesTable.$converterkind.toSql(kind),
-      );
-    }
-    map['amount'] = Variable<int>(amount);
-    map['date'] = Variable<DateTime>(date);
-    map['note'] = Variable<String>(note);
-    return map;
-  }
-
-  StaffEntriesCompanion toCompanion(bool nullToAbsent) {
-    return StaffEntriesCompanion(
-      id: Value(id),
-      employeeId: Value(employeeId),
-      kind: Value(kind),
-      amount: Value(amount),
-      date: Value(date),
-      note: Value(note),
-    );
-  }
-
-  factory StaffEntry.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return StaffEntry(
-      id: serializer.fromJson<int>(json['id']),
-      employeeId: serializer.fromJson<int>(json['employeeId']),
-      kind: $StaffEntriesTable.$converterkind.fromJson(
-        serializer.fromJson<String>(json['kind']),
-      ),
-      amount: serializer.fromJson<int>(json['amount']),
-      date: serializer.fromJson<DateTime>(json['date']),
-      note: serializer.fromJson<String>(json['note']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'employeeId': serializer.toJson<int>(employeeId),
-      'kind': serializer.toJson<String>(
-        $StaffEntriesTable.$converterkind.toJson(kind),
-      ),
-      'amount': serializer.toJson<int>(amount),
-      'date': serializer.toJson<DateTime>(date),
-      'note': serializer.toJson<String>(note),
-    };
-  }
-
-  StaffEntry copyWith({
-    int? id,
-    int? employeeId,
-    StaffEntryKind? kind,
-    int? amount,
-    DateTime? date,
-    String? note,
-  }) => StaffEntry(
-    id: id ?? this.id,
-    employeeId: employeeId ?? this.employeeId,
-    kind: kind ?? this.kind,
-    amount: amount ?? this.amount,
-    date: date ?? this.date,
-    note: note ?? this.note,
-  );
-  StaffEntry copyWithCompanion(StaffEntriesCompanion data) {
-    return StaffEntry(
-      id: data.id.present ? data.id.value : this.id,
-      employeeId: data.employeeId.present
-          ? data.employeeId.value
-          : this.employeeId,
-      kind: data.kind.present ? data.kind.value : this.kind,
-      amount: data.amount.present ? data.amount.value : this.amount,
-      date: data.date.present ? data.date.value : this.date,
-      note: data.note.present ? data.note.value : this.note,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('StaffEntry(')
-          ..write('id: $id, ')
-          ..write('employeeId: $employeeId, ')
-          ..write('kind: $kind, ')
-          ..write('amount: $amount, ')
-          ..write('date: $date, ')
-          ..write('note: $note')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(id, employeeId, kind, amount, date, note);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is StaffEntry &&
-          other.id == this.id &&
-          other.employeeId == this.employeeId &&
-          other.kind == this.kind &&
-          other.amount == this.amount &&
-          other.date == this.date &&
-          other.note == this.note);
-}
-
-class StaffEntriesCompanion extends UpdateCompanion<StaffEntry> {
-  final Value<int> id;
-  final Value<int> employeeId;
-  final Value<StaffEntryKind> kind;
-  final Value<int> amount;
-  final Value<DateTime> date;
-  final Value<String> note;
-  const StaffEntriesCompanion({
-    this.id = const Value.absent(),
-    this.employeeId = const Value.absent(),
-    this.kind = const Value.absent(),
-    this.amount = const Value.absent(),
-    this.date = const Value.absent(),
-    this.note = const Value.absent(),
-  });
-  StaffEntriesCompanion.insert({
-    this.id = const Value.absent(),
-    required int employeeId,
-    required StaffEntryKind kind,
-    required int amount,
-    required DateTime date,
-    this.note = const Value.absent(),
-  }) : employeeId = Value(employeeId),
-       kind = Value(kind),
-       amount = Value(amount),
-       date = Value(date);
-  static Insertable<StaffEntry> custom({
-    Expression<int>? id,
-    Expression<int>? employeeId,
-    Expression<String>? kind,
-    Expression<int>? amount,
-    Expression<DateTime>? date,
-    Expression<String>? note,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (employeeId != null) 'employee_id': employeeId,
-      if (kind != null) 'kind': kind,
-      if (amount != null) 'amount': amount,
-      if (date != null) 'date': date,
-      if (note != null) 'note': note,
-    });
-  }
-
-  StaffEntriesCompanion copyWith({
-    Value<int>? id,
-    Value<int>? employeeId,
-    Value<StaffEntryKind>? kind,
-    Value<int>? amount,
-    Value<DateTime>? date,
-    Value<String>? note,
-  }) {
-    return StaffEntriesCompanion(
-      id: id ?? this.id,
-      employeeId: employeeId ?? this.employeeId,
-      kind: kind ?? this.kind,
-      amount: amount ?? this.amount,
-      date: date ?? this.date,
-      note: note ?? this.note,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<int>(id.value);
-    }
-    if (employeeId.present) {
-      map['employee_id'] = Variable<int>(employeeId.value);
-    }
-    if (kind.present) {
-      map['kind'] = Variable<String>(
-        $StaffEntriesTable.$converterkind.toSql(kind.value),
-      );
-    }
-    if (amount.present) {
-      map['amount'] = Variable<int>(amount.value);
-    }
-    if (date.present) {
-      map['date'] = Variable<DateTime>(date.value);
-    }
-    if (note.present) {
-      map['note'] = Variable<String>(note.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('StaffEntriesCompanion(')
-          ..write('id: $id, ')
-          ..write('employeeId: $employeeId, ')
-          ..write('kind: $kind, ')
-          ..write('amount: $amount, ')
-          ..write('date: $date, ')
-          ..write('note: $note')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $SettlementsTable extends Settlements
-    with TableInfo<$SettlementsTable, Settlement> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $SettlementsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-    'id',
-    aliasedName,
-    false,
-    hasAutoIncrement: true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'PRIMARY KEY AUTOINCREMENT',
-    ),
-  );
-  static const VerificationMeta _entryIdMeta = const VerificationMeta(
-    'entryId',
-  );
-  @override
-  late final GeneratedColumn<int> entryId = GeneratedColumn<int>(
-    'entry_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES staff_entries (id) ON DELETE CASCADE',
-    ),
-  );
-  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
-  @override
-  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
-    'amount',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _dateMeta = const VerificationMeta('date');
-  @override
-  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
-    'date',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: true,
-  );
-  @override
-  late final GeneratedColumnWithTypeConverter<SettlementMethod, String> method =
-      GeneratedColumn<String>(
-        'method',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-      ).withConverter<SettlementMethod>($SettlementsTable.$convertermethod);
-  static const VerificationMeta _noteMeta = const VerificationMeta('note');
-  @override
-  late final GeneratedColumn<String> note = GeneratedColumn<String>(
-    'note',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(''),
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    entryId,
-    amount,
-    date,
-    method,
-    note,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'settlements';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<Settlement> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    }
-    if (data.containsKey('entry_id')) {
-      context.handle(
-        _entryIdMeta,
-        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_entryIdMeta);
-    }
-    if (data.containsKey('amount')) {
-      context.handle(
-        _amountMeta,
-        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_amountMeta);
-    }
-    if (data.containsKey('date')) {
-      context.handle(
-        _dateMeta,
-        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_dateMeta);
-    }
-    if (data.containsKey('note')) {
-      context.handle(
-        _noteMeta,
-        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  Settlement map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Settlement(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}id'],
-      )!,
-      entryId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}entry_id'],
-      )!,
-      amount: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}amount'],
-      )!,
-      date: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}date'],
-      )!,
-      method: $SettlementsTable.$convertermethod.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}method'],
-        )!,
-      ),
-      note: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}note'],
-      )!,
-    );
-  }
-
-  @override
-  $SettlementsTable createAlias(String alias) {
-    return $SettlementsTable(attachedDatabase, alias);
-  }
-
-  static JsonTypeConverter2<SettlementMethod, String, String> $convertermethod =
-      const EnumNameConverter<SettlementMethod>(SettlementMethod.values);
-}
-
-class Settlement extends DataClass implements Insertable<Settlement> {
-  final int id;
-  final int entryId;
-  final int amount;
-  final DateTime date;
-  final SettlementMethod method;
-  final String note;
-  const Settlement({
-    required this.id,
-    required this.entryId,
-    required this.amount,
-    required this.date,
-    required this.method,
-    required this.note,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['entry_id'] = Variable<int>(entryId);
-    map['amount'] = Variable<int>(amount);
-    map['date'] = Variable<DateTime>(date);
-    {
-      map['method'] = Variable<String>(
-        $SettlementsTable.$convertermethod.toSql(method),
-      );
-    }
-    map['note'] = Variable<String>(note);
-    return map;
-  }
-
-  SettlementsCompanion toCompanion(bool nullToAbsent) {
-    return SettlementsCompanion(
-      id: Value(id),
-      entryId: Value(entryId),
-      amount: Value(amount),
-      date: Value(date),
-      method: Value(method),
-      note: Value(note),
-    );
-  }
-
-  factory Settlement.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Settlement(
-      id: serializer.fromJson<int>(json['id']),
-      entryId: serializer.fromJson<int>(json['entryId']),
-      amount: serializer.fromJson<int>(json['amount']),
-      date: serializer.fromJson<DateTime>(json['date']),
-      method: $SettlementsTable.$convertermethod.fromJson(
-        serializer.fromJson<String>(json['method']),
-      ),
-      note: serializer.fromJson<String>(json['note']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'entryId': serializer.toJson<int>(entryId),
-      'amount': serializer.toJson<int>(amount),
-      'date': serializer.toJson<DateTime>(date),
-      'method': serializer.toJson<String>(
-        $SettlementsTable.$convertermethod.toJson(method),
-      ),
-      'note': serializer.toJson<String>(note),
-    };
-  }
-
-  Settlement copyWith({
-    int? id,
-    int? entryId,
-    int? amount,
-    DateTime? date,
-    SettlementMethod? method,
-    String? note,
-  }) => Settlement(
-    id: id ?? this.id,
-    entryId: entryId ?? this.entryId,
-    amount: amount ?? this.amount,
-    date: date ?? this.date,
-    method: method ?? this.method,
-    note: note ?? this.note,
-  );
-  Settlement copyWithCompanion(SettlementsCompanion data) {
-    return Settlement(
-      id: data.id.present ? data.id.value : this.id,
-      entryId: data.entryId.present ? data.entryId.value : this.entryId,
-      amount: data.amount.present ? data.amount.value : this.amount,
-      date: data.date.present ? data.date.value : this.date,
-      method: data.method.present ? data.method.value : this.method,
-      note: data.note.present ? data.note.value : this.note,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('Settlement(')
-          ..write('id: $id, ')
-          ..write('entryId: $entryId, ')
-          ..write('amount: $amount, ')
-          ..write('date: $date, ')
-          ..write('method: $method, ')
-          ..write('note: $note')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(id, entryId, amount, date, method, note);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is Settlement &&
-          other.id == this.id &&
-          other.entryId == this.entryId &&
-          other.amount == this.amount &&
-          other.date == this.date &&
-          other.method == this.method &&
-          other.note == this.note);
-}
-
-class SettlementsCompanion extends UpdateCompanion<Settlement> {
-  final Value<int> id;
-  final Value<int> entryId;
-  final Value<int> amount;
-  final Value<DateTime> date;
-  final Value<SettlementMethod> method;
-  final Value<String> note;
-  const SettlementsCompanion({
-    this.id = const Value.absent(),
-    this.entryId = const Value.absent(),
-    this.amount = const Value.absent(),
-    this.date = const Value.absent(),
-    this.method = const Value.absent(),
-    this.note = const Value.absent(),
-  });
-  SettlementsCompanion.insert({
-    this.id = const Value.absent(),
-    required int entryId,
-    required int amount,
-    required DateTime date,
-    required SettlementMethod method,
-    this.note = const Value.absent(),
-  }) : entryId = Value(entryId),
-       amount = Value(amount),
-       date = Value(date),
-       method = Value(method);
-  static Insertable<Settlement> custom({
-    Expression<int>? id,
-    Expression<int>? entryId,
-    Expression<int>? amount,
-    Expression<DateTime>? date,
-    Expression<String>? method,
-    Expression<String>? note,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (entryId != null) 'entry_id': entryId,
-      if (amount != null) 'amount': amount,
-      if (date != null) 'date': date,
-      if (method != null) 'method': method,
-      if (note != null) 'note': note,
-    });
-  }
-
-  SettlementsCompanion copyWith({
-    Value<int>? id,
-    Value<int>? entryId,
-    Value<int>? amount,
-    Value<DateTime>? date,
-    Value<SettlementMethod>? method,
-    Value<String>? note,
-  }) {
-    return SettlementsCompanion(
-      id: id ?? this.id,
-      entryId: entryId ?? this.entryId,
-      amount: amount ?? this.amount,
-      date: date ?? this.date,
-      method: method ?? this.method,
-      note: note ?? this.note,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<int>(id.value);
-    }
-    if (entryId.present) {
-      map['entry_id'] = Variable<int>(entryId.value);
-    }
-    if (amount.present) {
-      map['amount'] = Variable<int>(amount.value);
-    }
-    if (date.present) {
-      map['date'] = Variable<DateTime>(date.value);
-    }
-    if (method.present) {
-      map['method'] = Variable<String>(
-        $SettlementsTable.$convertermethod.toSql(method.value),
-      );
-    }
-    if (note.present) {
-      map['note'] = Variable<String>(note.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('SettlementsCompanion(')
-          ..write('id: $id, ')
-          ..write('entryId: $entryId, ')
-          ..write('amount: $amount, ')
-          ..write('date: $date, ')
-          ..write('method: $method, ')
-          ..write('note: $note')
           ..write(')'))
         .toString();
   }
@@ -4254,48 +2851,6 @@ class $TransactionsTable extends Transactions
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
-  static const VerificationMeta _employeeIdMeta = const VerificationMeta(
-    'employeeId',
-  );
-  @override
-  late final GeneratedColumn<int> employeeId = GeneratedColumn<int>(
-    'employee_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES employees (id) ON DELETE SET NULL',
-    ),
-  );
-  static const VerificationMeta _staffEntryIdMeta = const VerificationMeta(
-    'staffEntryId',
-  );
-  @override
-  late final GeneratedColumn<int> staffEntryId = GeneratedColumn<int>(
-    'staff_entry_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES staff_entries (id) ON DELETE CASCADE',
-    ),
-  );
-  static const VerificationMeta _settlementIdMeta = const VerificationMeta(
-    'settlementId',
-  );
-  @override
-  late final GeneratedColumn<int> settlementId = GeneratedColumn<int>(
-    'settlement_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES settlements (id) ON DELETE CASCADE',
-    ),
-  );
   static const VerificationMeta _debtIdMeta = const VerificationMeta('debtId');
   @override
   late final GeneratedColumn<int> debtId = GeneratedColumn<int>(
@@ -4337,9 +2892,6 @@ class $TransactionsTable extends Transactions
     date,
     title,
     note,
-    employeeId,
-    staffEntryId,
-    settlementId,
     debtId,
     recurringId,
   ];
@@ -4443,30 +2995,6 @@ class $TransactionsTable extends Transactions
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
-    if (data.containsKey('employee_id')) {
-      context.handle(
-        _employeeIdMeta,
-        employeeId.isAcceptableOrUnknown(data['employee_id']!, _employeeIdMeta),
-      );
-    }
-    if (data.containsKey('staff_entry_id')) {
-      context.handle(
-        _staffEntryIdMeta,
-        staffEntryId.isAcceptableOrUnknown(
-          data['staff_entry_id']!,
-          _staffEntryIdMeta,
-        ),
-      );
-    }
-    if (data.containsKey('settlement_id')) {
-      context.handle(
-        _settlementIdMeta,
-        settlementId.isAcceptableOrUnknown(
-          data['settlement_id']!,
-          _settlementIdMeta,
-        ),
-      );
-    }
     if (data.containsKey('debt_id')) {
       context.handle(
         _debtIdMeta,
@@ -4545,18 +3073,6 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       )!,
-      employeeId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}employee_id'],
-      ),
-      staffEntryId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}staff_entry_id'],
-      ),
-      settlementId: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}settlement_id'],
-      ),
       debtId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}debt_id'],
@@ -4584,7 +3100,7 @@ class Txn extends DataClass implements Insertable<Txn> {
   final int amount;
   final String currency;
 
-  /// Null for non-cash records, e.g. custody settled with receipts.
+  /// Null for non-cash records, e.g. a loan made before Mint.
   final int? accountId;
 
   /// [amount] in the account's own currency: this is what moves the balance.
@@ -4595,9 +3111,6 @@ class Txn extends DataClass implements Insertable<Txn> {
   final DateTime date;
   final String title;
   final String note;
-  final int? employeeId;
-  final int? staffEntryId;
-  final int? settlementId;
   final int? debtId;
   final int? recurringId;
   const Txn({
@@ -4614,9 +3127,6 @@ class Txn extends DataClass implements Insertable<Txn> {
     required this.date,
     required this.title,
     required this.note,
-    this.employeeId,
-    this.staffEntryId,
-    this.settlementId,
     this.debtId,
     this.recurringId,
   });
@@ -4648,15 +3158,6 @@ class Txn extends DataClass implements Insertable<Txn> {
     map['date'] = Variable<DateTime>(date);
     map['title'] = Variable<String>(title);
     map['note'] = Variable<String>(note);
-    if (!nullToAbsent || employeeId != null) {
-      map['employee_id'] = Variable<int>(employeeId);
-    }
-    if (!nullToAbsent || staffEntryId != null) {
-      map['staff_entry_id'] = Variable<int>(staffEntryId);
-    }
-    if (!nullToAbsent || settlementId != null) {
-      map['settlement_id'] = Variable<int>(settlementId);
-    }
     if (!nullToAbsent || debtId != null) {
       map['debt_id'] = Variable<int>(debtId);
     }
@@ -4689,15 +3190,6 @@ class Txn extends DataClass implements Insertable<Txn> {
       date: Value(date),
       title: Value(title),
       note: Value(note),
-      employeeId: employeeId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(employeeId),
-      staffEntryId: staffEntryId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(staffEntryId),
-      settlementId: settlementId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(settlementId),
       debtId: debtId == null && nullToAbsent
           ? const Value.absent()
           : Value(debtId),
@@ -4728,9 +3220,6 @@ class Txn extends DataClass implements Insertable<Txn> {
       date: serializer.fromJson<DateTime>(json['date']),
       title: serializer.fromJson<String>(json['title']),
       note: serializer.fromJson<String>(json['note']),
-      employeeId: serializer.fromJson<int?>(json['employeeId']),
-      staffEntryId: serializer.fromJson<int?>(json['staffEntryId']),
-      settlementId: serializer.fromJson<int?>(json['settlementId']),
       debtId: serializer.fromJson<int?>(json['debtId']),
       recurringId: serializer.fromJson<int?>(json['recurringId']),
     );
@@ -4754,9 +3243,6 @@ class Txn extends DataClass implements Insertable<Txn> {
       'date': serializer.toJson<DateTime>(date),
       'title': serializer.toJson<String>(title),
       'note': serializer.toJson<String>(note),
-      'employeeId': serializer.toJson<int?>(employeeId),
-      'staffEntryId': serializer.toJson<int?>(staffEntryId),
-      'settlementId': serializer.toJson<int?>(settlementId),
       'debtId': serializer.toJson<int?>(debtId),
       'recurringId': serializer.toJson<int?>(recurringId),
     };
@@ -4776,9 +3262,6 @@ class Txn extends DataClass implements Insertable<Txn> {
     DateTime? date,
     String? title,
     String? note,
-    Value<int?> employeeId = const Value.absent(),
-    Value<int?> staffEntryId = const Value.absent(),
-    Value<int?> settlementId = const Value.absent(),
     Value<int?> debtId = const Value.absent(),
     Value<int?> recurringId = const Value.absent(),
   }) => Txn(
@@ -4795,9 +3278,6 @@ class Txn extends DataClass implements Insertable<Txn> {
     date: date ?? this.date,
     title: title ?? this.title,
     note: note ?? this.note,
-    employeeId: employeeId.present ? employeeId.value : this.employeeId,
-    staffEntryId: staffEntryId.present ? staffEntryId.value : this.staffEntryId,
-    settlementId: settlementId.present ? settlementId.value : this.settlementId,
     debtId: debtId.present ? debtId.value : this.debtId,
     recurringId: recurringId.present ? recurringId.value : this.recurringId,
   );
@@ -4824,15 +3304,6 @@ class Txn extends DataClass implements Insertable<Txn> {
       date: data.date.present ? data.date.value : this.date,
       title: data.title.present ? data.title.value : this.title,
       note: data.note.present ? data.note.value : this.note,
-      employeeId: data.employeeId.present
-          ? data.employeeId.value
-          : this.employeeId,
-      staffEntryId: data.staffEntryId.present
-          ? data.staffEntryId.value
-          : this.staffEntryId,
-      settlementId: data.settlementId.present
-          ? data.settlementId.value
-          : this.settlementId,
       debtId: data.debtId.present ? data.debtId.value : this.debtId,
       recurringId: data.recurringId.present
           ? data.recurringId.value
@@ -4856,9 +3327,6 @@ class Txn extends DataClass implements Insertable<Txn> {
           ..write('date: $date, ')
           ..write('title: $title, ')
           ..write('note: $note, ')
-          ..write('employeeId: $employeeId, ')
-          ..write('staffEntryId: $staffEntryId, ')
-          ..write('settlementId: $settlementId, ')
           ..write('debtId: $debtId, ')
           ..write('recurringId: $recurringId')
           ..write(')'))
@@ -4880,9 +3348,6 @@ class Txn extends DataClass implements Insertable<Txn> {
     date,
     title,
     note,
-    employeeId,
-    staffEntryId,
-    settlementId,
     debtId,
     recurringId,
   );
@@ -4903,9 +3368,6 @@ class Txn extends DataClass implements Insertable<Txn> {
           other.date == this.date &&
           other.title == this.title &&
           other.note == this.note &&
-          other.employeeId == this.employeeId &&
-          other.staffEntryId == this.staffEntryId &&
-          other.settlementId == this.settlementId &&
           other.debtId == this.debtId &&
           other.recurringId == this.recurringId);
 }
@@ -4924,9 +3386,6 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
   final Value<DateTime> date;
   final Value<String> title;
   final Value<String> note;
-  final Value<int?> employeeId;
-  final Value<int?> staffEntryId;
-  final Value<int?> settlementId;
   final Value<int?> debtId;
   final Value<int?> recurringId;
   const TransactionsCompanion({
@@ -4943,9 +3402,6 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.date = const Value.absent(),
     this.title = const Value.absent(),
     this.note = const Value.absent(),
-    this.employeeId = const Value.absent(),
-    this.staffEntryId = const Value.absent(),
-    this.settlementId = const Value.absent(),
     this.debtId = const Value.absent(),
     this.recurringId = const Value.absent(),
   });
@@ -4963,9 +3419,6 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     required DateTime date,
     this.title = const Value.absent(),
     this.note = const Value.absent(),
-    this.employeeId = const Value.absent(),
-    this.staffEntryId = const Value.absent(),
-    this.settlementId = const Value.absent(),
     this.debtId = const Value.absent(),
     this.recurringId = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
@@ -4988,9 +3441,6 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Expression<DateTime>? date,
     Expression<String>? title,
     Expression<String>? note,
-    Expression<int>? employeeId,
-    Expression<int>? staffEntryId,
-    Expression<int>? settlementId,
     Expression<int>? debtId,
     Expression<int>? recurringId,
   }) {
@@ -5008,9 +3458,6 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       if (date != null) 'date': date,
       if (title != null) 'title': title,
       if (note != null) 'note': note,
-      if (employeeId != null) 'employee_id': employeeId,
-      if (staffEntryId != null) 'staff_entry_id': staffEntryId,
-      if (settlementId != null) 'settlement_id': settlementId,
       if (debtId != null) 'debt_id': debtId,
       if (recurringId != null) 'recurring_id': recurringId,
     });
@@ -5030,9 +3477,6 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Value<DateTime>? date,
     Value<String>? title,
     Value<String>? note,
-    Value<int?>? employeeId,
-    Value<int?>? staffEntryId,
-    Value<int?>? settlementId,
     Value<int?>? debtId,
     Value<int?>? recurringId,
   }) {
@@ -5050,9 +3494,6 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       date: date ?? this.date,
       title: title ?? this.title,
       note: note ?? this.note,
-      employeeId: employeeId ?? this.employeeId,
-      staffEntryId: staffEntryId ?? this.staffEntryId,
-      settlementId: settlementId ?? this.settlementId,
       debtId: debtId ?? this.debtId,
       recurringId: recurringId ?? this.recurringId,
     );
@@ -5102,15 +3543,6 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
-    if (employeeId.present) {
-      map['employee_id'] = Variable<int>(employeeId.value);
-    }
-    if (staffEntryId.present) {
-      map['staff_entry_id'] = Variable<int>(staffEntryId.value);
-    }
-    if (settlementId.present) {
-      map['settlement_id'] = Variable<int>(settlementId.value);
-    }
     if (debtId.present) {
       map['debt_id'] = Variable<int>(debtId.value);
     }
@@ -5136,9 +3568,6 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
           ..write('date: $date, ')
           ..write('title: $title, ')
           ..write('note: $note, ')
-          ..write('employeeId: $employeeId, ')
-          ..write('staffEntryId: $staffEntryId, ')
-          ..write('settlementId: $settlementId, ')
           ..write('debtId: $debtId, ')
           ..write('recurringId: $recurringId')
           ..write(')'))
@@ -7606,9 +6035,6 @@ abstract class _$MintDatabase extends GeneratedDatabase {
   late final $WorkspacesTable workspaces = $WorkspacesTable(this);
   late final $AccountsTable accounts = $AccountsTable(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
-  late final $EmployeesTable employees = $EmployeesTable(this);
-  late final $StaffEntriesTable staffEntries = $StaffEntriesTable(this);
-  late final $SettlementsTable settlements = $SettlementsTable(this);
   late final $DebtsTable debts = $DebtsTable(this);
   late final $RecurringRulesTable recurringRules = $RecurringRulesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
@@ -7634,7 +6060,6 @@ abstract class _$MintDatabase extends GeneratedDatabase {
   );
   late final LedgerDao ledgerDao = LedgerDao(this as MintDatabase);
   late final PlanningDao planningDao = PlanningDao(this as MintDatabase);
-  late final HrDao hrDao = HrDao(this as MintDatabase);
   late final SettingsDao settingsDao = SettingsDao(this as MintDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -7644,9 +6069,6 @@ abstract class _$MintDatabase extends GeneratedDatabase {
     workspaces,
     accounts,
     categories,
-    employees,
-    staffEntries,
-    settlements,
     debts,
     recurringRules,
     transactions,
@@ -7676,27 +6098,6 @@ abstract class _$MintDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('categories', kind: UpdateKind.delete)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'workspaces',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('employees', kind: UpdateKind.delete)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'employees',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('staff_entries', kind: UpdateKind.delete)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'staff_entries',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('settlements', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -7746,27 +6147,6 @@ abstract class _$MintDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('transactions', kind: UpdateKind.update)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'employees',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('transactions', kind: UpdateKind.update)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'staff_entries',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('transactions', kind: UpdateKind.delete)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'settlements',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('transactions', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -7830,12 +6210,10 @@ abstract class _$MintDatabase extends GeneratedDatabase {
 typedef $$WorkspacesTableCreateCompanionBuilder = WorkspacesCompanion Function({
   Value<int> id,
   required String name,
-  required WorkspaceKind kind,
 });
 typedef $$WorkspacesTableUpdateCompanionBuilder = WorkspacesCompanion Function({
   Value<int> id,
   Value<String> name,
-  Value<WorkspaceKind> kind,
 });
 
 final class $$WorkspacesTableReferences
@@ -7874,24 +6252,6 @@ final class $$WorkspacesTableReferences
     ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_categoriesRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
-  static MultiTypedResultKey<$EmployeesTable, List<Employee>>
-  _employeesRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
-    db.employees,
-    aliasName: 'workspaces__id__employees__workspace_id',
-  );
-
-  $$EmployeesTableProcessedTableManager get employeesRefs {
-    final manager = $$EmployeesTableTableManager(
-      $_db,
-      $_db.employees,
-    ).filter((f) => f.workspaceId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_employeesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -8029,12 +6389,6 @@ class $$WorkspacesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<WorkspaceKind, WorkspaceKind, String>
-  get kind => $composableBuilder(
-    column: $table.kind,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
   Expression<bool> accountsRefs(
     Expression<bool> Function($$AccountsTableFilterComposer f) f,
   ) {
@@ -8076,31 +6430,6 @@ class $$WorkspacesTableFilterComposer
           }) => $$CategoriesTableFilterComposer(
             $db: $db,
             $table: $db.categories,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<bool> employeesRefs(
-    Expression<bool> Function($$EmployeesTableFilterComposer f) f,
-  ) {
-    final $$EmployeesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.employees,
-      getReferencedColumn: (t) => t.workspaceId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$EmployeesTableFilterComposer(
-            $db: $db,
-            $table: $db.employees,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8279,11 +6608,6 @@ class $$WorkspacesTableOrderingComposer
     column: $table.name,
     builder: (column) => ColumnOrderings(column),
   );
-
-  ColumnOrderings<String> get kind => $composableBuilder(
-    column: $table.kind,
-    builder: (column) => ColumnOrderings(column),
-  );
 }
 
 class $$WorkspacesTableAnnotationComposer
@@ -8300,9 +6624,6 @@ class $$WorkspacesTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<WorkspaceKind, String> get kind =>
-      $composableBuilder(column: $table.kind, builder: (column) => column);
 
   Expression<T> accountsRefs<T extends Object>(
     Expression<T> Function($$AccountsTableAnnotationComposer a) f,
@@ -8345,31 +6666,6 @@ class $$WorkspacesTableAnnotationComposer
           }) => $$CategoriesTableAnnotationComposer(
             $db: $db,
             $table: $db.categories,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<T> employeesRefs<T extends Object>(
-    Expression<T> Function($$EmployeesTableAnnotationComposer a) f,
-  ) {
-    final $$EmployeesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.employees,
-      getReferencedColumn: (t) => t.workspaceId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$EmployeesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.employees,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8546,7 +6842,6 @@ class $$WorkspacesTableTableManager
           PrefetchHooks Function({
             bool accountsRefs,
             bool categoriesRefs,
-            bool employeesRefs,
             bool debtsRefs,
             bool recurringRulesRefs,
             bool transactionsRefs,
@@ -8569,13 +6864,11 @@ class $$WorkspacesTableTableManager
           updateCompanionCallback: ({
             Value<int> id = const Value.absent(),
             Value<String> name = const Value.absent(),
-            Value<WorkspaceKind> kind = const Value.absent(),
-          }) => WorkspacesCompanion(id: id, name: name, kind: kind),
+          }) => WorkspacesCompanion(id: id, name: name),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
             required String name,
-            required WorkspaceKind kind,
-          }) => WorkspacesCompanion.insert(id: id, name: name, kind: kind),
+          }) => WorkspacesCompanion.insert(id: id, name: name),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
@@ -8588,7 +6881,6 @@ class $$WorkspacesTableTableManager
               ({
                 accountsRefs = false,
                 categoriesRefs = false,
-                employeesRefs = false,
                 debtsRefs = false,
                 recurringRulesRefs = false,
                 transactionsRefs = false,
@@ -8601,7 +6893,6 @@ class $$WorkspacesTableTableManager
                   explicitlyWatchedTables: [
                     if (accountsRefs) db.accounts,
                     if (categoriesRefs) db.categories,
-                    if (employeesRefs) db.employees,
                     if (debtsRefs) db.debts,
                     if (recurringRulesRefs) db.recurringRules,
                     if (transactionsRefs) db.transactions,
@@ -8648,26 +6939,6 @@ class $$WorkspacesTableTableManager
                                 table,
                                 p0,
                               ).categoriesRefs,
-                          currentColumn: 'id',
-                          referencedColumn: 'workspace_id',
-                          typedResults: items,
-                        ),
-                      if (employeesRefs)
-                        await $_getPrefetchedDataByColumns<
-                          Workspace,
-                          $WorkspacesTable,
-                          Employee,
-                          $EmployeesTable
-                        >(
-                          currentTable: table,
-                          referencedTable: $$WorkspacesTableReferences
-                              ._employeesRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$WorkspacesTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).employeesRefs,
                           currentColumn: 'id',
                           referencedColumn: 'workspace_id',
                           typedResults: items,
@@ -8815,7 +7086,6 @@ typedef $$WorkspacesTableProcessedTableManager =
       PrefetchHooks Function({
         bool accountsRefs,
         bool categoriesRefs,
-        bool employeesRefs,
         bool debtsRefs,
         bool recurringRulesRefs,
         bool transactionsRefs,
@@ -10206,1522 +8476,6 @@ typedef $$CategoriesTableProcessedTableManager =
         bool transactionsRefs,
         bool budgetsRefs,
       })
-    >;
-typedef $$EmployeesTableCreateCompanionBuilder = EmployeesCompanion Function({
-  Value<int> id,
-  required int workspaceId,
-  required String name,
-  Value<String> role,
-  Value<String> phone,
-  Value<int> salary,
-  required String currency,
-  Value<String> note,
-  Value<bool> archived,
-});
-typedef $$EmployeesTableUpdateCompanionBuilder = EmployeesCompanion Function({
-  Value<int> id,
-  Value<int> workspaceId,
-  Value<String> name,
-  Value<String> role,
-  Value<String> phone,
-  Value<int> salary,
-  Value<String> currency,
-  Value<String> note,
-  Value<bool> archived,
-});
-
-final class $$EmployeesTableReferences
-    extends BaseReferences<_$MintDatabase, $EmployeesTable, Employee> {
-  $$EmployeesTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static $WorkspacesTable _workspaceIdTable(_$MintDatabase db) =>
-      db.workspaces.createAlias('employees__workspace_id__workspaces__id');
-
-  $$WorkspacesTableProcessedTableManager get workspaceId {
-    final $_column = $_itemColumn<int>('workspace_id')!;
-
-    final manager = $$WorkspacesTableTableManager(
-      $_db,
-      $_db.workspaces,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_workspaceIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
-  static MultiTypedResultKey<$StaffEntriesTable, List<StaffEntry>>
-  _staffEntriesRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
-    db.staffEntries,
-    aliasName: 'employees__id__staff_entries__employee_id',
-  );
-
-  $$StaffEntriesTableProcessedTableManager get staffEntriesRefs {
-    final manager = $$StaffEntriesTableTableManager(
-      $_db,
-      $_db.staffEntries,
-    ).filter((f) => f.employeeId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_staffEntriesRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
-  static MultiTypedResultKey<$TransactionsTable, List<Txn>>
-  _transactionsRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
-    db.transactions,
-    aliasName: 'employees__id__transactions__employee_id',
-  );
-
-  $$TransactionsTableProcessedTableManager get transactionsRefs {
-    final manager = $$TransactionsTableTableManager(
-      $_db,
-      $_db.transactions,
-    ).filter((f) => f.employeeId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_transactionsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-}
-
-class $$EmployeesTableFilterComposer
-    extends Composer<_$MintDatabase, $EmployeesTable> {
-  $$EmployeesTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get name => $composableBuilder(
-    column: $table.name,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get role => $composableBuilder(
-    column: $table.role,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get phone => $composableBuilder(
-    column: $table.phone,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get salary => $composableBuilder(
-    column: $table.salary,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get currency => $composableBuilder(
-    column: $table.currency,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get note => $composableBuilder(
-    column: $table.note,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get archived => $composableBuilder(
-    column: $table.archived,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  $$WorkspacesTableFilterComposer get workspaceId {
-    final $$WorkspacesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.workspaceId,
-      referencedTable: $db.workspaces,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$WorkspacesTableFilterComposer(
-            $db: $db,
-            $table: $db.workspaces,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  Expression<bool> staffEntriesRefs(
-    Expression<bool> Function($$StaffEntriesTableFilterComposer f) f,
-  ) {
-    final $$StaffEntriesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.staffEntries,
-      getReferencedColumn: (t) => t.employeeId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$StaffEntriesTableFilterComposer(
-            $db: $db,
-            $table: $db.staffEntries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<bool> transactionsRefs(
-    Expression<bool> Function($$TransactionsTableFilterComposer f) f,
-  ) {
-    final $$TransactionsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.transactions,
-      getReferencedColumn: (t) => t.employeeId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$TransactionsTableFilterComposer(
-            $db: $db,
-            $table: $db.transactions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$EmployeesTableOrderingComposer
-    extends Composer<_$MintDatabase, $EmployeesTable> {
-  $$EmployeesTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get name => $composableBuilder(
-    column: $table.name,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get role => $composableBuilder(
-    column: $table.role,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get phone => $composableBuilder(
-    column: $table.phone,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get salary => $composableBuilder(
-    column: $table.salary,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get currency => $composableBuilder(
-    column: $table.currency,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get note => $composableBuilder(
-    column: $table.note,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get archived => $composableBuilder(
-    column: $table.archived,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  $$WorkspacesTableOrderingComposer get workspaceId {
-    final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.workspaceId,
-      referencedTable: $db.workspaces,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$WorkspacesTableOrderingComposer(
-            $db: $db,
-            $table: $db.workspaces,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$EmployeesTableAnnotationComposer
-    extends Composer<_$MintDatabase, $EmployeesTable> {
-  $$EmployeesTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<int> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get name =>
-      $composableBuilder(column: $table.name, builder: (column) => column);
-
-  GeneratedColumn<String> get role =>
-      $composableBuilder(column: $table.role, builder: (column) => column);
-
-  GeneratedColumn<String> get phone =>
-      $composableBuilder(column: $table.phone, builder: (column) => column);
-
-  GeneratedColumn<int> get salary =>
-      $composableBuilder(column: $table.salary, builder: (column) => column);
-
-  GeneratedColumn<String> get currency =>
-      $composableBuilder(column: $table.currency, builder: (column) => column);
-
-  GeneratedColumn<String> get note =>
-      $composableBuilder(column: $table.note, builder: (column) => column);
-
-  GeneratedColumn<bool> get archived =>
-      $composableBuilder(column: $table.archived, builder: (column) => column);
-
-  $$WorkspacesTableAnnotationComposer get workspaceId {
-    final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.workspaceId,
-      referencedTable: $db.workspaces,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$WorkspacesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.workspaces,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  Expression<T> staffEntriesRefs<T extends Object>(
-    Expression<T> Function($$StaffEntriesTableAnnotationComposer a) f,
-  ) {
-    final $$StaffEntriesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.staffEntries,
-      getReferencedColumn: (t) => t.employeeId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$StaffEntriesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.staffEntries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<T> transactionsRefs<T extends Object>(
-    Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
-  ) {
-    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.transactions,
-      getReferencedColumn: (t) => t.employeeId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$TransactionsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.transactions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$EmployeesTableTableManager
-    extends
-        RootTableManager<
-          _$MintDatabase,
-          $EmployeesTable,
-          Employee,
-          $$EmployeesTableFilterComposer,
-          $$EmployeesTableOrderingComposer,
-          $$EmployeesTableAnnotationComposer,
-          $$EmployeesTableCreateCompanionBuilder,
-          $$EmployeesTableUpdateCompanionBuilder,
-          (Employee, $$EmployeesTableReferences),
-          Employee,
-          PrefetchHooks Function({
-            bool workspaceId,
-            bool staffEntriesRefs,
-            bool transactionsRefs,
-          })
-        > {
-  $$EmployeesTableTableManager(_$MintDatabase db, $EmployeesTable table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$EmployeesTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$EmployeesTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$EmployeesTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                Value<int> workspaceId = const Value.absent(),
-                Value<String> name = const Value.absent(),
-                Value<String> role = const Value.absent(),
-                Value<String> phone = const Value.absent(),
-                Value<int> salary = const Value.absent(),
-                Value<String> currency = const Value.absent(),
-                Value<String> note = const Value.absent(),
-                Value<bool> archived = const Value.absent(),
-              }) => EmployeesCompanion(
-                id: id,
-                workspaceId: workspaceId,
-                name: name,
-                role: role,
-                phone: phone,
-                salary: salary,
-                currency: currency,
-                note: note,
-                archived: archived,
-              ),
-          createCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                required int workspaceId,
-                required String name,
-                Value<String> role = const Value.absent(),
-                Value<String> phone = const Value.absent(),
-                Value<int> salary = const Value.absent(),
-                required String currency,
-                Value<String> note = const Value.absent(),
-                Value<bool> archived = const Value.absent(),
-              }) => EmployeesCompanion.insert(
-                id: id,
-                workspaceId: workspaceId,
-                name: name,
-                role: role,
-                phone: phone,
-                salary: salary,
-                currency: currency,
-                note: note,
-                archived: archived,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable<$EmployeesTable, Employee>(table),
-                  $$EmployeesTableReferences(db, table, e),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback:
-              ({
-                workspaceId = false,
-                staffEntriesRefs = false,
-                transactionsRefs = false,
-              }) {
-                return PrefetchHooks(
-                  db: db,
-                  explicitlyWatchedTables: [
-                    if (staffEntriesRefs) db.staffEntries,
-                    if (transactionsRefs) db.transactions,
-                  ],
-                  addJoins:
-                      <
-                        T extends TableManagerState<
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic
-                        >
-                      >(state) {
-                        if (workspaceId) {
-                          state = state.withJoin(
-                            currentTable: table,
-                            currentColumn: table.workspaceId,
-                            referencedTable: $$EmployeesTableReferences
-                                ._workspaceIdTable(db),
-                            referencedColumn: $$EmployeesTableReferences
-                                ._workspaceIdTable(db)
-                                .id,
-                          ) as T;
-                        }
-
-                        return state;
-                      },
-                  getPrefetchedDataCallback: (items) async {
-                    return [
-                      if (staffEntriesRefs)
-                        await $_getPrefetchedDataByColumns<
-                          Employee,
-                          $EmployeesTable,
-                          StaffEntry,
-                          $StaffEntriesTable
-                        >(
-                          currentTable: table,
-                          referencedTable: $$EmployeesTableReferences
-                              ._staffEntriesRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$EmployeesTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).staffEntriesRefs,
-                          currentColumn: 'id',
-                          referencedColumn: 'employee_id',
-                          typedResults: items,
-                        ),
-                      if (transactionsRefs)
-                        await $_getPrefetchedDataByColumns<
-                          Employee,
-                          $EmployeesTable,
-                          Txn,
-                          $TransactionsTable
-                        >(
-                          currentTable: table,
-                          referencedTable: $$EmployeesTableReferences
-                              ._transactionsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$EmployeesTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).transactionsRefs,
-                          currentColumn: 'id',
-                          referencedColumn: 'employee_id',
-                          typedResults: items,
-                        ),
-                    ];
-                  },
-                );
-              },
-        ),
-      );
-}
-
-typedef $$EmployeesTableProcessedTableManager =
-    ProcessedTableManager<
-      _$MintDatabase,
-      $EmployeesTable,
-      Employee,
-      $$EmployeesTableFilterComposer,
-      $$EmployeesTableOrderingComposer,
-      $$EmployeesTableAnnotationComposer,
-      $$EmployeesTableCreateCompanionBuilder,
-      $$EmployeesTableUpdateCompanionBuilder,
-      (Employee, $$EmployeesTableReferences),
-      Employee,
-      PrefetchHooks Function({
-        bool workspaceId,
-        bool staffEntriesRefs,
-        bool transactionsRefs,
-      })
-    >;
-typedef $$StaffEntriesTableCreateCompanionBuilder =
-    StaffEntriesCompanion Function({
-      Value<int> id,
-      required int employeeId,
-      required StaffEntryKind kind,
-      required int amount,
-      required DateTime date,
-      Value<String> note,
-    });
-typedef $$StaffEntriesTableUpdateCompanionBuilder =
-    StaffEntriesCompanion Function({
-      Value<int> id,
-      Value<int> employeeId,
-      Value<StaffEntryKind> kind,
-      Value<int> amount,
-      Value<DateTime> date,
-      Value<String> note,
-    });
-
-final class $$StaffEntriesTableReferences
-    extends BaseReferences<_$MintDatabase, $StaffEntriesTable, StaffEntry> {
-  $$StaffEntriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static $EmployeesTable _employeeIdTable(_$MintDatabase db) =>
-      db.employees.createAlias('staff_entries__employee_id__employees__id');
-
-  $$EmployeesTableProcessedTableManager get employeeId {
-    final $_column = $_itemColumn<int>('employee_id')!;
-
-    final manager = $$EmployeesTableTableManager(
-      $_db,
-      $_db.employees,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_employeeIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
-  static MultiTypedResultKey<$SettlementsTable, List<Settlement>>
-  _settlementsRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
-    db.settlements,
-    aliasName: 'staff_entries__id__settlements__entry_id',
-  );
-
-  $$SettlementsTableProcessedTableManager get settlementsRefs {
-    final manager = $$SettlementsTableTableManager(
-      $_db,
-      $_db.settlements,
-    ).filter((f) => f.entryId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_settlementsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
-  static MultiTypedResultKey<$TransactionsTable, List<Txn>>
-  _transactionsRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
-    db.transactions,
-    aliasName: 'staff_entries__id__transactions__staff_entry_id',
-  );
-
-  $$TransactionsTableProcessedTableManager get transactionsRefs {
-    final manager = $$TransactionsTableTableManager(
-      $_db,
-      $_db.transactions,
-    ).filter((f) => f.staffEntryId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_transactionsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-}
-
-class $$StaffEntriesTableFilterComposer
-    extends Composer<_$MintDatabase, $StaffEntriesTable> {
-  $$StaffEntriesTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<StaffEntryKind, StaffEntryKind, String>
-  get kind => $composableBuilder(
-    column: $table.kind,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
-  ColumnFilters<int> get amount => $composableBuilder(
-    column: $table.amount,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get date => $composableBuilder(
-    column: $table.date,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get note => $composableBuilder(
-    column: $table.note,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  $$EmployeesTableFilterComposer get employeeId {
-    final $$EmployeesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.employeeId,
-      referencedTable: $db.employees,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$EmployeesTableFilterComposer(
-            $db: $db,
-            $table: $db.employees,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  Expression<bool> settlementsRefs(
-    Expression<bool> Function($$SettlementsTableFilterComposer f) f,
-  ) {
-    final $$SettlementsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.settlements,
-      getReferencedColumn: (t) => t.entryId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SettlementsTableFilterComposer(
-            $db: $db,
-            $table: $db.settlements,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<bool> transactionsRefs(
-    Expression<bool> Function($$TransactionsTableFilterComposer f) f,
-  ) {
-    final $$TransactionsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.transactions,
-      getReferencedColumn: (t) => t.staffEntryId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$TransactionsTableFilterComposer(
-            $db: $db,
-            $table: $db.transactions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$StaffEntriesTableOrderingComposer
-    extends Composer<_$MintDatabase, $StaffEntriesTable> {
-  $$StaffEntriesTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get kind => $composableBuilder(
-    column: $table.kind,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get amount => $composableBuilder(
-    column: $table.amount,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get date => $composableBuilder(
-    column: $table.date,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get note => $composableBuilder(
-    column: $table.note,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  $$EmployeesTableOrderingComposer get employeeId {
-    final $$EmployeesTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.employeeId,
-      referencedTable: $db.employees,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$EmployeesTableOrderingComposer(
-            $db: $db,
-            $table: $db.employees,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$StaffEntriesTableAnnotationComposer
-    extends Composer<_$MintDatabase, $StaffEntriesTable> {
-  $$StaffEntriesTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<int> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<StaffEntryKind, String> get kind =>
-      $composableBuilder(column: $table.kind, builder: (column) => column);
-
-  GeneratedColumn<int> get amount =>
-      $composableBuilder(column: $table.amount, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get date =>
-      $composableBuilder(column: $table.date, builder: (column) => column);
-
-  GeneratedColumn<String> get note =>
-      $composableBuilder(column: $table.note, builder: (column) => column);
-
-  $$EmployeesTableAnnotationComposer get employeeId {
-    final $$EmployeesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.employeeId,
-      referencedTable: $db.employees,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$EmployeesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.employees,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  Expression<T> settlementsRefs<T extends Object>(
-    Expression<T> Function($$SettlementsTableAnnotationComposer a) f,
-  ) {
-    final $$SettlementsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.settlements,
-      getReferencedColumn: (t) => t.entryId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SettlementsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.settlements,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<T> transactionsRefs<T extends Object>(
-    Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
-  ) {
-    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.transactions,
-      getReferencedColumn: (t) => t.staffEntryId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$TransactionsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.transactions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$StaffEntriesTableTableManager
-    extends
-        RootTableManager<
-          _$MintDatabase,
-          $StaffEntriesTable,
-          StaffEntry,
-          $$StaffEntriesTableFilterComposer,
-          $$StaffEntriesTableOrderingComposer,
-          $$StaffEntriesTableAnnotationComposer,
-          $$StaffEntriesTableCreateCompanionBuilder,
-          $$StaffEntriesTableUpdateCompanionBuilder,
-          (StaffEntry, $$StaffEntriesTableReferences),
-          StaffEntry,
-          PrefetchHooks Function({
-            bool employeeId,
-            bool settlementsRefs,
-            bool transactionsRefs,
-          })
-        > {
-  $$StaffEntriesTableTableManager(_$MintDatabase db, $StaffEntriesTable table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$StaffEntriesTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$StaffEntriesTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$StaffEntriesTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                Value<int> employeeId = const Value.absent(),
-                Value<StaffEntryKind> kind = const Value.absent(),
-                Value<int> amount = const Value.absent(),
-                Value<DateTime> date = const Value.absent(),
-                Value<String> note = const Value.absent(),
-              }) => StaffEntriesCompanion(
-                id: id,
-                employeeId: employeeId,
-                kind: kind,
-                amount: amount,
-                date: date,
-                note: note,
-              ),
-          createCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                required int employeeId,
-                required StaffEntryKind kind,
-                required int amount,
-                required DateTime date,
-                Value<String> note = const Value.absent(),
-              }) => StaffEntriesCompanion.insert(
-                id: id,
-                employeeId: employeeId,
-                kind: kind,
-                amount: amount,
-                date: date,
-                note: note,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable<$StaffEntriesTable, StaffEntry>(table),
-                  $$StaffEntriesTableReferences(db, table, e),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback:
-              ({
-                employeeId = false,
-                settlementsRefs = false,
-                transactionsRefs = false,
-              }) {
-                return PrefetchHooks(
-                  db: db,
-                  explicitlyWatchedTables: [
-                    if (settlementsRefs) db.settlements,
-                    if (transactionsRefs) db.transactions,
-                  ],
-                  addJoins:
-                      <
-                        T extends TableManagerState<
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic
-                        >
-                      >(state) {
-                        if (employeeId) {
-                          state = state.withJoin(
-                            currentTable: table,
-                            currentColumn: table.employeeId,
-                            referencedTable: $$StaffEntriesTableReferences
-                                ._employeeIdTable(db),
-                            referencedColumn: $$StaffEntriesTableReferences
-                                ._employeeIdTable(db)
-                                .id,
-                          ) as T;
-                        }
-
-                        return state;
-                      },
-                  getPrefetchedDataCallback: (items) async {
-                    return [
-                      if (settlementsRefs)
-                        await $_getPrefetchedDataByColumns<
-                          StaffEntry,
-                          $StaffEntriesTable,
-                          Settlement,
-                          $SettlementsTable
-                        >(
-                          currentTable: table,
-                          referencedTable: $$StaffEntriesTableReferences
-                              ._settlementsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$StaffEntriesTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).settlementsRefs,
-                          currentColumn: 'id',
-                          referencedColumn: 'entry_id',
-                          typedResults: items,
-                        ),
-                      if (transactionsRefs)
-                        await $_getPrefetchedDataByColumns<
-                          StaffEntry,
-                          $StaffEntriesTable,
-                          Txn,
-                          $TransactionsTable
-                        >(
-                          currentTable: table,
-                          referencedTable: $$StaffEntriesTableReferences
-                              ._transactionsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$StaffEntriesTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).transactionsRefs,
-                          currentColumn: 'id',
-                          referencedColumn: 'staff_entry_id',
-                          typedResults: items,
-                        ),
-                    ];
-                  },
-                );
-              },
-        ),
-      );
-}
-
-typedef $$StaffEntriesTableProcessedTableManager =
-    ProcessedTableManager<
-      _$MintDatabase,
-      $StaffEntriesTable,
-      StaffEntry,
-      $$StaffEntriesTableFilterComposer,
-      $$StaffEntriesTableOrderingComposer,
-      $$StaffEntriesTableAnnotationComposer,
-      $$StaffEntriesTableCreateCompanionBuilder,
-      $$StaffEntriesTableUpdateCompanionBuilder,
-      (StaffEntry, $$StaffEntriesTableReferences),
-      StaffEntry,
-      PrefetchHooks Function({
-        bool employeeId,
-        bool settlementsRefs,
-        bool transactionsRefs,
-      })
-    >;
-typedef $$SettlementsTableCreateCompanionBuilder =
-    SettlementsCompanion Function({
-      Value<int> id,
-      required int entryId,
-      required int amount,
-      required DateTime date,
-      required SettlementMethod method,
-      Value<String> note,
-    });
-typedef $$SettlementsTableUpdateCompanionBuilder =
-    SettlementsCompanion Function({
-      Value<int> id,
-      Value<int> entryId,
-      Value<int> amount,
-      Value<DateTime> date,
-      Value<SettlementMethod> method,
-      Value<String> note,
-    });
-
-final class $$SettlementsTableReferences
-    extends BaseReferences<_$MintDatabase, $SettlementsTable, Settlement> {
-  $$SettlementsTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static $StaffEntriesTable _entryIdTable(_$MintDatabase db) =>
-      db.staffEntries.createAlias('settlements__entry_id__staff_entries__id');
-
-  $$StaffEntriesTableProcessedTableManager get entryId {
-    final $_column = $_itemColumn<int>('entry_id')!;
-
-    final manager = $$StaffEntriesTableTableManager(
-      $_db,
-      $_db.staffEntries,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_entryIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
-  static MultiTypedResultKey<$TransactionsTable, List<Txn>>
-  _transactionsRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
-    db.transactions,
-    aliasName: 'settlements__id__transactions__settlement_id',
-  );
-
-  $$TransactionsTableProcessedTableManager get transactionsRefs {
-    final manager = $$TransactionsTableTableManager(
-      $_db,
-      $_db.transactions,
-    ).filter((f) => f.settlementId.id.sqlEquals($_itemColumn<int>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_transactionsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-}
-
-class $$SettlementsTableFilterComposer
-    extends Composer<_$MintDatabase, $SettlementsTable> {
-  $$SettlementsTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get amount => $composableBuilder(
-    column: $table.amount,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get date => $composableBuilder(
-    column: $table.date,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<SettlementMethod, SettlementMethod, String>
-  get method => $composableBuilder(
-    column: $table.method,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
-  ColumnFilters<String> get note => $composableBuilder(
-    column: $table.note,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  $$StaffEntriesTableFilterComposer get entryId {
-    final $$StaffEntriesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.entryId,
-      referencedTable: $db.staffEntries,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$StaffEntriesTableFilterComposer(
-            $db: $db,
-            $table: $db.staffEntries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  Expression<bool> transactionsRefs(
-    Expression<bool> Function($$TransactionsTableFilterComposer f) f,
-  ) {
-    final $$TransactionsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.transactions,
-      getReferencedColumn: (t) => t.settlementId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$TransactionsTableFilterComposer(
-            $db: $db,
-            $table: $db.transactions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$SettlementsTableOrderingComposer
-    extends Composer<_$MintDatabase, $SettlementsTable> {
-  $$SettlementsTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<int> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get amount => $composableBuilder(
-    column: $table.amount,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get date => $composableBuilder(
-    column: $table.date,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get method => $composableBuilder(
-    column: $table.method,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get note => $composableBuilder(
-    column: $table.note,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  $$StaffEntriesTableOrderingComposer get entryId {
-    final $$StaffEntriesTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.entryId,
-      referencedTable: $db.staffEntries,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$StaffEntriesTableOrderingComposer(
-            $db: $db,
-            $table: $db.staffEntries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$SettlementsTableAnnotationComposer
-    extends Composer<_$MintDatabase, $SettlementsTable> {
-  $$SettlementsTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<int> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<int> get amount =>
-      $composableBuilder(column: $table.amount, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get date =>
-      $composableBuilder(column: $table.date, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<SettlementMethod, String> get method =>
-      $composableBuilder(column: $table.method, builder: (column) => column);
-
-  GeneratedColumn<String> get note =>
-      $composableBuilder(column: $table.note, builder: (column) => column);
-
-  $$StaffEntriesTableAnnotationComposer get entryId {
-    final $$StaffEntriesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.entryId,
-      referencedTable: $db.staffEntries,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$StaffEntriesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.staffEntries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  Expression<T> transactionsRefs<T extends Object>(
-    Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
-  ) {
-    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.transactions,
-      getReferencedColumn: (t) => t.settlementId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$TransactionsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.transactions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$SettlementsTableTableManager
-    extends
-        RootTableManager<
-          _$MintDatabase,
-          $SettlementsTable,
-          Settlement,
-          $$SettlementsTableFilterComposer,
-          $$SettlementsTableOrderingComposer,
-          $$SettlementsTableAnnotationComposer,
-          $$SettlementsTableCreateCompanionBuilder,
-          $$SettlementsTableUpdateCompanionBuilder,
-          (Settlement, $$SettlementsTableReferences),
-          Settlement,
-          PrefetchHooks Function({bool entryId, bool transactionsRefs})
-        > {
-  $$SettlementsTableTableManager(_$MintDatabase db, $SettlementsTable table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$SettlementsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$SettlementsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$SettlementsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                Value<int> entryId = const Value.absent(),
-                Value<int> amount = const Value.absent(),
-                Value<DateTime> date = const Value.absent(),
-                Value<SettlementMethod> method = const Value.absent(),
-                Value<String> note = const Value.absent(),
-              }) => SettlementsCompanion(
-                id: id,
-                entryId: entryId,
-                amount: amount,
-                date: date,
-                method: method,
-                note: note,
-              ),
-          createCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                required int entryId,
-                required int amount,
-                required DateTime date,
-                required SettlementMethod method,
-                Value<String> note = const Value.absent(),
-              }) => SettlementsCompanion.insert(
-                id: id,
-                entryId: entryId,
-                amount: amount,
-                date: date,
-                method: method,
-                note: note,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable<$SettlementsTable, Settlement>(table),
-                  $$SettlementsTableReferences(db, table, e),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback: ({entryId = false, transactionsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (transactionsRefs) db.transactions],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (entryId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.entryId,
-                        referencedTable: $$SettlementsTableReferences
-                            ._entryIdTable(db),
-                        referencedColumn: $$SettlementsTableReferences
-                            ._entryIdTable(db)
-                            .id,
-                      ) as T;
-                    }
-
-                    return state;
-                  },
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (transactionsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Settlement,
-                      $SettlementsTable,
-                      Txn,
-                      $TransactionsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$SettlementsTableReferences
-                          ._transactionsRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$SettlementsTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).transactionsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'settlement_id',
-                      typedResults: items,
-                    ),
-                ];
-              },
-            );
-          },
-        ),
-      );
-}
-
-typedef $$SettlementsTableProcessedTableManager =
-    ProcessedTableManager<
-      _$MintDatabase,
-      $SettlementsTable,
-      Settlement,
-      $$SettlementsTableFilterComposer,
-      $$SettlementsTableOrderingComposer,
-      $$SettlementsTableAnnotationComposer,
-      $$SettlementsTableCreateCompanionBuilder,
-      $$SettlementsTableUpdateCompanionBuilder,
-      (Settlement, $$SettlementsTableReferences),
-      Settlement,
-      PrefetchHooks Function({bool entryId, bool transactionsRefs})
     >;
 typedef $$DebtsTableCreateCompanionBuilder = DebtsCompanion Function({
   Value<int> id,
@@ -13129,9 +9883,6 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       required DateTime date,
       Value<String> title,
       Value<String> note,
-      Value<int?> employeeId,
-      Value<int?> staffEntryId,
-      Value<int?> settlementId,
       Value<int?> debtId,
       Value<int?> recurringId,
     });
@@ -13150,9 +9901,6 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<DateTime> date,
       Value<String> title,
       Value<String> note,
-      Value<int?> employeeId,
-      Value<int?> staffEntryId,
-      Value<int?> settlementId,
       Value<int?> debtId,
       Value<int?> recurringId,
     });
@@ -13223,59 +9971,6 @@ final class $$TransactionsTableReferences
       $_db.categories,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_categoryIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
-  static $EmployeesTable _employeeIdTable(_$MintDatabase db) =>
-      db.employees.createAlias('transactions__employee_id__employees__id');
-
-  $$EmployeesTableProcessedTableManager? get employeeId {
-    final $_column = $_itemColumn<int>('employee_id');
-    if ($_column == null) return null;
-    final manager = $$EmployeesTableTableManager(
-      $_db,
-      $_db.employees,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_employeeIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
-  static $StaffEntriesTable _staffEntryIdTable(_$MintDatabase db) => db
-      .staffEntries
-      .createAlias('transactions__staff_entry_id__staff_entries__id');
-
-  $$StaffEntriesTableProcessedTableManager? get staffEntryId {
-    final $_column = $_itemColumn<int>('staff_entry_id');
-    if ($_column == null) return null;
-    final manager = $$StaffEntriesTableTableManager(
-      $_db,
-      $_db.staffEntries,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_staffEntryIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
-  static $SettlementsTable _settlementIdTable(_$MintDatabase db) => db
-      .settlements
-      .createAlias('transactions__settlement_id__settlements__id');
-
-  $$SettlementsTableProcessedTableManager? get settlementId {
-    final $_column = $_itemColumn<int>('settlement_id');
-    if ($_column == null) return null;
-    final manager = $$SettlementsTableTableManager(
-      $_db,
-      $_db.settlements,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_settlementIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -13456,75 +10151,6 @@ class $$TransactionsTableFilterComposer
           }) => $$CategoriesTableFilterComposer(
             $db: $db,
             $table: $db.categories,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$EmployeesTableFilterComposer get employeeId {
-    final $$EmployeesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.employeeId,
-      referencedTable: $db.employees,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$EmployeesTableFilterComposer(
-            $db: $db,
-            $table: $db.employees,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$StaffEntriesTableFilterComposer get staffEntryId {
-    final $$StaffEntriesTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.staffEntryId,
-      referencedTable: $db.staffEntries,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$StaffEntriesTableFilterComposer(
-            $db: $db,
-            $table: $db.staffEntries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$SettlementsTableFilterComposer get settlementId {
-    final $$SettlementsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.settlementId,
-      referencedTable: $db.settlements,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SettlementsTableFilterComposer(
-            $db: $db,
-            $table: $db.settlements,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -13727,75 +10353,6 @@ class $$TransactionsTableOrderingComposer
     return composer;
   }
 
-  $$EmployeesTableOrderingComposer get employeeId {
-    final $$EmployeesTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.employeeId,
-      referencedTable: $db.employees,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$EmployeesTableOrderingComposer(
-            $db: $db,
-            $table: $db.employees,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$StaffEntriesTableOrderingComposer get staffEntryId {
-    final $$StaffEntriesTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.staffEntryId,
-      referencedTable: $db.staffEntries,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$StaffEntriesTableOrderingComposer(
-            $db: $db,
-            $table: $db.staffEntries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$SettlementsTableOrderingComposer get settlementId {
-    final $$SettlementsTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.settlementId,
-      referencedTable: $db.settlements,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SettlementsTableOrderingComposer(
-            $db: $db,
-            $table: $db.settlements,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
   $$DebtsTableOrderingComposer get debtId {
     final $$DebtsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -13973,75 +10530,6 @@ class $$TransactionsTableAnnotationComposer
     return composer;
   }
 
-  $$EmployeesTableAnnotationComposer get employeeId {
-    final $$EmployeesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.employeeId,
-      referencedTable: $db.employees,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$EmployeesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.employees,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$StaffEntriesTableAnnotationComposer get staffEntryId {
-    final $$StaffEntriesTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.staffEntryId,
-      referencedTable: $db.staffEntries,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$StaffEntriesTableAnnotationComposer(
-            $db: $db,
-            $table: $db.staffEntries,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$SettlementsTableAnnotationComposer get settlementId {
-    final $$SettlementsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.settlementId,
-      referencedTable: $db.settlements,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$SettlementsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.settlements,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
   $$DebtsTableAnnotationComposer get debtId {
     final $$DebtsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -14107,9 +10595,6 @@ class $$TransactionsTableTableManager
             bool accountId,
             bool toAccountId,
             bool categoryId,
-            bool employeeId,
-            bool staffEntryId,
-            bool settlementId,
             bool debtId,
             bool recurringId,
           })
@@ -14140,9 +10625,6 @@ class $$TransactionsTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String> note = const Value.absent(),
-                Value<int?> employeeId = const Value.absent(),
-                Value<int?> staffEntryId = const Value.absent(),
-                Value<int?> settlementId = const Value.absent(),
                 Value<int?> debtId = const Value.absent(),
                 Value<int?> recurringId = const Value.absent(),
               }) => TransactionsCompanion(
@@ -14159,9 +10641,6 @@ class $$TransactionsTableTableManager
                 date: date,
                 title: title,
                 note: note,
-                employeeId: employeeId,
-                staffEntryId: staffEntryId,
-                settlementId: settlementId,
                 debtId: debtId,
                 recurringId: recurringId,
               ),
@@ -14180,9 +10659,6 @@ class $$TransactionsTableTableManager
                 required DateTime date,
                 Value<String> title = const Value.absent(),
                 Value<String> note = const Value.absent(),
-                Value<int?> employeeId = const Value.absent(),
-                Value<int?> staffEntryId = const Value.absent(),
-                Value<int?> settlementId = const Value.absent(),
                 Value<int?> debtId = const Value.absent(),
                 Value<int?> recurringId = const Value.absent(),
               }) => TransactionsCompanion.insert(
@@ -14199,9 +10675,6 @@ class $$TransactionsTableTableManager
                 date: date,
                 title: title,
                 note: note,
-                employeeId: employeeId,
-                staffEntryId: staffEntryId,
-                settlementId: settlementId,
                 debtId: debtId,
                 recurringId: recurringId,
               ),
@@ -14219,9 +10692,6 @@ class $$TransactionsTableTableManager
                 accountId = false,
                 toAccountId = false,
                 categoryId = false,
-                employeeId = false,
-                staffEntryId = false,
-                settlementId = false,
                 debtId = false,
                 recurringId = false,
               }) {
@@ -14288,39 +10758,6 @@ class $$TransactionsTableTableManager
                                 .id,
                           ) as T;
                         }
-                        if (employeeId) {
-                          state = state.withJoin(
-                            currentTable: table,
-                            currentColumn: table.employeeId,
-                            referencedTable: $$TransactionsTableReferences
-                                ._employeeIdTable(db),
-                            referencedColumn: $$TransactionsTableReferences
-                                ._employeeIdTable(db)
-                                .id,
-                          ) as T;
-                        }
-                        if (staffEntryId) {
-                          state = state.withJoin(
-                            currentTable: table,
-                            currentColumn: table.staffEntryId,
-                            referencedTable: $$TransactionsTableReferences
-                                ._staffEntryIdTable(db),
-                            referencedColumn: $$TransactionsTableReferences
-                                ._staffEntryIdTable(db)
-                                .id,
-                          ) as T;
-                        }
-                        if (settlementId) {
-                          state = state.withJoin(
-                            currentTable: table,
-                            currentColumn: table.settlementId,
-                            referencedTable: $$TransactionsTableReferences
-                                ._settlementIdTable(db),
-                            referencedColumn: $$TransactionsTableReferences
-                                ._settlementIdTable(db)
-                                .id,
-                          ) as T;
-                        }
                         if (debtId) {
                           state = state.withJoin(
                             currentTable: table,
@@ -14372,9 +10809,6 @@ typedef $$TransactionsTableProcessedTableManager =
         bool accountId,
         bool toAccountId,
         bool categoryId,
-        bool employeeId,
-        bool staffEntryId,
-        bool settlementId,
         bool debtId,
         bool recurringId,
       })
@@ -16581,12 +13015,6 @@ class $MintDatabaseManager {
       $$AccountsTableTableManager(_db, _db.accounts);
   $$CategoriesTableTableManager get categories =>
       $$CategoriesTableTableManager(_db, _db.categories);
-  $$EmployeesTableTableManager get employees =>
-      $$EmployeesTableTableManager(_db, _db.employees);
-  $$StaffEntriesTableTableManager get staffEntries =>
-      $$StaffEntriesTableTableManager(_db, _db.staffEntries);
-  $$SettlementsTableTableManager get settlements =>
-      $$SettlementsTableTableManager(_db, _db.settlements);
   $$DebtsTableTableManager get debts =>
       $$DebtsTableTableManager(_db, _db.debts);
   $$RecurringRulesTableTableManager get recurringRules =>

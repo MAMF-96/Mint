@@ -66,17 +66,7 @@ class LedgerRepository {
     return id;
   }
 
-  /// Staff transactions are one side of a ledger entry: deleting one removes
-  /// that entry or settlement too, and the foreign key removes the transaction.
-  Future<void> deleteTxn(Txn t) async {
-    if (t.settlementId case final id?) {
-      await (db.delete(db.settlements)..where((s) => s.id.equals(id))).go();
-    } else if (t.staffEntryId case final id?) {
-      await (db.delete(db.staffEntries)..where((s) => s.id.equals(id))).go();
-    } else {
-      await (db.delete(db.transactions)..where((x) => x.id.equals(t.id))).go();
-    }
-  }
+  Future<void> deleteTxn(Txn t) => (db.delete(db.transactions)..where((x) => x.id.equals(t.id))).go();
 
   Future<void> saveAccount(AccountsCompanion row) async {
     if (!row.id.present) {

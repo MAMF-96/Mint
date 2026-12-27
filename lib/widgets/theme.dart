@@ -5,7 +5,6 @@ import '../models/enums.dart';
 
 /// Page headers. White text on them passes 4.5:1, including at [heroSoft].
 const evergreen = Color(0xFF0E5A45);
-const harbour = Color(0xFF27406B);
 const heroSoft = Color(0xFFD3E8DF);
 
 /// Fresh mint: progress on dark headers and the add button.

@@ -14,9 +14,6 @@ mixin _$PlanningDaoMixin on DatabaseAccessor<MintDatabase> {
   $GoalsTable get goals => attachedDatabase.goals;
   $GoalContributionsTable get goalContributions =>
       attachedDatabase.goalContributions;
-  $EmployeesTable get employees => attachedDatabase.employees;
-  $StaffEntriesTable get staffEntries => attachedDatabase.staffEntries;
-  $SettlementsTable get settlements => attachedDatabase.settlements;
   $TransactionsTable get transactions => attachedDatabase.transactions;
   PlanningDaoManager get managers => PlanningDaoManager(this);
 }
@@ -48,12 +45,6 @@ class PlanningDaoManager {
         _db.attachedDatabase,
         _db.goalContributions,
       );
-  $$EmployeesTableTableManager get employees =>
-      $$EmployeesTableTableManager(_db.attachedDatabase, _db.employees);
-  $$StaffEntriesTableTableManager get staffEntries =>
-      $$StaffEntriesTableTableManager(_db.attachedDatabase, _db.staffEntries);
-  $$SettlementsTableTableManager get settlements =>
-      $$SettlementsTableTableManager(_db.attachedDatabase, _db.settlements);
   $$TransactionsTableTableManager get transactions =>
       $$TransactionsTableTableManager(_db.attachedDatabase, _db.transactions);
 }

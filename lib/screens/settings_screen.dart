@@ -28,7 +28,6 @@ class SettingsScreen extends ConsumerWidget {
     final s = ref.watch(settingsProvider);
     final lock = ref.watch(lockProvider);
     final dao = ref.read(dbProvider).settingsDao;
-    final workspace = ref.watch(workspaceProvider)!;
 
     Future<void> pick<T>(String title, T current, Map<T, String> options, Future<void> Function(T) onPick) async {
       final v = await showDialog<T>(
@@ -69,7 +68,6 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
               title: const Text('Categories'),
-              subtitle: Text('${workspace.name} workspace'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                   context, MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()))),
@@ -151,7 +149,6 @@ class _BackupSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final workspace = ref.watch(workspaceProvider)!;
     final backup = ref.read(backupProvider);
     final lock = ref.read(lockProvider.notifier);
     final stamp = DateTime.now().toIso8601String().substring(0, 10);
@@ -182,7 +179,7 @@ class _BackupSection extends ConsumerWidget {
       ListTile(
           leading: const Icon(Icons.save_alt),
           title: const Text('Export full backup'),
-          subtitle: const Text('JSON, both workspaces. Not encrypted, so keep it somewhere safe.'),
+          subtitle: const Text('JSON. Not encrypted, so keep it somewhere safe.'),
           onTap: () => save('mint-backup-$stamp.json', 'application/json', backup.exportJson)),
       ListTile(
         leading: const Icon(Icons.restore),
@@ -192,7 +189,7 @@ class _BackupSection extends ConsumerWidget {
           final text = await open(['json']);
           if (text == null || !context.mounted) return;
           if (!await confirm(context, 'Replace all data?',
-              'Everything now in Mint, in both workspaces, is deleted and replaced by the backup. This cannot be undone.',
+              'Everything now in Mint is deleted and replaced by the backup. This cannot be undone.',
               action: 'Replace')) {
             return;
           }
@@ -203,18 +200,18 @@ class _BackupSection extends ConsumerWidget {
       ListTile(
           leading: const Icon(Icons.table_chart_outlined),
           title: const Text('Export transactions'),
-          subtitle: Text('CSV for Excel, ${workspace.name} workspace'),
-          onTap: () => save('mint-${workspace.name.toLowerCase()}-$stamp.csv', 'text/csv', () => backup.exportCsv(workspace.id))),
+          subtitle: const Text('CSV for Excel'),
+          onTap: () => save('mint-transactions-$stamp.csv', 'text/csv', () => backup.exportCsv(ref.workspaceId))),
       ListTile(
         leading: const Icon(Icons.upload_file_outlined),
         title: const Text('Import transactions'),
-        subtitle: Text('CSV into the ${workspace.name} workspace'),
+        subtitle: const Text('From a CSV file'),
         onTap: () => guarded(context, () async {
           final text = await open(['csv', 'txt']);
           if (text == null) return;
           final account = (ref.read(accountsProvider).value ?? const []).where((a) => !a.archived).firstOrNull ??
               (throw RuleException('Add an account first.'));
-          final result = await backup.previewCsv(text, workspace.id, account, ref.read(ratesProvider));
+          final result = await backup.previewCsv(text, ref.workspaceId, account, ref.read(ratesProvider));
           if (!context.mounted) return;
           final details = [
             if (result.duplicates > 0) '${result.duplicates} already in Mint and skipped.',

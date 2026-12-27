@@ -44,12 +44,14 @@ class BackupService {
     if (json is! Map || json['app'] != 'mint' || json['tables'] is! Map || json['schemaVersion'] is! int) {
       throw RuleException('This file is not a Mint backup.');
     }
-    if (json['schemaVersion'] as int > db.schemaVersion) {
+    final version = json['schemaVersion'] as int;
+    if (version > db.schemaVersion) {
       throw RuleException('This backup is from a newer version of Mint. Update the app first.');
     }
     final tables = json['tables'] as Map;
     try {
       await db.transaction(() async {
+        if (version == 1) _dropStaffLedger(tables);
         for (final t in db.allTables.toList().reversed) {
           await db.customStatement('DELETE FROM "${t.actualTableName}"');
         }
@@ -68,8 +70,7 @@ class BackupService {
           // Reads every row back, so bad enum names or types fail here.
           await db.select(t).get();
         }
-        final kinds = {for (final w in await db.select(db.workspaces).get()) w.kind};
-        if (kinds.length != WorkspaceKind.values.length) throw const FormatException('Missing workspace');
+        await db.select(db.workspaces).getSingle();
       });
     } catch (_) {
       throw RuleException('The backup is damaged. Your current data was not changed.');
@@ -77,15 +78,36 @@ class BackupService {
     db.markTablesUpdated(db.allTables);
   }
 
+  /// Version 1 kept a second workspace for staff. The database migration drops
+  /// it in the same way.
+  static void _dropStaffLedger(Map tables) {
+    List rows(String table) => tables[table] as List? ?? const [];
+    Set idsOf(Iterable rows) => {for (final r in rows) r['id']};
+    final staff = idsOf(rows('workspaces').where((w) => w['kind'] == 'hr'));
+    final goals = idsOf(rows('goals').where((g) => staff.contains(g['workspace_id'])));
+    for (final t in tables.values) {
+      (t as List).removeWhere((r) => staff.contains(r['workspace_id']));
+    }
+    rows('goal_contributions').removeWhere((c) => goals.contains(c['goal_id']));
+    rows('workspaces')
+      ..removeWhere((w) => staff.contains(w['id']))
+      ..forEach((w) => w.remove('kind'));
+    rows('settings').removeWhere((s) => s['key'] == 'workspaceId');
+    for (final t in rows('transactions')) {
+      for (final c in ['employee_id', 'staff_entry_id', 'settlement_id']) {
+        t.remove(c);
+      }
+    }
+  }
+
   static const csvHeader = [
-    'date', 'type', 'title', 'amount', 'currency', 'account', 'to_account', 'to_amount', 'category', 'employee', 'note', //
+    'date', 'type', 'title', 'amount', 'currency', 'account', 'to_account', 'to_amount', 'category', 'note', //
   ];
 
-  /// The transaction log of one workspace. The BOM makes Excel read Arabic correctly.
+  /// The transaction log. The BOM makes Excel read Arabic correctly.
   Future<String> exportCsv(int ws) async {
     final accounts = {for (final a in await db.select(db.accounts).get()) a.id: a};
     final categories = {for (final c in await db.select(db.categories).get()) c.id: c.name};
-    final employees = {for (final e in await db.select(db.employees).get()) e.id: e.name};
     final txns = await db.ledgerDao.watchTransactions(ws).first;
     return '\uFEFF${toCsv([
           csvHeader,
@@ -100,7 +122,6 @@ class BackupService {
               accounts[t.toAccountId]?.name ?? '',
               t.toAmount == null ? '' : moneyToInput(t.toAmount!, accounts[t.toAccountId]!.currency),
               categories[t.categoryId] ?? '',
-              employees[t.employeeId] ?? '',
               t.note,
             ],
         ])}';

@@ -11,7 +11,6 @@ import 'package:mint/data/db/database.dart';
 import 'package:mint/models/dates.dart';
 import 'package:mint/providers/lock_provider.dart';
 import 'package:mint/providers/providers.dart';
-import 'package:mint/repositories/hr_repository.dart';
 import 'package:mint/repositories/ledger_repository.dart';
 import 'package:mint/repositories/planning_repository.dart';
 import 'package:mint/screens/home_shell.dart';
@@ -50,10 +49,10 @@ Future<void> _loadFonts() async {
 }
 
 Future<void> _seed(MintDatabase db) async {
-  final ledger = LedgerRepository(db), hr = HrRepository(db);
+  final ledger = LedgerRepository(db);
   final planning = PlanningRepository(db, ledger);
-  final now = DateTime.now(), ws = await db.ws(WorkspaceKind.personal), hrWs = await db.ws(WorkspaceKind.hr);
-  final cash = await db.cash(ws), hrCash = await db.cash(hrWs);
+  final now = DateTime.now(), ws = await db.ws();
+  final cash = await db.cash(ws);
   await db.settingsDao.setRate('USD', 50);
   // One account is far larger than the rest, to test long amounts.
   Future<Account> account(String name, AccountType type, {String currency = 'EGP', int opening = 0, int? limit}) async {
@@ -105,22 +104,6 @@ Future<void> _seed(MintDatabase db) async {
   await db.into(db.goals).insert(GoalsCompanion.insert(
       workspaceId: ws, name: 'New car', target: 40000000, currency: 'EGP', assetId: Value(gold),
       deadline: Value(DateTime(now.year + 2))));
-
-  await ledger.saveTxn(
-      workspaceId: hrWs, type: TxType.income, amount: 15000000, currency: 'EGP', account: hrCash, title: 'Monthly funding',
-      date: DateTime(now.year, now.month), rates: egp);
-  for (final (i, (name, role)) in [('Mona Adel', 'Accountant'), ('كريم حسن', 'Driver'), ('Sara Nabil', 'Sales')].indexed) {
-    await hr.saveEmployee(EmployeesCompanion.insert(
-        workspaceId: hrWs, name: name, role: Value(role), currency: 'EGP', salary: Value(900000 + i * 150000)));
-  }
-  final staff = {for (final e in await db.hrDao.watchEmployees(hrWs).first) e.name: e};
-  final mona = staff['Mona Adel']!;
-  final advance = await hr.addEntry(mona, StaffEntryKind.advance, 200000, account: hrCash, date: now, note: 'Family', rates: egp);
-  await hr.settle(mona, advance, 50000, SettlementMethod.cash, account: hrCash, date: now, rates: egp);
-  await hr.addEntry(mona, StaffEntryKind.deduction, 30000, date: now, note: 'Late 2 days', rates: egp);
-  await hr.addEntry(mona, StaffEntryKind.note, 0, date: now, note: 'Raise from March', rates: egp);
-  await hr.addEntry(staff['كريم حسن']!, StaffEntryKind.custody, 300000, account: hrCash, date: now, note: 'Fuel', rates: egp);
-  await hr.addReimbursement(staff['Sara Nabil']!, 45000, date: now, note: 'Client lunch', rates: egp);
 }
 
 void main() {
@@ -213,16 +196,6 @@ void main() {
       await shot(tester, '$label-21-settings');
       await scrollDown(tester);
       await shot(tester, '$label-22-settings2');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('HR'));
-      await shot(tester, '$label-30-hr');
-      await tab(tester, 'Staff');
-      await shot(tester, '$label-31-staff');
-      await tester.tap(find.text('Mona Adel'));
-      await shot(tester, '$label-32-employee');
-      await tester.tap(find.text('Run payroll'));
-      await shot(tester, '$label-33-payroll');
       await tester.pumpWidget(const SizedBox());
     });
   }
@@ -238,7 +211,7 @@ void main() {
     await tester.pumpAndSettle();
     // Database futures never complete in the test's fake clock.
     await tester.runAsync(() async {
-      final ws = await db.ws(WorkspaceKind.personal);
+      final ws = await db.ws();
       final t = (await db.ledgerDao.watchTransactions(ws).first).single;
       final coffee = (await db.ledgerDao.watchCategories(ws).first).firstWhere((c) => c.icon == 'coffee');
       expect((t.title, t.amount, t.categoryId), ('coffee', 8500, coffee.id));

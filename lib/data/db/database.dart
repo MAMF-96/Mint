@@ -2,10 +2,10 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../models/enums.dart';
-import 'daos/hr_dao.dart';
 import 'daos/ledger_dao.dart';
 import 'daos/planning_dao.dart';
 import 'daos/settings_dao.dart';
+import 'database.steps.dart';
 import 'tables.dart';
 
 export '../../models/enums.dart';
@@ -15,17 +15,17 @@ part 'database.g.dart';
 @DriftDatabase(
   // Parents before children: restore inserts in this order.
   tables: [
-    Workspaces, Accounts, Categories, Employees, StaffEntries, Settlements, Debts, //
+    Workspaces, Accounts, Categories, Debts, //
     RecurringRules, Transactions, Budgets, Assets, Goals, GoalContributions, //
     ExchangeRates, Settings, SmsItems,
   ],
-  daos: [LedgerDao, PlanningDao, HrDao, SettingsDao],
+  daos: [LedgerDao, PlanningDao, SettingsDao],
 )
 class MintDatabase extends _$MintDatabase {
   MintDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'mint'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   /// To change the schema: edit tables.dart, bump [schemaVersion], run
   /// `dart run drift_dev make-migrations`, then add the step below.
@@ -35,37 +35,46 @@ class MintDatabase extends _$MintDatabase {
           await m.createAll();
           await _seed();
         },
-        onUpgrade: (m, from, to) async {
-          // if (from < 2) await m.addColumn(accounts, accounts.newColumn);
-          throw UnsupportedError('No migration from schema $from to $to');
-        },
+        onUpgrade: stepByStep(from1To2: (m, schema) => transaction(() => _dropStaffLedger(m, schema))),
         beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
       );
 
+  /// Version 1 had a second workspace for staff. It goes, with its accounts and
+  /// transactions; the personal one stays as it is. Foreign keys are off during
+  /// a migration, so nothing cascades. Backups get the same change on restore.
+  Future<void> _dropStaffLedger(Migrator m, Schema2 schema) async {
+    const staff = "workspace_id IN (SELECT id FROM workspaces WHERE kind = 'hr')";
+    await customStatement('DELETE FROM goal_contributions WHERE goal_id IN (SELECT id FROM goals WHERE $staff)');
+    for (final t in [
+      'transactions', 'recurring_rules', 'budgets', 'debts', 'goals', 'assets', 'categories', 'accounts', //
+    ]) {
+      await customStatement('DELETE FROM $t WHERE $staff');
+    }
+    await customStatement("DELETE FROM workspaces WHERE kind = 'hr'");
+    await customStatement("DELETE FROM settings WHERE key = 'workspaceId'");
+    await m.alterTable(TableMigration(schema.transactions));
+    await m.alterTable(TableMigration(schema.workspaces));
+    for (final t in ['settlements', 'staff_entries', 'employees']) {
+      await m.deleteTable(t);
+    }
+  }
+
   Future<void> _seed() async {
-    const personal = {
+    const expense = {
       'groceries': 'Groceries', 'food': 'Eating out', 'coffee': 'Coffee', 'transport': 'Transport', //
       'home': 'Rent & home', 'bills': 'Bills & utilities', 'phone': 'Phone & internet', 'shopping': 'Shopping',
       'health': 'Health', 'education': 'Education', 'fun': 'Entertainment', 'subscription': 'Subscriptions',
       'installment': 'Installments', 'family': 'Family & gifts', 'travel': 'Travel', 'other': 'Other',
     };
-    const hr = {
-      'salary': 'Salaries', 'staff': 'Staff expenses', 'office': 'Office', 'transport': 'Transport', 'other': 'Other', //
-    };
-    Future<void> add(String name, WorkspaceKind kind, Map<String, String> expense, Map<String, String> income) async {
-      final ws = await into(workspaces).insert(WorkspacesCompanion.insert(name: name, kind: kind));
-      await into(accounts).insert(AccountsCompanion.insert(
-          workspaceId: ws, name: 'Cash', type: AccountType.cash, currency: 'EGP'));
-      for (final (map, isIncome) in [(expense, false), (income, true)]) {
-        for (final e in map.entries) {
-          await into(categories).insert(CategoriesCompanion.insert(
-              workspaceId: ws, name: e.value, icon: Value(e.key), isIncome: Value(isIncome)));
-        }
+    const income = {'salary': 'Salary', 'business': 'Business', 'gift': 'Gifts', 'other': 'Other income'};
+    final ws = await into(workspaces).insert(WorkspacesCompanion.insert(name: 'Personal'));
+    await into(accounts).insert(AccountsCompanion.insert(
+        workspaceId: ws, name: 'Cash', type: AccountType.cash, currency: 'EGP'));
+    for (final (map, isIncome) in [(expense, false), (income, true)]) {
+      for (final e in map.entries) {
+        await into(categories).insert(CategoriesCompanion.insert(
+            workspaceId: ws, name: e.value, icon: Value(e.key), isIncome: Value(isIncome)));
       }
     }
-
-    await add('Personal', WorkspaceKind.personal, personal,
-        {'salary': 'Salary', 'business': 'Business', 'gift': 'Gifts', 'other': 'Other income'});
-    await add('HR', WorkspaceKind.hr, hr, {'business': 'Funding', 'other': 'Other income'});
   }
 }

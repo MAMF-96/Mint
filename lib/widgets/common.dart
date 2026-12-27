@@ -76,14 +76,13 @@ List<Widget> divided(List<Widget> rows) => [
 
 /// A page that opens on a full-width coloured header shaped like a leaf tip.
 class HeroPage extends StatelessWidget {
-  const HeroPage({super.key, required this.color, required this.header, required this.children});
-  final Color color;
+  const HeroPage({super.key, required this.header, required this.children});
   final Widget header;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    final shade = context.isDark ? Color.lerp(color, Theme.of(context).scaffoldBackgroundColor, 0.35)! : color;
+    final shade = context.isDark ? Color.lerp(evergreen, Theme.of(context).scaffoldBackgroundColor, 0.35)! : evergreen;
     return AnnotatedRegion(
       value: barsOn(Brightness.dark),
       child: Column(children: [
@@ -140,11 +139,10 @@ EdgeInsets tabPadding(BuildContext context) =>
 
 /// One choice out of a few, on a rounded track.
 class PillTabs<T> extends StatelessWidget {
-  const PillTabs({super.key, required this.items, required this.value, required this.onChanged, this.onHero = false});
+  const PillTabs({super.key, required this.items, required this.value, required this.onChanged});
   final Map<T, String> items;
   final T value;
   final ValueChanged<T> onChanged;
-  final bool onHero;
 
   @override
   Widget build(BuildContext context) {
@@ -154,7 +152,7 @@ class PillTabs<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: ShapeDecoration(
-          color: onHero ? Colors.white.withValues(alpha: 0.16) : scheme.surfaceContainerHighest,
+          color: scheme.surfaceContainerHighest,
           shape: const StadiumBorder()),
       child: Row(children: [
         for (final e in items.entries)
@@ -163,7 +161,7 @@ class PillTabs<T> extends StatelessWidget {
               button: true,
               selected: e.key == value,
               child: Material(
-                color: e.key == value ? (onHero ? Colors.white : thumb) : Colors.transparent,
+                color: e.key == value ? thumb : Colors.transparent,
                 shape: const StadiumBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -176,7 +174,7 @@ class PillTabs<T> extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: Text(e.value,
                             style: style?.copyWith(
-                                color: onHero ? (e.key == value ? evergreen : Colors.white) : scheme.onSurface))),
+                                color: scheme.onSurface))),
                   ),
                 ),
               ),

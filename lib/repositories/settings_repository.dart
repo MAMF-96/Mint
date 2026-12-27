@@ -18,7 +18,6 @@ class AppSettings {
   /// First day of the budget month, e.g. payday. 1-28.
   int get monthStartDay => int.tryParse(_v['monthStartDay'] ?? '') ?? 1;
   String get themeMode => _v['themeMode'] ?? 'system';
-  int? get workspaceId => int.tryParse(_v['workspaceId'] ?? '');
   bool get reminders => _v['reminders'] == 'true';
   bool get smsImport => _v['smsImport'] == 'true';
   DateTime? get smsScannedTo => switch (int.tryParse(_v['smsScannedTo'] ?? '')) {

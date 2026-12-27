@@ -4,10 +4,10 @@ import '../../models/enums.dart';
 
 // All money columns are integers in the currency's minor unit (e.g. piastres).
 
+/// Holds one row, which owns everything else.
 class Workspaces extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
-  TextColumn get kind => textEnum<WorkspaceKind>()();
 }
 
 mixin InWorkspace on Table {
@@ -35,36 +35,6 @@ class Categories extends Table with InWorkspace {
   TextColumn get name => text()();
   BoolColumn get isIncome => boolean().withDefault(const Constant(false))();
   TextColumn get icon => text().withDefault(const Constant('other'))();
-}
-
-class Employees extends Table with InWorkspace {
-  TextColumn get name => text()();
-  TextColumn get role => text().withDefault(const Constant(''))();
-  TextColumn get phone => text().withDefault(const Constant(''))();
-  IntColumn get salary => integer().withDefault(const Constant(0))();
-  TextColumn get currency => text()();
-  TextColumn get note => text().withDefault(const Constant(''))();
-  BoolColumn get archived => boolean().withDefault(const Constant(false))();
-}
-
-/// One line in a staff ledger, in the employee's currency.
-@DataClassName('StaffEntry')
-class StaffEntries extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  IntColumn get employeeId => integer().references(Employees, #id, onDelete: KeyAction.cascade)();
-  TextColumn get kind => textEnum<StaffEntryKind>()();
-  IntColumn get amount => integer()();
-  DateTimeColumn get date => dateTime()();
-  TextColumn get note => text().withDefault(const Constant(''))();
-}
-
-class Settlements extends Table {
-  IntColumn get id => integer().autoIncrement()();
-  IntColumn get entryId => integer().references(StaffEntries, #id, onDelete: KeyAction.cascade)();
-  IntColumn get amount => integer()();
-  DateTimeColumn get date => dateTime()();
-  TextColumn get method => textEnum<SettlementMethod>()();
-  TextColumn get note => text().withDefault(const Constant(''))();
 }
 
 /// Loans and installment plans.
@@ -112,7 +82,7 @@ class Transactions extends Table with InWorkspace {
   IntColumn get amount => integer()();
   TextColumn get currency => text()();
 
-  /// Null for non-cash records, e.g. custody settled with receipts.
+  /// Null for non-cash records, e.g. a loan made before Mint.
   IntColumn get accountId => integer().nullable().references(Accounts, #id)();
 
   /// [amount] in the account's own currency: this is what moves the balance.
@@ -124,9 +94,6 @@ class Transactions extends Table with InWorkspace {
   DateTimeColumn get date => dateTime()();
   TextColumn get title => text().withDefault(const Constant(''))();
   TextColumn get note => text().withDefault(const Constant(''))();
-  IntColumn get employeeId => integer().nullable().references(Employees, #id, onDelete: KeyAction.setNull)();
-  IntColumn get staffEntryId => integer().nullable().references(StaffEntries, #id, onDelete: KeyAction.cascade)();
-  IntColumn get settlementId => integer().nullable().references(Settlements, #id, onDelete: KeyAction.cascade)();
   IntColumn get debtId => integer().nullable().references(Debts, #id, onDelete: KeyAction.cascade)();
   IntColumn get recurringId => integer().nullable().references(RecurringRules, #id, onDelete: KeyAction.setNull)();
 }

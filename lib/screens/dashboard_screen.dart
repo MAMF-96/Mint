@@ -42,10 +42,9 @@ class DashboardScreen extends ConsumerWidget {
     final daysLeft = daysBetween(today, period.end);
 
     return HeroPage(
-      color: evergreen,
       header: WalletHeader(
         summary: overall == null
-            ? HeroNumber('Total balance', formatMoney(worth.cash, base),
+            ? _HeroNumber('Total balance', formatMoney(worth.cash, base),
                 action: ('Set a monthly budget to see what is safe to spend',
                     () => showSheet(context, const BudgetSheet())))
             : _SafeToSpend(
@@ -96,33 +95,19 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-/// The header of both workspaces' first tab.
-class WalletHeader extends ConsumerWidget {
+class WalletHeader extends StatelessWidget {
   const WalletHeader({super.key, required this.summary, required this.stats, required this.actions});
   final Widget summary;
   final List<(String, String)> stats;
   final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final workspace = ref.watch(workspaceProvider)!;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(spacing: 12, children: [
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 200),
-              child: PillTabs<int>(
-                onHero: true,
-                items: {for (final w in ref.watch(workspacesProvider).value ?? const <Workspace>[]) w.id: w.name},
-                value: workspace.id,
-                onChanged: (id) => ref.read(dbProvider).settingsDao.put('workspaceId', '$id'),
-              ),
-            ),
-          ),
-        ),
+        const Icon(Icons.eco, color: mintAccent, size: 28),
+        Expanded(child: Text('Mint', style: text.titleLarge?.copyWith(color: Colors.white))),
         HeroButton(Icons.search, 'Search transactions', () => push(context, const ActivityPage())),
         HeroButton(Icons.settings_outlined, 'Settings', () => push(context, const SettingsScreen())),
       ]),
@@ -146,8 +131,8 @@ class WalletHeader extends ConsumerWidget {
 }
 
 /// A headline amount, with an optional next step under it.
-class HeroNumber extends StatelessWidget {
-  const HeroNumber(this.label, this.value, {super.key, this.action});
+class _HeroNumber extends StatelessWidget {
+  const _HeroNumber(this.label, this.value, {this.action});
   final String label, value;
   final (String, VoidCallback)? action;
 
@@ -268,34 +253,5 @@ class RecentTransactions extends ConsumerWidget {
       if (recent.isEmpty) EmptyHint(empty),
       for (final t in recent) TxnTile(t, showDate: true),
     ]);
-  }
-}
-
-class BalanceCard extends StatelessWidget {
-  const BalanceCard({super.key, required this.label, required this.value, required this.stats});
-  final String label, value;
-  final List<(String, String)> stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final soft = text.bodyMedium?.copyWith(color: heroSoft);
-    return Card(
-      color: harbour,
-      shape: RoundedRectangleBorder(borderRadius: leaf(72)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(label, style: soft),
-          BigMoney(value, style: text.headlineLarge?.copyWith(color: Colors.white)),
-          const SizedBox(height: 16),
-          for (final (name, amount) in stats)
-            Wrap(spacing: 6, children: [
-              Text(name, style: soft),
-              Text(amount, style: text.titleSmall?.copyWith(color: Colors.white)),
-            ]),
-        ]),
-      ),
-    );
   }
 }

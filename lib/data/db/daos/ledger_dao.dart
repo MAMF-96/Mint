@@ -21,7 +21,7 @@ class TxFilter {
 class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
   LedgerDao(super.db);
 
-  Stream<List<Workspace>> watchWorkspaces() => select(workspaces).watch();
+  Stream<Workspace> watchWorkspace() => select(workspaces).watchSingle();
 
   Stream<List<Account>> watchAccounts(int ws) => (select(accounts)
         ..where((a) => a.workspaceId.equals(ws))

@@ -22,7 +22,6 @@ class TxnTile extends ConsumerWidget {
     final account = accounts[t.accountId] ?? 'No account';
     final mark = switch (t.type) {
       TxType.transfer => const Mark(('🔄', Color(0xFF0A7EA4))),
-      TxType.advance || TxType.repayment => Mark.category('staff'),
       TxType.debtIn || TxType.debtOut => const Mark(('🤝', Color(0xFFF59E0B))),
       _ => Mark.category(category?.icon),
     };
@@ -69,19 +68,12 @@ class TxnTile extends ConsumerWidget {
   }
 }
 
-/// Plain transactions open for editing. Ones created by a debt or the staff
-/// ledger can only be deleted here, so both sides stay in step.
+/// Plain transactions open for editing. Ones created by a debt can only be
+/// deleted here, so both sides stay in step.
 Future<void> openTxn(BuildContext context, WidgetRef ref, Txn t) async {
-  final linked = t.debtId != null || t.employeeId != null || t.settlementId != null || t.staffEntryId != null;
-  if (!linked) return showSheet(context, QuickEntrySheet(edit: t));
-  final effect = t.settlementId != null
-      ? 'The settlement it belongs to will be undone.'
-      : t.staffEntryId != null
-          ? 'The ledger entry it belongs to, with its settlements, will be deleted too.'
-          : t.debtId != null
-              ? 'The debt will be recalculated.'
-              : 'This is a net salary payment. Settlements made with it stay; undo those from the employee.';
-  if (await confirm(context, 'Delete "${t.title}"?', '${formatMoney(t.amount, t.currency)} · ${t.type.label}. $effect')) {
+  if (t.debtId == null) return showSheet(context, QuickEntrySheet(edit: t));
+  if (await confirm(context, 'Delete "${t.title}"?',
+      '${formatMoney(t.amount, t.currency)} · ${t.type.label}. The debt will be recalculated.')) {
     await ref.read(ledgerProvider).deleteTxn(t);
   }
 }

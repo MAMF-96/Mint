@@ -14,8 +14,7 @@ Future<MintDatabase> openTestDb() async {
 }
 
 extension TestDb on MintDatabase {
-  Future<int> ws(WorkspaceKind kind) async =>
-      (await (select(workspaces)..where((w) => w.kind.equalsValue(kind))).getSingle()).id;
+  Future<int> ws() async => (await select(workspaces).getSingle()).id;
   Future<Account> cash(int ws) async => (await ledgerDao.watchAccounts(ws).first).first;
   Future<int> balance(Account a) async => (await ledgerDao.watchBalances(a.workspaceId).first)[a.id]!;
 }

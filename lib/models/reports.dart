@@ -143,19 +143,6 @@ class DebtStatus {
   DateTime? get nextDue => isSettled || debt.firstDue == null ? null : addMonths(debt.firstDue!, paidInstallments);
 }
 
-class StaffEntryStatus {
-  StaffEntryStatus(this.entry, Iterable<Settlement> all) : settlements = [for (final s in all) if (s.entryId == entry.id) s];
-  final StaffEntry entry;
-  final List<Settlement> settlements;
-
-  int get outstanding =>
-      entry.kind == StaffEntryKind.note ? 0 : entry.amount - settlements.fold(0, (s, x) => s + x.amount);
-}
-
-/// Positive: the employee owes the company. Negative: the company owes them.
-int staffBalance(Iterable<StaffEntryStatus> entries) =>
-    entries.fold(0, (s, e) => s + e.outstanding * e.entry.kind.sign);
-
 enum UpcomingKind { recurring, debt, card, maturity }
 
 class Upcoming {

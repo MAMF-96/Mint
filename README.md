@@ -1,6 +1,6 @@
 # Mint
 
-Offline personal finance and staff ledger for Android (`com.local.mint`). No account, AI, ads, analytics or network access.
+Offline personal finance app for Android (`com.local.mint`). No account, AI, ads, analytics or network access.
 
 ## Build
 
@@ -24,7 +24,7 @@ Building downloads packages. The app itself never goes online.
 | --- | --- |
 | `lib/data/db` | Drift tables, DAOs, migrations |
 | `lib/models` | Money, dates, enums, report calculations. No I/O |
-| `lib/repositories` | Rules that change data: ledger, planning, HR, settings |
+| `lib/repositories` | Rules that change data: ledger, planning, settings |
 | `lib/providers` | Riverpod state |
 | `lib/services` | PIN and biometrics, reminders, SMS and note parsing, Kotlin channel |
 | `lib/services/backup` | JSON snapshot, CSV import and export |
@@ -37,9 +37,8 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 
 - Amounts are whole numbers of the smallest unit (piastres), never decimals.
 - Each account has its own currency. Exchange rates are typed in by hand. A currency without a rate is left out of totals, and the app says so.
-- Transfers, loans and staff advances move balances but are not income or spending.
+- Transfers and loans move balances but are not income or spending.
 - Installment payments are spending. Loan repayments are not.
-- A staff advance or custody becomes spending when it is cleared by payroll, receipts or a waiver.
 
 ## Say features
 
@@ -58,7 +57,7 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 | Widget, app lock | Yes. The widget opens the entry sheet |
 | AI assistant, shopping agent, offers, household sharing, referrals | No. They need AI or a server |
 
-Beyond Say, Home shows what is safe to spend today: the monthly budget, less what is spent and the bills still due this month, over the days left. Staff advances, custody and payroll have their own workspace.
+Beyond Say, Home shows what is safe to spend today: the monthly budget, less what is spent and the bills still due this month, over the days left.
 
 ## Offline verification
 

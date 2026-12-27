@@ -26,17 +26,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   late TxType _type;
   late String _currency;
   late DateTime _date;
-  int? _accountId, _toAccountId, _categoryId, _employeeId;
-  bool _categoryTouched = false, _paidNow = false;
+  int? _accountId, _toAccountId, _categoryId;
+  bool _categoryTouched = false;
   Frequency? _repeat;
   bool _subscription = false;
 
   List<Account> get _accounts => ref.read(accountsProvider).value ?? const [];
   List<Category> get _categories => ref.read(categoriesProvider).value ?? const [];
   Account? _account(int? id) => _accounts.where((a) => a.id == id).firstOrNull;
-  Employee? get _employee =>
-      (ref.read(employeesProvider).value ?? const []).where((e) => e.id == _employeeId).firstOrNull;
-  bool get _isStaff => _type == TxType.advance || _type == TxType.reimbursement;
 
   @override
   void initState() {
@@ -76,7 +73,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   }
 
   Future<void> _suggest() async {
-    if (_categoryTouched || _type == TxType.transfer || _isStaff) return;
+    if (_categoryTouched || _type == TxType.transfer) return;
     final title = _title.text;
     final id = await ref
         .read(ledgerProvider)
@@ -102,26 +99,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _categoryTouched = false;
     }
     _type = t;
-    if (_isStaff) _currency = _employee?.currency ?? _currency;
   }
 
   Future<void> _save() async {
     final amount = readMoney(_amount, _currency);
     final account = _account(_accountId);
     final rates = ref.read(ratesProvider);
-    if (_isStaff) {
-      final e = _employee ?? (throw RuleException('Choose the employee.'));
-      final isAdvance = _type == TxType.advance;
-      final pay = isAdvance || _paidNow;
-      if (pay && account == null) throw RuleException('Choose an account.');
-      final hr = ref.read(hrProvider);
-      if (isAdvance) {
-        await hr.addEntry(e, StaffEntryKind.advance, amount, account: account, date: _date, note: _note.text, rates: rates);
-      } else {
-        await hr.addReimbursement(e, amount, paidFrom: _paidNow ? account : null, date: _date, note: _note.text, rates: rates);
-      }
-      return;
-    }
     if (account == null) throw RuleException('Choose an account.');
     if (_repeat case final f?) {
       // The rule posts its own first transaction if the date has come.
@@ -178,13 +161,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   @override
   Widget build(BuildContext context) {
     final isNew = widget.edit == null && widget.sms == null;
-    final employees = (ref.watch(employeesProvider).value ?? const []).where((e) => !e.archived);
-    final types = [
-      TxType.expense,
-      TxType.income,
-      TxType.transfer,
-      if (ref.watch(isHrProvider) && isNew) ...[TxType.advance, TxType.reimbursement],
-    ];
     final account = _account(_accountId);
     final parsed = parseMoney(_amount.text, _currency);
     final converted = account == null || parsed == null || account.currency == _currency
@@ -204,14 +180,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             },
       children: [
         Wrap(spacing: 8, children: [
-          for (final t in types)
+          for (final t in const [TxType.expense, TxType.income, TxType.transfer])
             ChoiceChip(
                 showCheckmark: false,
                 label: Text(t.label),
                 selected: t == _type,
                 onSelected: (_) => setState(() => _setType(t))),
         ]),
-        if (isNew && !_isStaff && _type != TxType.transfer)
+        if (isNew && _type != TxType.transfer)
           TextField(
             onChanged: _quick,
             decoration: const InputDecoration(
@@ -220,67 +196,44 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (widget.sms != null) Text(widget.sms!.body, style: Theme.of(context).textTheme.bodySmall),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(() {}), large: true)),
-          if (!_isStaff) ...[
-            const SizedBox(width: 8),
-            SizedBox(width: 104, child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
-          ],
+          const SizedBox(width: 8),
+          SizedBox(width: 104, child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
         if (converted != null)
           Text('${formatMoney(converted, account!.currency)} in ${account.name}',
               style: Theme.of(context).textTheme.bodySmall),
-        if (_isStaff)
-          employees.isEmpty
-              ? const EmptyHint('Add an employee in the Staff tab first.')
-              : Picker<int?>(
-                  label: 'Employee',
-                  value: _employeeId,
-                  items: {for (final e in employees) e.id: e.name},
-                  onChanged: (v) => setState(() {
-                        _employeeId = v;
-                        _currency = _employee!.currency;
-                      })),
-        if (_type == TxType.reimbursement)
-          SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Already paid back'),
-              subtitle: const Text('Off: it stays owed to the employee'),
-              value: _paidNow,
-              onChanged: (v) => setState(() => _paidNow = v)),
-        if (_type != TxType.reimbursement || _paidNow)
-          Picker<int?>(
-            label: _type == TxType.transfer ? 'From account' : 'Account',
-            value: _accountId,
-            items: accounts,
-            onChanged: (v) => setState(() {
-              // Follow the account's currency unless another was chosen.
-              if (!_isStaff && _currency == account?.currency) _currency = _account(v)!.currency;
-              _accountId = v;
-            }),
-          ),
+        Picker<int?>(
+          label: _type == TxType.transfer ? 'From account' : 'Account',
+          value: _accountId,
+          items: accounts,
+          onChanged: (v) => setState(() {
+            // Follow the account's currency unless another was chosen.
+            if (_currency == account?.currency) _currency = _account(v)!.currency;
+            _accountId = v;
+          }),
+        ),
         if (_type == TxType.transfer)
           Picker<int?>(
               label: 'To account',
               value: _toAccountId,
               items: accounts,
               onChanged: (v) => setState(() => _toAccountId = v)),
-        if (!_isStaff) ...[
-          TextInput(_title, _type == TxType.transfer ? 'Title (optional)' : 'Title or merchant', onChanged: (_) => _suggest()),
-          if (_type != TxType.transfer)
-            CategoryChips(
-              categories: [
-                for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
-                  if (c.isIncome == _type.isIncome) c,
-              ],
-              selected: _categoryId,
-              onChanged: (id) => setState(() {
-                _categoryId = id;
-                _categoryTouched = true;
-              }),
-            ),
-        ],
+        TextInput(_title, _type == TxType.transfer ? 'Title (optional)' : 'Title or merchant', onChanged: (_) => _suggest()),
+        if (_type != TxType.transfer)
+          CategoryChips(
+            categories: [
+              for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
+                if (c.isIncome == _type.isIncome) c,
+            ],
+            selected: _categoryId,
+            onChanged: (id) => setState(() {
+              _categoryId = id;
+              _categoryTouched = true;
+            }),
+          ),
         DateField(_date, (d) => setState(() => _date = d)),
         TextInput(_note, 'Note', lines: 3),
-        if (isNew && !_isStaff)
+        if (isNew)
           Picker<Frequency?>(
             label: 'Repeat',
             value: _repeat,

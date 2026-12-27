@@ -7,9 +7,6 @@ mixin _$LedgerDaoMixin on DatabaseAccessor<MintDatabase> {
   $WorkspacesTable get workspaces => attachedDatabase.workspaces;
   $AccountsTable get accounts => attachedDatabase.accounts;
   $CategoriesTable get categories => attachedDatabase.categories;
-  $EmployeesTable get employees => attachedDatabase.employees;
-  $StaffEntriesTable get staffEntries => attachedDatabase.staffEntries;
-  $SettlementsTable get settlements => attachedDatabase.settlements;
   $DebtsTable get debts => attachedDatabase.debts;
   $RecurringRulesTable get recurringRules => attachedDatabase.recurringRules;
   $TransactionsTable get transactions => attachedDatabase.transactions;
@@ -25,12 +22,6 @@ class LedgerDaoManager {
       $$AccountsTableTableManager(_db.attachedDatabase, _db.accounts);
   $$CategoriesTableTableManager get categories =>
       $$CategoriesTableTableManager(_db.attachedDatabase, _db.categories);
-  $$EmployeesTableTableManager get employees =>
-      $$EmployeesTableTableManager(_db.attachedDatabase, _db.employees);
-  $$StaffEntriesTableTableManager get staffEntries =>
-      $$StaffEntriesTableTableManager(_db.attachedDatabase, _db.staffEntries);
-  $$SettlementsTableTableManager get settlements =>
-      $$SettlementsTableTableManager(_db.attachedDatabase, _db.settlements);
   $$DebtsTableTableManager get debts =>
       $$DebtsTableTableManager(_db.attachedDatabase, _db.debts);
   $$RecurringRulesTableTableManager get recurringRules =>

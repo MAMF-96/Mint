@@ -6,7 +6,6 @@ import 'package:mint/data/db/daos/ledger_dao.dart';
 import 'package:mint/data/db/database.dart';
 import 'package:mint/models/money.dart';
 import 'package:mint/models/reports.dart';
-import 'package:mint/repositories/hr_repository.dart';
 import 'package:mint/repositories/ledger_repository.dart';
 import 'package:mint/repositories/planning_repository.dart';
 import 'package:mint/repositories/settings_repository.dart';
@@ -22,21 +21,17 @@ void main() {
   late MintDatabase db;
   late LedgerRepository ledger;
   late PlanningRepository planning;
-  late HrRepository hr;
   late BackupService backup;
-  late int ws, hrWs;
-  late Account cash, hrCash;
+  late int ws;
+  late Account cash;
 
   setUp(() async {
     db = await openTestDb();
     ledger = LedgerRepository(db);
     planning = PlanningRepository(db, ledger);
-    hr = HrRepository(db);
     backup = BackupService(db);
-    ws = await db.ws(WorkspaceKind.personal);
-    hrWs = await db.ws(WorkspaceKind.hr);
+    ws = await db.ws();
     cash = await db.cash(ws);
-    hrCash = await db.cash(hrWs);
   });
   tearDown(() => db.close());
 
@@ -51,19 +46,6 @@ void main() {
         workspaceId: ws, name: name, type: AccountType.bank, currency: currency));
     return (await db.ledgerDao.watchAccounts(ws).first).firstWhere((a) => a.name == name);
   }
-
-  Future<Employee> addEmployee() async {
-    await hr.saveEmployee(
-        EmployeesCompanion.insert(workspaceId: hrWs, name: 'Mona', currency: 'EGP', salary: const Value(1000000)));
-    return (await db.hrDao.watchEmployees(hrWs).first).single;
-  }
-
-  Future<List<StaffEntryStatus>> ledgerOf() async {
-    final settlements = await db.hrDao.watchSettlements(hrWs).first;
-    return [for (final e in await db.hrDao.watchEntries(hrWs).first) StaffEntryStatus(e, settlements)];
-  }
-
-  Future<Summary> hrMonth() async => Summary(await db.ledgerDao.watchTransactions(hrWs).first, egp);
 
   test('balance history works back from today, transfers and dates ahead included', () async {
     final usd = await addAccount('Dollars', 'USD');
@@ -132,7 +114,7 @@ void main() {
     expect(await planning.postDue(day, egp), 0);
     final dates = [for (final t in await db.ledgerDao.watchTransactions(ws).first) t.date];
     expect(dates, [DateTime(2026, 12, 31), DateTime(2026, 11, 30), DateTime(2026, 10, 31)]);
-    final next = (await planning.upcomingEverywhere(day)).single;
+    final next = (await planning.upcoming(day)).single;
     expect((next.title, next.date), ('Rent', DateTime(2027, 1, 31)));
   });
 
@@ -141,7 +123,7 @@ void main() {
         workspaceId: ws, title: 'Host', type: TxType.expense, amount: 100, currency: 'EUR',
         accountId: cash.id, frequency: Frequency.monthly, startDate: day));
     expect(await planning.postDue(day, egp), 0);
-    expect((await planning.upcomingEverywhere(day)).first.title, 'Host');
+    expect((await planning.upcoming(day)).first.title, 'Host');
   });
 
   test('detects monthly charges only', () async {
@@ -193,61 +175,6 @@ void main() {
     expect(Summary(await db.ledgerDao.watchTransactions(ws).first, egp).expense, 100000);
   });
 
-  test('an advance is spending only once taken from salary', () async {
-    final e = await addEmployee();
-    final advance = await hr.addEntry(e, StaffEntryKind.advance, 200000, account: hrCash, date: day, rates: egp);
-    final deduction = await hr.addEntry(e, StaffEntryKind.deduction, 50000, date: day, rates: egp);
-    await hr.addReimbursement(e, 30000, date: day, rates: egp);
-    expect(staffBalance(await ledgerOf()), 220000);
-    expect((await hrMonth()).expense, 0);
-
-    final lines = [for (final s in await ledgerOf()) (s.entry, s.outstanding)];
-    expect(HrRepository.netPay(1000000, lines), 780000);
-    await hr.runPayroll(e, 1000000, lines, account: hrCash, date: day, rates: egp);
-    expect(staffBalance(await ledgerOf()), 0);
-    expect(await db.balance(hrCash), -200000 - 780000);
-    // Salary + reimbursement - deduction.
-    expect((await hrMonth()).expense, 980000);
-    await expectLater(hr.settle(e, advance, 1, SettlementMethod.cash, date: day, rates: egp), breaksRule('outstanding'));
-    await expectLater(
-        hr.runPayroll(e, 100, [(deduction, 50000)], account: hrCash, date: day, rates: egp), breaksRule('more than the pay'));
-  });
-
-  test('custody clears by receipts and returned cash; undo restores it', () async {
-    final e = await addEmployee();
-    final custody = await hr.addEntry(e, StaffEntryKind.custody, 100000, account: hrCash, date: day, rates: egp);
-    await hr.settle(e, custody, 70000, SettlementMethod.receipts, date: day, rates: egp);
-    await hr.settle(e, custody, 30000, SettlementMethod.cash, account: hrCash, date: day, rates: egp);
-    expect(await db.balance(hrCash), -70000);
-    expect((await hrMonth()).expense, 70000);
-    final cashBack =
-        (await db.ledgerDao.watchTransactions(hrWs).first).firstWhere((t) => t.type == TxType.repayment);
-    await ledger.deleteTxn(cashBack);
-    expect(staffBalance(await ledgerOf()), 30000);
-    await hr.deleteEntry(custody);
-    expect(await db.ledgerDao.watchTransactions(hrWs).first, isEmpty);
-    expect(await db.balance(hrCash), 0);
-  });
-
-  test('a failed payroll leaves nothing behind', () async {
-    final e = await addEmployee();
-    final advance = await hr.addEntry(e, StaffEntryKind.advance, 1000, date: day, rates: egp);
-    await expectLater(
-        hr.runPayroll(e, 5000, [(advance, 1000), (advance, 1000)], account: hrCash, date: day, rates: egp),
-        breaksRule('outstanding'));
-    expect((await ledgerOf()).single.outstanding, 1000);
-    expect(await db.ledgerDao.watchTransactions(hrWs).first, isEmpty);
-  });
-
-  test('workspaces stay isolated', () async {
-    final e = await addEmployee();
-    await hr.addEntry(e, StaffEntryKind.advance, 1000, account: hrCash, date: day, rates: egp);
-    await add(TxType.expense, 500);
-    expect((await db.ledgerDao.watchTransactions(ws).first).single.type, TxType.expense);
-    expect(await db.balance(cash), -500);
-    expect(await backup.exportCsv(ws), isNot(contains('Mona')));
-  });
-
   test('changing the main currency converts rates and budgets', () async {
     await db.settingsDao.setRate('USD', 50);
     await db.settingsDao.setRate('SAR', 10);
@@ -259,9 +186,6 @@ void main() {
 
   group('backup', () {
     test('restores every table exactly', () async {
-      final e = await addEmployee();
-      final entry = await hr.addEntry(e, StaffEntryKind.advance, 1000, account: hrCash, date: day, note: 'سلفة', rates: egp);
-      await hr.settle(e, entry, 400, SettlementMethod.cash, account: hrCash, date: day, rates: egp);
       await add(TxType.expense, 1234, title: 'قهوة');
       final text = await backup.exportJson();
       final tables = jsonDecode(text)['tables'];
@@ -276,7 +200,7 @@ void main() {
     test('rejects bad files and keeps current data', () async {
       await add(TxType.expense, 1234);
       final before = jsonDecode(await backup.exportJson())['tables'];
-      Map<String, dynamic> copy() => jsonDecode(jsonEncode({'app': 'mint', 'schemaVersion': 1, 'tables': before}));
+      Map<String, dynamic> copy() => jsonDecode(jsonEncode({'app': 'mint', 'schemaVersion': 2, 'tables': before}));
       final badEnum = copy()..['tables']['transactions'][0]['type'] = 'hack';
       final badColumn = copy()..['tables']['transactions'][0]['x"; DROP TABLE accounts; --'] = 1;
       final orphan = copy()..['tables']['transactions'][0]['account_id'] = 999;

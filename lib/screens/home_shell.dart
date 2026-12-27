@@ -1,32 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/db/database.dart';
 import '../providers/providers.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import 'accounts_screen.dart';
 import 'budgets_screen.dart';
 import 'dashboard_screen.dart';
-import 'hr_screens.dart';
 import 'plan_screen.dart';
 import 'quick_entry_sheet.dart';
 
 typedef TabItem = ({String label, IconData icon, Widget page});
 
-const _personal = <TabItem>[
+const _tabs = <TabItem>[
   (label: 'Home', icon: Icons.eco_outlined, page: DashboardScreen()),
   (label: 'Plan', icon: Icons.event_note_outlined, page: PlanScreen()),
   (label: 'Insights', icon: Icons.donut_large, page: BudgetsScreen()),
   (label: 'Wealth', icon: Icons.account_balance_wallet_outlined, page: AccountsScreen()),
 ];
-const _hr = <TabItem>[
-  (label: 'Home', icon: Icons.eco_outlined, page: HrDashboardScreen()),
-  (label: 'Staff', icon: Icons.groups_outlined, page: StaffScreen()),
-  (label: 'Insights', icon: Icons.donut_large, page: BudgetsScreen()),
-  (label: 'Accounts', icon: Icons.account_balance_wallet_outlined, page: AccountsScreen()),
-];
-
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
   @override
@@ -38,9 +29,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final workspace = ref.watch(workspaceProvider);
-    if (workspace == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    final tabs = workspace.kind == WorkspaceKind.hr ? _hr : _personal;
+    if (ref.watch(workspaceProvider) == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return PopScope(
       canPop: _index == 0,
       onPopInvokedWithResult: (popped, _) {
@@ -48,9 +37,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       },
       child: Scaffold(
         extendBody: true,
-        // Keyed by workspace so searches and filters never carry across.
-        body: KeyedSubtree(key: ValueKey((workspace.id, _index)), child: tabs[_index].page),
-        bottomNavigationBar: MintNavBar(tabs: tabs, index: _index, onSelect: (i) => setState(() => _index = i)),
+        body: _tabs[_index].page,
+        bottomNavigationBar: MintNavBar(tabs: _tabs, index: _index, onSelect: (i) => setState(() => _index = i)),
       ),
     );
   }

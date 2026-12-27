@@ -49,7 +49,6 @@ class PlanScreen extends ConsumerWidget {
     final edges = context.series;
 
     return HeroPage(
-      color: evergreen,
       header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
