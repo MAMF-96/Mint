@@ -12,14 +12,26 @@ import '../repositories/ledger_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import 'asset_page.dart';
 
 List<Account> _accounts(WidgetRef ref) => ref.watch(accountsProvider).value ?? const [];
 Account? _account(WidgetRef ref, int? id) =>
     (ref.read(accountsProvider).value ?? const <Account>[]).where((a) => a.id == id).firstOrNull;
 
-/// Opens what fits [a] now: getting the money of a certificate that ended, or its details.
-void openAsset(BuildContext context, WidgetRef ref, Asset a) =>
-    showSheet<void>(context, isMatured(a, ref.read(todayProvider)) ? TradeSheet(a) : AssetSheet(edit: a));
+/// Opens what fits [a] now: getting the money of a certificate that ended, or its page.
+void openAsset(BuildContext context, WidgetRef ref, Asset a) => isMatured(a, ref.read(todayProvider))
+    ? showSheet<void>(context, TradeSheet(a))
+    : Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AssetPage(a.id)));
+
+/// The button that opens [TradeSheet], or null when it has nothing to record.
+String? tradeLabel(Asset a) => a.kind == AssetKind.item || a.kind.isSingle && a.quantity == 0
+    ? null
+    : (!a.kind.isSingle
+            ? 'Record more bought or sold'
+            : a.kind == AssetKind.certificate
+                ? 'End it and get the money back'
+                : 'Record that you sold it')
+        .tr();
 
 class AssetSheet extends ConsumerStatefulWidget {
   const AssetSheet({super.key, this.edit, this.kind = AssetKind.gold, this.again});
@@ -40,13 +52,13 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
   late AssetKind _kind = _from?.kind ?? widget.kind;
   late String _currency = _from?.currency ?? ref.read(settingsProvider).baseCurrency;
   late final _name = TextEditingController(text: _from?.name);
-  late final _quantity = TextEditingController(text: a == null || _kind.isSingle ? '' : _number(a!.quantity));
+  late final _quantity = TextEditingController(text: a == null || _kind.isSingle ? '' : unitCount(a!.quantity));
   late final _price = TextEditingController(
       text: _from == null
           ? ''
           : moneyToInput(_kind.isSingle && _from.quantity > 0 ? assetValue(_from) : _from.unitPrice, _currency));
   late final _cost = TextEditingController(text: a == null || a!.cost == 0 ? '' : moneyToInput(a!.cost, a!.currency));
-  late final _rate = TextEditingController(text: _from?.rate == null ? '' : _number(_from!.rate!));
+  late final _rate = TextEditingController(text: _from?.rate == null ? '' : unitCount(_from!.rate!));
   late Frequency _payout = _from?.payout ?? Frequency.monthly;
   late DateTime? _start = a == null ? ref.read(todayProvider) : a!.start;
   late DateTime? _maturity = a?.maturity;
@@ -217,18 +229,14 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
           ],
         ],
         if (!_isCertificate) Text('Mint does not fetch prices, so update them yourself.'.tr(), style: small),
-        if (a != null && a!.kind != AssetKind.item && (!a!.kind.isSingle || a!.quantity > 0))
-          OutlinedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                showSheet(context, TradeSheet(a!));
-              },
-              child: Text((!a!.kind.isSingle
-                      ? 'Record more bought or sold'
-                      : a!.kind == AssetKind.certificate
-                          ? 'End it and get the money back'
-                          : 'Record that you sold it')
-                  .tr())),
+        if (a != null)
+          if (tradeLabel(a!) case final label?)
+            OutlinedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  showSheet(context, TradeSheet(a!));
+                },
+                child: Text(label)),
         if (a != null && a!.kind == AssetKind.certificate && a!.quantity == 0)
           OutlinedButton(
               onPressed: () {
@@ -281,7 +289,7 @@ class _TradeSheetState extends ConsumerState<TradeSheet> {
             rates: ref.read(ratesProvider)),
         children: [
           if (!_single) ...[
-            Text('You have {n} {unit}.'.tr({'n': _number(a.quantity), 'unit': a.kind.unit})),
+            Text('You have {n} {unit}.'.tr({'n': unitCount(a.quantity), 'unit': a.kind.unit})),
             if (a.cost > 0 && a.quantity > 0)
               Text('They cost you {amount} each on average.'
                   .tr({'amount': formatMoney((a.cost / a.quantity).round(), a.currency)})),
@@ -316,7 +324,7 @@ class _TradeSheetState extends ConsumerState<TradeSheet> {
       );
 }
 
-String _number(double n) => n % 1 == 0 ? '${n.toInt()}' : '$n';
+String unitCount(double n) => n % 1 == 0 ? '${n.toInt()}' : '$n';
 
 const goldKarats = [24, 21, 18];
 
@@ -335,6 +343,34 @@ int goldPriceFor(int karat, int price24) => (price24 * karat / 24).round();
 bool hasMarketPrice(Asset a) =>
     a.quantity > 0 && const {AssetKind.gold, AssetKind.silver, AssetKind.investment}.contains(a.kind);
 
+/// Things that keep a value the user types in. A certificate's never moves.
+bool hasTypedValue(Asset a) => a.quantity > 0 && a.kind != AssetKind.certificate;
+
+/// The value of [a] was not looked at for a month or, for what moves slowly, half a year.
+/// When that is not known, its first point in [points] tells.
+bool isStale(Asset a, AppSettings s, List<AssetPoint> points, DateTime today) {
+  final at = s.pricedAt(a.id) ?? points.where((p) => p.assetId == a.id).firstOrNull?.date;
+  return hasTypedValue(a) && at != null && daysBetween(at, today) > (hasMarketPrice(a) ? 30 : 180);
+}
+
+/// Asks to update values typed in long ago. Nothing when all are recent.
+class StaleValues extends ConsumerWidget {
+  const StaleValues({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider), today = ref.watch(todayProvider);
+    final points = ref.watch(assetPointsProvider).value ?? const [];
+    final n = (ref.watch(assetsProvider).value ?? const []).where((a) => isStale(a, settings, points, today)).length;
+    return n == 0
+        ? const SizedBox.shrink()
+        : Notice(
+            icon: Icons.price_change_outlined,
+            text: trCount(n, 'The value of {n} thing you own is out of date', 'The value of {n} things you own is out of date'),
+            onTap: () => showSheet(context, const PricesSheet()));
+  }
+}
+
 /// Types today's prices in one place. The 24 karat price fills the other karats.
 class PricesSheet extends ConsumerStatefulWidget {
   const PricesSheet({super.key});
@@ -343,7 +379,11 @@ class PricesSheet extends ConsumerStatefulWidget {
 }
 
 class _PricesSheetState extends ConsumerState<PricesSheet> {
-  late final _assets = (ref.read(assetsProvider).value ?? const <Asset>[]).where(hasMarketPrice).toList();
+  late final _assets = [
+    for (final market in const [true, false])
+      for (final a in ref.read(assetsProvider).value ?? const <Asset>[])
+        if (hasTypedValue(a) && hasMarketPrice(a) == market) a,
+  ];
   late final _base = ref.read(settingsProvider).baseCurrency;
   late final _gold = TextEditingController(text: switch (ref.read(settingsProvider).goldPrice) {
     final p? => moneyToInput(p, _base),
@@ -405,9 +445,14 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
                       _fill();
                     }),
               ),
-            Expanded(flex: 2, child: MoneyField(_prices[a.id]!, a.currency, label: 'Price today, each'.tr())),
+            Expanded(
+                flex: 2,
+                child: MoneyField(_prices[a.id]!, a.currency,
+                    label: (a.quantity == 1 && !hasMarketPrice(a) ? 'Worth today' : 'Price today, each').tr())),
           ]),
         ],
+        if (!_assets.every(hasMarketPrice))
+          Text('Saving also confirms the values you did not change.'.tr(), style: text.bodySmall),
       ],
     );
   }

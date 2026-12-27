@@ -366,9 +366,19 @@ class PlanningRepository {
         if (old == null && paidFrom != null) {
           await _moveForAsset(a, paidFrom, a.cost > 0 ? a.cost : assetValue(a), buying: true, date: paidOn ?? now, rates: rates!);
         }
-        if (old == null || priced || old.quantity != a.quantity) {
-          final bought = old == null && a.quantity > 0;
-          await _point(id, now: paidOn ?? now, units: bought ? a.quantity : 0, total: bought ? a.cost : 0);
+        if (old == null && a.quantity > 0) {
+          final earlier = paidOn != null && paidOn.isBefore(dayOf(now));
+          final paid = earlier && a.cost > 0 ? (a.cost / a.quantity).round() : a.unitPrice;
+          await _point(id, now: earlier ? paidOn : now, units: a.quantity, total: a.cost, price: paid);
+          if (paid != a.unitPrice) await _point(id, now: now);
+        } else if (old == null || priced || old.quantity != a.quantity) {
+          await _point(id, now: now);
+        }
+        if (old != null && old.cost != a.cost) {
+          // A corrected cost, while its first purchase is all there is.
+          await (db.update(db.assetPoints)
+                ..where((p) => p.assetId.equals(id) & p.units.equals(old.quantity) & p.units.isBiggerThanValue(0) & p.total.equals(old.cost)))
+              .write(AssetPointsCompanion(total: Value(a.cost)));
         }
         await db.settingsDao.put('karat.$id', '${karat ?? ''}');
         if (priced) await db.settingsDao.put('priced.$id', now.toIso8601String());
@@ -380,8 +390,9 @@ class PlanningRepository {
   Future<void> updatePrices(Map<int, int> prices, {Map<int, int> karats = const {}, int? gold24, required DateTime now}) =>
       db.transaction(() async {
         for (final MapEntry(key: id, value: price) in prices.entries) {
-          await (db.update(db.assets)..where((a) => a.id.equals(id))).write(AssetsCompanion(unitPrice: Value(price)));
-          await _point(id, now: now);
+          final changed = await (db.update(db.assets)..where((a) => a.id.equals(id) & a.unitPrice.equals(price).not()))
+              .write(AssetsCompanion(unitPrice: Value(price)));
+          if (changed > 0) await _point(id, now: now);
           await db.settingsDao.put('priced.$id', now.toIso8601String());
         }
         for (final MapEntry(key: id, value: karat) in karats.entries) {
@@ -390,11 +401,31 @@ class PlanningRepository {
         if (gold24 != null) await db.settingsDao.put('goldPrice', '$gold24');
       });
 
-  /// Notes what the asset is now, for its history.
-  Future<void> _point(int id, {required DateTime now, double units = 0, int total = 0}) async {
+  /// Notes what the asset is on the day of [now], for its history. A purchase or
+  /// sale from before other points takes its place among them, so they held more or less too.
+  Future<void> _point(int id, {required DateTime now, double units = 0, int total = 0, int? price}) async {
     final a = await (db.select(db.assets)..where((x) => x.id.equals(id))).getSingle();
+    final points = await (db.select(db.assetPoints)
+          ..where((p) => p.assetId.equals(id))
+          ..orderBy([(p) => OrderingTerm(expression: p.date), (p) => OrderingTerm(expression: p.id)]))
+        .get();
+    final before = points.where((p) => !dayOf(p.date).isAfter(now)).lastOrNull;
+    final later = points.where((p) => dayOf(p.date).isAfter(now)).toList();
+    double held(double n) => max(0, double.parse(n.toStringAsFixed(8)));
+    var quantity = a.quantity, each = price ?? a.unitPrice;
+    if (units != 0 && later.isNotEmpty) {
+      final next = later.first;
+      quantity = held(units + (before?.quantity ?? (units > 0 || next.units < 0 ? next.quantity - next.units : next.quantity)));
+      each = before?.unitPrice ?? (total / units.abs()).round();
+      for (final p in later) {
+        await (db.update(db.assetPoints)..where((x) => x.id.equals(p.id)))
+            .write(AssetPointsCompanion(quantity: Value(held(p.quantity + units))));
+      }
+    }
+    // On the same day, what was entered last comes last.
+    final date = before != null && before.date.isAfter(now) ? before.date : now;
     await db.into(db.assetPoints).insert(AssetPointsCompanion.insert(
-        assetId: id, date: now, quantity: a.quantity, unitPrice: a.unitPrice, units: Value(units), total: Value(total)));
+        assetId: id, date: date, quantity: quantity, unitPrice: each, units: Value(units), total: Value(total)));
   }
 
   /// Records [units] of [asset] bought or sold for [total] in its currency.
