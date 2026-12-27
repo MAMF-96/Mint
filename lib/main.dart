@@ -2,12 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/tr.dart';
+import 'providers/glance_provider.dart';
 import 'providers/lock_provider.dart';
 import 'providers/providers.dart';
 import 'screens/home_shell.dart';
 import 'screens/lock_screen.dart';
 import 'screens/quick_entry_sheet.dart';
+import 'services/glance_native.dart';
 import 'services/native.dart';
+import 'services/reminder_service.dart';
 import 'widgets/common.dart';
 import 'widgets/theme.dart';
 
@@ -53,7 +56,13 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     try {
       await ref.read(settingsReadyProvider.future);
       final now = DateTime.now();
-      await _step('recurring', () => ref.read(planningProvider).postDue(now, ref.read(ratesProvider)));
+      await _step('recurring', () async {
+        final posted = await ref.read(planningProvider).postDue(now, ref.read(ratesProvider));
+        if (posted > 0 && ref.read(settingsProvider).postedAlerts) {
+          await ref.read(reminderProvider).show(Alert.posted,
+              trCount(posted, 'Mint recorded a planned payment.', 'Mint recorded {n} planned payments.'));
+        }
+      });
       final settings = ref.read(settingsProvider);
       if (settings.smsImport) {
         // Fails when the permission was revoked: Settings shows how to fix it.
@@ -62,7 +71,9 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
       await _step('shortcut', () async {
         if (await Native.takeAddRequest()) _addRequested = true;
       });
+      await _step('tab', () async => tabRequest.value = await GlanceNative.takeTab() ?? tabRequest.value);
       _openAdd();
+      await _step('backup', () => ref.read(autoBackupProvider).run(DateTime.now()));
     } finally {
       _refreshing = false;
     }
@@ -91,13 +102,14 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openAdd()));
     // Keep reminders in step with every change to bills and debts.
     ref.listen(
-        remindersProvider,
+        reminderPlanProvider,
         (_, next) => _step('reminders', () async {
-              if (!next.hasValue) return;
-              final items = next.value;
-              final reminders = ref.read(reminderProvider);
-              items == null ? await reminders.cancelAll() : await reminders.schedule(items, DateTime.now());
+              if (next != null) await ref.read(reminderProvider).schedule(next, DateTime.now());
             }));
+    ref.watch(glanceSyncProvider);
+    ref.watch(hideAmountsProvider);
+    // Text already on screen was made with the old setting.
+    ref.listen(hideAmountsProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll()));
     final arabic = useArabic = ref.watch(settingsProvider.select((s) => s.arabic));
     return MaterialApp(
       title: 'Mint',

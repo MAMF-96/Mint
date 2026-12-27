@@ -1,0 +1,64 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../data/db/daos/settings_dao.dart';
+import '../models/dates.dart';
+import '../repositories/ledger_repository.dart';
+import '../repositories/settings_repository.dart';
+import 'backup/backup_service.dart';
+import 'backup/sealed.dart';
+import 'glance_native.dart';
+
+/// Writes a backup to the user's folder once a week, when Mint is opened.
+class AutoBackup {
+  AutoBackup(this._dao, this._backup);
+  final SettingsDao _dao;
+  final BackupService _backup;
+
+  static const _store = FlutterSecureStorage(aOptions: AndroidOptions(resetOnError: false));
+  static const _key = 'autoBackupPassphrase';
+  static const _keep = 4;
+
+  /// A date ahead of [now] means the clock was wrong then.
+  static bool isDue(AppSettings s, DateTime now) =>
+      s.autoBackup && switch (s.autoBackupAt) { null => true, final at => at.isAfter(now) || daysBetween(at, now) >= 7 };
+
+  /// Null writes plain files from now on.
+  Future<void> setPassphrase(String? passphrase) async {
+    passphrase == null ? await _store.delete(key: _key) : await _store.write(key: _key, value: passphrase);
+    await _dao.put('autoBackupSealed', '${passphrase != null}');
+  }
+
+  /// Backs up if it is due. A failure is kept for Home to show, and tried again on the next open.
+  /// One at a time: opening Mint and changing the folder can both start it.
+  Future<void> run(DateTime now) => _running ??= _run(now).whenComplete(() => _running = null);
+  Future<void>? _running;
+
+  Future<void> _run(DateTime now) async {
+    final s = AppSettings(await _dao.readSettings());
+    if (!isDue(s, now)) return;
+    try {
+      if (await GlanceNative.folder() == null) {
+        throw RuleException('Choose the folder again.');
+      }
+      var text = await _backup.exportJson();
+      if (s.autoBackupSealed) {
+        // Never falls back to a plain file.
+        final passphrase = await _store.read(key: _key).catchError((_) => null);
+        if (passphrase == null) throw RuleException('Set the passphrase again.');
+        text = await Sealed.seal(text, passphrase);
+      }
+      final stamp = now.toIso8601String().substring(0, 16).replaceAll(RegExp('[T:]'), '-');
+      await GlanceNative.writeBackup(
+          'mint-auto-$stamp.${s.autoBackupSealed ? 'mint' : 'json'}', utf8.encode(text), keep: _keep);
+      await _dao.put('autoBackupAt', now.toIso8601String());
+      await _dao.put('lastBackupAt', now.toIso8601String());
+      await _dao.put('autoBackupError', '');
+    } on RuleException catch (e) {
+      await _dao.put('autoBackupError', e.message);
+    } catch (_) {
+      await _dao.put('autoBackupError', 'Could not write to the folder.');
+    }
+  }
+}

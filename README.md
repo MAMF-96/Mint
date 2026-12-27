@@ -55,13 +55,15 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 | Gam'eya (rotating savings) | Yes. Shares, your turn, the pot and reminders |
 | Insights | Yes |
 | Spreadsheet import, Excel export | Yes, as CSV |
-| Widget, app lock | Yes. The widget opens the entry sheet |
+| Widgets, app lock | Yes. An add button, safe to spend, next bills, balance, accounts and a goal |
 | AI assistant, shopping agent, offers, household sharing, referrals | No. They need AI or a server |
 
 ## More than Say
 
 - **Safe to spend today** (Home): the monthly budget, less what is spent and the bills still due this month, over the days left.
 - **Next 45 days** (Insights): the expected balance at month end and the first day below zero. It adds bills and income in your plan to your usual spending over the last 60 days. Home warns you when money runs out.
+- **Private at a glance**: the eye on Home hides every amount, and so can laying the phone face down. Widgets show nothing while a PIN is set, unless you allow it.
+- **Automatic backup** (Settings): one file a week in a folder you choose, the last 4 kept, encrypted if you want.
 - **Zakat** (Wealth): 2.5% of what you choose to count, once it reaches 85 grams of gold at the price you type in. It reminds you one lunar year later. Scholars differ on some items, so each can be switched off.
 - **Prices** (Insights): what the same item cost before and now, and your own inflation.
 - **Seasons** (Plan, Goals): save each month for Ramadan, the two Eids or school. Islamic dates are calculated and can be a day or two off.
@@ -90,5 +92,6 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 
 - The database is protected by the lock screen and Android's storage encryption. It has no encryption of its own.
 - Receipt photos are shrunk, kept in the database and included in backups, so many photos make the file large. Mint picks a photo from the phone and does not open the camera.
-- Backups are plain text. Anyone with the file can read it.
+- A backup without a passphrase is plain text. Anyone with the file can read it. One with a passphrase (AES-256-GCM, PBKDF2) cannot be opened if you forget the passphrase.
+- Alerts, widgets and the weekly backup are worked out when you open Mint. Reminders reach 45 days ahead and survive a restart of the phone. A widget says "Open Mint to update" once its numbers are out of date.
 - Google Play restricts `READ_SMS`. Remove it from the manifest if you publish there.

@@ -1,0 +1,219 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../l10n/tr.dart';
+import '../providers/glance_provider.dart';
+import '../providers/lock_provider.dart';
+import '../providers/providers.dart';
+import '../repositories/ledger_repository.dart';
+import '../services/backup/sealed.dart';
+import '../services/glance_native.dart';
+import '../widgets/common.dart';
+
+/// How to write a backup: a null passphrase is a plain file. Null when cancelled.
+Future<({String? passphrase})?> askBackupKind(BuildContext context) async {
+  final sealed = await showSheet<bool>(
+    context,
+    SafeArea(
+      child: Builder(
+        builder: (context) => SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final (icon, title, text, sealed) in [
+              (Icons.lock_outline, 'With a passphrase', 'Only someone who knows it can read the file.', true),
+              (Icons.lock_open, 'Without a passphrase', 'Anyone who gets the file can read it.', false),
+            ])
+              ListTile(
+                  leading: Icon(icon),
+                  title: Text(title.tr()),
+                  subtitle: Text(text.tr()),
+                  onTap: () => Navigator.pop(context, sealed)),
+            const SizedBox(height: 12),
+          ]),
+        ),
+      ),
+    ),
+  );
+  if (sealed == null || !context.mounted) return null;
+  if (!sealed) return (passphrase: null);
+  String? passphrase;
+  await showSheet<void>(context, PassphraseSheet((p) async => passphrase = p));
+  return passphrase == null ? null : (passphrase: passphrase);
+}
+
+class _PassphraseField extends StatefulWidget {
+  const _PassphraseField(this.controller, this.label);
+  final TextEditingController controller;
+  final String label;
+  @override
+  State<_PassphraseField> createState() => _PassphraseFieldState();
+}
+
+class _PassphraseFieldState extends State<_PassphraseField> {
+  bool _shown = false;
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: widget.controller,
+        obscureText: !_shown,
+        enableSuggestions: false,
+        autocorrect: false,
+        decoration: InputDecoration(
+          labelText: widget.label.tr(),
+          suffixIcon: IconButton(
+              tooltip: (_shown ? 'Hide passphrase' : 'Show passphrase').tr(),
+              onPressed: () => setState(() => _shown = !_shown),
+              icon: Icon(_shown ? Icons.visibility_off_outlined : Icons.visibility_outlined)),
+        ),
+      );
+}
+
+/// Asks for a new passphrase twice.
+class PassphraseSheet extends StatefulWidget {
+  const PassphraseSheet(this.onDone, {super.key});
+  final Future<void> Function(String) onDone;
+  @override
+  State<PassphraseSheet> createState() => _PassphraseSheetState();
+}
+
+class _PassphraseSheetState extends State<PassphraseSheet> {
+  final _first = TextEditingController(), _again = TextEditingController();
+
+  @override
+  void dispose() {
+    _first.dispose();
+    _again.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FormSheet(
+        title: 'Set a passphrase'.tr(),
+        saveLabel: 'Continue'.tr(),
+        onSave: () async {
+          if (_first.text.trim().length < Sealed.minPassphrase) {
+            throw RuleException('Use at least {n} characters.'.tr({'n': Sealed.minPassphrase}));
+          }
+          if (_first.text != _again.text) throw RuleException('The two passphrases do not match.'.tr());
+          await widget.onDone(_first.text);
+        },
+        children: [
+          Text('Write it down. If you forget it, nobody can open the backup, not even Mint.'.tr()),
+          _PassphraseField(_first, 'Passphrase'),
+          _PassphraseField(_again, 'Passphrase again'),
+        ],
+      );
+}
+
+/// Asks for the passphrase of [file] and hands over the text inside.
+class UnsealSheet extends StatefulWidget {
+  const UnsealSheet(this.file, this.onOpen, {super.key});
+  final Sealed file;
+  final ValueChanged<String> onOpen;
+  @override
+  State<UnsealSheet> createState() => _UnsealSheetState();
+}
+
+class _UnsealSheetState extends State<UnsealSheet> {
+  final _passphrase = TextEditingController();
+
+  @override
+  void dispose() {
+    _passphrase.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FormSheet(
+        title: 'This backup is encrypted'.tr(),
+        saveLabel: 'Open'.tr(),
+        onSave: () async => widget.onOpen(await widget.file.open(_passphrase.text)),
+        children: [_PassphraseField(_passphrase, 'Passphrase')],
+      );
+}
+
+class AutoBackupScreen extends ConsumerStatefulWidget {
+  const AutoBackupScreen({super.key});
+  @override
+  ConsumerState<AutoBackupScreen> createState() => _AutoBackupScreenState();
+}
+
+class _AutoBackupScreenState extends ConsumerState<AutoBackupScreen> {
+  late Future<String?> _folder = GlanceNative.folder();
+
+  Future<bool> _pick() async {
+    final name = await ref.read(lockProvider.notifier).whileAway(GlanceNative.pickFolder);
+    if (name == null) return false;
+    if (mounted) setState(() => _folder = Future.value(name));
+    return true;
+  }
+
+  Future<void> _backUpNow() async {
+    // Forgets the last date, which makes one due.
+    await ref.read(dbProvider).settingsDao.put('autoBackupAt', '');
+    await ref.read(autoBackupProvider).run(DateTime.now());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(settingsProvider);
+    final dao = ref.read(dbProvider).settingsDao;
+    return Scaffold(
+      appBar: AppBar(title: Text('Automatic backup'.tr())),
+      body: ListView(padding: pagePadding, children: [
+        if (s.autoBackupError case final error?) Notice(icon: Icons.sync_problem, warning: true, text: error.tr()),
+        gap,
+        Card(
+          child: Column(children: [
+            SwitchListTile(
+              title: Text('Back up every week'.tr()),
+              subtitle: Text(s.autoBackupAt == null
+                  ? 'When you open Mint and a week has passed'.tr()
+                  : 'Last one: {d}'.tr({'d': shortDate(s.autoBackupAt!)})),
+              value: s.autoBackup,
+              onChanged: (on) => guarded(context, () async {
+                if (on && await GlanceNative.folder() == null && !await _pick()) return;
+                await dao.put('autoBackup', '$on');
+                on ? await _backUpNow() : await dao.put('autoBackupError', '');
+              }),
+            ),
+            if (s.autoBackup) ...[
+              FutureBuilder(
+                future: _folder,
+                builder: (context, folder) => ListTile(
+                  title: Text('Folder'.tr()),
+                  subtitle: Text(folder.data ?? 'None'.tr()),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => guarded(context, () async {
+                    if (await _pick()) await _backUpNow();
+                  }),
+                ),
+              ),
+              SwitchListTile(
+                title: Text('Encrypt with a passphrase'.tr()),
+                subtitle: Text((s.autoBackupSealed
+                        ? 'The passphrase is kept safely on this phone. You need it to restore on another one.'
+                        : 'Off. Anyone who gets the files can read them.')
+                    .tr()),
+                value: s.autoBackupSealed,
+                onChanged: (on) => guarded(context, () async {
+                  final auto = ref.read(autoBackupProvider);
+                  on ? await showSheet<void>(context, PassphraseSheet(auto.setPassphrase)) : await auto.setPassphrase(null);
+                }),
+              ),
+              if (s.autoBackupSealed)
+                ListTile(
+                    title: Text('Change passphrase'.tr()),
+                    subtitle: Text('For new files. Older ones keep the old one.'.tr()),
+                    onTap: () => showSheet<void>(context, PassphraseSheet(ref.read(autoBackupProvider).setPassphrase))),
+            ],
+          ]),
+        ),
+        gap,
+        Text(
+            'Mint keeps its last 4 files in this folder and deletes only older ones it wrote itself. '
+                    'A copy on this phone does not help if you lose the phone, so choose a memory card or copy the files elsewhere.'
+                .tr(),
+            style: Theme.of(context).textTheme.bodySmall),
+      ]),
+    );
+  }
+}

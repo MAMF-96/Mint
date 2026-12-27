@@ -19,6 +19,9 @@ const _tabs = <TabItem>[
   (label: 'Wealth', icon: Icons.account_balance_wallet_outlined, page: AccountsScreen()),
 ];
 
+/// A tab asked for from outside the app, by a home-screen widget.
+final tabRequest = ValueNotifier<String?>(null);
+
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
@@ -32,6 +35,29 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    tabRequest.addListener(_openRequested);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openRequested());
+  }
+
+  @override
+  void dispose() {
+    tabRequest.removeListener(_openRequested);
+    super.dispose();
+  }
+
+  void _openRequested() {
+    final i = _tabs.indexWhere((t) => t.label == tabRequest.value);
+    if (i < 0 || !mounted) return;
+    tabRequest.value = null;
+    // An open sheet stays: it may hold something half typed.
+    Navigator.of(context).popUntil((r) => r.isFirst || r is PopupRoute);
+    _go(i);
+  }
+
   void _go(int i) => setState(() => _index = i);
 
   @override

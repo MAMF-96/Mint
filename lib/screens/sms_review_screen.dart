@@ -57,7 +57,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
                         Text(
                             '${shortDate(s.date)} · ${matchAccount(accounts, p.cardDigits)?.name ?? (p.cardDigits == null ? 'No card number' : 'Card ${p.cardDigits}, not matched')}',
                             style: Theme.of(context).textTheme.bodySmall),
-                        Text(s.body, maxLines: 3, overflow: TextOverflow.ellipsis),
+                        Text(hideDigits(s.body), maxLines: 3, overflow: TextOverflow.ellipsis),
                         Row(spacing: 8, children: [
                           Expanded(
                               child: OutlinedButton(

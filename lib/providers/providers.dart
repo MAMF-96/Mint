@@ -51,6 +51,20 @@ class TodayNotifier extends Notifier<DateTime> {
   void refresh() => state = dayOf(DateTime.now());
 }
 
+/// True while the settings load too, so hidden amounts never flash at start.
+/// Sets [hideAmounts] itself: whatever watches this then formats correctly.
+final hideAmountsProvider = Provider((ref) =>
+    hideAmounts = ref.watch(_settingsStream.select((s) => s.value == null || s.value!['hideAmounts'] == 'true')));
+
+/// Whether all that widgets and alerts count with is loaded. Half of it could raise a false alarm.
+final loadedProvider = Provider((ref) =>
+    ref.watch(workspaceProvider) != null &&
+    [
+      _settingsStream, _ratesStream, accountsProvider, balancesProvider, historyProvider, budgetsProvider, rulesProvider, //
+      _debtsStream, _debtTxns, _circlesStream, _circleTxns, assetsProvider, warrantiesProvider, goalsProvider,
+      contributionsProvider,
+    ].every((p) => ref.watch(p.select((v) => v.hasValue && !v.isLoading))));
+
 // Data
 
 final _workspaceStream = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchWorkspace());
@@ -177,6 +191,14 @@ final remindersProvider = StreamProvider<List<Upcoming>?>((ref) async* {
   await for (final _ in changes) {
     yield await planning.upcoming(today);
   }
+});
+
+/// Every notification to schedule, and when. Null while the reminders load.
+final reminderPlanProvider = Provider<ReminderPlan?>((ref) {
+  final items = ref.watch(remindersProvider);
+  final (minutes, days, weekly, _) =
+      ref.watch(settingsProvider.select((s) => (s.reminderMinutes, s.reminderDays, s.weeklyDay, s.arabic)));
+  return items.hasValue ? (items: items.value ?? const [], minutes: minutes, daysBefore: days, weeklyDay: weekly) : null;
 });
 
 final suggestionsProvider = Provider((ref) => detectRecurring(

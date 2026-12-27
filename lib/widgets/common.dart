@@ -324,6 +324,17 @@ class RowMoney extends StatelessWidget {
       );
 }
 
+/// Rebuilds every widget and keeps its state. For values read from a global,
+/// which nothing listens to.
+void rebuildAll() {
+  void visit(Element e) {
+    e.markNeedsBuild();
+    e.visitChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+}
+
 Future<T?> showSheet<T>(BuildContext context, Widget child) => showModalBottomSheet<T>(
     context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true, builder: (_) => child);
 

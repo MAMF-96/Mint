@@ -22,6 +22,7 @@
         android:name="${applicationName}"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:supportsRtl="true"
         android:icon="@mipmap/ic_launcher">
         <receiver
             android:name=".AddWidget"
@@ -33,6 +34,71 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/add_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".SafeWidget"
+            android:exported="false"
+            android:label="@string/widget_safe">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glance_info" />
+        </receiver>
+        <receiver
+            android:name=".BillsWidget"
+            android:exported="false"
+            android:label="@string/widget_bills">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glance_list_info" />
+        </receiver>
+        <receiver
+            android:name=".BalanceWidget"
+            android:exported="false"
+            android:label="@string/widget_balance">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glance_info" />
+        </receiver>
+        <receiver
+            android:name=".AccountsWidget"
+            android:exported="false"
+            android:label="@string/widget_accounts">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glance_list_info" />
+        </receiver>
+        <receiver
+            android:name=".GoalWidget"
+            android:exported="false"
+            android:label="@string/widget_goal">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/glance_info" />
         </receiver>
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"

@@ -197,7 +197,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             decoration: const InputDecoration(
                 labelText: 'Type it: coffee 85', prefixIcon: Icon(Icons.edit_note)),
           ),
-        if (widget.sms != null) Text(widget.sms!.body, style: Theme.of(context).textTheme.bodySmall),
+        if (widget.sms != null) Text(hideDigits(widget.sms!.body), style: Theme.of(context).textTheme.bodySmall),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(() {}), large: true, autofocus: isNew)),
           const SizedBox(width: 8),

@@ -25,6 +25,39 @@ class AppSettings {
   bool get reminders => _v['reminders'] == 'true';
   bool get smsImport => _v['smsImport'] == 'true';
 
+  bool get flipToHide => _v['flipToHide'] == 'true';
+
+  /// Whether home-screen widgets may show amounts although a PIN is set.
+  bool get widgetAmounts => _v['widgetAmounts'] == 'true';
+
+  /// When reminders arrive, in minutes after midnight.
+  int get reminderMinutes => (int.tryParse(_v['reminderMinutes'] ?? '') ?? 9 * 60).clamp(0, 24 * 60 - 1);
+
+  /// How many days before the due date the first reminder comes. 0 is only on the day.
+  int get reminderDays => (int.tryParse(_v['reminderDays'] ?? '') ?? 1).clamp(0, 14);
+
+  /// The day of "Your week is ready", from 1 for Monday. Null when it is off.
+  int? get weeklyDay => switch (int.tryParse(_v['weeklyDay'] ?? '')) {
+        final d? when d >= 1 && d <= 7 => d,
+        _ => null,
+      };
+  bool get budgetAlerts => _v['budgetAlerts'] == 'true';
+  bool get runOutAlerts => _v['runOutAlerts'] == 'true';
+  bool get cardAlerts => _v['cardAlerts'] == 'true';
+  bool get postedAlerts => _v['postedAlerts'] == 'true';
+
+  /// Alerts already given, so each comes once.
+  Set<String> get alertsSent => {...?_v['alertsSent']?.split(',')};
+
+  bool get autoBackup => _v['autoBackup'] == 'true';
+
+  /// The user asked for a passphrase. The passphrase itself is in secure storage.
+  bool get autoBackupSealed => _v['autoBackupSealed'] == 'true';
+  DateTime? get autoBackupAt => DateTime.tryParse(_v['autoBackupAt'] ?? '');
+
+  /// Why the last automatic backup failed. Null after one that worked.
+  String? get autoBackupError => switch (_v['autoBackupError']) { null || '' => null, final e => e };
+
   /// When a full backup was last saved. After a restore, when that backup was made.
   DateTime? get lastBackupAt => DateTime.tryParse(_v['lastBackupAt'] ?? '');
 

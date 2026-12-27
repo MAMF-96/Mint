@@ -3,5 +3,17 @@
     <string name="app_name">Mint</string>
     <string name="add_transaction">Add transaction</string>
     <string name="widget_label">+ Add to Mint</string>
+    <string name="widget_safe">Safe to spend today</string>
+    <string name="widget_bills">Next bills</string>
+    <string name="widget_balance">Balance and spending</string>
+    <string name="widget_accounts">Accounts</string>
+    <string name="widget_goal">Goal progress</string>
+    <string name="widget_open">Open Mint</string>
+    <color name="glance_card">#FFFFFF</color>
+    <color name="glance_ink">#24443A</color>
+    <color name="glance_soft">#4B6459</color>
+    <color name="glance_track">#DFEDE6</color>
+    <color name="glance_mark">#A9CDBE</color>
+    <color name="glance_bar">#3F8F74</color>
     <color name="brand">#3C7D67</color>
 </resources>

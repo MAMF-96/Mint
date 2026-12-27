@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
@@ -13,6 +14,7 @@ import '../widgets/theme.dart';
 import '../widgets/txn_tile.dart';
 import '../widgets/upcoming_tile.dart';
 import 'accounts_screen.dart';
+import 'backup_screens.dart';
 import 'budgets_screen.dart';
 import 'home_shell.dart';
 import 'quick_entry_sheet.dart';
@@ -99,6 +101,12 @@ class DashboardScreen extends ConsumerWidget {
               icon: Icons.account_balance_wallet_outlined,
               text: 'Start with the cash you have now',
               onTap: () => showSheet(context, AccountSheet(edit: accounts.first))),
+        if (ref.watch(settingsProvider).autoBackupError case final error?)
+          Notice(
+              icon: Icons.sync_problem,
+              warning: true,
+              text: 'Automatic backup did not work. {why}'.tr({'why': error.tr()}),
+              onTap: () => push(context, const AutoBackupScreen())),
         // shortcut: only counts entries of the last 12 months, enough to know there is something to lose.
         if (history != null && history.length >= 20 && (backup == null || daysBetween(backup, today) > 30))
           Notice(
@@ -132,6 +140,13 @@ class WalletHeader extends StatelessWidget {
       Row(spacing: 12, children: [
         Icon(Icons.eco, color: context.hero.accent, size: 28),
         Expanded(child: Text('Mint', style: text.titleLarge?.copyWith(color: context.hero.ink))),
+        Consumer(builder: (context, ref, _) {
+          final hidden = ref.watch(hideAmountsProvider);
+          return HeroButton(
+              hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+              (hidden ? 'Show amounts' : 'Hide amounts').tr(),
+              () => ref.read(dbProvider).settingsDao.put('hideAmounts', '${!hidden}'));
+        }),
         HeroButton(Icons.search, 'Search transactions', () => push(context, const ActivityPage())),
         HeroButton(Icons.settings_outlined, 'Settings', () => push(context, const SettingsScreen())),
       ]),

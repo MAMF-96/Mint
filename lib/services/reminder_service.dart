@@ -1,7 +1,56 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../l10n/tr.dart';
 import '../models/reports.dart';
+
+typedef ReminderPlan = ({List<Upcoming> items, int minutes, int daysBefore, int? weeklyDay});
+
+typedef Note = ({DateTime at, String title, String body});
+
+/// What to schedule after [now]: each due date, some days before and on the day,
+/// two weeks before a warranty ends, and the weekly note.
+List<Note> scheduledNotes(ReminderPlan plan, DateTime now) {
+  DateTime at(DateTime d, int daysBefore) => DateTime(d.year, d.month, d.day - daysBefore, 0, plan.minutes);
+  final due = <Note>[
+    for (final item in plan.items)
+      // Time to use a warranty before it ends.
+      for (final days in {if (item.kind == UpcomingKind.warranty) 14, plan.daysBefore, 0})
+        (
+          at: at(item.date, days),
+          title: item.title,
+          // No amount: reminders can show on the lock screen.
+          body: switch (item) {
+            Upcoming(kind: UpcomingKind.warranty) => _when(days, 'Ends today', 'Ends tomorrow', 'Ends in {n} days'),
+            Upcoming(incoming: true) => _when(days, 'Expected today', 'Expected tomorrow', 'Expected in {n} days'),
+            _ => _when(days, 'Due today', 'Due tomorrow', 'Due in {n} days'),
+          },
+        ),
+  ].where((n) => n.at.isAfter(now)).toList()
+    ..sort((a, b) => a.at.compareTo(b.at));
+  return [
+    // About a month. After that the user has stopped opening Mint, so it stops too.
+    if (plan.weeklyDay case final day?)
+      for (var w = 0; w < 5; w++)
+        if (at(now, -((day - now.weekday) % 7 + 7 * w)) case final time when time.isAfter(now))
+          (at: time, title: 'Your week is ready'.tr(), body: 'Open Mint to see how it went.'.tr()),
+    // shortcut: 100 alarms at most (Android caps an app at 500); refreshed on every launch.
+    ...due.take(100),
+  ];
+}
+
+String _when(int days, String today, String tomorrow, String later) =>
+    days == 0 ? today.tr() : trCount(days, tomorrow, later);
+
+enum Alert {
+  budget('Budget alert'),
+  runOut('Your money may run out'),
+  card('A card is almost full'),
+  posted('Added for you');
+
+  const Alert(this.title);
+  final String title;
+}
 
 /// Local notifications through Android's AlarmManager. No push service.
 class ReminderService {
@@ -30,45 +79,40 @@ class ReminderService {
   Future<void> _queued(Future<void> Function() action) =>
       _last = _last.catchError((_) {}).then((_) => action());
 
-  Future<void> cancelAll() => _queued(_cancel);
-
   Future<void> _cancel() async {
     await _init();
     await _plugin.cancelAllPendingNotifications();
   }
 
-  /// Replaces all reminders: 9:00 the day before and on the day,
-  /// and two weeks before a warranty ends.
-  Future<void> schedule(List<Upcoming> items, DateTime now) => _queued(() => _schedule(items, now));
+  /// Replaces everything scheduled. Android keeps it through a restart: see
+  /// ScheduledNotificationBootReceiver in the manifest.
+  Future<void> schedule(ReminderPlan plan, DateTime now) => _queued(() async {
+        await _cancel();
+        for (final (id, n) in scheduledNotes(plan, now).indexed) {
+          await _plugin.zonedSchedule(
+            id: id,
+            title: n.title,
+            body: n.body,
+            scheduledDate: tz.TZDateTime.from(n.at, tz.UTC),
+            notificationDetails: _details('due', 'Due dates'.tr(), 'Bills, installments and debts'.tr()),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          );
+        }
+      });
 
-  Future<void> _schedule(List<Upcoming> items, DateTime now) async {
-    await _cancel();
-    var id = 0;
-    for (final item in items) {
-      for (final (daysBefore, label) in [
-        // Time to use a warranty before it ends.
-        if (item.kind == UpcomingKind.warranty) (14, 'in two weeks'),
-        (1, 'tomorrow'),
-        (0, 'today'),
-      ]) {
-        final at = DateTime(item.date.year, item.date.month, item.date.day - daysBefore, 9);
-        if (!at.isAfter(now)) continue;
-        // shortcut: 100 alarms at most (Android caps an app at 500); refreshed on every launch.
-        if (id >= 100) return;
-        await _plugin.zonedSchedule(
-          id: id++,
-          title: item.title,
-          // No amount: reminders can show on the lock screen.
-          body: item.kind == UpcomingKind.warranty ? 'Ends $label' : item.incoming ? 'Expected $label' : 'Due $label',
-          scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-          notificationDetails: const NotificationDetails(
-              android: AndroidNotificationDetails('due', 'Due dates',
-                  channelDescription: 'Bills, installments and debts',
-                  // Names people and shops. "private" hides them only if the phone is set to hide sensitive content.
-                  visibility: NotificationVisibility.secret)),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        );
-      }
-    }
-  }
+  /// Shows [alert] now, in place of an earlier one of its kind.
+  Future<void> show(Alert alert, String body) => _queued(() async {
+        await _init();
+        await _plugin.show(
+            id: 200 + alert.index,
+            title: alert.title.tr(),
+            body: body,
+            notificationDetails: _details('alerts', 'Alerts'.tr(), 'Budgets, cards and money running out'.tr()));
+      });
+
+  static NotificationDetails _details(String id, String name, String description) => NotificationDetails(
+      android: AndroidNotificationDetails(id, name,
+          channelDescription: description,
+          // Names people and shops. "private" hides them only if the phone is set to hide sensitive content.
+          visibility: NotificationVisibility.secret));
 }

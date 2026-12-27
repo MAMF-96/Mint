@@ -7,14 +7,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/money.dart';
 import '../providers/lock_provider.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
+import '../services/backup/sealed.dart';
+import '../services/glance_native.dart';
 import '../services/native.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/theme.dart';
+import 'alerts_screen.dart';
+import 'backup_screens.dart';
 import 'lock_screen.dart';
 
 void openRates(BuildContext context) =>
@@ -77,6 +82,12 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => pick('Theme', s.themeMode, const {'system': 'System', 'light': 'Light', 'dark': 'Dark'},
                 (t) => dao.put('themeMode', t)),
           ),
+          ListTile(
+            title: Text('Language'.tr()),
+            trailing: Text(s.arabic ? 'العربية' : 'English'),
+            onTap: () => pick('Language'.tr(), s.arabic ? 'ar' : 'en', const {'en': 'English', 'ar': 'العربية'},
+                (l) => dao.put('language', l)),
+          ),
         ]),
         Section('Security', children: [
           SwitchListTile(
@@ -101,23 +112,29 @@ class SettingsScreen extends ConsumerWidget {
                 await notifier.setBiometrics(on);
               }),
             ),
+            SwitchListTile(
+                title: Text('Show amounts on widgets'.tr()),
+                subtitle: Text('Anyone holding this phone can see them on the home screen without the PIN.'.tr()),
+                value: s.widgetAmounts,
+                onChanged: (on) => guarded(context, () => dao.put('widgetAmounts', '$on'))),
           ],
+          SwitchListTile(
+              title: Text('Hide amounts when face down'.tr()),
+              subtitle: Text('Lay the phone on its face while Mint is open. The eye on Home shows them again.'.tr()),
+              value: s.flipToHide,
+              onChanged: (on) => guarded(context, () async {
+                    if (on && !await GlanceNative.watchFlip(null)) {
+                      throw RuleException('This phone has no motion sensor.'.tr());
+                    }
+                    await dao.put('flipToHide', '$on');
+                  })),
         ]),
         Section('Automation', children: [
-          SwitchListTile(
-            title: const Text('Due date reminders'),
-            subtitle: _SwitchNote('9:00 the day before and on the day',
-                on: s.reminders, allowed: () => ref.read(reminderProvider).hasPermission()),
-            value: s.reminders,
-            onChanged: (on) => guarded(context, () async {
-              final reminders = ref.read(reminderProvider);
-              if (on && !await ref.read(lockProvider.notifier).whileAway(reminders.requestPermission)) {
-                throw RuleException('Allow notifications for Mint in your phone settings.');
-              }
-              // The app root schedules or clears reminders when this changes.
-              await dao.put('reminders', '$on');
-            }),
-          ),
+          ListTile(
+              title: Text('Alerts'.tr()),
+              subtitle: Text('Due dates, budgets, cards and your week'.tr()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AlertsScreen()))),
           SwitchListTile(
             title: const Text('Read bank SMS'),
             subtitle: _SwitchNote('Finds payments in your inbox for you to approve. Read on this phone only.',
@@ -148,6 +165,8 @@ class SettingsScreen extends ConsumerWidget {
 
 /// Text under a switch that needs an Android permission. Says so when the
 /// switch is on but the permission was taken away.
+typedef SwitchNote = _SwitchNote;
+
 class _SwitchNote extends StatefulWidget {
   const _SwitchNote(this.text, {required this.on, required this.allowed});
   final String text;
@@ -242,18 +261,36 @@ class _BackupSection extends ConsumerWidget {
       ListTile(
           leading: const Icon(Icons.save_alt),
           title: const Text('Export full backup'),
-          subtitle: Text('JSON. Not encrypted, so keep it somewhere safe.\n'
-              'Last backup: ${lastBackup == null ? 'Never' : shortDate(lastBackup)}'),
-          onTap: () => save('mint-backup-$stamp.json', 'application/json', backup.exportJson,
-              onSaved: () => db.settingsDao.put('lastBackupAt', DateTime.now().toIso8601String()))),
+          subtitle: Text('Last backup: ${lastBackup == null ? 'Never' : shortDate(lastBackup)}'),
+          onTap: () async {
+            final kind = await askBackupKind(context);
+            if (kind == null || !context.mounted) return;
+            final sealed = kind.passphrase != null;
+            await save('mint-backup-$stamp.${sealed ? 'mint' : 'json'}',
+                sealed ? 'application/octet-stream' : 'application/json',
+                () async => sealed ? await Sealed.seal(await backup.exportJson(), kind.passphrase!) : await backup.exportJson(),
+                onSaved: () => db.settingsDao.put('lastBackupAt', DateTime.now().toIso8601String()));
+          }),
+      ListTile(
+          leading: const Icon(Icons.event_repeat),
+          title: Text('Automatic backup'.tr()),
+          subtitle: Text((ref.watch(settingsProvider.select((s) => s.autoBackup)) ? 'Every week' : 'Off').tr()),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AutoBackupScreen()))),
       ListTile(
         leading: const Icon(Icons.restore),
         title: const Text('Restore backup'),
         subtitle: const Text('Replaces everything in the app'),
         onTap: () => guarded(context, () async {
-          final text = await open(['json']);
-          if (text == null) return;
-          final file = backup.readBackup(text);
+          var text = await open(['json', 'mint']);
+          if (text == null || !context.mounted) return;
+          if (Sealed.isSealed(text)) {
+            final file = Sealed.parse(text);
+            text = null;
+            await showSheet<void>(context, UnsealSheet(file, (t) => text = t));
+            if (text == null) return;
+          }
+          final file = backup.readBackup(text!);
           final now = await db.transactions.count().getSingle();
           if (!context.mounted) return;
           if (!await confirm(context, 'Replace all data?',

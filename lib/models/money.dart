@@ -12,8 +12,18 @@ const _decimals = {'KWD': 3, 'BHD': 3, 'OMR': 3, 'JOD': 3, 'LYD': 3, 'TND': 3, '
 int decimalsOf(String currency) => _decimals[currency] ?? 2;
 int minorUnits(String currency) => pow(10, decimalsOf(currency)).toInt();
 
+/// The user hid all amounts. Set by hideAmountsProvider. Only text for display
+/// reads it: [formatMoney], [formatCompact] and [hideDigits]. Fields, CSV and
+/// backups use [moneyToInput], which never hides anything.
+bool hideAmounts = false;
+
+/// Text that is not ours, such as a bank message, without its numbers while amounts are hidden.
+String hideDigits(String text) =>
+    hideAmounts ? text.replaceAll(RegExp('[0-9٠-٩۰-۹][0-9٠-٩۰-۹.,٫٬]*'), '•••') : text;
+
 /// 123450 EGP minor units -> "EGP 1,234.5".
 String formatMoney(int minor, String currency, {bool sign = false}) {
+  if (hideAmounts) return '$currency •••';
   final digits = decimalsOf(currency);
   final whole = minor % minorUnits(currency) == 0;
   final text = NumberFormat.currency(symbol: '', decimalDigits: whole ? 0 : digits, locale: 'en_US')
@@ -23,8 +33,9 @@ String formatMoney(int minor, String currency, {bool sign = false}) {
 }
 
 /// For axis ticks and tight spaces: "12.5K".
-String formatCompact(int minor, String currency) =>
-    NumberFormat.compact(locale: 'en_US').format(minor / minorUnits(currency));
+String formatCompact(int minor, String currency) => hideAmounts
+    ? '•••'
+    : NumberFormat.compact(locale: 'en_US').format(minor / minorUnits(currency));
 
 /// Plain number for text fields and CSV, without grouping.
 String moneyToInput(int minor, String currency) {
