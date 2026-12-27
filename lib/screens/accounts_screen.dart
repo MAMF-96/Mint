@@ -125,6 +125,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             ]),
           ),
           MissingRates(worth.missing, onTap: () => openRates(context)),
+          const StaleValues(),
           if (line.length > 1) ...[
             const SizedBox(height: 16),
             Text('MONEY IN ACCOUNTS'.tr(), semanticsLabel: 'Money in accounts'.tr(), style: text.labelMedium),
@@ -190,7 +191,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                     for (final a in assets)
                       if (a.kind.part == part && (a.quantity == 0) == gone) _AssetTile(a),
                 ]),
-          if (assets.any(hasMarketPrice)) ...[
+          if (assets.any(hasTypedValue)) ...[
             const SizedBox(height: 8),
             OutlinedButton.icon(
                 onPressed: () => showSheet(context, const PricesSheet()),
