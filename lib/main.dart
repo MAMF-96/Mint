@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n/tr.dart';
 import 'providers/lock_provider.dart';
 import 'providers/providers.dart';
 import 'screens/home_shell.dart';
@@ -97,6 +98,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
               final reminders = ref.read(reminderProvider);
               items == null ? await reminders.cancelAll() : await reminders.schedule(items, DateTime.now());
             }));
+    final arabic = useArabic = ref.watch(settingsProvider.select((s) => s.arabic));
     return MaterialApp(
       title: 'Mint',
       debugShowCheckedModeBanner: false,
@@ -104,7 +106,11 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
       theme: mintTheme(Brightness.light),
       darkTheme: mintTheme(Brightness.dark),
       themeMode: ThemeMode.values.byName(ref.watch(settingsProvider).themeMode),
-      home: const HomeShell(),
+      locale: Locale(arabic ? 'ar' : 'en'),
+      supportedLocales: const [Locale('en'), Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // A new key, because constant widgets would keep the old language.
+      home: HomeShell(key: ValueKey(arabic)),
       // Above the navigator, so sheets and pages keep their state under the lock.
       builder: (context, child) => Stack(children: [
         Offstage(offstage: locked, child: ExcludeFocus(excluding: locked, child: child!)),

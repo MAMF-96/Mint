@@ -31,11 +31,7 @@ class PlanScreen extends ConsumerWidget {
       for (final r in rules)
         if (r.active && r.isSubscription)
           (
-            switch (r.frequency) {
-              Frequency.weekly => (r.amount * 52 / 12).round(),
-              Frequency.monthly => r.amount,
-              Frequency.yearly => (r.amount / 12).round(),
-            },
+            perMonth(r.amount, r.frequency),
             r.currency
           ),
     ], rates);

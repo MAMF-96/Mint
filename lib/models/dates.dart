@@ -14,9 +14,25 @@ DateTime addMonths(DateTime d, int months) {
 
 DateTime occurrenceDate(DateTime start, Frequency f, int n) => switch (f) {
       Frequency.weekly => DateTime(start.year, start.month, start.day + 7 * n, start.hour, start.minute),
+      Frequency.biweekly => DateTime(start.year, start.month, start.day + 14 * n, start.hour, start.minute),
       Frequency.monthly => addMonths(start, n),
+      Frequency.quarterly => addMonths(start, 3 * n),
+      Frequency.halfYearly => addMonths(start, 6 * n),
       Frequency.yearly => addMonths(start, 12 * n),
     };
+
+/// What [amount] paid at frequency [f] costs a month on average.
+int perMonth(int amount, Frequency f) => (amount *
+        switch (f) {
+          Frequency.weekly => 52,
+          Frequency.biweekly => 26,
+          Frequency.monthly => 12,
+          Frequency.quarterly => 4,
+          Frequency.halfYearly => 2,
+          Frequency.yearly => 1,
+        } /
+        12)
+    .round();
 
 /// A budget month: [start] inclusive, [end] exclusive.
 class Period {

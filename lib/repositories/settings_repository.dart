@@ -21,6 +21,7 @@ class AppSettings {
         final t? when const {'light', 'dark'}.contains(t) => t,
         _ => 'system', // Also for a name from a damaged backup, which would stop the app from opening.
       };
+  bool get arabic => _v['language'] == 'ar';
   bool get reminders => _v['reminders'] == 'true';
   bool get smsImport => _v['smsImport'] == 'true';
 

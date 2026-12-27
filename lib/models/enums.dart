@@ -30,7 +30,10 @@ enum TxType {
 
 enum Frequency {
   weekly('Weekly', 'week'),
+  biweekly('Every 2 weeks', '2 weeks'),
   monthly('Monthly', 'month'),
+  quarterly('Every 3 months', '3 months'),
+  halfYearly('Every 6 months', '6 months'),
   yearly('Yearly', 'year');
 
   const Frequency(this.label, this.unit);
@@ -82,3 +85,14 @@ enum AssetKind {
 }
 
 enum SmsStatus { pending, imported, ignored }
+
+/// What a bank message is about.
+enum CaptureKind {
+  expense('Expense'),
+  income('Income'),
+  transfer('Transfer between my accounts'),
+  ignore('Always ignore');
+
+  const CaptureKind(this.label);
+  final String label;
+}

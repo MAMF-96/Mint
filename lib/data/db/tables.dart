@@ -25,6 +25,12 @@ class Accounts extends Table with InWorkspace {
   IntColumn get creditLimit => integer().nullable()();
   IntColumn get dueDay => integer().nullable()();
 
+  /// The day the card's statement closes. Spending after it is due a month later.
+  IntColumn get statementDay => integer().nullable()();
+
+  /// The least the bank accepts, as a percentage of the statement.
+  IntColumn get minPercent => integer().nullable()();
+
   /// Comma-separated last-4 digits, used to match bank SMS.
   TextColumn get cardDigits => text().withDefault(const Constant(''))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
@@ -48,6 +54,9 @@ class Debts extends Table with InWorkspace {
   BoolColumn get isInstallment => boolean().withDefault(const Constant(false))();
   IntColumn get installments => integer().withDefault(const Constant(1))();
   DateTimeColumn get firstDue => dateTime().nullable()();
+
+  /// The part of [principal] that is interest and fees.
+  IntColumn get fees => integer().withDefault(const Constant(0))();
   TextColumn get note => text().withDefault(const Constant(''))();
 }
 
@@ -63,6 +72,9 @@ class Circles extends Table with InWorkspace {
 
   /// The month I take the pot, from 1.
   IntColumn get myTurn => integer()();
+
+  /// Comma-separated turns of the other shares I hold, if I hold more than one.
+  TextColumn get extraTurns => text().withDefault(const Constant(''))();
   DateTimeColumn get startDate => dateTime()();
 }
 
@@ -114,11 +126,42 @@ class Transactions extends Table with InWorkspace {
   IntColumn get recurringId => integer().nullable().references(RecurringRules, #id, onDelete: KeyAction.setNull)();
 }
 
-/// A monthly limit in the base currency. A null category is the whole month.
+/// A monthly limit in the base currency. With no category it covers the whole
+/// month or, when it has a name, the categories in [BudgetCategories].
 class Budgets extends Table with InWorkspace {
   IntColumn get categoryId => integer().nullable().references(Categories, #id, onDelete: KeyAction.cascade)();
   IntColumn get amount => integer()();
   IntColumn get alertPercent => integer().withDefault(const Constant(80))();
+  TextColumn get name => text().nullable()();
+}
+
+class BudgetCategories extends Table {
+  IntColumn get budgetId => integer().references(Budgets, #id, onDelete: KeyAction.cascade)();
+  IntColumn get categoryId => integer().references(Categories, #id, onDelete: KeyAction.cascade)();
+  @override
+  Set<Column> get primaryKey => {budgetId, categoryId};
+}
+
+/// Apart from [Transactions] so lists do not load every picture.
+class TxnPhotos extends Table {
+  IntColumn get txnId => integer().references(Transactions, #id, onDelete: KeyAction.cascade)();
+
+  /// Base64, so JSON backups carry it as it is.
+  TextColumn get jpeg => text()();
+  @override
+  Set<Column> get primaryKey => {txnId};
+}
+
+/// What the user taught Mint about bank messages that contain [phrase].
+class CaptureRules extends Table with InWorkspace {
+  TextColumn get phrase => text()();
+
+  /// Null leaves the kind to the parser.
+  TextColumn get kind => textEnum<CaptureKind>().nullable()();
+  IntColumn get categoryId => integer().nullable().references(Categories, #id, onDelete: KeyAction.setNull)();
+  IntColumn get accountId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.setNull)();
+  @ReferenceName('captureTransfersIn')
+  IntColumn get toAccountId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.setNull)();
 }
 
 class Assets extends Table with InWorkspace {
@@ -209,6 +252,9 @@ class SmsItems extends Table {
   TextColumn get body => text()();
   DateTimeColumn get date => dateTime()();
   TextColumn get status => textEnum<SmsStatus>()();
+
+  /// The package that showed it, when it came from a notification.
+  TextColumn get app => text().nullable()();
   @override
   Set<Column> get primaryKey => {key};
 }

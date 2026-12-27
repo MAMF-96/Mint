@@ -1,0 +1,2 @@
+const arCapture = <String, String>{
+};

@@ -39,7 +39,11 @@ class BackupService {
         });
       });
 
-  static const _addedInV2 = {'circles', 'price_items', 'price_points', 'warranties', 'warranty_photos'};
+  /// The version that added each table. Those not listed were there from the start.
+  static const _addedIn = {
+    'circles': 2, 'price_items': 2, 'price_points': 2, 'warranties': 2, 'warranty_photos': 2, //
+    'txn_photos': 3, 'budget_categories': 3, 'capture_rules': 3,
+  };
   static RuleException _damaged() => RuleException('The backup is damaged. Your current data was not changed.');
 
   /// Checks the file and says what is in it, without changing anything.
@@ -61,7 +65,7 @@ class BackupService {
     for (final t in db.allTables) {
       final name = t.actualTableName;
       // Without this, a missing table would restore as an empty one.
-      if (tables[name] is! List && !(version == 1 && _addedInV2.contains(name))) throw _damaged();
+      if (tables[name] is! List && version >= (_addedIn[name] ?? 1)) throw _damaged();
     }
     try {
       if (version == 1) _dropStaffLedger(tables);

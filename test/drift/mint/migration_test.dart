@@ -9,6 +9,7 @@ import 'package:mint/services/backup/backup_service.dart';
 import '../../helpers.dart';
 import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
+import 'generated/schema_v2.dart' as v2;
 
 /// A personal and a staff workspace, each with every kind of row.
 const _v1Rows = [
@@ -63,13 +64,14 @@ void main() {
 
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 2);
+    await verifier.migrateAndValidate(db, 3);
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     final tables = jsonDecode(await BackupService(db).exportJson())['tables'] as Map;
     expect({for (final e in tables.entries) e.key: (e.value as List).length}, {
       'workspaces': 1, 'accounts': 2, 'categories': 1, 'debts': 1, 'recurring_rules': 1, 'transactions': 3, 'budgets': 1,
       'assets': 1, 'goals': 1, 'goal_contributions': 1, 'exchange_rates': 1, 'settings': 1, 'sms_items': 0,
-      'circles': 0, 'price_items': 0, 'price_points': 0, 'warranties': 0, 'warranty_photos': 0, //
+      'circles': 0, 'price_items': 0, 'price_points': 0, 'warranties': 0, 'warranty_photos': 0,
+      'txn_photos': 0, 'budget_categories': 0, 'capture_rules': 0, //
     });
     expect(await db.ledgerDao.watchBalances(await db.ws()).first, {1: 5000 - 85 - 1000 - 700, 3: 1000});
     final coffee = (await db.ledgerDao.watchTransactions(1).first).last;
@@ -79,5 +81,18 @@ void main() {
     addTearDown(restored.close);
     await BackupService(restored).restoreJson(oldBackup);
     expect(jsonDecode(await BackupService(restored).exportJson())['tables'], tables);
+  });
+
+  test('a version 2 database gains the new columns and keeps its rows', () async {
+    final schema = await verifier.schemaAt(2);
+    final old = v2.DatabaseAtV2(schema.newConnection());
+    await old.customStatement("INSERT INTO workspaces VALUES (1, 'Personal')");
+    await old.customStatement("INSERT INTO budgets (id, workspace_id, amount) VALUES (1, 1, 500)");
+    await old.close();
+    final db = MintDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 3);
+    final budget = await db.select(db.budgets).getSingle();
+    expect((budget.amount, budget.name), (500, null));
   });
 }
