@@ -179,29 +179,49 @@ class ShareRow extends StatelessWidget {
 }
 
 /// Spending by category: a ring of the five largest with the rest folded into
-/// one slice, then every category in full when [rows] is on.
-class CategoryBreakdown extends StatelessWidget {
-  const CategoryBreakdown({super.key, required this.summary, required this.categories, required this.currency, this.rows = false, this.onTap});
+/// one slice, then every category in full when [rows] is on. Or the same by
+/// group, where a tap on a group shows its categories.
+class CategoryBreakdown extends StatefulWidget {
+  const CategoryBreakdown({super.key, required this.summary, required this.categories, required this.groups, required this.currency, this.rows = false, this.onTap});
   final Summary summary;
   final Map<int, ({String name, String icon})> categories;
+
+  /// The group of each category. One without a group is under Other.
+  final Map<int, String> groups;
   final String currency;
   final bool rows;
   final ValueChanged<int>? onTap;
+
+  @override
+  State<CategoryBreakdown> createState() => _CategoryBreakdownState();
+}
+
+class _CategoryBreakdownState extends State<CategoryBreakdown> {
+  bool _grouped = false;
+  final _open = <String>{};
 
   static const _slices = 5;
 
   @override
   Widget build(BuildContext context) {
+    final CategoryBreakdown(:summary, :categories, :groups, :currency, :rows, :onTap) = widget;
     final all = summary.byCategory.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     if (all.isEmpty) return EmptyHint('No spending in this month yet.'.tr());
     final text = Theme.of(context).textTheme;
     final colors = context.series;
     String name(int? id) => (categories[id]?.name ?? 'No category').tr();
     String share(int v) => '${(v * 100 / summary.expense).toStringAsFixed(1)}%';
-    final rest = all.skip(_slices).fold(0, (s, e) => s + e.value);
+    final members = <String, List<MapEntry<int?, int>>>{};
+    for (final e in all) {
+      (members[groups[e.key] ?? 'Other'] ??= []).add(e);
+    }
+    final byGroup = [for (final g in members.entries) (g.key, g.value.fold(0, (s, e) => s + e.value))]
+      ..sort((a, b) => b.$2.compareTo(a.$2));
+    final parts = _grouped ? [for (final (g, v) in byGroup) (g.tr(), v)] : [for (final e in all) (name(e.key), e.value)];
+    final rest = parts.skip(_slices).fold(0, (s, e) => s + e.$2);
     final slices = [
-      for (final (i, e) in all.take(_slices).indexed) (name(e.key), e.value, colors[i]),
-      if (rest > 0) (trCount(all.length - _slices, '{n} more', '{n} more'), rest, context.otherSeries),
+      for (final (i, (label, v)) in parts.take(_slices).indexed) (label, v, colors[i]),
+      if (rest > 0) (trCount(parts.length - _slices, '{n} more', '{n} more'), rest, context.otherSeries),
     ];
     final ring = SizedBox.square(
       dimension: 128,
@@ -241,7 +261,22 @@ class CategoryBreakdown extends StatelessWidget {
     ]);
     // Large text needs the full width for the names.
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    Widget row(MapEntry<int?, int> e) => ListTile(
+          leading: Mark.category(categories[e.key]?.icon, size: 36),
+          title: Text(name(e.key), maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(share(e.value)),
+          trailing: RowMoney(formatMoney(e.value, currency)),
+          onTap: e.key == null || onTap == null ? null : () => onTap(e.key!),
+        );
+    const line = Divider(indent: 16, endIndent: 16);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: PillTabs<bool>(
+            items: {false: 'Categories'.tr(), true: 'Groups'.tr()},
+            value: _grouped,
+            onChanged: (v) => setState(() => _grouped = v)),
+      ),
       Padding(
         padding: const EdgeInsets.all(16),
         child: stacked
@@ -256,17 +291,27 @@ class CategoryBreakdown extends StatelessWidget {
           RowMoney(formatMoney(summary.expense, currency)),
         ]),
       ),
-      if (rows)
-        for (final e in all) ...[
-          const Divider(indent: 16, endIndent: 16),
-          ListTile(
-            leading: Mark.category(categories[e.key]?.icon, size: 36),
-            title: Text(name(e.key), maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(share(e.value)),
-            trailing: RowMoney(formatMoney(e.value, currency)),
-            onTap: e.key == null || onTap == null ? null : () => onTap!(e.key!),
+      if (_grouped)
+        for (final (g, v) in byGroup) ...[
+          line,
+          Semantics(
+            expanded: _open.contains(g),
+            child: ListTile(
+              leading: const Mark(('🗂️', Color(0xFF6366F1)), size: 36),
+              title: Text(g.tr()),
+              subtitle: Text(share(v)),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                RowMoney(formatMoney(v, currency)),
+                Icon(_open.contains(g) ? Icons.expand_less : Icons.expand_more),
+              ]),
+              onTap: () => setState(() => _open.remove(g) || _open.add(g)),
+            ),
           ),
-        ],
+          if (_open.contains(g))
+            for (final e in members[g]!) Padding(padding: const EdgeInsetsDirectional.only(start: 16), child: row(e)),
+        ]
+      else if (rows)
+        for (final e in all) ...[line, row(e)],
     ]);
   }
 }

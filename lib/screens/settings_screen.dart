@@ -548,9 +548,15 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
   late final _name = TextEditingController(text: widget.edit?.name.tr());
   late String _icon = widget.edit?.icon ?? 'other';
 
+  /// Null follows the icon, and [_newGroup] is one still to be typed.
+  late String? _group = widget.edit?.groupName;
+  final _groupName = TextEditingController();
+  static const _newGroup = '';
+
   @override
   void dispose() {
     _name.dispose();
+    _groupName.dispose();
     super.dispose();
   }
 
@@ -558,16 +564,22 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
   Widget build(BuildContext context) {
     final db = ref.read(dbProvider);
     final c = widget.edit;
+    final groups = groupsIn(ref.watch(categoriesProvider).value ?? const []);
     return FormSheet(
       title: (c == null ? 'New category' : 'Edit category').tr(),
       onSave: () async {
         final name = readText(_name, 'name');
+        final typed = _group == _newGroup ? readText(_groupName, 'name') : null;
         final row = CategoriesCompanion(
             workspaceId: Value(ref.workspaceId),
             // A name shown in Arabic stays as it was, so it still follows the language.
             name: Value(name == c?.name.tr() ? c!.name : name),
             icon: Value(_icon),
-            isIncome: Value(widget.isIncome));
+            isIncome: Value(widget.isIncome),
+            // A group typed again is the one that is there.
+            groupName: Value(typed == null
+                ? _group
+                : groups.where((g) => g.tr().toLowerCase() == typed.toLowerCase()).firstOrNull ?? typed));
         c == null
             ? await db.into(db.categories).insert(row)
             : await (db.update(db.categories)..where((x) => x.id.equals(c.id))).write(row);
@@ -595,6 +607,14 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
                 onPressed: () => setState(() => _icon = e.key),
                 icon: Text(e.value.$1, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 22))),
         ]),
+        if (!widget.isIncome) ...[
+          Picker<String>(
+              label: 'Group'.tr(),
+              value: _group ?? groupOf(null, _icon),
+              items: {for (final g in groups) g: g.tr(), _newGroup: 'New group'.tr()},
+              onChanged: (g) => setState(() => _group = g)),
+          if (_group == _newGroup) TextInput(_groupName, 'Name of the group'.tr()),
+        ],
       ],
     );
   }
