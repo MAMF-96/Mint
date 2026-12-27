@@ -291,6 +291,8 @@ void main() {
       expect(CsvTable.parse(await backup.exportCsv(ws)).isMint, isTrue);
       expect(CsvTable.parse('Date,Title,Amount\n').isMint, isTrue);
       expect(CsvTable.parse('Date,Description,Amount\n').isMint, isFalse);
+      expect(CsvTable.parse('Date,Type,Description,Amount\n2027-01-01,Debit,Shop,5\n2027-01-02,Credit,Pay,9').isMint, isFalse);
+      expect(CsvTable.parse('Date,Type,Title,Amount\n2027-01-01,Expense,Shop,5\n2027-01-02,debtIn,Ali,9').isMint, isTrue);
     });
 
     test('a bank statement with lines above the headings, debit, credit and tabs', () {

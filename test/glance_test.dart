@@ -406,6 +406,18 @@ void main() {
       expect(writes(), hasLength(1));
     });
 
+    test('many backups in one day do not push out older days', () async {
+      await db.settingsDao.put('autoBackup', 'true');
+      final keeps = <Object?>[];
+      for (final at in [1, 8, 15, 15, 15, 15, 22, 29]) {
+        await db.settingsDao.put('autoBackupAt', '');
+        await auto().run(DateTime(2026, 3, at));
+        keeps.add((writes().last.arguments as Map)['keep']);
+      }
+      // The third backup of the 15th leaves the 1st and the 8th, and room for one older file.
+      expect(keeps, [4, 4, 4, 5, 6, 7, 7, 7]);
+    });
+
     test('a passphrase is used, stays out of the database, and its loss never means a plain file', () async {
       await db.settingsDao.put('autoBackup', 'true');
       await auto().setPassphrase('correct horse');

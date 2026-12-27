@@ -48,7 +48,7 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 | Say | Mint |
 | --- | --- |
 | Bank SMS import | Yes. Read from the inbox when the app opens, with an optional alert when one arrives. You approve each one, or all clear ones. Cash withdrawals, card payments and transfers between your accounts are not counted as spending. Likely duplicates are pointed out |
-| Bank and wallet app notifications | Yes, if you turn it on. Reviewed like bank SMS |
+| Bank and wallet app notifications | Yes, if you turn it on. Reviewed like bank SMS, but always one by one |
 | Voice entry | No voice engine. Type "coffee 85" or "قهوة ٨٥", or dictate with your keyboard's microphone |
 | Bills, subscriptions, recurring detection, reminders | Yes, with a calendar and every-two-weeks, quarterly and half-yearly bills |
 | Installments, loans, credit card due dates | Yes. Card statement and minimum payment, installment interest and what paying off early saves |

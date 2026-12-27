@@ -56,6 +56,7 @@ class CaptureRepository {
 
   /// Moves payment notifications kept by Android's side to the messages to review.
   Future<void> drainNotifications() async {
+    await db.settingsDao.dropOldPending(DateTime.now());
     final lines = await CaptureNative.readNotifications();
     if (lines.isEmpty) return;
     final rules = await db.select(db.captureRules).get();
@@ -89,6 +90,18 @@ class CaptureRepository {
 
   Future<int> waitingNotifications() async =>
       (await (db.select(db.smsItems)..where((s) => _waitingFrom(s, null))).get()).length;
+
+  /// Off also deletes the messages not reviewed yet. The inbox still has them,
+  /// so turning it on again looks for them as if for the first time.
+  Future<void> setSmsImport(bool on) async {
+    await db.transaction(() async {
+      await db.settingsDao.put('smsImport', '$on');
+      if (on) return;
+      await (db.delete(db.smsItems)..where((s) => s.status.equalsValue(SmsStatus.pending) & s.app.isNull())).go();
+      await db.settingsDao.put('smsScannedTo', '');
+    });
+    await applySettings();
+  }
 
   /// Off also deletes what was kept and not reviewed.
   Future<void> setNotificationImport(bool on) async {

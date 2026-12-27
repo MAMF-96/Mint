@@ -194,6 +194,15 @@ void main() {
       expect(await db.balance(cash), -1050000);
       expect(Summary(await txns(), egp).expense, 1050000);
       expect(await planning.upcoming(DateTime(2027, 2, 1)), isEmpty);
+
+      Txn last(DebtStatus s) => s.payments.firstWhere((t) => t.amount == 950000);
+      await ledger.deleteTxn(done.payments.firstWhere((t) => t.amount == 100000));
+      expect((await debt()).discount, 150000, reason: 'an earlier payment did not bring the discount');
+      await planning.unlinkTxn(last(await debt()));
+      expect(((await debt()).paid, await db.balance(cash)), (0, -950000));
+      await planning.payOffDebt(d, 950000, account: cash, date: DateTime(2027, 2, 1), rates: egp);
+      await ledger.deleteTxns([last(await debt()).id]);
+      expect((await debt()).payments, isEmpty);
     });
   });
 

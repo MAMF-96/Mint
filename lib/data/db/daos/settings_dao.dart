@@ -34,6 +34,12 @@ class SettingsDao extends DatabaseAccessor<MintDatabase> with _$SettingsDaoMixin
   Future<void> addSms(List<SmsItemsCompanion> rows) =>
       batch((b) => b.insertAll(smsItems, rows, mode: InsertMode.insertOrIgnore));
 
+  /// Forgets messages nobody reviewed for 90 days.
+  Future<void> dropOldPending(DateTime now) => (delete(smsItems)
+        ..where((s) =>
+            s.status.equalsValue(SmsStatus.pending) & s.date.isSmallerThanValue(DateTime(now.year, now.month, now.day - 90))))
+      .go();
+
   /// Takes a message off the pending list and forgets its text; the key stays,
   /// so a rescan does not add it again. False if it was no longer pending.
   Future<bool> setSmsStatus(String key, SmsStatus status) async =>

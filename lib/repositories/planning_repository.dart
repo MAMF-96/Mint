@@ -218,10 +218,13 @@ class PlanningRepository {
   Future<void> unlinkTxn(Txn t) async {
     // Without an account it only exists for its debt or gam'eya.
     if (t.accountId == null) throw RuleException('This payment did not use an account, so it can only be deleted.'.tr());
-    await (db.update(db.transactions)..where((x) => x.id.equals(t.id))).write(TransactionsCompanion(
-        type: Value(t.type.isOut ? TxType.expense : TxType.income),
-        debtId: const Value(null),
-        circleId: const Value(null)));
+    await db.transaction(() async {
+      await ledger.dropDiscounts({t.id});
+      await (db.update(db.transactions)..where((x) => x.id.equals(t.id))).write(TransactionsCompanion(
+          type: Value(t.type.isOut ? TxType.expense : TxType.income),
+          debtId: const Value(null),
+          circleId: const Value(null)));
+    });
   }
 
   /// Adds or changes an asset, and notes when its price was typed in.

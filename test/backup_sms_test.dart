@@ -162,6 +162,9 @@ void main() {
       'Purchase of EGP 500 at NOON. Code 123456. Do not share it.',
       'كود 123456 لتأكيد شراء بمبلغ 500 جنيه',
       'رمز ١٢٣٤٥٦ لتأكيد عملية شراء بمبلغ ٥٠٠ جنيه',
+      'Your authentication code is 482913 to pay EGP 500 purchase',
+      'Transaction code 482913. Enter it to complete your payment of EGP 900',
+      'رمز العملية 482913 لتأكيد دفع 500 جنيه',
     ]) {
       expect(parseBankSms(body), isNull, reason: body);
     }
@@ -169,6 +172,7 @@ void main() {
       'Purchase of EGP 500 at NOON, approval code 123456',
       'Approval code 123456 for purchase of EGP 500 at NOON',
       'Your card 1234 was charged EGP 500 at NOON. Ref code 99881234',
+      'Paid EGP 500 at NOON. Auth code: 482913',
       'Paid EGP 500 at NOON. Use code SAVE10 to get 10% off next time',
       'تم خصم 500 جنيه عند نون رمز العملية 123456',
     ]) {

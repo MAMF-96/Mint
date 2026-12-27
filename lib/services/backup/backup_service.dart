@@ -85,11 +85,18 @@ class BackupService {
 
   Future<void> restoreJson(String text) async => restore(readBackup(text));
 
-  /// Replaces everything with the backup. On any problem nothing changes.
+  /// Settings that say what this phone may read or write. A file never changes
+  /// them: it could turn on reading of messages, or make encrypted backups plain.
+  static bool _ownedByPhone(String key) =>
+      key.startsWith('autoBackup') || const {'widgetAmounts', 'smsImport', 'liveSms', 'notificationImport'}.contains(key);
+
+  /// Replaces everything with the backup, except what [_ownedByPhone] names. On
+  /// any problem nothing changes.
   Future<void> restore(BackupFile backup) async {
     final tables = backup.tables;
     try {
       await db.transaction(() async {
+        final before = await db.settingsDao.readSettings();
         for (final t in db.allTables.toList().reversed) {
           await db.customStatement('DELETE FROM "${t.actualTableName}"');
         }
@@ -99,6 +106,7 @@ class BackupService {
             if (values.keys.any((k) => !t.columnsByName.containsKey(k))) {
               throw FormatException('Unknown column in ${t.actualTableName}');
             }
+            if (t == db.settings && _ownedByPhone('${values['key']}')) continue;
             await db.customStatement(
               'INSERT INTO "${t.actualTableName}" (${values.keys.map((k) => '"$k"').join(',')}) '
               'VALUES (${List.filled(values.length, '?').join(',')})',
@@ -109,6 +117,10 @@ class BackupService {
           await db.select(t).get();
         }
         await db.select(db.workspaces).getSingle();
+        for (final MapEntry(:key, :value) in before.entries) {
+          // A new phone has no list of apps never to read, so there the file's stays.
+          if (_ownedByPhone(key) || key == 'blockedApps') await db.settingsDao.put(key, value);
+        }
         if (backup.exportedAt case final at?) await db.settingsDao.put('lastBackupAt', at.toIso8601String());
       });
     } catch (e) {
@@ -179,7 +191,8 @@ class BackupService {
   }
 
   /// Checks a CSV without saving anything. Only `date` and `amount` columns are
-  /// required; rows without a known account go to [fallback].
+  /// required; rows without a known account go to [fallback],
+  /// but a transfer must name both of its own.
   Future<CsvImport> previewCsv(String text, int ws, Account fallback, Rates rates) async {
     final rows = parseCsv(text);
     if (rows.isEmpty) throw RuleException('The file is empty.'.tr());
@@ -220,7 +233,8 @@ class BackupService {
         result.problems.add('Row {n}: date "{value}" is not YYYY-MM-DD or DD/MM/YYYY'.tr({'n': n, 'value': cell(row, 'date')}));
         continue;
       }
-      final account = accountNamed(cell(row, 'account')) ?? fallback;
+      final named = accountNamed(cell(row, 'account'));
+      final account = named ?? fallback;
       final currency = cell(row, 'currency').isEmpty ? account.currency : cell(row, 'currency').toUpperCase();
       final signed = parseMoney(cell(row, 'amount'), currency);
       if (signed == null || signed == 0) {
@@ -235,8 +249,13 @@ class BackupService {
         result.problems.add('Row {n}: type "{value}" cannot be imported (use expense, income or transfer)'.tr({'n': n, 'value': typeName}));
         continue;
       }
+      // Mint's own files have transfers with one account, such as an asset sold.
+      if (type == TxType.transfer && (cell(row, 'account').isEmpty || cell(row, 'to_account').isEmpty)) {
+        result.problems.add('Row {n}: this transfer names only one account, so it cannot be imported'.tr({'n': n}));
+        continue;
+      }
       final to = type == TxType.transfer ? accountNamed(cell(row, 'to_account')) : null;
-      if (type == TxType.transfer && (to == null || to.id == account.id)) {
+      if (type == TxType.transfer && (named == null || to == null || to.id == named.id)) {
         result.problems.add('Row {n}: transfer needs two existing accounts'.tr({'n': n}));
         continue;
       }

@@ -67,14 +67,32 @@ class LedgerRepository {
     return id;
   }
 
-  Future<void> deleteTxn(Txn t) => (db.delete(db.transactions)..where((x) => x.id.equals(t.id))).go();
+  Future<void> deleteTxn(Txn t) => deleteTxns([t.id]);
 
   /// In one go: a failure deletes none.
-  Future<void> deleteTxns(Iterable<int> ids) => db.batch((b) {
-        for (final id in ids) {
-          b.deleteWhere(db.transactions, (t) => t.id.equals(id));
-        }
+  Future<void> deleteTxns(Iterable<int> ids) => db.transaction(() async {
+        await dropDiscounts(ids.toSet());
+        await db.batch((b) {
+          for (final id in ids) {
+            b.deleteWhere(db.transactions, (t) => t.id.equals(id));
+          }
+        });
       });
+
+  /// Deletes what was let off for each of these payments that closed an
+  /// installment plan early. It was saved right after its payment, so its id is
+  /// the next one.
+  Future<void> dropDiscounts(Set<int> payments) async {
+    final paid = await (db.select(db.transactions)
+          ..where((t) => t.debtId.isNotNull() & t.type.equalsValue(TxType.expense)))
+        .get();
+    for (final p in paid.where((p) => payments.contains(p.id))) {
+      await (db.delete(db.transactions)
+            ..where((t) =>
+                t.id.equals(p.id + 1) & t.debtId.equals(p.debtId!) & t.type.equalsValue(TxType.debtOut) & t.accountId.isNull()))
+          .go();
+    }
+  }
 
   Future<void> setCategory(Iterable<Txn> txns, Category category) {
     if (txns.any((t) => category.isIncome ? !t.type.isIncome : !t.type.isExpense)) {

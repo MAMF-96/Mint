@@ -187,6 +187,7 @@ const arApp = <String, String>{
   'Row {n}: amount "{value}" is not a number': 'الصف {n}: المبلغ "{value}" ليس رقمًا',
   'Row {n}: type "{value}" cannot be imported (use expense, income or transfer)':
       'الصف {n}: لا يمكن استيراد النوع "{value}" (استخدم expense أو income أو transfer)',
+  'Row {n}: this transfer names only one account, so it cannot be imported': 'الصف {n}: التحويل ده فيه حساب واحد بس، فمش ممكن استيراده',
   'Row {n}: transfer needs two existing accounts': 'الصف {n}: التحويل يحتاج إلى حسابين موجودين',
   'Row {n}: no exchange rate for {currency}': 'الصف {n}: لا يوجد سعر صرف لعملة {currency}',
   'Row {n} has a cell that opens with a quote (") and never closes it.':

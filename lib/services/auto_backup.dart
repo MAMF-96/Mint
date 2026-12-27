@@ -18,7 +18,15 @@ class AutoBackup {
 
   static const _store = FlutterSecureStorage(aOptions: AndroidOptions(resetOnError: false));
   static const _key = 'autoBackupPassphrase';
-  static const _keep = 4;
+  static const _keepDays = 4;
+
+  /// [days] with one entry per file, oldest first, and [today]'s added, cut to
+  /// what is worth keeping: every file of the last [_keepDays] days that have one.
+  static List<String> _kept(List<String> days, String today) {
+    final all = [...days, today];
+    final last = {for (final d in all.reversed) d}.take(_keepDays).toSet();
+    return all.sublist(all.indexWhere(last.contains));
+  }
 
   /// A date ahead of [now] means the clock was wrong then.
   static bool isDue(AppSettings s, DateTime now) {
@@ -59,8 +67,11 @@ class AutoBackup {
         text = await Sealed.seal(text, passphrase);
       }
       final stamp = now.toIso8601String().substring(0, 16).replaceAll(RegExp('[T:]'), '-');
+      // Android only knows how many files to keep, so several made on one day must not push out older days.
+      final days = _kept([...?s.autoBackupDays?.split(',')], stamp.substring(0, 10));
       await GlanceNative.writeBackup(
-          'mint-auto-$stamp.${s.autoBackupSealed ? 'mint' : 'json'}', utf8.encode(text), keep: _keep);
+          'mint-auto-$stamp.${s.autoBackupSealed ? 'mint' : 'json'}', utf8.encode(text), keep: days.length + _keepDays - days.toSet().length);
+      await _dao.put('autoBackupDays', days.join(','));
       await _dao.put('autoBackupAt', now.toIso8601String());
       await _dao.put('lastBackupAt', now.toIso8601String());
       await _dao.put('autoBackupError', '');

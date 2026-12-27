@@ -62,6 +62,9 @@ class AppSettings {
   DateTime? get autoBackupTriedAt => DateTime.tryParse(_v['autoBackupTriedAt'] ?? '');
   DateTime? get autoBackupAt => DateTime.tryParse(_v['autoBackupAt'] ?? '');
 
+  /// The day of each automatic backup file that is kept, oldest first.
+  String? get autoBackupDays => _v['autoBackupDays'];
+
   /// Why the last automatic backup failed. Null after one that worked.
   String? get autoBackupError => switch (_v['autoBackupError']) { null || '' => null, final e => e };
 
@@ -130,6 +133,7 @@ class SettingsRepository {
   /// Reads new inbox messages and queues bank SMS for review. The rest are
   /// dropped without being stored.
   Future<int> scanSms(AppSettings s, DateTime now) async {
+    await db.settingsDao.dropOldPending(now);
     // Overlap by a day in case a message arrived late; keys prevent repeats.
     // A last scan in the future means the clock was wrong then.
     final last = s.smsScannedTo;
@@ -164,7 +168,7 @@ class SettingsRepository {
     return db.transaction(() async {
       if (!await db.settingsDao.setSmsStatus(s.key, SmsStatus.imported)) return false;
       if (other != null && !await db.settingsDao.setSmsStatus(other.key, SmsStatus.imported)) {
-        throw RuleException('This message was already added or ignored.');
+        throw RuleException('This message was already added or ignored.'.tr());
       }
       final chosen = categories.where((c) => c.id == categoryId && c.isIncome == kind.isIncome).firstOrNull;
       await ledger.saveTxn(

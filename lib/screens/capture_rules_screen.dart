@@ -19,8 +19,8 @@ class CaptureRulesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rules = ref.watch(captureRulesProvider).value ?? const [];
-    final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a.name};
-    final categories = {for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: c.name};
+    final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a.name.tr()};
+    final categories = {for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: c.name.tr()};
     final blocked = ref.watch(settingsProvider.select((s) => s.blockedApps));
 
     String describe(CaptureRule r) => [
@@ -108,7 +108,7 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final categories = {
       for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
-        if (_kind == null || c.isIncome == (_kind == CaptureKind.income)) c.id: c.name,
+        if (_kind == null || c.isIncome == (_kind == CaptureKind.income)) c.id: c.name.tr(),
     };
     return FormSheet(
       title: (r == null ? 'New rule' : 'Edit rule').tr(),

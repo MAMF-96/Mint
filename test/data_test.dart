@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mint/data/db/daos/ledger_dao.dart';
 import 'package:mint/data/db/database.dart';
+import 'package:mint/l10n/tr.dart';
 import 'package:mint/models/money.dart';
 import 'package:mint/models/reports.dart';
 import 'package:mint/repositories/ledger_repository.dart';
@@ -103,6 +104,10 @@ void main() {
     expect(await find(const TxFilter(types: {TxType.income})), ['Refund']);
     expect(await find(TxFilter(from: DateTime(2027, 2, 1))), ['100% juice']);
     expect(await find(TxFilter(to: DateTime(2027, 2, 1), categoryId: coffee.id)), ['Latte']);
+    useArabic = true;
+    addTearDown(() => useArabic = false);
+    expect(await find(TxFilter(query: 'Coffee'.tr())), ['Latte'], reason: 'the stored name is English');
+    expect(await find(TxFilter(query: 'Cash'.tr())), hasLength(3));
     expect(await ledger.suggestCategory(ws, 'latte', await db.ledgerDao.watchCategories(ws).first, isIncome: false), coffee.id);
   });
 
@@ -350,6 +355,23 @@ void main() {
       expect(await other.balance(cash), -1234);
     });
 
+    test('a restored file does not change what this phone may read or write', () async {
+      Future<void> put(Map<String, String> all) async {
+        for (final e in all.entries) {
+          await db.settingsDao.put(e.key, e.value);
+        }
+      }
+      await put({'autoBackup': 'true', 'autoBackupSealed': 'false', 'widgetAmounts': 'true', 'smsImport': 'true',
+        'notificationImport': 'true', 'blockedApps': '{}', 'themeMode': 'dark'});
+      final file = await backup.exportJson();
+      await db.delete(db.settings).go();
+      final own = {'autoBackup': 'true', 'autoBackupSealed': 'true', 'widgetAmounts': 'false', 'blockedApps': '{"a":"A"}'};
+      await put(own);
+      await backup.restoreJson(file);
+      final now = await db.settingsDao.readSettings();
+      expect(now..remove('lastBackupAt')..remove('baseCurrency'), {...own, 'themeMode': 'dark'});
+    });
+
     test('rejects bad files and keeps current data', () async {
       await add(TxType.expense, 1234);
       final before = jsonDecode(await backup.exportJson())['tables'];
@@ -382,6 +404,12 @@ void main() {
       expect((again.rows.length, again.duplicates), (0, 2));
       final exported = await backup.previewCsv(await backup.exportCsv(ws), ws, cash, egp);
       expect((exported.rows.length, exported.problems.length, exported.duplicates), (0, 0, 2));
+      await add(TxType.transfer, 700, to: (await db.ledgerDao.watchAccounts(ws).first).last);
+      await (db.update(db.transactions)..where((t) => t.amount.equals(700))).write(const TransactionsCompanion(accountId: Value(null)));
+      await add(TxType.expense, 1); // Makes sure rows after it are still read.
+      final sold = await backup.previewCsv(await backup.exportCsv(ws), ws, cash, egp);
+      expect((sold.rows.length, sold.duplicates), (0, 3));
+      expect(sold.problems.single, contains('only one account'));
       await expectLater(backup.previewCsv('a,b\n1,2', ws, cash, egp), breaksRule('date'));
     });
   });

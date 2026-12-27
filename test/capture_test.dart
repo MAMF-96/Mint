@@ -111,6 +111,9 @@ void main() {
       check('تم تحويل مبلغ 500 جنيه من حسابك 1122 إلى أحمد عبر انستاباي', s, income: false, card: '1122');
       check('تم إضافة تحويل لحظي لحسابكم رقم 1122 بمبلغ 750 جم من منى سعيد', s, income: true, amount: 75000);
       check('تم إرسال مبلغ 250 جنيه الى أحمد', s, income: false, amount: 25000);
+      check('تم خصم مبلغ 100 جم رسوم لبطاقتك 1234', s, income: false, amount: 10000, card: '1234');
+      check('تم رد مبلغ الخصم 100 جم إلى بطاقتك 1234', s, income: true, amount: 10000, card: '1234');
+      check('تم رد مبلغ 100 جم قيمة شراء إلى بطاقتك 1234', SmsShape.purchase, income: true, amount: 10000, card: '1234');
     });
 
     test('ordinary purchases and money in from several banks', () {
@@ -307,6 +310,15 @@ void main() {
       expect({for (final c in all) c.sms.app: c.isDuplicate}, {null: false, 'com.cib': true});
     });
 
+    test('one transfer told by both banks, each naming both accounts', () async {
+      await message('EGP 1000 transferred from your account 1122 to your account 3344', at: _day);
+      await message('EGP 1000 transferred to your account 3344 from your account 1122', at: _day.add(const Duration(hours: 1)));
+      await message('EGP 1000 transferred to your account 1122 from your account 3344', at: _day.add(const Duration(hours: 2)));
+      await message('Cash withdrawal of EGP 500 using card ending 1122', at: _day.add(const Duration(hours: 3)));
+      await message('Cash withdrawal of EGP 500 using card ending 1122', at: _day.add(const Duration(hours: 4)));
+      expect([for (final c in await read()) c.isDuplicate], [false, false, false, true, false]);
+    });
+
     test('two equal messages from one source are two payments', () async {
       await message('Card 1122 charged EGP 10 at METRO');
       await message('Card 1122 charged EGP 10 at METRO', at: _day.add(const Duration(hours: 5)));
@@ -418,6 +430,23 @@ void main() {
       expect((native.last.arguments as Map)['notifications'], isFalse);
     });
 
+    test('turning SMS off deletes what waits, and on again looks from the start', () async {
+      await message('Paid EGP 50 at KFC', app: 'a');
+      await message('Paid EGP 50 at KFC');
+      await db.settingsDao.put('smsScannedTo', '${_day.millisecondsSinceEpoch}');
+      await repo.setSmsImport(false);
+      expect((await db.select(db.smsItems).get()).single.app, 'a');
+      final s = AppSettings(await db.settingsDao.readSettings());
+      expect((s.smsImport, s.smsScannedTo), (false, null));
+    });
+
+    test('messages waiting for more than 90 days are forgotten', () async {
+      await message('Paid EGP 50 at KFC', at: _day.subtract(const Duration(days: 95)));
+      await message('Paid EGP 60 at KFC', at: _day.subtract(const Duration(days: 80)));
+      await repo.drainNotifications();
+      expect((await db.select(db.smsItems).get()).single.body, contains('60'));
+    });
+
     test('the SMS alert needs SMS import', () async {
       await db.settingsDao.put('liveSms', 'true');
       await repo.applySettings();
@@ -481,12 +510,14 @@ void main() {
       await tester.runAsync(() async {
         await open();
         await message('EGP 100 debited from card 1122 at KFC. Available balance 5,230', at: _day);
+        await message('EGP 30 debited from card 3344 at ZARA', sender: 'Some App', app: 'x', at: _day.subtract(const Duration(days: 1)));
         await message('EGP 75 paid at COSTA', at: _day.subtract(const Duration(hours: 1)));
         await spend(20000, title: 'Netflix', from: nbe);
         await message('Card 3344 charged EGP 200 at NETFLIX.COM', at: _day.subtract(const Duration(hours: 2)));
       });
       await start(tester, const SmsReviewScreen());
       expect(find.textContaining('Looks like “Netflix”'), findsOneWidget);
+      expect(find.textContaining('Some App'), findsOneWidget);
       await tester.tap(find.text('Add 1 that are clear'));
       await settle(tester);
       expect(find.text('Added 1. 1 was left because it looks already added.'), findsOneWidget);

@@ -46,6 +46,9 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
 
   List<Account> get _accounts => ref.read(accountsProvider).value ?? const [];
 
+  /// Safe to add in bulk. Any app can post a notification, so those are looked at one by one.
+  static bool _isClear(Capture c) => c.isCertain && !c.isDuplicate && c.sms.app == null && c.other?.sms.app == null;
+
   List<Capture> _read(List<SmsItem> items) => readCaptures(
         items: items,
         accounts: _accounts,
@@ -60,7 +63,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
       ref.watch(p);
     }
     final captures = _read(ref.watch(pendingSmsProvider).value ?? const []);
-    final certain = [for (final c in captures) if (c.isCertain && !c.isDuplicate) c];
+    final certain = [for (final c in captures) if (_isClear(c)) c];
     final matched = captures.any((c) => c.matched != null || c.account != null);
     return Scaffold(
       appBar: AppBar(title: Text('Bank messages'.tr()), actions: [
@@ -93,11 +96,11 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     final unknown = p.cardDigits == null ? 'No card number'.tr() : 'Card {digits}, not matched'.tr({'digits': p.cardDigits!});
     final kind = switch (c) {
       Capture(isTransfer: true, :final account?, :final to?) =>
-        'Transfer from {from} to {to}'.tr({'from': account.name, 'to': to.name}),
-      Capture(isTransfer: true, :final account?) => 'Transfer from {from}. Choose where to.'.tr({'from': account.name}),
-      Capture(isTransfer: true, :final to?) => 'Transfer to {to}. Choose where from.'.tr({'to': to.name}),
+        'Transfer from {from} to {to}'.tr({'from': account.name.tr(), 'to': to.name.tr()}),
+      Capture(isTransfer: true, :final account?) => 'Transfer from {from}. Choose where to.'.tr({'from': account.name.tr()}),
+      Capture(isTransfer: true, :final to?) => 'Transfer to {to}. Choose where from.'.tr({'to': to.name.tr()}),
       Capture(isTransfer: true) => 'Transfer. Choose the accounts.'.tr(),
-      _ => '${c.kind.label.tr()} · ${c.account?.name ?? unknown}',
+      _ => '${c.kind.label.tr()} · ${c.account?.name.tr() ?? unknown}',
     };
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -106,7 +109,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
           Expanded(child: Text(c.phrase, style: text.titleMedium)),
           Text(amount, style: text.titleMedium),
         ]),
-        Text('${shortDate(s.date)} · $kind', style: text.bodySmall),
+        Text([shortDate(s.date), if (s.app != null) s.sender, kind].join(' · '), style: text.bodySmall),
         if (!c.kindSure && !c.isDuplicate) _Hint(Icons.help_outline, 'Check the kind before you add it.'.tr()),
         if (c.other != null) _Hint(Icons.link, 'These two messages look like one transfer.'.tr()),
         Text(hideDigits(s.body), maxLines: 3, overflow: TextOverflow.ellipsis),
@@ -141,7 +144,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     if (c.sameAs case final t?) {
       final name = t.title.isNotEmpty
           ? t.title
-          : categories.where((x) => x.id == t.categoryId).firstOrNull?.name ?? t.type.label.tr();
+          : categories.where((x) => x.id == t.categoryId).firstOrNull?.name.tr() ?? t.type.label.tr();
       return 'Looks like “{name}”, {date}. Already added?'.tr({'name': name, 'date': shortDate(t.date)});
     }
     final m = c.sameAsMessage!;
@@ -247,7 +250,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     setState(() => _adding = true);
     try {
       for (final c in captures) {
-        if (!c.isCertain || c.isDuplicate) continue;
+        if (!_isClear(c)) continue;
         try {
           if (await _import(c)) added++;
         } on RuleException catch (e) {
@@ -290,7 +293,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
       final currency = gap.account.currency;
       if (await confirm(
           context,
-          'Correct the balance of {account}?'.tr({'account': gap.account.name}),
+          'Correct the balance of {account}?'.tr({'account': gap.account.name.tr()}),
           'The bank says {bank}. Mint shows {mint}. Something may be missing, or the starting balance was off.'.tr({
             'bank': formatMoney(told.amount, currency),
             'mint': formatMoney(gap.current, currency),

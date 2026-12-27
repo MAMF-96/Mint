@@ -112,6 +112,13 @@ List<Capture> readCaptures({
         .firstOrNull
         ?.sms;
   }
+  // One transfer told by both banks, each naming both accounts: the first stays.
+  final told = <Capture>[];
+  for (final c in all.reversed) {
+    if (c.isDuplicate || !_namesBoth(c, open)) continue;
+    final same = told.where((o) => _sameTransfer(c, o)).firstOrNull;
+    same == null ? told.add(c) : c.sameAsMessage = same.sms;
+  }
   final result = _pair(all, apart);
   for (final c in result) {
     c.sameAs = txns.where((t) => _isSame(c, t)).firstOrNull;
@@ -213,6 +220,19 @@ List<Capture> _pair(List<Capture> all, Set<String> apart) {
 }
 
 const _duplicateDays = 2;
+
+/// Whether the message itself says from where to where. Cash withdrawals do
+/// not, and two equal ones in a day are common.
+bool _namesBoth(Capture c, List<Account> open) =>
+    c.isTransfer && c.account != null && c.to != null &&
+    matchAccount(open, c.parsed.cardDigits) != null && matchAccount(open, c.parsed.otherDigits) != null;
+
+bool _sameTransfer(Capture a, Capture b) =>
+    a.account!.id == b.account!.id &&
+    a.to!.id == b.to!.id &&
+    a.parsed.amount == b.parsed.amount &&
+    a.parsed.currency == b.parsed.currency &&
+    a.sms.date.difference(b.sms.date).abs() <= const Duration(days: 1);
 
 bool _samePayment(Capture a, Capture b) {
   bool agree(Account? x, Account? y) => x == null || y == null || x.id == y.id;

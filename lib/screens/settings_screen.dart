@@ -148,8 +148,7 @@ class SettingsScreen extends ConsumerWidget {
               if (on && !await ref.read(lockProvider.notifier).whileAway(Native.requestSmsPermission)) {
                 throw RuleException('Allow SMS for Mint in your phone settings.'.tr());
               }
-              await dao.put('smsImport', '$on');
-              await ref.read(captureProvider).applySettings();
+              await ref.read(captureProvider).setSmsImport(on);
               if (on) {
                 final n = await ref.read(settingsRepoProvider).scanSms(ref.read(settingsProvider), DateTime.now());
                 if (!context.mounted) return;
@@ -170,7 +169,7 @@ class SettingsScreen extends ConsumerWidget {
                 if (on) {
                   final lock = ref.read(lockProvider.notifier);
                   if (!await lock.whileAway(CaptureNative.requestLiveSms)) {
-                    throw RuleException('Allow SMS for Mint in your phone settings.');
+                    throw RuleException('Allow SMS for Mint in your phone settings.'.tr());
                   }
                   if (!await lock.whileAway(ref.read(reminderProvider).requestPermission)) {
                     throw RuleException('Android does not let Mint show notifications, so it cannot tell you. Allow notifications for Mint in your phone settings.'.tr());

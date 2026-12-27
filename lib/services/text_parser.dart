@@ -78,16 +78,21 @@ final _ignore = RegExp(
     caseSensitive: false);
 
 /// Codes to type in. "Approval code 1234" on a receipt is not one, so a code
-/// counts only with its number and wording that asks for it.
+/// counts only with its number and wording that asks for it. Keep in step with
+/// Capture.kt.
 final _code = RegExp(
-    r'\bcode(?: is)?[ :]*\d{4,8}[ ,.]*to (?:confirm|complete|verify|authori[sz]e|approve|proceed)'
-    r'|(?<!(?:approval|auth\w*|ref\w*|transaction|merchant|branch)\.? )\bcode(?: is)?[ :]*\d{4,8}[ ,.]*for\b'
+    r'\bcode(?: is)?[ :]*\d{4,8}[ ,.]*to (?:pay|confirm|complete|verify|authori[sz]e|approve|proceed)'
+    r'|(?<!(?:approval|auth(?:ori[sz]ation)?|ref(?:erence)?|merchant|branch)\.? )\bcode(?: is)?[ :]*\d{4,8}[ ,.]*for\b'
     r'|\b(?:use|enter)(?: \w+){0,3} code(?: is)?[ :]*\d{4,8}\b'
-    r'|\byour(?: \w+){0,2} (?<!(?:approval|auth\w*|ref\w*|transaction) )code(?: is|:)[ :]*\d{4,8}\b'
+    r'|\byour(?: \w+){0,2} (?<!(?:approval|auth(?:ori[sz]ation)?|ref(?:erence)?) )code(?: is|:)[ :]*\d{4,8}\b'
     r'|\b\d{4,8} is (?:your|the)(?: \w+){0,3} code\b'
     r"|\b(?:do not|don't|never) share (?:this code|it)\b"
     r'|رمزك?(?: (?:هو|التأكيد|الدخول))*[ :]*\d{4,8}(?!\d)',
     caseSensitive: false);
+
+/// Any code with its number. With [_ask] beside it, even an approval code is one to type in.
+final _numbered = RegExp(r'\bcode\b[^\d\n]{0,20}\d{4,8}(?!\d)|رمز[^\d\n]{0,20}\d{4,8}(?!\d)', caseSensitive: false);
+final _ask = RegExp(r'\b(?:enter|confirm)\b|(?<![\u0621-\u064A])[أا]دخل|لتأكيد|ل[إا]تمام', caseSensitive: false);
 final _debit = RegExp(
     r'purchase|spent|debited|deducted|withdraw|\bpaid\b|payment|charged|used (?:at|for)|transferred (?:to(?! your)|from your)|\bsent\b|خصم|شراء|سحب|دفع|سداد|استخدام|مشتريات|[إا]رسال|تحويل مبلغ|تم تحويل',
     caseSensitive: false);
@@ -99,6 +104,10 @@ final _credit = RegExp(
 final _incoming = RegExp(
     r'(?<!من )(?<!من حسابك )(?:إلى |الى |ل)(?:حسابك|محفظتك|حسابكم|بطاقتك)(?![\u0621-\u064A])|تحويل (?:\S+ )?وارد|حوالة واردة|incoming transfer|inward',
     caseSensitive: false);
+
+/// "لبطاقتك" in these is the card that paid, unless the money came back.
+final _taken = RegExp('خصم|${_purchase.pattern}', caseSensitive: false);
+final _givenBack = RegExp(r'refund|revers|(?<![\u0621-\u064A])(?:رد|عكس|استرجاع|استرداد|إلغاء|الغاء)(?![\u0621-\u064A])', caseSensitive: false);
 final _outgoing = RegExp(r'من (?:حساب|محفظ|بطاق)\S*|from your', caseSensitive: false);
 final _transfer = RegExp(r'\btransfer|تحويل|حوالة', caseSensitive: false);
 final _purchase = RegExp(r'purchase|\bPOS\b|\bspent\b|\bcharged\b|used (?:at|for(?! (?:an? )?(?:cash|ATM)))|شراء|مشتريات', caseSensitive: false);
@@ -131,14 +140,15 @@ final _merchant = RegExp(
 /// Reads a bank or wallet SMS. Null if it is not a completed money movement.
 BankSms? parseBankSms(String body) {
   final text = asciiDigits(body);
-  if (_ignore.hasMatch(text) || _code.hasMatch(text)) return null;
+  if (_ignore.hasMatch(text) || _code.hasMatch(text) || (_numbered.hasMatch(text) && _ask.hasMatch(text))) return null;
   final amounts = _amounts(text);
   final amount = amounts.where((a) => !_balance.hasMatch(text.substring(0, a.start))).firstOrNull;
   if (amount == null) return null;
   final debit = _debit.firstMatch(text), credit = _credit.firstMatch(text);
   if (debit == null && credit == null && !_transfer.hasMatch(text)) return null;
   // When both appear ("refund for your purchase"), the first word decides.
-  final isIncome = (_incoming.hasMatch(text) && !_outgoing.hasMatch(text)) ||
+  final cameIn = _incoming.hasMatch(text) && !_outgoing.hasMatch(text) && (!_taken.hasMatch(text) || _givenBack.hasMatch(text));
+  final isIncome = cameIn ||
       (credit != null && (debit == null || credit.start < debit.start));
   final merchant = _merchant.firstMatch(text)?[1]?.trim() ?? '';
   // "Card payment received: EGP 5000" has no card number.

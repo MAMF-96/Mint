@@ -105,8 +105,12 @@ class CsvTable {
   /// Mint's own files, and ones made for Mint, need no mapping.
   bool get isMint {
     final names = {for (final h in rows.first) h.trim().toLowerCase().replaceAll(' ', '_')};
-    return names.containsAll(const ['date', 'amount']) &&
-        (names.contains('type') || names.every(BackupService.csvHeader.contains));
+    if (!names.containsAll(const ['date', 'amount'])) return false;
+    final type = rows.first.indexWhere((h) => h.trim().toLowerCase() == 'type');
+    if (type < 0) return names.every(BackupService.csvHeader.contains);
+    // Banks have a "Type" column too, with "Debit" and "Credit" in it.
+    final types = {for (final t in TxType.values) t.name.toLowerCase(), ''};
+    return rows.skip(1).every((r) => types.contains(cell(r, type).toLowerCase()));
   }
 
   /// Under which setting the mapping for files with these headings is kept.

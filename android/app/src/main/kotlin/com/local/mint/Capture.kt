@@ -74,7 +74,15 @@ object Capture {
             "|خصم|شراء|سحب|دفع|سداد|استخدام|مشتريات|تحويل|[إا]رسال|[إا]يداع|[إا]ضاف|[أا]ضيف|استلام|استلمت|استرداد|مرتب|راتب",
         RegexOption.IGNORE_CASE,
     )
-    private val receiptCode = Regex("(?:approval|auth\\w*|ref\\w*|transaction) code|رمز العملية", RegexOption.IGNORE_CASE)
+    private val receiptCode = Regex(
+        "(?<![A-Za-z])(?:approval|auth(?:ori[sz]ation)?|ref(?:erence)?) code|رمز (?:العملية|الموافقة|التفويض|المرجع)",
+        RegexOption.IGNORE_CASE,
+    )
+    /** With this even a receipt's code is one to type in. */
+    private val ask = Regex(
+        "(?<![A-Za-z])(?:enter|confirm)(?![A-Za-z])|(?<![ء-ي])[أا]دخل|لتأكيد|ل[إا]تمام|code(?: is)?[ :]*$DIGIT{4,8}[ ,.]*to(?![A-Za-z])",
+        RegexOption.IGNORE_CASE,
+    )
     private val secret = Regex(
         "(?<![A-Za-z])(?:OTP|CVV|PIN|code|passcode|password)(?![A-Za-z])|one[- ]?time|verif|do not share|don't share|never share" +
             "|كود|رمز|الرقم السري|كلمة (?:السر|المرور)|لا تشارك",
@@ -82,7 +90,8 @@ object Capture {
     )
 
     fun looksLikePayment(text: String): Boolean =
-        money.containsMatchIn(text) && moved.containsMatchIn(text) && !secret.containsMatchIn(receiptCode.replace(text, ""))
+        money.containsMatchIn(text) && moved.containsMatchIn(text) &&
+            !secret.containsMatchIn(if (ask.containsMatchIn(text)) text else receiptCode.replace(text, ""))
 
     /** Says only that a bank message came. No amount and no name: it can show on the lock screen. */
     fun alert(context: Context) {

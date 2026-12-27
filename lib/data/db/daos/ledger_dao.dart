@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 
+import '../../../l10n/ar.dart';
+import '../../../l10n/tr.dart';
 import '../../../models/money.dart';
 import '../database.dart';
 import '../tables.dart';
@@ -80,12 +82,20 @@ class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
     final text = f.query.trim();
     if (text.isNotEmpty) {
       final like = '%${text.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%';
+      // The names Mint came with are stored in English and shown in Arabic.
+      final stored = [if (useArabic) for (final e in ar.entries) if (e.value.contains(text)) e.key];
+      Expression<bool> named(TextColumn name) => name.like(like, escapeChar: r'\') | name.isIn(stored);
+      final inAccounts = selectOnly(accounts)
+        ..addColumns([accounts.id])
+        ..where(named(accounts.name));
       q.where((t) =>
           t.title.like(like, escapeChar: r'\') |
           t.note.like(like, escapeChar: r'\') |
           t.categoryId.isInQuery(selectOnly(categories)
             ..addColumns([categories.id])
-            ..where(categories.name.like(like, escapeChar: r'\'))));
+            ..where(named(categories.name))) |
+          t.accountId.isInQuery(inAccounts) |
+          t.toAccountId.isInQuery(inAccounts));
     }
     q.orderBy([(t) => OrderingTerm.desc(t.date), (t) => OrderingTerm.desc(t.id)]);
     if (f.minAmount == null && f.maxAmount == null && f.title == null) return q.watch();
