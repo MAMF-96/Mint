@@ -21,7 +21,6 @@ import 'backup_screens.dart';
 import 'budgets_screen.dart';
 import 'home_cards.dart';
 import 'home_shell.dart';
-import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
 import 'update_dialog.dart';
 import 'sms_review_screen.dart';
@@ -108,8 +107,6 @@ class DashboardScreen extends ConsumerWidget {
         ],
         note: worth.owed == 0 || account != null ? null : 'You owe {amount} on cards'.tr({'amount': formatMoney(worth.owed, base)}),
         actions: [
-          HeroButton(Icons.swap_horiz, 'Transfer between accounts'.tr(),
-              () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)), label: 'Transfer'.tr()),
           HeroButton(Icons.sms_outlined, 'Bank messages'.tr(), () => push(context, const SmsReviewScreen()),
               label: 'Bank SMS'.tr(), badge: sms),
         ],
