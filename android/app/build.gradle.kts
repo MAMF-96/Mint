@@ -1,11 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Your own signing key. See "Release" in README.md.
+val key = Properties().apply {
+    rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
 android {
-    namespace = "com.local.mint"
+    namespace = "com.mamf.mint"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
@@ -17,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.local.mint"
+        applicationId = "com.mamf.mint"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26
@@ -30,11 +37,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (key.isNotEmpty()) {
+            create("release") {
+                storeFile = file(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the key the build still runs, but cannot update a released Mint.
+            signingConfig = signingConfigs.getByName(if (key.isNotEmpty()) "release" else "debug")
         }
     }
 }

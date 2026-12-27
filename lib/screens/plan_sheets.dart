@@ -717,7 +717,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
         if (_kind == AssetKind.certificate)
           DateField(_maturity, (d) => setState(() => _maturity = dayOf(d)),
               label: 'Maturity date'.tr(), onClear: () => setState(() => _maturity = null)),
-        Text('Mint has no internet access, so update prices yourself.'.tr(), style: Theme.of(context).textTheme.bodySmall),
+        Text('Mint does not fetch prices, so update them yourself.'.tr(), style: Theme.of(context).textTheme.bodySmall),
         if (a != null && a!.kind != AssetKind.item)
           OutlinedButton(
               onPressed: () {

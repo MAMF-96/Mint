@@ -1,6 +1,6 @@
 # Mint
 
-Offline personal finance app for Android (`com.local.mint`). No account, AI, ads, analytics or network access.
+Offline personal finance app for Android (`com.mamf.mint`). No account, AI, ads or analytics. It goes online only to look for a new version on GitHub, and you can turn that off.
 
 In Arabic or English: the phone's language at first, then the one chosen in Settings.
 
@@ -16,9 +16,23 @@ flutter build apk --release
 tool/verify_offline.sh           # needs ANDROID_HOME
 ```
 
-Building downloads packages. The app itself never goes online.
+Building downloads packages.
 
-**Before you give the APK to others**, create your own signing key and set it in `android/app/build.gradle.kts`. It currently uses the debug key of the machine that builds it, and Android refuses an update signed with a different key. Export a backup before you reinstall.
+## Release
+
+Android installs an update only if it is signed with the same key as the version on the phone. Keep `mint-release.jks` and its password in a safe place with a second copy, and never commit them. Without them nobody can update an installed Mint again.
+
+To build with the key, create `android/key.properties` (ignored by git):
+
+```
+storeFile=/path/to/mint-release.jks
+storePassword=...
+keyAlias=mint
+```
+
+To publish, raise `version` in `pubspec.yaml` and in `lib/services/update_service.dart`, then push to `main`. `.github/workflows/release.yml` tests, builds, and publishes `v<version>` under Releases. It needs two repository secrets (Settings, Secrets and variables, Actions): `KEYSTORE_BASE64`, from `base64 -w0 mint-release.jks`, and `KEYSTORE_PASSWORD`. Until they are set it does nothing.
+
+Mint looks for a newer release each time it opens, and Android asks before it installs.
 
 ## Structure
 
@@ -59,6 +73,7 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 | Gam'eya (rotating savings) | Yes. Shares, your turn, the pot and reminders |
 | Insights | Yes. A weekly review, a year in review and a report for any dates |
 | Spreadsheet import, Excel export | Yes, as CSV from any bank or app, and a report to print |
+| Moving here | Settings, "Move from Say" reads the CSV that Say exports: accounts with their balances, categories, transactions, transfers and card payments. Say leaves budgets, bills, goals, gam'eyas and gold out of that file |
 | Widgets, app lock | Yes. An add button, safe to spend, next bills, balance, accounts and a goal |
 | AI assistant, shopping agent, offers, household sharing, referrals | No. They need AI or a server |
 
@@ -73,21 +88,21 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 - **Seasons** (Plan, Goals): save each month for Ramadan, the two Eids or school. Islamic dates are calculated and can be a day or two off.
 - **Warranties** (Plan): expiry date, a reminder two weeks before, and a photo of the receipt.
 
-## Offline verification
+## What goes online
 
-`tool/verify_offline.sh` checks the first four on the built APK.
+Only the update check in `Updater.kt`: it reads this repository's newest release from GitHub and, if you agree, downloads its APK. GitHub sees your IP address, as with any visit. None of your data is sent. Turn it off in Settings, About.
 
-- [ ] The APK has no `INTERNET`, `ACCESS_NETWORK_STATE` or `ACCESS_WIFI_STATE` permission. Android then blocks every socket the app or a library opens.
+`tool/verify_offline.sh` checks the built APK and the code:
+
+- [ ] `INTERNET` is the only network permission, and only `Updater.kt` has network code, with GitHub addresses only.
 - [ ] `allowBackup` is false, so Android does not copy the database to Google Drive.
 - [ ] `lib/` has no HTTP, socket or URL code.
 - [ ] No network, ads or analytics package is a dependency.
-- [ ] By hand: turn on airplane mode, install, and use every screen.
-- [ ] By hand: in Android Settings, Apps, Mint, "Mobile data" shows no usage.
-
-`INTERNET` is in the debug and profile manifests only, for Flutter hot reload. Install the release build.
+- [ ] By hand: turn on airplane mode, and use every screen.
 
 | Permission | Why |
 | --- | --- |
+| `INTERNET`, `REQUEST_INSTALL_PACKAGES` | New versions from GitHub |
 | `USE_BIOMETRIC` | Fingerprint or face unlock |
 | `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` | Due date reminders. Off until you turn them on |
 | `READ_SMS` | Bank SMS import. Off until you turn it on |

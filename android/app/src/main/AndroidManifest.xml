@@ -1,10 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Offline by construction: Android blocks every socket without INTERNET.
-         "remove" also strips these if a library ever asks for them. The debug
-         and profile manifests add INTERNET back for Flutter hot reload only. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Only for updates from GitHub Releases (Updater.kt). Nothing else goes online. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- "remove" strips these if a library ever asks for them. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
 
@@ -25,6 +25,7 @@
         android:name="${applicationName}"
         android:allowBackup="false"
         android:largeHeap="true"
+        android:usesCleartextTraffic="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true"
         android:icon="@mipmap/ic_launcher">
@@ -124,6 +125,9 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/camera_paths" />
         </provider>
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false" />
         <!-- These two are off until the user turns them on in Settings (Capture.kt). -->
         <receiver
             android:name=".SmsReceiver"

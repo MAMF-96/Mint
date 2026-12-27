@@ -13,9 +13,11 @@ import '../providers/lock_provider.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../services/backup/sealed.dart';
+import '../services/backup/say_import.dart';
 import '../services/glance_native.dart';
 import '../services/capture_native.dart';
 import '../services/native.dart';
+import '../services/update_service.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/theme.dart';
@@ -25,6 +27,7 @@ import 'export_sheet.dart';
 import 'import_screen.dart';
 import 'capture_rules_screen.dart';
 import 'lock_screen.dart';
+import 'update_dialog.dart';
 
 void openRates(BuildContext context) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const RatesScreen()));
@@ -201,9 +204,21 @@ class SettingsScreen extends ConsumerWidget {
         ]),
         const _BackupSection(),
         Section('About'.tr(), children: [
+          const ListTile(title: Text('Mint ${UpdateService.version}')),
           ListTile(
-              title: const Text('Mint 1.1.0'),
-              subtitle: Text('Works fully offline. The app has no internet permission, so nothing can leave this phone unless you export it.'.tr())),
+              title: Text('Check for updates'.tr()),
+              subtitle: Text('From this project on GitHub'.tr()),
+              onTap: () => guarded(context, () async {
+                    final update = await UpdateService.newer();
+                    if (!context.mounted) return;
+                    if (update == null) return toast(context, 'You have the newest version'.tr());
+                    await offerUpdate(context, ref, update);
+                  })),
+          SwitchListTile(
+              title: Text('Check when Mint opens'.tr()),
+              subtitle: Text('This is the only time Mint goes online. It asks GitHub for the newest version and sends none of your data.'.tr()),
+              value: s.checkUpdates,
+              onChanged: (on) => guarded(context, () => dao.put('checkUpdates', '$on'))),
         ]),
       ]),
     );
@@ -338,6 +353,27 @@ class _BackupSection extends ConsumerWidget {
       }
     }
 
+    Future<void> importCsv() => guarded(context, () async {
+          final text = await open(['csv', 'txt']);
+          if (text == null) return;
+          final table = CsvTable.parse(text);
+          if (SayImport.isSay(table)) {
+            final say = await SayImport.read(db, ref.workspaceId, table, ref.read(settingsProvider).baseCurrency);
+            if (context.mounted) await confirmSayImport(context, say);
+            return;
+          }
+          final account = (ref.read(accountsProvider).value ?? const []).where((a) => !a.archived).firstOrNull ??
+              (throw RuleException('Add an account first.'.tr()));
+          if (!table.isMint) {
+            final saved = await db.settingsDao.readSettings();
+            if (!context.mounted) return;
+            await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ImportScreen(text, saved)));
+            return;
+          }
+          final result = await backup.previewCsv(text, ref.workspaceId, account, ref.read(ratesProvider));
+          if (context.mounted) await confirmImport(context, backup, result, account);
+        });
+
     return Section('Backup & restore'.tr(), children: [
       ListTile(
           leading: const Icon(Icons.save_alt),
@@ -408,20 +444,24 @@ class _BackupSection extends ConsumerWidget {
         leading: const Icon(Icons.upload_file_outlined),
         title: Text('Import transactions'.tr()),
         subtitle: Text('From a CSV file'.tr()),
-        onTap: () => guarded(context, () async {
-          final text = await open(['csv', 'txt']);
-          if (text == null) return;
-          final account = (ref.read(accountsProvider).value ?? const []).where((a) => !a.archived).firstOrNull ??
-              (throw RuleException('Add an account first.'.tr()));
-          if (!CsvTable.parse(text).isMint) {
-            final saved = await db.settingsDao.readSettings();
-            if (!context.mounted) return;
-            await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ImportScreen(text, saved)));
-            return;
+        onTap: importCsv,
+      ),
+      ListTile(
+        leading: const Icon(Icons.move_down_outlined),
+        title: Text('Move from Say'.tr()),
+        subtitle: Text('Accounts with their balances, categories and transactions'.tr()),
+        onTap: () async {
+          if (await confirm(
+              context,
+              'Move from Say'.tr(),
+              '1. In Say, open Export Expenses.\n2. Choose "All time" and the CSV file, then save it to this phone.\n'
+                      '3. Come back here and choose that file.\n\n'
+                      'Say does not put budgets, bills, goals, gam\'eyas or gold in this file, so add those by hand.'
+                  .tr(),
+              action: 'Choose the file'.tr())) {
+            await importCsv();
           }
-          final result = await backup.previewCsv(text, ref.workspaceId, account, ref.read(ratesProvider));
-          if (context.mounted) await confirmImport(context, backup, result, account);
-        }),
+        },
       ),
     ]);
   }
@@ -436,7 +476,7 @@ class RatesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text('Exchange rates'.tr())),
       body: ListView(padding: pagePadding, children: [
-        Text('How many {base} is one unit? Mint is offline, so update these when they change.'.tr({'base': rates.base})),
+        Text('How many {base} is one unit? Mint does not fetch rates, so update these when they change.'.tr({'base': rates.base})),
         gap,
         Card(
           child: Column(children: [

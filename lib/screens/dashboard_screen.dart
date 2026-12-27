@@ -19,6 +19,7 @@ import 'budgets_screen.dart';
 import 'home_shell.dart';
 import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
+import 'update_dialog.dart';
 import 'sms_review_screen.dart';
 import 'transactions_screen.dart';
 
@@ -75,6 +76,11 @@ class DashboardScreen extends ConsumerWidget {
         ],
       ),
       children: [
+        if (ref.watch(updateProvider).value case final update?)
+          Notice(
+              icon: Icons.system_update_outlined,
+              text: 'Mint {version} is ready to install'.tr({'version': update.version}),
+              onTap: () => offerUpdate(context, ref, update)),
         MissingRates({...worth.missing, ...month.missingRates}, onTap: () => openRates(context)),
         if (forecast != null && forecast.line.first.$2 >= 0)
           if (forecast.line.where((d) => d.$2 < 0).firstOrNull case (final day, _))

@@ -1,4 +1,4 @@
-package com.local.mint
+package com.mamf.mint
 
 import android.Manifest
 import android.content.Intent
@@ -47,6 +47,7 @@ class MainActivity : FlutterFragmentActivity() {
         addRequested = launchIntent?.action == ACTION_ADD
         Glance(this, flutterEngine.dartExecutor.binaryMessenger)
         Camera(this, flutterEngine.dartExecutor.binaryMessenger)
+        Updater(this, flutterEngine.dartExecutor.binaryMessenger)
         capture.attach(flutterEngine.dartExecutor.binaryMessenger, launchIntent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mint/native").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -70,6 +71,16 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Updater.onResume(this)
+    }
+
+    override fun onPause() {
+        Updater.onPause()
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -151,7 +162,7 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         private var started = false
         private const val MAX_PHOTO = 1600
-        const val ACTION_ADD = "com.local.mint.ADD"
+        const val ACTION_ADD = "com.mamf.mint.ADD"
         private const val SMS_REQUEST = 4301
     }
 }

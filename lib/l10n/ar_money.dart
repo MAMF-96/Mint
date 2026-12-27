@@ -221,7 +221,7 @@ const arMoney = <String, String>{
   'Price today, each': 'سعر الوحدة اليوم',
   'Total paid for it (optional)': 'إجمالي ما دُفع فيه (اختياري)',
   'Maturity date': 'تاريخ الاستحقاق',
-  'Mint has no internet access, so update prices yourself.': 'Mint لا يتصل بالإنترنت، فحدّث الأسعار بنفسك.',
+  'Mint does not fetch prices, so update them yourself.': 'لا يجلب Mint الأسعار، فحدّثها بنفسك.',
 
   // Gam'eya
   'Finished': 'انتهت',

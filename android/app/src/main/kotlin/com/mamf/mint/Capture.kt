@@ -1,4 +1,4 @@
-package com.local.mint
+package com.mamf.mint
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -21,7 +21,7 @@ import java.io.File
 
 /** What bank messages and payment notifications share. Dart decides what is on and sends it here. */
 object Capture {
-    const val ACTION_REVIEW = "com.local.mint.REVIEW"
+    const val ACTION_REVIEW = "com.mamf.mint.REVIEW"
     private const val ALERT = 4310
     private const val CHANNEL = "bank_messages"
     private const val MAX_KEPT = 200

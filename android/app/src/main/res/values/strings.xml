@@ -19,4 +19,5 @@
     <!-- brandDeep in lib/widgets/brand.dart -->
     <color name="brand_deep">#234E40</color>
     <color name="brand">#3C7D67</color>
+    <string name="update_refused">Android did not accept the update. Free some space, or install it from GitHub.</string>
 </resources>

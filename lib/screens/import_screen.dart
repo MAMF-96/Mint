@@ -10,6 +10,7 @@ import '../repositories/ledger_repository.dart';
 import '../services/backup/backup_service.dart';
 import '../services/backup/csv.dart';
 import '../services/backup/csv_mapping.dart';
+import '../services/backup/say_import.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 
@@ -33,6 +34,37 @@ Future<bool> confirmImport(BuildContext context, BackupService backup, CsvImport
   await backup.saveCsv(result);
   if (context.mounted) toast(context, trCount(result.rows.length, 'Imported {n} transactions', 'Imported {n} transactions'));
   return true;
+}
+
+/// Shows what a file from Say holds, with the balances it leads to, then imports it.
+Future<void> confirmSayImport(BuildContext context, SayImport result) async {
+  final fresh = result.fresh.toList();
+  final details = [
+    if (result.period case final period?)
+      'This file covers only "{period}", so balances will differ from Say. Export again with "All time" to bring everything.'
+          .tr({'period': period}),
+    if (result.newCategories > 0) trCount(result.newCategories, '1 new category.', '{n} new categories.'),
+    if (result.duplicates > 0) trCount(result.duplicates, '{n} already in Mint and skipped.', '{n} already in Mint and skipped.'),
+    if (result.adjustmentsLeft > 0)
+      trCount(result.adjustmentsLeft, '1 balance adjustment left out: its account is already in use in Mint.',
+          '{n} balance adjustments left out: their accounts are already in use in Mint.'),
+    if (result.problems.isNotEmpty) trCount(result.problems.length, '{n} rows cannot be read:', '{n} rows cannot be read:'),
+    ...result.problems.take(5),
+    if (result.problems.length > 5) 'and {n} more'.tr({'n': result.problems.length - 5}),
+    if (fresh.isNotEmpty) ...[
+      '\n${'Balances after the import. Compare them with Say:'.tr()}',
+      for (final a in fresh) '${a.name.tr()}: ${formatMoney(a.balance, a.currency)}',
+    ],
+  ].join('\n');
+  if (result.count == 0 && fresh.every((a) => a.known != null && a.opening == 0)) {
+    throw RuleException('${'Nothing to import.'.tr()}\n$details');
+  }
+  if (!await confirm(context, trCount(result.count, 'Import {n} transactions?', 'Import {n} transactions?'), details,
+      action: 'Import'.tr())) {
+    return;
+  }
+  await result.save();
+  if (context.mounted) toast(context, trCount(result.count, 'Imported {n} transactions', 'Imported {n} transactions'));
 }
 
 /// Asks what each column of a bank's or another app's CSV means.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Proves the release APK cannot use the network. Run after:
+# Checks that nothing but the update check can use the network. Run after:
 #   flutter build apk --release
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,8 +12,8 @@ check() { # check <description> <text that must be empty>
 }
 
 permissions="$("$aapt2" dump permissions "$apk")"
-check "APK has no network permission" \
-  "$(grep -E 'INTERNET|NETWORK|WIFI|BLUETOOTH|NFC|AD_ID|c2dm' <<<"$permissions" || true)"
+check "No network permission besides INTERNET, for updates" \
+  "$(grep -E 'NETWORK|WIFI|BLUETOOTH|NFC|AD_ID|c2dm' <<<"$permissions" || true)"
 
 manifest="$("$aapt2" dump xmltree "$apk" --file AndroidManifest.xml)"
 check "Android cloud backup is off" \
@@ -21,6 +21,10 @@ check "Android cloud backup is off" \
 
 check "No network code in lib/" \
   "$(grep -rnE "HttpClient|WebSocket|RawSocket|Socket\.|InternetAddress|NetworkImage|Image\.network|package:(http|dio)/|https?://" lib --include='*.dart' || true)"
+
+check "Only Updater.kt goes online, and only to GitHub" \
+  "$(grep -rnE "URLConnection|URL\(|Socket|OkHttp|DownloadManager|WebView|https?://" android/app/src/main/kotlin \
+    | grep -vE 'Updater\.kt:.*(HttpURLConnection|"https://(api\.github\.com/repos|github\.com)/\$REPO/)' || true)"
 
 deps="$(sed -n '/^dependencies:/,/^dev_dependencies:/p' pubspec.yaml)"
 check "No network, ads or analytics dependency" \

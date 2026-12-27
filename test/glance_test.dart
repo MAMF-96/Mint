@@ -593,7 +593,7 @@ void main() {
       'lib/providers/glance_provider.dart', 'lib/services/backup/sealed.dart', 'lib/screens/settings_screen.dart',
     ]) {
       for (final m in literal.allMatches(File(f).readAsStringSync())) {
-        final text = m[1]!;
+        final text = m[1]!.replaceAll(r"\'", "'");
         // The last line of a text split over two.
         expect(ar.keys.any((k) => k == text || k.endsWith(text)), isTrue, reason: '$f: $text');
       }

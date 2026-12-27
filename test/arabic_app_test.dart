@@ -34,7 +34,7 @@ const _pendingWords = <String>{};
 
 /// Names typed by the user, and words that are the same in Arabic.
 const _names = ['Vodafone Cash', 'Uber', 'Gym'];
-const _words = {'Mint', 'CSV', 'Excel', 'English', ...currencies};
+const _words = {'Mint', 'CSV', 'Excel', 'English', 'GitHub', 'Say', ...currencies};
 
 class _FakeLock extends LockNotifier {
   @override

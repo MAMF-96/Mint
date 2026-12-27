@@ -1,4 +1,4 @@
-package com.local.mint
+package com.mamf.mint
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -102,7 +102,7 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
         // Extras do not tell two intents apart, the action does.
         0,
         Intent(context, MainActivity::class.java)
-            .setAction("com.local.mint.OPEN_$tab")
+            .setAction("com.mamf.mint.OPEN_$tab")
             .putExtra(EXTRA_TAB, tab)
             // CLEAR_TOP closes a camera or picker over MainActivity, which then gets this in onNewIntent.
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -123,7 +123,7 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
     companion object {
         const val DATA = "data"
         const val EXTRA_TAB = "tab"
-        private const val ACTION_EXPIRED = "com.local.mint.EXPIRED"
+        private const val ACTION_EXPIRED = "com.mamf.mint.EXPIRED"
 
         fun prefs(context: Context) = context.getSharedPreferences("glance", Context.MODE_PRIVATE)
 

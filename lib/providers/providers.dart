@@ -15,6 +15,7 @@ import '../repositories/planning_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../services/backup/backup_service.dart';
 import '../services/reminder_service.dart';
+import '../services/update_service.dart';
 import '../widgets/common.dart' show dateLocale;
 
 final dbProvider = Provider<MintDatabase>((ref) {
@@ -264,3 +265,14 @@ extension RefDb on WidgetRef {
 
 /// Lets app-level code (widget shortcut) open sheets.
 final navigatorKey = GlobalKey<NavigatorState>();
+
+/// A newer Mint on GitHub, or null. Asked once each time the app starts.
+final updateProvider = FutureProvider((ref) async {
+  await ref.watch(settingsReadyProvider.future);
+  if (!ref.watch(settingsProvider.select((s) => s.checkUpdates))) return null;
+  try {
+    return await UpdateService.newer();
+  } catch (_) {
+    return null; // No connection. The next start asks again.
+  }
+});

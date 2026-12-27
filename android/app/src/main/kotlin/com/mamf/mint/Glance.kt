@@ -1,4 +1,4 @@
-package com.local.mint
+package com.mamf.mint
 
 import android.content.Context
 import android.content.Intent

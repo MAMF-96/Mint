@@ -29,6 +29,9 @@ class AppSettings {
   bool get reminders => _v['reminders'] == 'true';
   bool get smsImport => _v['smsImport'] == 'true';
 
+  /// Asks GitHub for a newer Mint when the app opens. The only thing that goes online.
+  bool get checkUpdates => _v['checkUpdates'] != 'false';
+
   bool get flipToHide => _v['flipToHide'] == 'true';
 
   /// Whether home-screen widgets may show amounts although a PIN is set.

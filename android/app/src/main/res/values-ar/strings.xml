@@ -8,4 +8,5 @@
     <string name="widget_accounts">الحسابات</string>
     <string name="widget_goal">تقدم الهدف</string>
     <string name="widget_open">افتح Mint</string>
+    <string name="update_refused">لم يقبل Android التحديث. وفّر بعض المساحة، أو ثبّته من GitHub.</string>
 </resources>

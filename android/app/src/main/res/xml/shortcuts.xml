@@ -6,8 +6,8 @@
         android:shortcutId="add"
         android:shortcutShortLabel="@string/add_transaction">
         <intent
-            android:action="com.local.mint.ADD"
-            android:targetClass="com.local.mint.MainActivity"
-            android:targetPackage="com.local.mint" />
+            android:action="com.mamf.mint.ADD"
+            android:targetClass="com.mamf.mint.MainActivity"
+            android:targetPackage="com.mamf.mint" />
     </shortcut>
 </shortcuts>

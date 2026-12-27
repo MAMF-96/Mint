@@ -1,4 +1,4 @@
-package com.local.mint
+package com.mamf.mint
 
 import android.Manifest
 import android.app.Activity

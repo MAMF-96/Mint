@@ -148,8 +148,20 @@ const arApp = <String, String>{
       'رسالة واحدة للمراجعة في الرئيسية|رسالتان للمراجعة في الرئيسية|{n} رسائل للمراجعة في الرئيسية|{n} رسالة للمراجعة في الرئيسية',
   'Permission is off. Turn this off and on again to allow it.': 'الإذن متوقف. أوقف هذا الخيار ثم شغّله للسماح به.',
   'About': 'عن التطبيق',
-  'Works fully offline. The app has no internet permission, so nothing can leave this phone unless you export it.':
-      'يعمل بالكامل بدون إنترنت. لا يملك التطبيق إذن الإنترنت، فلا يخرج شيء من هذا الهاتف إلا إذا صدّرته.',
+  'Check for updates': 'البحث عن تحديث',
+  'From this project on GitHub': 'من صفحة المشروع على GitHub',
+  'You have the newest version': 'لديك أحدث إصدار',
+  'Check when Mint opens': 'البحث عن تحديث عند فتح Mint',
+  'This is the only time Mint goes online. It asks GitHub for the newest version and sends none of your data.':
+      'هذه المرة الوحيدة التي يتصل فيها Mint بالإنترنت. يسأل GitHub عن أحدث إصدار ولا يرسل أيًا من بياناتك.',
+  'Mint {version} is ready to install': 'الإصدار {version} من Mint جاهز للتثبيت',
+  'Update to Mint {version}?': 'التحديث إلى Mint {version}؟',
+  'Download: {size} MB. Your data stays as it is.': 'حجم التنزيل: {size} ميجابايت. تبقى بياناتك كما هي.',
+  'Update': 'تحديث',
+  'Downloading Mint {version}': 'جارٍ تنزيل Mint {version}',
+  'Allow Mint to install updates, then tap Update again.': 'اسمح لـ Mint بتثبيت التحديثات، ثم اضغط تحديث مرة أخرى.',
+  'Could not reach GitHub. Check your connection and try again.': 'تعذر الاتصال بـ GitHub. تحقق من الاتصال وحاول مرة أخرى.',
+  'The update could not be downloaded. Try again.': 'تعذر تنزيل التحديث. حاول مرة أخرى.',
 
   // Backup and restore
   'Backup & restore': 'النسخ الاحتياطي والاسترجاع',
@@ -174,6 +186,23 @@ const arApp = <String, String>{
   'Backup restored': 'تم استرجاع النسخة الاحتياطية',
   'Import transactions': 'استيراد معاملات',
   'From a CSV file': 'من ملف CSV',
+  'Move from Say': 'النقل من Say',
+  'Accounts with their balances, categories and transactions': 'الحسابات بأرصدتها والتصنيفات والمعاملات',
+  '1. In Say, open Export Expenses.\n2. Choose "All time" and the CSV file, then save it to this phone.\n3. Come back here and choose that file.\n\nSay does not put budgets, bills, goals, gam\'eyas or gold in this file, so add those by hand.':
+      '1. في Say افتح "تصدير المصروفات".\n2. اختر كل الفترات وملف CSV، ثم احفظه على هذا الهاتف.\n3. ارجع إلى هنا واختر الملف.\n\nلا يضع Say الميزانيات والفواتير والأهداف والجمعيات والذهب في هذا الملف، فأضفها بنفسك.',
+  'Choose the file': 'اختيار الملف',
+  'This file covers only "{period}", so balances will differ from Say. Export again with "All time" to bring everything.':
+      'يغطي هذا الملف "{period}" فقط، فستختلف الأرصدة عن Say. صدّر مرة أخرى مع اختيار كل الفترات لنقل كل شيء.',
+  '{n} new categories.': 'تصنيف جديد واحد.|تصنيفان جديدان.|{n} تصنيفات جديدة.|{n} تصنيفًا جديدًا.',
+  '{n} balance adjustments left out: their accounts are already in use in Mint.':
+      'تُرك تعديل رصيد واحد لأن حسابه مستخدم بالفعل في Mint.|تُرك تعديلا رصيد لأن حسابيهما مستخدمان بالفعل في Mint.|تُركت {n} تعديلات رصيد لأن حساباتها مستخدمة بالفعل في Mint.|تُرك {n} تعديل رصيد لأن حساباتها مستخدمة بالفعل في Mint.',
+  'Balances after the import. Compare them with Say:': 'الأرصدة بعد الاستيراد. قارنها بما في Say:',
+  'Row {n}: type "{value}" is not known': 'الصف {n}: النوع "{value}" غير معروف',
+  'Row {n}: this transfer names no account': 'الصف {n}: هذا التحويل بلا حساب',
+  // Categories that come from Say
+  'Restaurants': 'مطاعم', 'Delivery': 'توصيل', 'Fuel': 'وقود', 'Car Care': 'صيانة السيارة', 'Clothes': 'ملابس',
+  'Pharmacy': 'صيدلية', 'Gym & Sports': 'رياضة', 'Personal Care': 'عناية شخصية', 'Charity': 'صدقات', 'Work': 'عمل',
+  'Investment': 'استثمار', 'Refund': 'استرداد', 'Bonus': 'مكافأة', 'Cashback': 'كاش باك', 'Freelance': 'عمل حر',
   'Add an account first.': 'أضف حسابًا أولًا.',
   'The backup is damaged. Your current data was not changed.': 'النسخة الاحتياطية تالفة. لم تتغير بياناتك الحالية.',
   'This file is not a Mint backup.': 'هذا الملف ليس نسخة احتياطية من Mint.',
@@ -195,8 +224,8 @@ const arApp = <String, String>{
 
   // Exchange rates
   'Set the {currency} exchange rate first.': 'حدد سعر صرف {currency} أولًا.',
-  'How many {base} is one unit? Mint is offline, so update these when they change.':
-      'كم {base} تساوي وحدة واحدة؟ يعمل Mint بدون إنترنت، فحدّث الأسعار عندما تتغير.',
+  'How many {base} is one unit? Mint does not fetch rates, so update these when they change.':
+      'كم {base} تساوي وحدة واحدة؟ لا يجلب Mint الأسعار، فحدّثها عندما تتغير.',
   'Not set': 'غير محدد',
   '1 {from} in {to}': 'سعر \u20661 {from}\u2069 بعملة {to}',
   'Enter a rate above zero.': 'اكتب سعرًا أكبر من صفر.',
