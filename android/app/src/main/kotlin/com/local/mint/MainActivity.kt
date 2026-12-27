@@ -20,6 +20,7 @@ import java.io.ByteArrayOutputStream
 class MainActivity : FlutterFragmentActivity() {
     private var smsResult: MethodChannel.Result? = null
     private var addRequested = false
+    private val capture = CaptureChannel(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Once per process: a second activity can start while the first waits for a picker.
@@ -38,6 +39,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         addRequested = intent?.action == ACTION_ADD
+        capture.attach(flutterEngine.dartExecutor.binaryMessenger, intent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mint/native").setMethodCallHandler { call, result ->
             when (call.method) {
                 "requestSms" -> requestSms(result)
@@ -65,6 +67,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == ACTION_ADD) addRequested = true
+        capture.onIntent(intent)
     }
 
     private fun hasSms() = checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
@@ -78,6 +81,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        capture.onPermissionResult(requestCode)
         if (requestCode != SMS_REQUEST) return
         smsResult?.success(hasSms())
         smsResult = null

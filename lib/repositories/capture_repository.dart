@@ -1,0 +1,139 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart';
+
+import '../data/db/daos/ledger_dao.dart';
+import '../data/db/database.dart';
+import '../l10n/tr.dart';
+import '../services/capture.dart';
+import '../services/capture_native.dart';
+import '../services/text_parser.dart';
+import 'ledger_repository.dart';
+import 'settings_repository.dart';
+
+/// What a bank says is left in an account.
+typedef ToldBalance = ({DateTime at, int amount});
+
+/// Rules about bank messages, payment notifications and balances told by banks.
+class CaptureRepository {
+  CaptureRepository(this.db);
+  final MintDatabase db;
+
+  // Rules
+
+  Stream<List<CaptureRule>> watchRules() =>
+      (db.select(db.captureRules)..orderBy([(r) => OrderingTerm.asc(r.phrase.lower())])).watch();
+
+  /// Inserts, or changes the rule with the same id or phrase. A rule that
+  /// ignores also takes the messages it covers off the waiting list.
+  Future<void> saveRule(CaptureRulesCompanion row) => db.transaction(() async {
+        final phrase = row.phrase.value.trim();
+        if (phrase.length < 2) throw RuleException('Enter at least two letters to look for.'.tr());
+        final rules = await db.select(db.captureRules).get();
+        final same = rules.where((r) => r.phrase.toLowerCase() == phrase.toLowerCase()).firstOrNull;
+        final id = row.id.present ? row.id.value : same?.id;
+        if (same != null && same.id != id) throw RuleException('There is already a rule for “{phrase}”.'.tr({'phrase': phrase}));
+        final values = row.copyWith(id: const Value.absent(), phrase: Value(phrase));
+        id == null
+            ? await db.into(db.captureRules).insert(values)
+            : await (db.update(db.captureRules)..where((r) => r.id.equals(id))).write(values);
+        final now = await db.select(db.captureRules).get();
+        for (final s in await db.settingsDao.watchPendingSms().first) {
+          if (ruleFor(now, s.sender, s.body)?.kind == CaptureKind.ignore) {
+            await db.settingsDao.setSmsStatus(s.key, SmsStatus.ignored);
+          }
+        }
+      });
+
+  Future<void> deleteRule(CaptureRule r) => (db.delete(db.captureRules)..where((x) => x.id.equals(r.id))).go();
+
+  // Payment notifications
+
+  /// Tells the Android side what is switched on. The settings in the database
+  /// decide, so this also puts things right after a restore.
+  Future<void> applySettings() async => CaptureNative.configure(AppSettings(await db.settingsDao.readSettings()));
+
+  /// Moves payment notifications kept by Android's side to the messages to review.
+  Future<void> drainNotifications() async {
+    final lines = await CaptureNative.readNotifications();
+    if (lines.isEmpty) return;
+    final rules = await db.select(db.captureRules).get();
+    final blocked = AppSettings(await db.settingsDao.readSettings()).blockedApps;
+    final rows = <SmsItemsCompanion>[];
+    for (final line in lines) {
+      final Map n;
+      try {
+        n = jsonDecode(line) as Map;
+      } catch (_) {
+        continue; // Cut off by a crash.
+      }
+      final app = '${n['app']}', sender = '${n['label']}', body = '${n['text']}', at = n['date'];
+      if (at is! int || blocked.containsKey(app) || parseBankSms(body) == null) continue;
+      if (ruleFor(rules, sender, body)?.kind == CaptureKind.ignore) continue;
+      rows.add(SmsItemsCompanion.insert(
+        key: sha256.convert(utf8.encode('$app|$at|$body')).toString(),
+        sender: sender,
+        body: body,
+        date: DateTime.fromMillisecondsSinceEpoch(at),
+        status: SmsStatus.pending,
+        app: Value(app),
+      ));
+    }
+    await db.settingsDao.addSms(rows);
+    await CaptureNative.forgetNotifications(lines);
+  }
+
+  Expression<bool> _waitingFrom($SmsItemsTable s, String? app) =>
+      s.status.equalsValue(SmsStatus.pending) & (app == null ? s.app.isNotNull() : s.app.equals(app));
+
+  Future<int> waitingNotifications() async =>
+      (await (db.select(db.smsItems)..where((s) => _waitingFrom(s, null))).get()).length;
+
+  /// Off also deletes what was kept and not reviewed.
+  Future<void> setNotificationImport(bool on) async {
+    await db.transaction(() async {
+      await db.settingsDao.put('notificationImport', '$on');
+      if (!on) await (db.delete(db.smsItems)..where((s) => _waitingFrom(s, null))).go();
+    });
+    await applySettings();
+  }
+
+  /// Never reads [app] again and drops its waiting messages.
+  Future<void> blockApp(String app, String label) => _setBlocked(app, label);
+  Future<void> unblockApp(String app) => _setBlocked(app, null);
+
+  Future<void> _setBlocked(String app, String? label) async {
+    await db.transaction(() async {
+      final apps = {...AppSettings(await db.settingsDao.readSettings()).blockedApps}..remove(app);
+      if (label != null) {
+        apps[app] = label;
+        await (db.delete(db.smsItems)..where((s) => _waitingFrom(s, app))).go();
+      }
+      await db.settingsDao.put('blockedApps', jsonEncode(apps));
+    });
+    await applySettings();
+  }
+
+  // Balances
+
+  /// How far off Mint is from the [told] balance of [accountId]. Null when they
+  /// agree, or when something newer was added, so the two cannot be compared.
+  Future<({Account account, int current})?> balanceGap(int accountId, ToldBalance told) async {
+    final account = await db.ledgerDao.account(accountId);
+    final since = await db.ledgerDao
+        .watchTransactions(account.workspaceId, TxFilter(accountId: accountId, from: told.at))
+        .first;
+    if (since.any((t) => t.date.isAfter(told.at))) return null;
+    final current = (await db.ledgerDao.watchBalances(account.workspaceId).first)[accountId]!;
+    return current == told.amount ? null : (account: account, current: current);
+  }
+}
+
+/// The balance in the bank's message, with the account it is about. Null for a
+/// credit card, where banks tell what is left to spend.
+(Account, ToldBalance)? toldBalance(SmsItem s, BankSms p, Account? account) {
+  final b = p.balance;
+  if (b == null || account == null || account.type == AccountType.card || account.currency != b.currency) return null;
+  return (account, (at: s.date, amount: b.amount));
+}

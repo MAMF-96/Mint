@@ -7,6 +7,8 @@ import 'providers/providers.dart';
 import 'screens/home_shell.dart';
 import 'screens/lock_screen.dart';
 import 'screens/quick_entry_sheet.dart';
+import 'screens/sms_review_screen.dart';
+import 'services/capture_native.dart';
 import 'services/native.dart';
 import 'widgets/common.dart';
 import 'widgets/theme.dart';
@@ -59,6 +61,13 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
         // Fails when the permission was revoked: Settings shows how to fix it.
         await _step('sms', () => ref.read(settingsRepoProvider).scanSms(settings, now));
       }
+      await _step('capture', () async {
+        final capture = ref.read(captureProvider);
+        await capture.applySettings();
+        if (settings.notificationImport) await capture.drainNotifications();
+        if (await CaptureNative.takeReviewRequest()) _reviewRequested = true;
+      });
+      _openReview();
       await _step('shortcut', () async {
         if (await Native.takeAddRequest()) _addRequested = true;
       });
@@ -76,6 +85,16 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     }
   }
 
+  bool _reviewRequested = false;
+  void _openReview() {
+    final navigator = navigatorKey.currentState;
+    if (!_reviewRequested || navigator == null || ref.read(workspaceProvider) == null) return;
+    if (ref.read(lockProvider).status != LockStatus.unlocked) return;
+    _reviewRequested = false;
+    if (SmsReviewScreen.isOpen) return;
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const SmsReviewScreen()));
+  }
+
   bool _addRequested = false;
   void _openAdd() {
     final context = navigatorKey.currentContext;
@@ -89,6 +108,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final locked = ref.watch(lockProvider.select((s) => s.status)) != LockStatus.unlocked;
     ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openAdd()));
+    ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openReview()));
     // Keep reminders in step with every change to bills and debts.
     ref.listen(
         remindersProvider,

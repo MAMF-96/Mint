@@ -1,0 +1,239 @@
+import '../data/db/database.dart';
+import '../models/dates.dart';
+import '../models/money.dart';
+import 'text_parser.dart';
+
+/// What Mint proposes to add for a bank message, or for two messages that are
+/// the two ends of one transfer.
+class Capture {
+  Capture({
+    required this.sms,
+    required this.parsed,
+    required this.kind,
+    this.kindSure = true,
+    this.accountsSure = true,
+    this.account,
+    this.to,
+    this.matched,
+    this.categoryId,
+    this.kindFromRule = false,
+    this.other,
+  });
+  final SmsItem sms;
+  final BankSms parsed;
+
+  /// Never [CaptureKind.ignore].
+  final CaptureKind kind;
+  final bool kindSure, accountsSure, kindFromRule;
+
+  /// Where the money moved or, for a transfer, where it came from.
+  final Account? account;
+  final Account? to;
+
+  /// The account whose card digits are in the message.
+  final Account? matched;
+
+  /// From a rule the user made.
+  final int? categoryId;
+
+  /// The message that tells the receiving end of the same transfer.
+  final Capture? other;
+
+  /// A transaction or a waiting message that may be the same payment.
+  Txn? sameAs;
+  SmsItem? sameAsMessage;
+
+  bool get isTransfer => kind == CaptureKind.transfer;
+  bool get isDuplicate => sameAs != null || sameAsMessage != null;
+
+  /// Safe to add without a look.
+  bool get isCertain => kindSure && accountsSure && account != null && (!isTransfer || to != null);
+
+  TxType get type => switch (kind) {
+        CaptureKind.income => TxType.income,
+        CaptureKind.transfer => TxType.transfer,
+        _ => TxType.expense,
+      };
+
+  /// The merchant, else who sent it: what a rule is remembered by.
+  String get phrase => parsed.merchant.isEmpty ? sms.sender.trim() : parsed.merchant;
+
+  Account? get outOf => kind == CaptureKind.income ? null : account;
+  Account? get into => isTransfer ? to : kind == CaptureKind.income ? account : null;
+}
+
+/// The account whose card digits include [digits].
+Account? matchAccount(List<Account> accounts, String? digits) => _matches(accounts, digits).firstOrNull;
+
+List<Account> _matches(List<Account> accounts, String? digits) => digits == null
+    ? const []
+    : [
+        for (final a in accounts)
+          if (!a.archived && a.cardDigits.split(',').any((d) => d.trim() == digits)) a,
+      ];
+
+/// The rule for a message: the one with the longest phrase found in it.
+CaptureRule? ruleFor(List<CaptureRule> rules, String sender, String body) {
+  final text = asciiDigits('$sender\n$body').toLowerCase();
+  CaptureRule? best;
+  for (final r in rules) {
+    final phrase = asciiDigits(r.phrase).trim().toLowerCase();
+    if (phrase.isEmpty || phrase.length < (best?.phrase.length ?? 0)) continue;
+    // Short ones only as whole words: "we" is a phone company, "were" is not.
+    final found = phrase.length > 3
+        ? text.contains(phrase)
+        : RegExp('(?<![\\p{L}\\p{N}])${RegExp.escape(phrase)}(?![\\p{L}\\p{N}])', unicode: true).hasMatch(text);
+    if (found) best = r;
+  }
+  return best;
+}
+
+/// What to propose for each waiting message, newest first. Messages under an
+/// "always ignore" rule are left out. [apart] holds the keys of messages the
+/// user said are not one transfer.
+List<Capture> readCaptures({
+  required List<SmsItem> items,
+  required List<Account> accounts,
+  required List<CaptureRule> rules,
+  required List<Txn> txns,
+  Set<String> apart = const {},
+}) {
+  final open = [for (final a in accounts) if (!a.archived) a];
+  final all = [
+    for (final s in items)
+      if (parseBankSms(s.body) case final p?)
+        if (ruleFor(rules, s.sender, s.body) case final rule when rule?.kind != CaptureKind.ignore) _propose(s, p, open, rule),
+  ];
+  // The same payment told by SMS and by the bank's app: the SMS stays.
+  for (final c in all) {
+    if (c.sms.app == null) continue;
+    c.sameAsMessage = all
+        .where((o) => o.sms.app != c.sms.app && o.sameAsMessage == null && !identical(o, c) && _samePayment(c, o))
+        .firstOrNull
+        ?.sms;
+  }
+  final result = _pair(all, apart);
+  for (final c in result) {
+    c.sameAs = txns.where((t) => _isSame(c, t)).firstOrNull;
+  }
+  return result;
+}
+
+Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule) {
+  final firsts = _matches(open, p.cardDigits), seconds = _matches(open, p.otherDigits);
+  final first = firsts.firstOrNull, second = seconds.where((a) => a.id != first?.id).firstOrNull;
+  Account? byId(int? id) => open.where((a) => a.id == id).firstOrNull;
+  // Two of the user's own accounts: whatever it is called, the money stayed.
+  final bothMine = first != null && second != null && p.shape != SmsShape.purchase;
+  final kind = rule?.kind ??
+      switch (p.shape) {
+        SmsShape.withdrawal || SmsShape.cardPayment || SmsShape.ownTransfer => CaptureKind.transfer,
+        _ when bothMine => CaptureKind.transfer,
+        _ => p.isIncome ? CaptureKind.income : CaptureKind.expense,
+      };
+  final matched = first ?? second;
+  var sure = firsts.length < 2 && seconds.length < 2;
+  Account? from = matched, to;
+  if (kind == CaptureKind.transfer) {
+    if (p.shape == SmsShape.withdrawal) {
+      final cash = open.where((a) => a.type == AccountType.cash && a.id != from?.id);
+      final same = cash.where((a) => a.currency == p.currency).toList();
+      to = same.firstOrNull ?? cash.firstOrNull;
+      if (rule?.toAccountId == null) sure = sure && same.length == 1;
+    } else {
+      final incoming = p.shape == SmsShape.cardPayment
+          ? matched?.type == AccountType.card && !(bothMine && second.type == AccountType.card)
+          : p.intoCard || (p.isIncome && !bothMine);
+      final rest = bothMine ? second : null;
+      (from, to) = incoming ? (rest, matched) : (matched, rest);
+      if (p.shape == SmsShape.cardPayment && to == null) {
+        final cards = open.where((a) => a.type == AccountType.card).toList();
+        // The only card is a fair guess, but the message does not name it.
+        if (cards.length == 1) (to, sure) = (cards.single, rule?.toAccountId != null);
+      }
+    }
+    final ruleFrom = byId(rule?.accountId), ruleTo = byId(rule?.toAccountId);
+    from = ruleFrom ?? (from?.id == ruleTo?.id ? null : from);
+    to = ruleTo ?? (to?.id == ruleFrom?.id ? null : to);
+    if (from?.id == to?.id) from = null;
+  } else if (byId(rule?.accountId) case final a?) {
+    (from, sure) = (a, true);
+  }
+  return Capture(
+    sms: s,
+    parsed: p,
+    kind: kind,
+    kindSure: rule?.kind != null || bothMine || p.sure,
+    kindFromRule: rule?.kind != null,
+    accountsSure: sure,
+    account: from,
+    to: to,
+    matched: matched,
+    categoryId: rule?.categoryId,
+  );
+}
+
+/// Joins a message about money leaving one of the user's accounts with the one
+/// about it reaching another, at most a day apart.
+List<Capture> _pair(List<Capture> all, Set<String> apart) {
+  bool fits(Capture c) =>
+      c.sameAsMessage == null && !apart.contains(c.sms.key) && !(c.kindFromRule && !c.isTransfer) && c.parsed.shape != SmsShape.purchase;
+  final outs = [for (final c in all) if (fits(c) && c.outOf != null && c.into == null) c];
+  final ins = [for (final c in all) if (fits(c) && c.into != null && c.outOf == null) c];
+  Duration apartBy(Capture a, Capture b) => a.sms.date.difference(b.sms.date).abs();
+  final joined = <Capture, Capture>{};
+  for (final o in outs) {
+    final matches = ins.where((i) =>
+        !joined.containsValue(i) &&
+        i.into!.id != o.outOf!.id &&
+        i.parsed.amount == o.parsed.amount &&
+        i.parsed.currency == o.parsed.currency &&
+        apartBy(i, o) <= const Duration(days: 1));
+    if (matches.isEmpty) continue;
+    joined[o] = matches.reduce((a, b) => apartBy(a, o) <= apartBy(b, o) ? a : b);
+  }
+  return [
+    for (final c in all)
+      if (joined[c] case final other?)
+        Capture(
+          sms: c.sms,
+          parsed: c.parsed,
+          kind: CaptureKind.transfer,
+          // Equal amounts alone can be chance, so the wording has to say transfer too.
+          kindSure: (c.isTransfer && c.kindSure) || (other.isTransfer && other.kindSure),
+          accountsSure: c.accountsSure && other.accountsSure,
+          account: c.outOf,
+          to: other.into,
+          matched: c.matched,
+          other: other,
+        )
+      else if (!joined.containsValue(c))
+        c,
+  ];
+}
+
+const _duplicateDays = 2;
+
+bool _samePayment(Capture a, Capture b) {
+  bool agree(Account? x, Account? y) => x == null || y == null || x.id == y.id;
+  return a.parsed.amount == b.parsed.amount &&
+      a.parsed.currency == b.parsed.currency &&
+      daysBetween(a.sms.date, b.sms.date).abs() <= _duplicateDays &&
+      (a.outOf == null) == (b.outOf == null) &&
+      agree(a.matched, b.matched);
+}
+
+bool _isSame(Capture c, Txn t) {
+  if (daysBetween(c.sms.date, t.date).abs() > _duplicateDays) return false;
+  bool amount(Account? a, int? moved) =>
+      (t.amount == c.parsed.amount && t.currency == c.parsed.currency) ||
+      (a?.currency == c.parsed.currency && moved == c.parsed.amount);
+  final out = c.outOf, into = c.into;
+  if (out == null && into == null) {
+    // The account is not known, so any will do.
+    return amount(null, null) && t.type != TxType.transfer && t.type.isOut == !c.parsed.isIncome;
+  }
+  return (out != null && t.type.isOut && t.accountId == out.id && amount(out, t.accountAmount)) ||
+      (into != null && t.toAccountId == into.id && amount(into, t.toAmount)) ||
+      (into != null && !t.type.isOut && t.accountId == into.id && amount(into, t.accountAmount));
+}
