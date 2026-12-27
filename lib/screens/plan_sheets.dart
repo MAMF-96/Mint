@@ -250,14 +250,18 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
       });
 
   /// Purchases already on the card that look like this one.
-  List<Txn> _recorded(int? total, int? price) => _card == null || d?.cardId != null
+  List<Txn> _recorded(int? total, int? price) {
+    // Deleting one of these would turn its refund into income.
+    final refunded = {for (final r in ref.watch(refundsProvider).value ?? const <Refund>[]) r.expenseId};
+    return _card == null || d?.cardId != null
       ? const []
       : [
           for (final t in ref.watch(historyProvider).value ?? const <Txn>[])
-            if (t.type.isExpense && t.accountId == _card && t.debtId == null && t.recurringId == null &&
+            if (t.type.isExpense && t.accountId == _card && !refunded.contains(t.id) && t.debtId == null && t.recurringId == null &&
                 t.currency == _currency && (t.amount == total || t.amount == price))
               t,
         ].take(1).toList();
+  }
 
   /// Whether the monthly amount was typed last, so the total follows it.
   bool _byMonth = false;

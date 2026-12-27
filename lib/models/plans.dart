@@ -17,8 +17,8 @@ enum PlanKind {
 
 /// The kind that shows [d] without losing anything.
 PlanKind planKind(Debt d) {
-  if (d.schedule.isEmpty) return PlanKind.same;
   final plan = readSchedule(d.schedule);
+  if (plan.isEmpty) return PlanKind.same;
   final steps = steppedPayments(plan.first.amount, plan.last.amount, plan.length, plan.first.due!, d.frequency);
   final even = plan.first.amount > plan.last.amount && plan.indexed.every((p) => p.$2 == steps[p.$1]);
   return even ? PlanKind.smaller : PlanKind.different;

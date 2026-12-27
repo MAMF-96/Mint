@@ -164,7 +164,7 @@ class BackupService {
   }
 
   static const csvHeader = [
-    'date', 'type', 'title', 'amount', 'currency', 'account', 'to_account', 'to_amount', 'category', 'note', //
+    'date', 'type', 'title', 'amount', 'currency', 'account', 'to_account', 'to_amount', 'category', 'note', 'counted', //
   ];
 
   /// The transaction log. The BOM makes Excel read Arabic correctly.
@@ -187,6 +187,7 @@ class BackupService {
               t.toAmount == null ? '' : moneyToInput(t.toAmount!, accounts[t.toAccountId]!.currency),
               categories[t.categoryId] ?? '',
               t.note,
+              t.uncounted ? 'no' : 'yes',
             ],
         ])}';
   }
@@ -293,6 +294,7 @@ class BackupService {
         date: date,
         title: Value(title),
         note: Value(cell(row, 'note')),
+        uncounted: Value(cell(row, 'counted').toLowerCase() == 'no'),
       ));
     }
     return result;

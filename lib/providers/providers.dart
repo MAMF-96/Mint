@@ -241,7 +241,8 @@ final _pastSpending = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.wa
     ref.watch(_ws), TxFilter(types: const {TxType.expense}, from: ref.watch(currentPeriodProvider).shift(-25).start)));
 
 final suggestionsProvider = Provider((ref) => detectRecurring(
-    ref.watch(_pastSpending).value ?? const [], ref.watch(rulesProvider).value ?? const [], ref.watch(todayProvider)));
+    countedTxns(ref.watch(_pastSpending).value ?? const [], ref.watch(refundsProvider).value ?? const []),
+    ref.watch(rulesProvider).value ?? const [], ref.watch(todayProvider)));
 
 /// Net worth in the base currency. [money] is what can be spent, [owed] is what
 /// credit cards are owed, and [total] leaves out the parts turned off.

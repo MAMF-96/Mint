@@ -188,10 +188,18 @@ List<PlannedPayment> steppedPayments(int first, int last, int count, DateTime st
 /// The text in [Debts.schedule].
 String writeSchedule(Iterable<PlannedPayment> plan) =>
     [for (final p in plan) '${p.due!.toIso8601String().substring(0, 10)}:${p.amount}'].join(',');
-List<PlannedPayment> readSchedule(String text) => [
-      for (final p in text.split(','))
-        if (p.split(':') case [final date, final amount]) (due: DateTime.parse(date), amount: int.parse(amount)),
-    ];
+
+/// Empty when any part cannot be read, as after an edited backup, so the plan
+/// falls back to equal payments.
+List<PlannedPayment> readSchedule(String text) {
+  final plan = <PlannedPayment>[];
+  for (final p in text.split(',')) {
+    final parts = p.split(':'), due = DateTime.tryParse(parts.first), amount = int.tryParse(parts.last);
+    if (parts.length != 2 || due == null || amount == null) return const [];
+    plan.add((due: due, amount: amount));
+  }
+  return plan;
+}
 
 /// Where a debt stands, derived from the transactions linked to it.
 class DebtStatus {
@@ -217,9 +225,10 @@ class DebtStatus {
   int get extraCost => max(0, debt.fees - discount);
 
   /// Every payment in order. They add up to the principal.
-  late final List<PlannedPayment> plan = debt.schedule.isNotEmpty
-      ? readSchedule(debt.schedule)
-      : equalPayments(debt.principal, debt.installments, debt.firstDue, debt.frequency);
+  late final List<PlannedPayment> plan = switch (readSchedule(debt.schedule)) {
+    [] => equalPayments(debt.principal, debt.installments, debt.firstDue, debt.frequency),
+    final typed => typed,
+  };
 
   /// How many of [plan] are paid in full.
   late final int paidInstallments = () {
@@ -469,6 +478,7 @@ String shownTitle(String title) => title == zakatTitle ? title.tr() : title;
   required DateTime until,
 }) {
   final liquid = {for (final a in accounts) if (a.creditLimit == null && isCounted(a)) a.id: a.currency};
+  final outside = {for (final a in accounts) if (a.excluded) a.id};
   final start = DateTime(today.year, today.month, today.day - 60);
   final recent = txns.where((t) => liquid.containsKey(t.accountId) && !t.date.isBefore(start) && t.date.isBefore(today));
   if (recent.isEmpty) return null;
@@ -490,10 +500,21 @@ String shownTitle(String title) => title == zakatTitle ? title.tr() : title;
     // Late income may never come. A repeating transfer stays in the accounts.
     // shortcut: a subscription paid by card is taken out on its own date, not
     // with the card's bill; carry the account in Upcoming if that matters.
-    if (late && u.incoming || u.kind == UpcomingKind.recurring && !u.incoming && !u.isSpending) continue;
+    if (late && u.incoming) continue;
+    var incoming = u.incoming;
+    if (u.kind == UpcomingKind.recurring) {
+      final rule = rules.where((r) => r.id == u.id).firstOrNull;
+      final from = outside.contains(rule?.accountId), to = outside.contains(rule?.toAccountId);
+      if (!u.incoming && !u.isSpending) {
+        if (from == to) continue;
+        incoming = from;
+      } else if (from) {
+        continue;
+      }
+    }
     final day = late ? today : dayOf(u.date);
     final amount = rates.toBase(u.amount, u.currency) ?? 0;
-    change[day] = (change[day] ?? 0) + (u.incoming ? amount : -amount);
+    change[day] = (change[day] ?? 0) + (incoming ? amount : -amount);
   }
   var balance = sumInBase([for (final a in liquid.entries) (balances[a.key] ?? 0, a.value)], rates).total;
   final line = <(DateTime, int)>[];

@@ -581,15 +581,23 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
   /// Changes what the balance field means and keeps its amount true.
   void _rephrase(VoidCallback change) => setState(() {
         final target = _target();
-        final (owing, byAvailable) = (_owing, _byAvailable);
         change();
-        if (target == null || (owing, byAvailable) == (_owing, _byAvailable) || _balance.text.trim().isEmpty) return;
+        _write(target);
+      });
+
+  /// The balance that the field was filled in from, until it is typed over. A
+  /// new limit then moves what is left to spend, not what is owed.
+  int? _kept;
+  void _write(int? target) {
+        if (target == null || _balance.text.trim().isEmpty) return;
+        _kept = target;
         final v = !_owing ? target : !_byAvailable ? -target : target + (parseMoney(_limit.text, _currency) ?? 0) - _held;
         _balance.text = moneyToInput(v, _currency);
-      });
+  }
 
   /// The balance the field stands for, or null when it is not a number.
   int? _target() {
+    if (_kept != null) return _kept;
     final text = _balance.text.trim();
     final v = text.isEmpty ? (_owing && _byAvailable ? null : 0) : parseMoney(text, _currency);
     if (v == null || !_owing) return v;
@@ -692,17 +700,21 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                 onChanged: (v) => _rephrase(() => _byAvailable = v)),
           Row(children: [
             Expanded(
-                child: MoneyField(_balance, _currency,
+                child: MoneyField(_balance, _currency, onChanged: (_) => _kept = null,
                     label: (!_owing ? 'Balance now' : _byAvailable ? 'Left to spend now' : 'What you owe now').tr())),
             const SizedBox(width: 8),
-            SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
+            SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() {
+                      _currency = c;
+                      _kept = null;
+                    }))),
           ]),
           if (a != null)
             Text('Changing the balance corrects it without adding a transaction.'.tr(),
                 style: Theme.of(context).textTheme.bodySmall),
           if (_owing) ...[
               Row(spacing: 12, children: [
-                Expanded(flex: 2, child: MoneyField(_limit, _currency, label: 'Credit limit'.tr())),
+                Expanded(flex: 2, child: MoneyField(_limit, _currency, label: 'Credit limit'.tr(),
+                    onChanged: (_) => setState(() => _write(_kept)))),
                 Expanded(child: TextInput(_dueDay, 'Due day'.tr(), keyboard: TextInputType.number)),
               ]),
               Row(spacing: 12, children: [

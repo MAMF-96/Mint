@@ -37,6 +37,9 @@ Now tap the big **+** whenever you spend something.
 
 The leaf gauge shows how much you can spend today and still pay this month's bills. Below it are the money you can use, what you owe on cards, your accounts and your latest transactions. Your home, car and savings are never mixed in. If your money may run out before the month ends, Mint tells you early.
 
+- **One account at a time:** tap an account, and Home shows only its balance, income, spending and transactions.
+- **Your own Home:** tap **Edit Home** at the bottom to add, hide or move cards, such as budgets, goals, subscriptions, your next income and what you own.
+
 Do not want others to see? Tap the eye to hide every amount.
 
 ### ✍️ Add spending in seconds
@@ -47,6 +50,9 @@ Do not want others to see? Tap the eye to hide every amount.
 - Choose a category, an account and a date, and add a photo of the receipt.
 - Move money between your own accounts without counting it as spending.
 - Make it repeat every week, month or year.
+- **Money that came back:** you paid 700 for dinner and a friend gave you 500? Open the expense and tap **Money came back**. Only your share, 200, counts as spending. It works for shop refunds too.
+- **InstaPay:** turn on **Sent with InstaPay** and Mint adds the fee for you.
+- **Leave out of totals:** for money that passes through your account but is not yours.
 - Search and filter everything later.
 
 <br clear="right">
@@ -61,16 +67,18 @@ Write "Netflix", "Vodafone" or the name of your bank, in English or Arabic, and 
 
 ### 💬 Let bank messages do the work (optional)
 
-Mint can read the SMS your bank sends and prepare the transaction for you. You check it and tap to add it. It can do the same with payment notifications from bank and wallet apps. Both are off until you turn them on in **Settings**, and the messages are read only on your phone.
+Mint can read the SMS your bank sends and prepare the transaction for you. You check it and tap to add it. It can do the same with payment notifications from bank and wallet apps. Both are off until you turn them on in **Settings**, and the messages are read only on your phone. If a message has a card number Mint does not know, tell it once which account it is.
 
 ### 📅 Plan: nothing forgotten
 
 <img align="right" src="docs/images/en-goals.png" width="210" alt="Debts, gam'eya and goals">
 
-- **Bills and subscriptions** with a calendar and reminders. Mint also notices payments that repeat and offers to track them.
-- **Debts and installments:** what you owe, what others owe you, and what is left. Installments on a credit card go on it by themselves each month.
-- **Gam'eya:** the shares you paid, your turn, and the day you take the pot.
-- **Goals:** save for a car, a trip, Ramadan, Eid or school, and watch the branch grow leaves.
+- **Bills and subscriptions** with reminders. Choose Netflix, Spotify and others by their logo. Mint also notices payments that repeat and offers to track them.
+- **Calendar:** what is left to pay this month, and what will come in.
+- **Your income:** what you expect this month, what has arrived, and what you have left to spend.
+- **Debts and installments:** what you owe, what others owe you, and what is left. Pay every week, month, 3 months or year, in equal payments, payments that get smaller, or different amounts such as for a flat. Installments on a credit card go on it by themselves.
+- **Gam'eya:** the shares you paid, the months you chose, and the day you take the pot.
+- **Goals:** save for a car, a trip, Ramadan, Eid or school, and watch the branch grow leaves. Your gold, certificates and gam'eyas can count toward a goal.
 - **Warranties:** keep the receipt photo and get a reminder before the warranty ends.
 
 Turn reminders on in **Settings**, **Alerts**, **Due date reminders**.
@@ -81,8 +89,8 @@ Turn reminders on in **Settings**, **Alerts**, **Due date reminders**.
 
 <img align="right" src="docs/images/en-budgets.png" width="210" alt="Budgets and spending by category">
 
-- Income and spending month by month, and your spending by category.
-- **Budgets** for the whole month or for one category, with a warning before you go over.
+- Income and spending month by month, and your spending by category or by group, such as Food & drinks.
+- **Budgets** for the whole month or for one category, every month or this month only, with a warning before you go over.
 - **Next 45 days:** how much money you will probably have.
 - **Prices:** note what you pay for oil or rice and see how much dearer it gets.
 - A **weekly review** and a **year in review**.
@@ -95,12 +103,16 @@ Turn reminders on in **Settings**, **Alerts**, **Due date reminders**.
 
 Your wealth is shown in four parts, each with its own total. Turn off any part you do not want counted.
 
-- **Money you can use:** cash, bank accounts, cards and wallets, in any currency.
+- **Money you can use:** cash, bank accounts, cards and wallets, in any currency. You can leave an account out of the total.
 - **Savings and investments:** bank certificates, gold, silver and funds.
 - **Property and belongings:** your home, land, car or business.
 - **Loans and debts:** what you owe, and what is owed to you.
 
 Tap **+** to add any of them.
+
+**Credit cards:** type what you owe or what is left to spend, whichever your bank shows you. Mint tells you the last bill, what is left of it, and what goes on the next one.
+
+**Gold, a flat, a car:** open it to see what you paid, what it is worth now, what you gained or lost, and how its value changed over time.
 
 **Bank certificates:** type in the amount, the interest and the dates, and choose an account. Mint adds the interest to it on each date. When the certificate ends, the money goes back to the account.
 
@@ -110,7 +122,7 @@ Tap **+** to add any of them.
 
 - **Zakat:** Mint works it out from what you choose to count, and reminds you when it is due.
 
-You type in gold prices and exchange rates yourself, because Mint does not fetch them from the internet.
+You type in gold prices and exchange rates yourself, because Mint does not fetch them from the internet. It reminds you when they are old.
 
 <br clear="right">
 
@@ -179,4 +191,4 @@ Open **Wealth**, tap that account, then the pencil, and choose **This is somethi
 
 ---
 
-<sub>This page describes Mint 1.4.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>
+<sub>This page describes Mint 1.5.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>

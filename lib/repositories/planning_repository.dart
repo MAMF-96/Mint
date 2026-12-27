@@ -207,7 +207,7 @@ class PlanningRepository {
       final status = await _debtStatus(d);
       final due = status.nextDue;
       if (due == null || !due.isBefore(dayOf(today))) {
-        if (inBalance && !status.isSettled) {
+        if (inBalance && replaces.isEmpty && !status.isSettled) {
           // Each installment brings its part back when it is charged.
           final card = await db.ledgerDao.account(d.cardId!);
           final left = LedgerRepository.inCurrencyOf(card, status.remaining, d.currency, rates);
@@ -561,7 +561,7 @@ class PlanningRepository {
         final after = CircleStatus(
             old.copyWith(share: row.share.value, members: row.members.value, myTurn: row.myTurn.value, extraTurns: row.extraTurns.value),
             before.moves);
-        if (before.moves.isNotEmpty && after.monthly != before.monthly) {
+        if (before.moves.isNotEmpty && (after.monthly != before.monthly || row.currency.present && row.currency.value != old.currency)) {
           throw RuleException('You already recorded payments, so what you pay each month cannot change.'.tr());
         }
         if (after.total < max(before.paid, before.received) || before.received > 0 && after.pot != before.pot) {

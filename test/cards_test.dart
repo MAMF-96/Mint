@@ -182,6 +182,43 @@ void main() {
     await tester.pump();
   }
 
+  test('a CSV keeps what was left out of totals', () async {
+    await add(TxType.expense, 5000, uncounted: true);
+    final backup = BackupService(db);
+    final csv = await backup.exportCsv(ws);
+    await ledger.deleteTxns({for (final t in await txns()) t.id});
+    await backup.saveCsv(await backup.previewCsv(csv, ws, cash, egp));
+    expect((await txns()).single.uncounted, isTrue);
+  });
+
+  test('the forecast follows money into and out of an account left out of totals', () async {
+    for (var d = 1; d <= 30; d++) {
+      await add(TxType.expense, 100, account: cash, date: DateTime(2026, 5, 30 + d, 12));
+    }
+    await ledger.saveAccount(AccountsCompanion(id: Value(bank.id), excluded: const Value(true)));
+    final today = DateTime(2026, 6, 30);
+    Future<int> last(TxType type, Account from, [Account? to]) async {
+      final id = await db.into(db.recurringRules).insert(RecurringRulesCompanion.insert(
+          workspaceId: ws, title: 'r', type: type, amount: 7000, currency: 'EGP', accountId: from.id, toAccountId: Value(to?.id),
+          frequency: Frequency.monthly, startDate: today));
+      return forecast(
+          accounts: await db.ledgerDao.watchAccounts(ws).first, balances: {cash.id: 50000, bank.id: 9}, txns: await txns(),
+          rates: egp, today: today, until: DateTime(2026, 7, 1), rules: await db.select(db.recurringRules).get(),
+          upcoming: [Upcoming(UpcomingKind.recurring, id, 'r', today, 7000, 'EGP', isSpending: type.isExpense, incoming: type.isIncome)])!
+          .line.last.$2;
+    }
+
+    expect(await last(TxType.expense, bank), 50000);
+    expect(await last(TxType.income, bank), 50000);
+    expect(await last(TxType.expense, cash), 43000);
+    expect(await last(TxType.transfer, cash, bank), 43000);
+    expect(await last(TxType.transfer, bank, cash), 57000);
+  });
+
+  test('a schedule that cannot be read falls back to equal payments', () {
+    expect([for (final t in ['', '2027-01-15', 'x:1', '2027-01-15:1,']) readSchedule(t)], everyElement(isEmpty));
+  });
+
   testWidgets('a new credit card by what is left to spend', (tester) async {
     await open(tester, const AccountSheet());
     await tap(tester, find.text('Card'));
@@ -215,6 +252,10 @@ void main() {
     expect(find.widgetWithText(TextField, '123.45'), findsOneWidget);
     await tap(tester, find.text('Left to spend'));
     expect(find.widgetWithText(TextField, '7876.55'), findsOneWidget);
+    // A higher limit leaves more to spend, not more debt.
+    await tester.enterText(find.widgetWithText(TextField, 'Credit limit'), '10000');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '9876.55'), findsOneWidget);
     await tap(tester, find.text('Save'));
     await tester.runAsync(() async => expect(await db.balance(card), -12345));
     await close(tester);
