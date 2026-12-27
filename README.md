@@ -54,7 +54,7 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 | Goals, backed by gold | Yes |
 | Gam'eya (rotating savings) | Yes. Shares, your turn, the pot and reminders |
 | Insights | Yes |
-| Spreadsheet import, Excel export | Yes, as CSV |
+| Spreadsheet import, Excel export | Yes, as CSV from any bank or app, and a report to print |
 | Widgets, app lock | Yes. An add button, safe to spend, next bills, balance, accounts and a goal |
 | AI assistant, shopping agent, offers, household sharing, referrals | No. They need AI or a server |
 
@@ -91,7 +91,7 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 ## Limits
 
 - The database is protected by the lock screen and Android's storage encryption. It has no encryption of its own.
-- Receipt photos are shrunk, kept in the database and included in backups, so many photos make the file large. Mint picks a photo from the phone and does not open the camera.
+- Receipt photos are shrunk, kept in the database and included in backups, so many photos make the file large. Taking a photo opens the phone's own camera app, so Mint has no camera permission.
 - A backup without a passphrase is plain text. Anyone with the file can read it. One with a passphrase (AES-256-GCM, PBKDF2) cannot be opened if you forget the passphrase.
 - Alerts, widgets and the weekly backup are worked out when you open Mint. Reminders reach 45 days ahead and survive a restart of the phone. A widget says "Open Mint to update" once its numbers are out of date.
 - Google Play restricts `READ_SMS`. Remove it from the manifest if you publish there.

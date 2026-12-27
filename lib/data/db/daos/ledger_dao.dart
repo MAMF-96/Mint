@@ -1,12 +1,14 @@
 import 'package:drift/drift.dart';
 
+import '../../../models/money.dart';
 import '../database.dart';
 import '../tables.dart';
 
 part 'ledger_dao.g.dart';
 
 class TxFilter {
-  const TxFilter({this.query = '', this.types = const {}, this.accountId, this.categoryId, this.from, this.to});
+  const TxFilter({this.query = '', this.types = const {}, this.accountId, this.categoryId, this.from, this.to,
+      this.minAmount, this.maxAmount, this.withReceipt = false, this.uncategorised = false, this.title});
   final String query;
   final Set<TxType> types;
   final int? accountId, categoryId;
@@ -14,8 +16,24 @@ class TxFilter {
   /// [from] inclusive, [to] exclusive.
   final DateTime? from, to;
 
-  bool get isActive => types.isNotEmpty || accountId != null || categoryId != null || from != null || to != null;
+  /// In thousandths of whichever currency the transaction is in, both inclusive:
+  /// the number the list shows, so no exchange rate is needed.
+  final int? minAmount, maxAmount;
+  final bool withReceipt, uncategorised;
+
+  /// A whole title, as [titleKey] gives it.
+  final String? title;
+
+  bool get isActive => types.isNotEmpty || accountId != null || categoryId != null || from != null || to != null ||
+      minAmount != null || maxAmount != null || withReceipt || uncategorised || title != null;
+
+  TxFilter withQuery(String text) => TxFilter(
+      query: text, types: types, accountId: accountId, categoryId: categoryId, from: from, to: to,
+      minAmount: minAmount, maxAmount: maxAmount, withReceipt: withReceipt, uncategorised: uncategorised, title: title);
 }
+
+/// Titles that differ only in case or outer spaces are the same shop.
+String titleKey(String title) => title.trim().toLowerCase();
 
 @DriftAccessor(tables: [Workspaces, Accounts, Categories, Transactions])
 class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
@@ -54,6 +72,11 @@ class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
     if (f.categoryId case final id?) q.where((t) => t.categoryId.equals(id));
     if (f.from case final d?) q.where((t) => t.date.isBiggerOrEqualValue(d));
     if (f.to case final d?) q.where((t) => t.date.isSmallerThanValue(d));
+    if (f.uncategorised) q.where((t) => t.categoryId.isNull());
+    if (f.withReceipt) {
+      final photos = attachedDatabase.txnPhotos;
+      q.where((t) => t.id.isInQuery(selectOnly(photos)..addColumns([photos.txnId])));
+    }
     final text = f.query.trim();
     if (text.isNotEmpty) {
       final like = '%${text.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%';
@@ -65,8 +88,40 @@ class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
             ..where(categories.name.like(like, escapeChar: r'\'))));
     }
     q.orderBy([(t) => OrderingTerm.desc(t.date), (t) => OrderingTerm.desc(t.id)]);
-    return q.watch();
+    if (f.minAmount == null && f.maxAmount == null && f.title == null) return q.watch();
+    // Here, because SQLite knows neither a currency's decimals nor the case of Arabic or accented letters.
+    return q.watch().map((rows) => [
+          for (final t in rows)
+            if ((t.amount * (1000 ~/ minorUnits(t.currency))) case final a
+                when a >= (f.minAmount ?? 0) && (f.maxAmount == null || a <= f.maxAmount!) &&
+                    (f.title == null || titleKey(t.title) == f.title))
+              t,
+        ]);
   }
+
+  /// Which transactions have a receipt photo, without loading any.
+  Stream<Set<int>> watchPhotoIds() {
+    final photos = attachedDatabase.txnPhotos;
+    return (selectOnly(photos)..addColumns([photos.txnId]))
+        .watch()
+        .map((rows) => {for (final r in rows) r.read(photos.txnId)!});
+  }
+
+  Future<String?> photo(int txnId) async =>
+      (await (select(attachedDatabase.txnPhotos)..where((p) => p.txnId.equals(txnId))).getSingleOrNull())?.jpeg;
+
+  /// A null [jpeg] removes the photo.
+  Future<void> setPhoto(int txnId, String? jpeg) => jpeg == null
+      ? (delete(attachedDatabase.txnPhotos)..where((p) => p.txnId.equals(txnId))).go()
+      : into(attachedDatabase.txnPhotos)
+          .insertOnConflictUpdate(TxnPhotosCompanion.insert(txnId: Value(txnId), jpeg: jpeg));
+
+  /// The date of the very first transaction.
+  Stream<DateTime?> watchFirstDate(int ws) => (selectOnly(transactions)
+        ..addColumns([transactions.date.min()])
+        ..where(transactions.workspaceId.equals(ws)))
+      .watchSingle()
+      .map((r) => r.read(transactions.date.min()));
 
   Future<Account> account(int id) => (select(accounts)..where((a) => a.id.equals(id))).getSingle();
 

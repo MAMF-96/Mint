@@ -37,7 +37,7 @@ class DashboardScreen extends ConsumerWidget {
     final month = ref.watch(summaryProvider(period));
     final worth = ref.watch(netWorthProvider);
     final budgets = ref.watch(budgetStatusProvider(period));
-    final overall = budgets.where((b) => b.budget.categoryId == null).firstOrNull;
+    final overall = budgets.where((b) => b.isOverall).firstOrNull;
     final alerts = budgets.where((b) => b.state != BudgetState.ok);
     final sms = ref.watch(pendingSmsProvider).value?.length ?? 0;
     final upcoming = ref.watch(upcomingProvider);
@@ -92,7 +92,7 @@ class DashboardScreen extends ConsumerWidget {
             warning: alerts.any((b) => b.state == BudgetState.over),
             text: 'Budget used: ${[
               for (final b in alerts)
-                '${b.budget.categoryId == null ? 'whole month' : categories[b.budget.categoryId]?.name ?? 'other'} ${(b.ratio * 100).round()}%',
+                '${b.isOverall ? 'whole month' : b.budget.name ?? categories[b.budget.categoryId]?.name ?? 'other'} ${(b.ratio * 100).round()}%',
             ].join(', ')}',
             onTap: () => HomeShell.open(context, 'Insights'),
           ),

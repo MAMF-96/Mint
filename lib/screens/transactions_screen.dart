@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
+import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/txn_tile.dart';
@@ -28,6 +30,12 @@ class ActivityPage extends StatelessWidget {
       );
 }
 
+/// The transactions behind a number in a report.
+void openTxns(BuildContext context, String title, TxFilter filter) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+        builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: TransactionsScreen(filter: filter))));
+
 /// Search, filters and the list. Pass a [filter] to narrow it to one account
 /// or category.
 class TransactionsScreen extends ConsumerStatefulWidget {
@@ -41,6 +49,43 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   late TxFilter _filter = widget.filter;
   Timer? _debounce;
 
+  /// Ids of the chosen rows. Null when not choosing.
+  Set<int>? _chosen;
+
+  void _toggle(int id) => setState(() => _chosen!.remove(id) || _chosen!.add(id));
+
+  Future<void> _delete(List<Txn> txns) => guarded(context, () async {
+        final linked = txns.where((t) => t.debtId != null || t.circleId != null).length;
+        if (!await confirm(
+            context,
+            trCount(txns.length, 'Delete 1 transaction?', 'Delete {n} transactions?'),
+            [
+              'Account balances will be recalculated. This cannot be undone.'.tr(),
+              if (linked > 0)
+                trCount(linked, "1 of them belongs to a debt or gam'eya, which will be recalculated too.",
+                    "{n} of them belong to a debt or gam'eya, which will be recalculated too."),
+            ].join('\n'),
+            action: 'Delete'.tr())) {
+          return;
+        }
+        await ref.read(ledgerProvider).deleteTxns([for (final t in txns) t.id]);
+        if (!mounted) return;
+        setState(() => _chosen = null);
+        toast(context, trCount(txns.length, '1 transaction deleted', '{n} transactions deleted'));
+      });
+
+  Future<void> _changeCategory(List<Txn> txns) => guarded(context, () async {
+        final income = txns.first.type.isIncome;
+        if (txns.any((t) => income ? !t.type.isIncome : !t.type.isExpense)) {
+          throw RuleException('Choose only spending, or only income, to change the category.'.tr());
+        }
+        await showSheet<void>(context, _BulkCategorySheet(txns, isIncome: income, onDone: () {
+          if (!mounted) return;
+          setState(() => _chosen = null);
+          toast(context, trCount(txns.length, '1 transaction changed', '{n} transactions changed'));
+        }));
+      });
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -50,9 +95,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   void _search(String text) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 250), () {
-      setState(() => _filter = TxFilter(
-          query: text, types: _filter.types, accountId: _filter.accountId,
-          categoryId: _filter.categoryId, from: _filter.from, to: _filter.to));
+      setState(() => _filter = _filter.withQuery(text));
     });
   }
 
@@ -70,8 +113,15 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       rows.add(t);
     }
     final total = Summary(txns ?? const [], ref.watch(ratesProvider));
+    // What a search or filter hides is not touched.
+    final chosen = [for (final t in txns ?? const <Txn>[]) if (_chosen?.contains(t.id) ?? false) t];
 
-    return Column(children: [
+    return PopScope(
+      canPop: _chosen == null,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) setState(() => _chosen = null);
+      },
+      child: Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
         child: Row(children: [
@@ -91,9 +141,42 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               if (f != null) setState(() => _filter = f);
             },
           ),
+          if (_chosen == null)
+            IconButton(
+                tooltip: 'Choose several'.tr(),
+                onPressed: txns == null || txns.isEmpty ? null : () => setState(() => _chosen = {}),
+                icon: const Icon(Icons.checklist)),
         ]),
       ),
-      if (txns != null && txns.isNotEmpty)
+      if (_chosen != null)
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 8, 0),
+          child: Row(children: [
+            Expanded(
+                child: Semantics(
+                    liveRegion: true,
+                    child: Text(trCount(chosen.length, '1 chosen', '{n} chosen'),
+                        style: Theme.of(context).textTheme.titleSmall))),
+            IconButton(
+                tooltip: 'Choose all'.tr(),
+                onPressed: () => setState(() => _chosen =
+                    chosen.length == txns?.length ? {} : {for (final t in txns ?? const <Txn>[]) t.id}),
+                icon: const Icon(Icons.select_all)),
+            IconButton(
+                tooltip: 'Change category'.tr(),
+                onPressed: chosen.isEmpty ? null : () => _changeCategory(chosen),
+                icon: const Icon(Icons.label_outline)),
+            IconButton(
+                tooltip: 'Delete'.tr(),
+                onPressed: chosen.isEmpty ? null : () => _delete(chosen),
+                icon: const Icon(Icons.delete_outline)),
+            IconButton(
+                tooltip: 'Stop choosing'.tr(),
+                onPressed: () => setState(() => _chosen = null),
+                icon: const Icon(Icons.close)),
+          ]),
+        )
+      else if (txns != null && txns.isNotEmpty)
         Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
@@ -116,10 +199,13 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
                         itemCount: rows.length,
                         itemBuilder: (_, i) => switch (rows[i]) {
-                          final Txn t => _DayRow(
+                          final Txn t => CardSlice(
                               first: rows[i - 1] is DateTime,
                               last: i + 1 == rows.length || rows[i + 1] is DateTime,
-                              child: TxnTile(t)),
+                              child: TxnTile(t,
+                                  selected: _chosen?.contains(t.id),
+                                  onTap: _chosen == null ? null : () => _toggle(t.id),
+                                  onLongPress: _chosen == null ? () => setState(() => _chosen = {t.id}) : null)),
                           final d => Padding(
                               padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
                               child: Text(
@@ -128,13 +214,47 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                         },
                       ),
       ),
-    ]);
+    ]));
   }
 }
 
-/// One slice of a day's card, so the list still builds row by row.
-class _DayRow extends StatelessWidget {
-  const _DayRow({required this.first, required this.last, required this.child});
+class _BulkCategorySheet extends ConsumerStatefulWidget {
+  const _BulkCategorySheet(this.txns, {required this.isIncome, required this.onDone});
+  final VoidCallback onDone;
+  final List<Txn> txns;
+  final bool isIncome;
+  @override
+  ConsumerState<_BulkCategorySheet> createState() => _BulkCategorySheetState();
+}
+
+class _BulkCategorySheetState extends ConsumerState<_BulkCategorySheet> {
+  int? _category;
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = [
+      for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) if (c.isIncome == widget.isIncome) c,
+    ];
+    return FormSheet(
+      title: 'Change category'.tr(),
+      saveLabel: trCount(widget.txns.length, 'Change 1 transaction', 'Change {n} transactions'),
+      onSave: () async {
+        await ref.read(ledgerProvider).setCategory(
+            widget.txns,
+            categories.where((c) => c.id == _category).firstOrNull ??
+                (throw RuleException('Choose a category.'.tr())));
+        widget.onDone();
+      },
+      children: [
+        CategoryChips(categories: categories, selected: _category, onChanged: (id) => setState(() => _category = id)),
+      ],
+    );
+  }
+}
+
+/// One slice of a card, so a long list still builds row by row.
+class CardSlice extends StatelessWidget {
+  const CardSlice({super.key, required this.first, required this.last, required this.child});
   final bool first, last;
   final Widget child;
 
@@ -162,6 +282,50 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
   late int? _account = widget.initial.accountId, _category = widget.initial.categoryId;
   late DateTime? _from = widget.initial.from;
   late DateTime? _lastDay = widget.initial.to?.subtract(const Duration(hours: 12));
+  late bool _receipt = widget.initial.withReceipt;
+
+  // Thousandths, as the filter wants them, are how dinars with three decimals are kept.
+  static const _thousandths = 'KWD';
+  static String _text(int? v) => v == null ? '' : moneyToInput(v, _thousandths);
+  late final _min = TextEditingController(text: _text(widget.initial.minAmount)),
+      _max = TextEditingController(text: _text(widget.initial.maxAmount));
+  String? _error;
+
+  @override
+  void dispose() {
+    _min.dispose();
+    _max.dispose();
+    super.dispose();
+  }
+
+  void _show() {
+    int? read(TextEditingController c) => c.text.trim().isEmpty ? null : readMoney(c, _thousandths, allowZero: true);
+    try {
+      final min = read(_min), max = read(_max);
+      if ((min ?? 0) < 0 || (max ?? 0) < 0 || (max != null && min != null && min > max)) {
+        throw RuleException('The first amount must be the smaller one.'.tr());
+      }
+      if (_from != null && _lastDay != null && dayOf(_lastDay!).isBefore(_from!)) {
+        throw RuleException('The first date must come before the last one.'.tr());
+      }
+      Navigator.pop(
+          context,
+          TxFilter(
+              query: widget.initial.query,
+              types: _types,
+              accountId: _account,
+              categoryId: _category,
+              uncategorised: widget.base.uncategorised && _category == null,
+              title: widget.base.title,
+              withReceipt: _receipt,
+              minAmount: min,
+              maxAmount: max,
+              from: _from,
+              to: _lastDay == null ? null : DateTime(_lastDay!.year, _lastDay!.month, _lastDay!.day + 1)));
+    } on RuleException catch (e) {
+      setState(() => _error = e.message);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +337,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
           _lastDay = p.end.subtract(const Duration(hours: 12));
         });
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, spacing: 12, children: [
           Text('Filters', style: Theme.of(context).textTheme.headlineSmall),
@@ -206,27 +370,34 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                 child: DateField(_lastDay, (d) => setState(() => _lastDay = d),
                     label: 'To', onClear: () => setState(() => _lastDay = null))),
           ]),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+            for (final (c, label) in [(_min, 'Amount from'), (_max, 'Amount to')])
+              Expanded(
+                  child: TextField(
+                      controller: c,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(labelText: label.tr()))),
+          ]),
+          Text('Compared with the amount as the list shows it, whatever the currency.'.tr(),
+              style: Theme.of(context).textTheme.bodySmall),
+          Wrap(children: [
+            FilterChip(
+                avatar: const Icon(Icons.attach_file),
+                label: Text('With receipt'.tr()),
+                selected: _receipt,
+                onSelected: (on) => setState(() => _receipt = on)),
+          ]),
+          if (_error != null)
+            Semantics(
+                liveRegion: true, child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
           Row(spacing: 12, children: [
             Expanded(
                 child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context, TxFilter(
-                        query: widget.initial.query,
-                        accountId: widget.base.accountId,
-                        categoryId: widget.base.categoryId,
-                        from: widget.base.from,
-                        to: widget.base.to)),
+                    onPressed: () => Navigator.pop(context, widget.base.withQuery(widget.initial.query)),
                     child: const Text('Clear all'))),
             Expanded(
               child: FilledButton(
-                onPressed: () => Navigator.pop(
-                    context,
-                    TxFilter(
-                        query: widget.initial.query,
-                        types: _types,
-                        accountId: _account,
-                        categoryId: _category,
-                        from: _from,
-                        to: _lastDay == null ? null : DateTime(_lastDay!.year, _lastDay!.month, _lastDay!.day + 1))),
+                onPressed: _show,
                 child: const Text('Show results'),
               ),
             ),

@@ -84,6 +84,9 @@ class BudgetStatus {
   final Budget budget;
   final int spent;
 
+  /// The limit for the whole month. A group has no category either, but it has a name.
+  bool get isOverall => budget.categoryId == null && budget.name == null;
+
   int get remaining => budget.amount - spent;
   double get ratio => spent / budget.amount;
   BudgetState get state => spent > budget.amount
@@ -93,9 +96,16 @@ class BudgetStatus {
           : BudgetState.ok;
 }
 
-List<BudgetStatus> budgetStatuses(List<Budget> budgets, Summary month) => [
+/// [groups] has the categories of each budget group, by budget id.
+List<BudgetStatus> budgetStatuses(List<Budget> budgets, Summary month, [Map<int, Set<int>> groups = const {}]) => [
       for (final b in budgets)
-        BudgetStatus(b, b.categoryId == null ? month.expense : month.byCategory[b.categoryId] ?? 0),
+        BudgetStatus(
+            b,
+            b.name != null
+                ? (groups[b.id] ?? const {}).fold(0, (s, c) => s + (month.byCategory[c] ?? 0))
+                : b.categoryId == null
+                    ? month.expense
+                    : month.byCategory[b.categoryId] ?? 0),
     ]..sort((a, b) => b.ratio.compareTo(a.ratio));
 
 /// What is left to spend each day until [end], today included, once bills still

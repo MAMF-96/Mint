@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:intl/intl.dart';
 
+import '../l10n/tr.dart';
+
 /// Currencies offered in pickers. Any other code still displays correctly.
 const currencies = [
   'EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR', 'JOD', 'LYD', 'TRY', 'CHF', 'CAD', 'CNY', 'JPY', //
@@ -23,7 +25,13 @@ String hideDigits(String text) =>
 
 /// 123450 EGP minor units -> "EGP 1,234.5".
 String formatMoney(int minor, String currency, {bool sign = false}) {
-  if (hideAmounts) return '$currency •••';
+  final text = hideAmounts ? '$currency •••' : moneyText(minor, currency, sign: sign);
+  // Isolated, or right-to-left text moves the sign to the other end.
+  return useArabic ? '\u2066$text\u2069' : text;
+}
+
+/// [formatMoney] for files, which never hide anything.
+String moneyText(int minor, String currency, {bool sign = false}) {
   final digits = decimalsOf(currency);
   final whole = minor % minorUnits(currency) == 0;
   final text = NumberFormat.currency(symbol: '', decimalDigits: whole ? 0 : digits, locale: 'en_US')

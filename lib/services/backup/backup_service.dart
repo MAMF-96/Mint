@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart' show SqliteException;
 
+import '../../data/db/daos/ledger_dao.dart' show TxFilter;
 import '../../data/db/database.dart';
 import '../../models/dates.dart';
 import '../../models/money.dart';
@@ -151,10 +152,11 @@ class BackupService {
   ];
 
   /// The transaction log. The BOM makes Excel read Arabic correctly.
-  Future<String> exportCsv(int ws) async {
+  /// [from] inclusive, [to] exclusive; null is no limit.
+  Future<String> exportCsv(int ws, {DateTime? from, DateTime? to}) async {
     final accounts = {for (final a in await db.select(db.accounts).get()) a.id: a};
     final categories = {for (final c in await db.select(db.categories).get()) c.id: c.name};
-    final txns = await db.ledgerDao.watchTransactions(ws).first;
+    final txns = await db.ledgerDao.watchTransactions(ws, TxFilter(from: from, to: to)).first;
     return '\uFEFF${toCsv([
           csvHeader,
           for (final t in txns)
@@ -176,13 +178,19 @@ class BackupService {
   /// Checks a CSV without saving anything. Only `date` and `amount` columns are
   /// required; rows without a known account go to [fallback].
   Future<CsvImport> previewCsv(String text, int ws, Account fallback, Rates rates) async {
-    final result = CsvImport();
     final rows = parseCsv(text);
     if (rows.isEmpty) throw RuleException('The file is empty.');
     final header = [for (final h in rows.first) h.trim().toLowerCase().replaceAll(' ', '_')];
     if (!header.contains('date') || !header.contains('amount')) {
       throw RuleException('The first row must name the columns, with at least "date" and "amount".');
     }
+    return previewRows(header, [for (final (i, r) in rows.indexed.skip(1)) (i + 1, r)], ws, fallback, rates);
+  }
+
+  /// [previewCsv] for rows already split, each with its place in the file.
+  Future<CsvImport> previewRows(
+      List<String> header, List<(int, List<String>)> rows, int ws, Account fallback, Rates rates) async {
+    final result = CsvImport();
     String cell(List<String> row, String name) {
       final i = header.indexOf(name);
       return i >= 0 && i < row.length ? row[i].trim() : '';
@@ -202,9 +210,9 @@ class BackupService {
     };
 
     // Without a type column, a file with signed amounts uses minus for spending.
-    final hasNegatives = rows.skip(1).any((r) => cell(r, 'amount').startsWith('-'));
-    for (final (i, row) in rows.indexed.skip(1)) {
-      void skip(String why) => result.problems.add('Row ${i + 1}: $why');
+    final hasNegatives = rows.any((r) => cell(r.$2, 'amount').startsWith('-'));
+    for (final (n, row) in rows) {
+      void skip(String why) => result.problems.add('Row $n: $why');
       final date = _parseDate(cell(row, 'date'));
       if (date == null) {
         skip('date "${cell(row, 'date')}" is not YYYY-MM-DD or DD/MM/YYYY');
@@ -267,6 +275,13 @@ class BackupService {
     }
     return result;
   }
+
+  /// How many receipt photos there are and roughly what they add to a backup file.
+  Stream<({int count, int bytes})> watchPhotoSize() => db.customSelect(
+        'SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM ('
+        'SELECT octet_length(jpeg) AS size FROM txn_photos UNION ALL SELECT octet_length(jpeg) FROM warranty_photos)',
+        readsFrom: {db.txnPhotos, db.warrantyPhotos},
+      ).watchSingle().map((r) => (count: r.read<int>('n'), bytes: r.read<int>('size')));
 
   Future<void> saveCsv(CsvImport import) => db.batch((b) => b.insertAll(db.transactions, import.rows));
 

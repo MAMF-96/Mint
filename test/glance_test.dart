@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mint/data/db/database.dart';
+import 'package:mint/l10n/ar.dart';
 import 'package:mint/l10n/ar_glance.dart';
 import 'package:mint/l10n/tr.dart';
 import 'package:mint/main.dart';
@@ -537,7 +538,7 @@ void main() {
       for (final m in literal.allMatches(File(f).readAsStringSync())) {
         final text = m[1]!;
         // The last line of a text split over two.
-        expect(arGlance.keys.any((k) => k == text || k.endsWith(text)), isTrue, reason: '$f: $text');
+        expect(ar.keys.any((k) => k == text || k.endsWith(text)), isTrue, reason: '$f: $text');
       }
     }
   });

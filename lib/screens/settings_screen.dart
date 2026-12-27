@@ -20,6 +20,8 @@ import '../widgets/fields.dart';
 import '../widgets/theme.dart';
 import 'alerts_screen.dart';
 import 'backup_screens.dart';
+import 'export_sheet.dart';
+import 'import_screen.dart';
 import 'lock_screen.dart';
 
 void openRates(BuildContext context) =>
@@ -261,7 +263,8 @@ class _BackupSection extends ConsumerWidget {
       ListTile(
           leading: const Icon(Icons.save_alt),
           title: const Text('Export full backup'),
-          subtitle: Text('Last backup: ${lastBackup == null ? 'Never' : shortDate(lastBackup)}'),
+          subtitle: Text('Last backup: ${lastBackup == null ? 'Never' : shortDate(lastBackup)}'
+              '${photosNote(ref.watch(photoSizeProvider).value)}'),
           onTap: () async {
             final kind = await askBackupKind(context);
             if (kind == null || !context.mounted) return;
@@ -308,8 +311,17 @@ class _BackupSection extends ConsumerWidget {
       ListTile(
           leading: const Icon(Icons.table_chart_outlined),
           title: const Text('Export transactions'),
-          subtitle: const Text('CSV for Excel'),
-          onTap: () => save('mint-transactions-$stamp.csv', 'text/csv', () => backup.exportCsv(ref.workspaceId))),
+          subtitle: Text('CSV for Excel, or a report to print'.tr()),
+          onTap: () async {
+            ExportChoice? choice;
+            await showSheet<void>(context, ExportSheet((c) => choice = c));
+            if (choice case (:final from, :final to, :final report)?) {
+              await (report
+                  ? save('mint-report-$stamp.html', 'text/html', () => buildReport(ref, from, to))
+                  : save('mint-transactions-$stamp.csv', 'text/csv',
+                      () => backup.exportCsv(ref.workspaceId, from: from, to: to)));
+            }
+          }),
       ListTile(
         leading: const Icon(Icons.upload_file_outlined),
         title: const Text('Import transactions'),
@@ -319,22 +331,14 @@ class _BackupSection extends ConsumerWidget {
           if (text == null) return;
           final account = (ref.read(accountsProvider).value ?? const []).where((a) => !a.archived).firstOrNull ??
               (throw RuleException('Add an account first.'));
-          final result = await backup.previewCsv(text, ref.workspaceId, account, ref.read(ratesProvider));
-          if (!context.mounted) return;
-          final details = [
-            if (result.duplicates > 0) '${result.duplicates} already in Mint and skipped.',
-            if (result.problems.isNotEmpty) '${result.problems.length} rows cannot be read:',
-            ...result.problems.take(5),
-            if (result.problems.length > 5) 'and ${result.problems.length - 5} more',
-          ].join('\n');
-          if (result.rows.isEmpty) throw RuleException('Nothing to import.\n$details');
-          if (!await confirm(context, 'Import ${result.rows.length} transactions?',
-              'Rows without a matching account go to ${account.name}.\n$details',
-              action: 'Import')) {
+          if (!CsvTable.parse(text).isMint) {
+            final saved = await db.settingsDao.readSettings();
+            if (!context.mounted) return;
+            await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ImportScreen(text, saved)));
             return;
           }
-          await backup.saveCsv(result);
-          if (context.mounted) toast(context, 'Imported ${result.rows.length} transactions');
+          final result = await backup.previewCsv(text, ref.workspaceId, account, ref.read(ratesProvider));
+          if (context.mounted) await confirmImport(context, backup, result, account);
         }),
       ),
     ]);

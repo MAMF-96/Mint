@@ -25,9 +25,9 @@ class MonthlyBars extends StatelessWidget {
     final muted = TextStyle(fontSize: 12, color: scheme.onSurfaceVariant);
     final peak = months.fold(0, (m, x) => [m, x.$2.income, x.$2.expense].reduce((a, b) => a > b ? a : b));
     BarChartRodData rod(int v, Color c) => BarChartRodData(
-        toY: v.toDouble(), color: c, width: 10, borderRadius: const BorderRadius.vertical(top: Radius.circular(4)));
+        toY: v.toDouble(), color: c, width: months.length > 6 ? 6 : 10, borderRadius: const BorderRadius.vertical(top: Radius.circular(4)));
     // One letter each when names would run into each other.
-    final wide = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final wide = MediaQuery.textScalerOf(context).scale(1) > 1.3 || months.length > 6;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         _Legend('Income', colors.income),

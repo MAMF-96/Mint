@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/money.dart';
 import '../providers/providers.dart';
 import '../screens/quick_entry_sheet.dart';
@@ -9,9 +10,16 @@ import 'common.dart';
 import 'theme.dart';
 
 class TxnTile extends ConsumerWidget {
-  const TxnTile(this.t, {super.key, this.showDate = false});
+  const TxnTile(this.t, {super.key, this.showDate = false, this.selected, this.onTap, this.onLongPress});
   final Txn t;
   final bool showDate;
+
+  /// Shows a checkbox in place of the picture. Null when not choosing.
+  final bool? selected;
+
+  /// Instead of opening the transaction.
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,17 +36,30 @@ class TxnTile extends ConsumerWidget {
     };
     final signed = t.type == TxType.transfer ? t.amount : (t.type.isOut ? -t.amount : t.amount);
     final colors = context.series;
-    return InkWell(
-      onTap: () => openTxn(context, ref, t),
+    final receipt = ref.watch(photoIdsProvider.select((s) => s.value?.contains(t.id) ?? false));
+    return MergeSemantics(child: Semantics(
+        checked: selected,
+        child: InkWell(
+      onTap: onTap ?? () => openTxn(context, ref, t),
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(children: [
-          mark,
+          selected == null
+              ? mark
+              : SizedBox.square(
+                  dimension: 44, child: ExcludeSemantics(child: IgnorePointer(child: Checkbox(value: selected, onChanged: (_) {})))),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 2, children: [
-              Text(t.title.isNotEmpty ? t.title : category?.name ?? t.type.label,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyLarge),
+              Row(spacing: 4, children: [
+                Flexible(
+                    child: Text(t.title.isNotEmpty ? t.title : category?.name ?? t.type.label,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyLarge)),
+                if (receipt)
+                  Icon(Icons.attach_file, size: 16, semanticLabel: 'Has a receipt'.tr(),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ]),
               Text(category?.name ?? t.type.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall),
               Row(children: [
                 Container(
@@ -65,7 +86,7 @@ class TxnTile extends ConsumerWidget {
           ]),
         ]),
       ),
-    );
+    )));
   }
 }
 

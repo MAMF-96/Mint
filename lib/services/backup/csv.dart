@@ -10,11 +10,18 @@ String _cell(String v) {
   return RegExp('[",;\r\n]').hasMatch(v) ? '"${v.replaceAll('"', '""')}"' : v;
 }
 
-/// Accepts comma or semicolon files, quoted cells and a UTF-8 BOM.
-List<List<String>> parseCsv(String input) {
+/// What parts the cells: a comma, a semicolon or a tab, by the first line that has one.
+String detectSeparator(String text) {
+  final header = text.split('\n').take(20).firstWhere((l) => l.contains(RegExp('[,;\t]')), orElse: () => '');
+  int count(String c) => c.allMatches(header).length;
+  if (count('\t') > count(',') && count('\t') > count(';')) return '\t';
+  return count(';') > count(',') ? ';' : ',';
+}
+
+/// Accepts comma, semicolon or tab files, quoted cells and a UTF-8 BOM.
+List<List<String>> parseCsv(String input, {String? separator}) {
   final text = input.startsWith('\uFEFF') ? input.substring(1) : input;
-  final header = text.split('\n').first;
-  final separator = ';'.allMatches(header).length > ','.allMatches(header).length ? ';' : ',';
+  separator ??= detectSeparator(text);
   final rows = <List<String>>[];
   var row = <String>[];
   final cell = StringBuffer();
