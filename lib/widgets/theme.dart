@@ -7,13 +7,13 @@ import 'brand.dart';
 
 ThemeData mintTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final ink = dark ? const Color(0xFFDDE6E1) : const Color(0xFF26332D);
-  final muted = dark ? const Color(0xFFA0AFA7) : const Color(0xFF5A6861);
-  final surface = dark ? const Color(0xFF151B18) : const Color(0xFFF5F6F0);
-  final card = dark ? const Color(0xFF1D2521) : Colors.white;
-  final track = dark ? const Color(0xFF2D3732) : const Color(0xFFE9EBE4);
+  final ink = dark ? const Color(0xFFECF1EF) : const Color(0xFF26332D);
+  final muted = dark ? const Color(0xFFBAC5C1) : const Color(0xFF5A6861);
+  final surface = dark ? const Color(0xFF232A28) : const Color(0xFFF5F6F0);
+  final card = dark ? const Color(0xFF343C3A) : Colors.white;
+  final track = dark ? const Color(0xFF4A5451) : const Color(0xFFE9EBE4);
   final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF3C7D67), brightness: brightness).copyWith(
-    primary: dark ? const Color(0xFF8CC9B1) : const Color(0xFF2F6F5A),
+    primary: dark ? const Color(0xFF9AD6BE) : const Color(0xFF2F6F5A),
     onPrimary: dark ? const Color(0xFF16302A) : Colors.white,
     surface: surface,
     onSurface: ink,
@@ -22,11 +22,11 @@ ThemeData mintTheme(Brightness brightness) {
     surfaceContainerLow: surface,
     surfaceContainerHigh: card,
     surfaceContainerHighest: track,
-    secondaryContainer: dark ? const Color(0xFF2B4238) : const Color(0xFFE1EEE7),
-    onSecondaryContainer: dark ? const Color(0xFFC9E4D8) : const Color(0xFF2A5A49),
-    error: dark ? const Color(0xFFF0A196) : const Color(0xFFA8483F),
-    errorContainer: dark ? const Color(0xFF4A2F2B) : const Color(0xFFF8E6E2),
-    onErrorContainer: dark ? const Color(0xFFF6D5CF) : const Color(0xFF7A322B),
+    secondaryContainer: dark ? const Color(0xFF3B6050) : const Color(0xFFE1EEE7),
+    onSecondaryContainer: dark ? const Color(0xFFDDF1E8) : const Color(0xFF2A5A49),
+    error: dark ? const Color(0xFFF5AEA4) : const Color(0xFFA8483F),
+    errorContainer: dark ? const Color(0xFF5E3D38) : const Color(0xFFF8E6E2),
+    onErrorContainer: dark ? const Color(0xFFFBE3DE) : const Color(0xFF7A322B),
     outlineVariant: track,
     surfaceTint: Colors.transparent,
   );
@@ -79,7 +79,7 @@ ThemeData mintTheme(Brightness brightness) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: dark ? const Color(0xFF26302B) : const Color(0xFFEEF0EA),
+      fillColor: dark ? const Color(0xFF3F4946) : const Color(0xFFEEF0EA),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: scheme.primary, width: 1.5)),
@@ -135,22 +135,22 @@ extension MintColors on BuildContext {
   /// Slots in fixed order. Neighbours were checked for colour-blind separation
   /// on the card surface; keep the order.
   List<Color> get series => isDark
-      ? const [Color(0xFF3AA582), Color(0xFFC08F35), Color(0xFF6496DC), Color(0xFFD5735B), Color(0xFFB06CB8)]
+      ? const [Color(0xFF3EAA87), Color(0xFFC4923A), Color(0xFF6B9BE2), Color(0xFFDA7862), Color(0xFFB574BE)]
       : const [Color(0xFF36A37F), Color(0xFFD9982F), Color(0xFF5F92DC), Color(0xFFDC7660), Color(0xFFA862B0)];
-  Color get otherSeries => isDark ? const Color(0xFF66737B) : const Color(0xFF86939C);
+  Color get otherSeries => isDark ? const Color(0xFF82919A) : const Color(0xFF86939C);
 
   /// Page headers: a pale wash, not a block of strong colour.
   ({Color fill, Color ink, Color soft, Color button, Color accent, Color warm, Color warning, Color track}) get hero =>
       isDark
           ? const (
-              fill: Color(0xFF22332C),
-              ink: Color(0xFFDDE6E1),
-              soft: Color(0xFFA9BEB4),
-              button: Color(0xFF30443B),
-              accent: Color(0xFF7CC0A6),
-              warm: Color(0xFFD9AE62),
-              warning: Color(0xFFE5B566),
-              track: Color(0xFF3A4F45),
+              fill: Color(0xFF2F5446),
+              ink: Color(0xFFEDF5F1),
+              soft: Color(0xFFBFD3CA),
+              button: Color(0xFF426B5B),
+              accent: Color(0xFF8FD6BA),
+              warm: Color(0xFFE6BC6E),
+              warning: Color(0xFFF0C67C),
+              track: Color(0xFF55796A),
             )
           : const (
               fill: Color(0xFFDCEEE5),
@@ -164,10 +164,10 @@ extension MintColors on BuildContext {
             );
 
   /// A budget close to its limit.
-  Color get near => isDark ? const Color(0xFFE0B35C) : const Color(0xFF8F661A);
+  Color get near => isDark ? const Color(0xFFEBC173) : const Color(0xFF8F661A);
 
   /// Money in, as text.
-  Color get gain => isDark ? const Color(0xFF7CC7A8) : const Color(0xFF2F7A60);
+  Color get gain => isDark ? const Color(0xFF8FD8BA) : const Color(0xFF2F7A60);
 }
 
 ({Color income, Color expense}) chartColors(BuildContext context) =>
@@ -231,7 +231,9 @@ class Mark extends StatelessWidget {
           height: size,
           alignment: Alignment.center,
           decoration: ShapeDecoration(
-              color: look.$2.withValues(alpha: context.isDark ? 0.24 : 0.12), shape: const CoinLeafBorder()),
+              color: context.isDark
+                  ? Color.lerp(look.$2, Colors.white, 0.45)!.withValues(alpha: 0.32)
+                  : look.$2.withValues(alpha: 0.12), shape: const CoinLeafBorder()),
           child: Text(look.$1, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: size * 0.48, height: 1.2)),
         ),
       );

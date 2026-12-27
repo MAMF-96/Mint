@@ -98,7 +98,7 @@ const arInsights = <String, String>{
   'Date': 'التاريخ',
   'Amount': 'المبلغ',
   'Money out': 'خارج',
-  'Money in': 'فلوس داخلة',
+  'Money in': 'أموال واردة',
   'Currency': 'العملة',
   'Column {n}': 'العمود {n}',
   'Row {n}: the date "{value}" cannot be read': 'الصف {n}: لا يمكن قراءة التاريخ "{value}"',

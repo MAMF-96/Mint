@@ -105,7 +105,7 @@ class MintNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bar = context.isDark ? const Color(0xFF27312C) : Colors.white;
+    final bar = context.isDark ? const Color(0xFF3D4744) : Colors.white;
     Widget tab(int i) {
       final on = i == index;
       final color = on ? scheme.primary : scheme.onSurfaceVariant;

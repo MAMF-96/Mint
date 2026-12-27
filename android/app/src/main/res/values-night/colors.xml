@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="glance_card">#22332C</color>
-    <color name="glance_ink">#DDE6E1</color>
-    <color name="glance_soft">#A9BEB4</color>
-    <color name="glance_track">#3A4F45</color>
-    <color name="glance_mark">#5A7A6C</color>
-    <color name="glance_bar">#7CC0A6</color>
+    <color name="glance_card">#2F5446</color>
+    <color name="glance_ink">#EDF5F1</color>
+    <color name="glance_soft">#BFD3CA</color>
+    <color name="glance_track">#55796A</color>
+    <color name="glance_mark">#6F9484</color>
+    <color name="glance_bar">#8FD6BA</color>
     <color name="icon_ground">#234E40</color>
 </resources>

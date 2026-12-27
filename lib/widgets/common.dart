@@ -169,7 +169,7 @@ class PillTabs<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final style = Theme.of(context).textTheme.labelLarge;
-    final thumb = context.isDark ? const Color(0xFF45544C) : Colors.white;
+    final thumb = context.isDark ? const Color(0xFF67736F) : Colors.white;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: ShapeDecoration(
