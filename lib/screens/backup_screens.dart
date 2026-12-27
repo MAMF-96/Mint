@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/tr.dart';
+import '../models/dates.dart';
 import '../providers/glance_provider.dart';
 import '../providers/lock_provider.dart';
 import '../providers/providers.dart';
@@ -128,6 +129,20 @@ class _UnsealSheetState extends State<UnsealSheet> {
         onSave: () async => widget.onOpen(await widget.file.open(_passphrase.text)),
         children: [_PassphraseField(_passphrase, 'Passphrase')],
       );
+}
+
+/// What needs doing about the backup, or null.
+({String text, bool failed})? backupWarning(WidgetRef ref) {
+  final s = ref.watch(settingsProvider), last = s.lastBackupAt;
+  if (s.autoBackupError case final error?) {
+    return (text: 'Automatic backup did not work. {why}'.tr({'why': error.tr()}), failed: true);
+  }
+  // shortcut: only counts entries of the last 12 months, enough to know there is something to lose.
+  if ((ref.watch(historyProvider).value?.length ?? 0) < 20) return null;
+  if (last == null) return (text: 'You have no backup. If you lose this phone, your data is gone.'.tr(), failed: false);
+  return daysBetween(last, ref.watch(todayProvider)) > 30
+      ? (text: 'Last backup: {date}. Make a new one.'.tr({'date': shortDate(last)}), failed: false)
+      : null;
 }
 
 class AutoBackupScreen extends ConsumerStatefulWidget {

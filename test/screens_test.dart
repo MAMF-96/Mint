@@ -254,8 +254,12 @@ void main() {
       await shot(tester, '$label-23-activity');
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Settings'.tr()));
+      final noBackup = find.text('You have no backup. If you lose this phone, your data is gone.'.tr());
+      expect(noBackup, findsNothing, reason: 'Home only has a dot');
+      await tester.tap(find.byIcon(Icons.settings_outlined));
       await shot(tester, '$label-21-settings');
+      expect(noBackup, findsOneWidget);
+      expect(find.byIcon(Icons.sms_outlined), findsOneWidget);
       await scrollDown(tester);
       await shot(tester, '$label-22-settings2');
       await tester.pumpWidget(const SizedBox());

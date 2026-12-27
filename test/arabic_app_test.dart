@@ -196,7 +196,7 @@ void main() {
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('الإعدادات'));
+    await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
     await scrollThrough(tester);
     tester.state<ScrollableState>(find.byType(Scrollable).hitTestable().first).position.jumpTo(0);
@@ -234,7 +234,7 @@ void main() {
     reminders.titles.clear();
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('الإعدادات'));
+    await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('اللغة'), 150, scrollable: find.byType(Scrollable).hitTestable().first);
     await tester.tap(find.text('اللغة'));

@@ -23,6 +23,7 @@ import '../widgets/fields.dart';
 import '../widgets/theme.dart';
 import 'alerts_screen.dart';
 import 'backup_screens.dart';
+import 'sms_review_screen.dart';
 import 'export_sheet.dart';
 import 'import_screen.dart';
 import 'capture_rules_screen.dart';
@@ -56,9 +57,24 @@ class SettingsScreen extends ConsumerWidget {
     }
 
     final themes = {'system': 'System'.tr(), 'light': 'Light'.tr(), 'dark': 'Dark'.tr()};
+    final messages = ref.watch(pendingSmsProvider).value?.length ?? 0;
     return Scaffold(
-      appBar: AppBar(title: Text('Settings'.tr())),
+      appBar: AppBar(title: Text('Settings'.tr()), actions: [
+        IconButton(
+            tooltip: [
+              'Bank messages'.tr(),
+              if (messages > 0) trCount(messages, '{n} bank message to review', '{n} bank messages to review'),
+            ].join('. '),
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SmsReviewScreen())),
+            icon: Badge(isLabelVisible: messages > 0, label: Text('$messages'), child: const Icon(Icons.sms_outlined))),
+      ]),
       body: ListView(padding: pagePadding, children: [
+        if (backupWarning(ref) case final warning?)
+          Notice(
+              icon: warning.failed ? Icons.sync_problem : Icons.save_alt,
+              warning: warning.failed,
+              text: warning.text,
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AutoBackupScreen()))),
         Section('General'.tr(), children: [
           ListTile(
             title: Text('Main currency'.tr()),

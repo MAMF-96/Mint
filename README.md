@@ -67,7 +67,7 @@ Write "Netflix", "Vodafone" or the name of your bank, in English or Arabic, and 
 
 ### 💬 Let bank messages do the work (optional)
 
-Mint can read the SMS your bank sends and prepare the transaction for you. You check it and tap to add it. It can do the same with payment notifications from bank and wallet apps. Both are off until you turn them on in **Settings**, and the messages are read only on your phone. If a message has a card number Mint does not know, tell it once which account it is.
+Mint can read the SMS your bank sends and prepare the transaction for you. You check it and tap to add it. It can do the same with payment notifications from bank and wallet apps. Both are off until you turn them on in **Settings**, and the messages are read only on your phone. To see what is waiting, open **Settings** and tap the message icon at the top. If a message has a card number Mint does not know, tell it once which account it is.
 
 ### 📅 Plan: nothing forgotten
 
@@ -132,7 +132,7 @@ You type in gold prices and exchange rates yourself, because Mint does not fetch
 
 - Lock Mint with a **PIN**, then add your **fingerprint** or **face** if you like.
 - Turn on **Hide amounts when face down** in **Settings**. Then lay the phone on its face while Mint is open, and the amounts are hidden.
-- **Backup:** save a copy of your data yourself, or let Mint save one every week. You can protect it with a password.
+- **Backup:** save a copy of your data yourself, or let Mint save one every week. You can protect it with a password. A dot on the settings icon means it is time for a new backup.
 - **Export** your transactions for Excel or as a report to print, and **import** them from a CSV file.
 
 <br clear="right">
@@ -191,4 +191,4 @@ Open **Wealth**, tap that account, then the pencil, and choose **This is somethi
 
 ---
 
-<sub>This page describes Mint 1.5.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>
+<sub>This page describes Mint 1.5.1. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>

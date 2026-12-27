@@ -209,39 +209,21 @@ class PillTabs<T> extends StatelessWidget {
 
 /// A quiet button on a coloured header: round, or a pill with a [label].
 class HeroButton extends StatelessWidget {
-  const HeroButton(this.icon, this.tooltip, this.onTap, {super.key, this.label, this.badge = 0});
+  const HeroButton(this.icon, this.tooltip, this.onTap, {super.key, this.dot = false});
   final IconData icon;
   final String tooltip;
-  final String? label;
-  final int badge;
+
+  /// Says that something waits behind the button.
+  final bool dot;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final hero = context.hero;
-    if (label == null) {
-      return IconButton(
-          tooltip: tooltip,
-          onPressed: onTap,
-          style: IconButton.styleFrom(
-              fixedSize: const Size.square(48), backgroundColor: hero.button, foregroundColor: hero.ink),
-          icon: Icon(icon));
-    }
-    return Tooltip(
-      message: tooltip,
-      child: TextButton.icon(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            backgroundColor: hero.button,
-            foregroundColor: hero.ink,
-            iconColor: hero.accent),
-        icon: Badge(isLabelVisible: badge > 0, label: Text('$badge'), child: Icon(icon, size: 20)),
-        label: Text(label!),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      style: IconButton.styleFrom(
+          fixedSize: const Size.square(48), backgroundColor: context.hero.button, foregroundColor: context.hero.ink),
+      icon: Badge(isLabelVisible: dot, child: Icon(icon)));
 }
 
 class EmptyHint extends StatelessWidget {

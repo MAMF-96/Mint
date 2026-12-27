@@ -78,7 +78,6 @@ class DashboardScreen extends ConsumerWidget {
     final forecast = ref.watch(forecastProvider);
     final history = ref.watch(historyProvider).value;
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
-    final backup = ref.watch(settingsProvider).lastBackupAt;
     final daysLeft = daysBetween(today, period.end);
     final account = ref.watch(homeAccountProvider);
     final shown = account == null ? (summary: month, currency: base) : ref.watch(accountMonthProvider(account));
@@ -106,10 +105,6 @@ class DashboardScreen extends ConsumerWidget {
           ('Spent'.tr(), formatMoney(shown.summary.expense, shown.currency)),
         ],
         note: worth.owed == 0 || account != null ? null : 'You owe {amount} on cards'.tr({'amount': formatMoney(worth.owed, base)}),
-        actions: [
-          HeroButton(Icons.sms_outlined, 'Bank messages'.tr(), () => push(context, const SmsReviewScreen()),
-              label: 'Bank SMS'.tr(), badge: sms),
-        ],
       ),
       children: [
         if (ref.watch(updateProvider).value case final update?)
@@ -146,20 +141,6 @@ class DashboardScreen extends ConsumerWidget {
               icon: Icons.account_balance_wallet_outlined,
               text: 'Start with the cash you have now'.tr(),
               onTap: () => showSheet(context, AccountSheet(edit: accounts.first))),
-        if (ref.watch(settingsProvider).autoBackupError case final error?)
-          Notice(
-              icon: Icons.sync_problem,
-              warning: true,
-              text: 'Automatic backup did not work. {why}'.tr({'why': error.tr()}),
-              onTap: () => push(context, const AutoBackupScreen())),
-        // shortcut: only counts entries of the last 12 months, enough to know there is something to lose.
-        if (history != null && history.length >= 20 && (backup == null || daysBetween(backup, today) > 30))
-          Notice(
-              icon: Icons.save_alt,
-              text: backup == null
-                  ? 'You have no backup. If you lose this phone, your data is gone.'.tr()
-                  : 'Last backup: {date}. Make a new one.'.tr({'date': shortDate(backup)}),
-              onTap: () => push(context, const SettingsScreen())),
         for (final card in ref.watch(settingsProvider).homeCards)
           switch (card) {
             HomeCard.accounts => const AccountStrip(),
@@ -189,11 +170,10 @@ class DashboardScreen extends ConsumerWidget {
 }
 
 class WalletHeader extends StatelessWidget {
-  const WalletHeader({super.key, required this.summary, required this.stats, this.note, required this.actions});
+  const WalletHeader({super.key, required this.summary, required this.stats, this.note});
   final Widget summary;
   final List<(String, String)> stats;
   final String? note;
-  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -210,7 +190,12 @@ class WalletHeader extends StatelessWidget {
               () => ref.read(dbProvider).settingsDao.put('hideAmounts', '${!hidden}'));
         }),
         HeroButton(Icons.search, 'Search transactions'.tr(), () => push(context, const ActivityPage())),
-        HeroButton(Icons.settings_outlined, 'Settings'.tr(), () => push(context, const SettingsScreen())),
+        // The dot leads to what Settings says about the backup.
+        Consumer(builder: (context, ref, _) {
+          final warning = backupWarning(ref);
+          return HeroButton(Icons.settings_outlined, ['Settings'.tr(), ?warning?.text].join('. '),
+              () => push(context, const SettingsScreen()), dot: warning != null);
+        }),
       ]),
       const SizedBox(height: 20),
       summary,
@@ -228,9 +213,6 @@ class WalletHeader extends StatelessWidget {
         Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(note, style: text.bodySmall?.copyWith(color: context.hero.soft))),
-      const SizedBox(height: 16),
-      // Clear of the header's round corner.
-      Padding(padding: const EdgeInsetsDirectional.only(end: 32), child: Wrap(spacing: 8, runSpacing: 8, children: actions)),
     ]);
   }
 }

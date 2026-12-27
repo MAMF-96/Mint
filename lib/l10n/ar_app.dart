@@ -68,7 +68,6 @@ const arApp = <String, String>{
   'Transfer between accounts': 'تحويل بين الحسابات',
   'Transfer': 'تحويل',
   'Bank messages': 'رسائل البنك',
-  'Bank SMS': 'رسائل البنك',
   'At this pace your money runs out on {date}': 'بهذا المعدل تنفد أموالك يوم {date}',
   '{n} bank messages to review':
       'رسالة بنكية واحدة للمراجعة|رسالتان بنكيتان للمراجعة|{n} رسائل بنكية للمراجعة|{n} رسالة بنكية للمراجعة',
