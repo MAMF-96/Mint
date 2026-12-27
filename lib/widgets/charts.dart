@@ -7,6 +7,7 @@ import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
+import 'brand.dart';
 import 'common.dart';
 import 'theme.dart';
 
@@ -384,32 +385,8 @@ class ShareBar extends StatelessWidget {
   }
 }
 
-/// An emoji inside a progress ring.
-class RingMark extends StatelessWidget {
-  const RingMark(this.emoji, this.fraction, {super.key});
-  final String emoji;
-  final double fraction;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: SizedBox.square(
-          dimension: 48,
-          child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
-            CircularProgressIndicator(
-                value: fraction.clamp(0, 1),
-                strokeWidth: 4,
-                strokeCap: StrokeCap.round,
-                color: fraction >= 1 ? context.series[4] : context.series[0],
-                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest),
-            Center(child: Text(emoji, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 20))),
-          ]),
-        ),
-      );
-}
-
-/// The budget month as an open dial on a coloured header. Spending fills it,
-/// bills still to come sit after that, and the dark mark is today: a fill
-/// short of the mark is a month on track.
+/// The budget month as an open dial, ticked like the edge of a coin. Spending fills it, bills still
+/// to come sit after that in shorter ticks, and the logo is today: a fill short of it is a month on track.
 class MonthArc extends StatelessWidget {
   const MonthArc({super.key, required this.spent, required this.bills, required this.elapsed, required this.child});
   final double spent, bills, elapsed;
@@ -427,7 +404,7 @@ class MonthArc extends StatelessWidget {
               painter: _MonthArcPainter(spent.clamp(0, 1), (spent + bills).clamp(0, 1), elapsed.clamp(0, 1), context.hero,
                   rtl: Directionality.of(context) == TextDirection.rtl),
               child: Padding(
-                  padding: const EdgeInsets.fromLTRB(36, 40, 36, 10), child: FittedBox(fit: BoxFit.scaleDown, child: child)),
+                  padding: const EdgeInsets.fromLTRB(46, 40, 46, 10), child: FittedBox(fit: BoxFit.scaleDown, child: child)),
             ),
           ),
         ),
@@ -440,7 +417,10 @@ class _MonthArcPainter extends CustomPainter {
   final double spent, committed, elapsed;
   final ({Color fill, Color ink, Color soft, Color button, Color accent, Color warm, Color warning, Color track}) colors;
 
-  static const _start = math.pi * 0.86, _sweep = math.pi * 1.28, _stroke = 16.0;
+  static const _start = math.pi * 0.86, _sweep = math.pi * 1.28, _tick = 16.0, _ticks = 54;
+
+  /// Whole ticks for a share. A little always shows, and only a full one looks full.
+  static int _count(double share) => share <= 0 ? 0 : share >= 1 ? _ticks : (share * _ticks).round().clamp(1, _ticks - 1);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -450,34 +430,30 @@ class _MonthArcPainter extends CustomPainter {
         ..translate(size.width, 0)
         ..scale(-1, 1);
     }
-    final radius = size.width / 2 - _stroke;
-    final center = Offset(size.width / 2, radius + _stroke);
-    void arc(double to, Color color, [double width = _stroke]) {
-      if (to <= 0) return;
-      canvas.drawArc(
-          Rect.fromCircle(center: center, radius: radius),
-          _start,
-          _sweep * to,
-          false,
+    final radius = size.width / 2 - _tick;
+    final center = Offset(size.width / 2, radius + _tick);
+    final green = _count(spent), warm = _count(committed);
+    for (var i = 0; i < _ticks; i++) {
+      final direction = Offset.fromDirection(_start + _sweep * i / (_ticks - 1));
+      // Shorter, so bills differ from spending by shape too.
+      final half = i >= green && i < warm ? _tick * 0.3 : _tick / 2;
+      canvas.drawLine(
+          center + direction * (radius - half),
+          center + direction * (radius + half),
           Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = width
-            ..strokeCap = StrokeCap.round
-            ..color = color);
+            ..color = i < green ? colors.accent : i < warm ? colors.warm : colors.track
+            ..strokeWidth = 5
+            ..strokeCap = StrokeCap.round);
     }
-
-    arc(1, colors.track);
-    // Thinner, so bills differ from spending by shape too.
-    if (committed > spent) arc(committed, colors.warm, _stroke / 2);
-    arc(spent, colors.accent);
-    final direction = Offset.fromDirection(_start + _sweep * elapsed);
-    canvas.drawLine(
-        center + direction * (radius - _stroke * 0.8),
-        center + direction * (radius + _stroke * 0.8),
-        Paint()
-          ..color = colors.ink
-          ..strokeWidth = 4
-          ..strokeCap = StrokeCap.round);
+    final today = center + Offset.fromDirection(_start + _sweep * elapsed) * radius;
+    canvas.drawCircle(today, 15.5, Paint()..color = colors.fill);
+    // The logo never mirrors.
+    canvas
+      ..save()
+      ..translate(today.dx, today.dy)
+      ..scale(rtl ? -1 : 1, 1);
+    paintMintMark(canvas, Offset.zero, 12.5);
+    canvas.restore();
   }
 
   @override

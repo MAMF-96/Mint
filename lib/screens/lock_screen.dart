@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/tr.dart';
 import '../providers/lock_provider.dart';
 import '../repositories/ledger_repository.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
+import '../widgets/theme.dart';
 
 String _tooMany(Duration wait) => trCount(
     wait.inSeconds + 1, 'Too many tries. Wait {n} seconds.', 'Too many tries. Wait {n} seconds.');
@@ -84,16 +86,17 @@ class _LockScreenState extends ConsumerState<LockScreen> with WidgetsBindingObse
     final lock = ref.watch(lockProvider);
     final broken = lock.status == LockStatus.storageError;
     return Scaffold(
-      body: SafeArea(
+      body: AnnotatedRegion(value: barsOn(Brightness.dark), child: MintPattern(child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(32),
+            padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
+              constraints: const BoxConstraints(maxWidth: 360),
               child: lock.status == LockStatus.loading
-                  ? const SizedBox.shrink()
-                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 16, children: [
-                      Icon(Icons.eco, size: 56, color: Theme.of(context).colorScheme.primary),
+                  // As the start screen, which this follows.
+                  ? const Center(child: MintMark(size: 100))
+                  : Card(child: Padding(padding: const EdgeInsets.all(24), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 16, children: [
+                      const Center(child: MintMark(size: 84)),
                       Text((broken ? 'Mint cannot read its PIN' : 'Enter your PIN').tr(),
                           textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
                       if (broken) ...[
@@ -116,11 +119,11 @@ class _LockScreenState extends ConsumerState<LockScreen> with WidgetsBindingObse
                               icon: const Icon(Icons.fingerprint),
                               label: Text('Use fingerprint or face'.tr())),
                       ],
-                    ]),
+                    ]))),
             ),
           ),
         ),
-      ),
+      ))),
     );
   }
 }

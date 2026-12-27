@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/tr.dart';
 import '../providers/providers.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import 'accounts_screen.dart';
@@ -11,10 +12,11 @@ import 'dashboard_screen.dart';
 import 'plan_screen.dart';
 import 'quick_entry_sheet.dart';
 
-typedef TabItem = ({String label, IconData icon, Widget page});
+/// No icon means the logo.
+typedef TabItem = ({String label, IconData? icon, Widget page});
 
 const _tabs = <TabItem>[
-  (label: 'Home', icon: Icons.eco_outlined, page: DashboardScreen()),
+  (label: 'Home', icon: null, page: DashboardScreen()),
   (label: 'Plan', icon: Icons.event_note_outlined, page: PlanScreen()),
   (label: 'Insights', icon: Icons.donut_large, page: BudgetsScreen()),
   (label: 'Wealth', icon: Icons.account_balance_wallet_outlined, page: AccountsScreen()),
@@ -121,7 +123,10 @@ class MintNavBar extends StatelessWidget {
                     width: 20,
                     height: 3,
                     decoration: ShapeDecoration(color: on ? color : Colors.transparent, shape: const StadiumBorder())),
-                Icon(tabs[i].icon, size: 24, color: color),
+                switch (tabs[i].icon) {
+                  final icon? => Icon(icon, size: 24, color: color),
+                  null => MintMark(size: 24, color: color),
+                },
                 MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 1.2,
                   child: FittedBox(
@@ -159,7 +164,7 @@ class MintNavBar extends StatelessWidget {
                       fixedSize: const Size.square(52),
                       backgroundColor: context.isDark ? scheme.primary : const Color(0xFF3C7D67),
                       foregroundColor: scheme.onPrimary,
-                      shape: RoundedRectangleBorder(borderRadius: leaf(52))),
+                      shape: const CoinLeafBorder()),
                   icon: const Icon(Icons.add, size: 28),
                 ),
               ),

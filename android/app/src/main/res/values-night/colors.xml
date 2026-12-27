@@ -6,4 +6,5 @@
     <color name="glance_track">#3A4F45</color>
     <color name="glance_mark">#5A7A6C</color>
     <color name="glance_bar">#7CC0A6</color>
+    <color name="icon_ground">#234E40</color>
 </resources>

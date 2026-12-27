@@ -3,19 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/tr.dart';
 import '../models/enums.dart';
-
-/// The house shape: a leaf, with two soft and two tight corners.
-BorderRadius leaf(double size) => BorderRadius.only(
-    topLeft: Radius.circular(size * 0.5),
-    bottomRight: Radius.circular(size * 0.5),
-    topRight: Radius.circular(size * 0.14),
-    bottomLeft: Radius.circular(size * 0.14));
+import 'brand.dart';
 
 ThemeData mintTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final ink = dark ? const Color(0xFFDDE6E1) : const Color(0xFF26332D);
   final muted = dark ? const Color(0xFFA0AFA7) : const Color(0xFF5A6861);
-  final surface = dark ? const Color(0xFF151B18) : const Color(0xFFF6F6F1);
+  final surface = dark ? const Color(0xFF151B18) : const Color(0xFFF5F6F0);
   final card = dark ? const Color(0xFF1D2521) : Colors.white;
   final track = dark ? const Color(0xFF2D3732) : const Color(0xFFE9EBE4);
   final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF3C7D67), brightness: brightness).copyWith(
@@ -116,7 +110,12 @@ ThemeData mintTheme(Brightness brightness) {
     ),
     floatingActionButtonTheme:
         FloatingActionButtonThemeData(
-            backgroundColor: action, foregroundColor: onAction, shape: RoundedRectangleBorder(borderRadius: leaf(56))),
+            // A shadow around this many teeth is very slow to draw.
+            elevation: 0,
+            focusElevation: 0,
+            hoverElevation: 0,
+            highlightElevation: 0,
+            backgroundColor: action, foregroundColor: onAction, shape: const CoinLeafBorder()),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: surface,
       modalBackgroundColor: surface,
@@ -154,8 +153,8 @@ extension MintColors on BuildContext {
               track: Color(0xFF3A4F45),
             )
           : const (
-              fill: Color(0xFFDFEDE6),
-              ink: Color(0xFF24443A),
+              fill: Color(0xFFDCEEE5),
+              ink: Color(0xFF234E40),
               soft: Color(0xFF4B6459),
               button: Color(0xFFF3F9F6),
               accent: Color(0xFF3F8F74),
@@ -217,7 +216,7 @@ const circleLook = ('🔗', Color(0xFFF59E0B));
 const zakatLook = ('🕌', Color(0xFF10B981));
 const warrantyLook = ('🧰', Color(0xFF3B82F6));
 
-/// The tinted leaf at the start of a row. Decoration: the row's text says
+/// The tinted coin leaf at the start of a row. Decoration: the row's text says
 /// what it is, so screen readers skip it.
 class Mark extends StatelessWidget {
   const Mark(this.look, {super.key, this.size = 44});
@@ -231,9 +230,8 @@ class Mark extends StatelessWidget {
           width: size,
           height: size,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-              color: look.$2.withValues(alpha: context.isDark ? 0.24 : 0.12),
-              borderRadius: leaf(size)),
+          decoration: ShapeDecoration(
+              color: look.$2.withValues(alpha: context.isDark ? 0.24 : 0.12), shape: const CoinLeafBorder()),
           child: Text(look.$1, textScaler: TextScaler.noScaling, style: TextStyle(fontSize: size * 0.48, height: 1.2)),
         ),
       );

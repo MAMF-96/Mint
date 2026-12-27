@@ -50,14 +50,14 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 | Bank SMS import | Yes. Read from the inbox when the app opens, with an optional alert when one arrives. You approve each one, or all clear ones. Cash withdrawals, card payments and transfers between your accounts are not counted as spending. Likely duplicates are pointed out |
 | Bank and wallet app notifications | Yes, if you turn it on. Reviewed like bank SMS |
 | Voice entry | No voice engine. Type "coffee 85" or "قهوة ٨٥", or dictate with your keyboard's microphone |
-| Bills, subscriptions, recurring detection, reminders | Yes |
-| Installments, loans, credit card due dates | Yes |
-| Budgets, payday month, alerts | Yes |
+| Bills, subscriptions, recurring detection, reminders | Yes, with a calendar and every-two-weeks, quarterly and half-yearly bills |
+| Installments, loans, credit card due dates | Yes. Card statement and minimum payment, installment interest and what paying off early saves |
+| Budgets, payday month, alerts | Yes. One budget can cover several categories |
 | Multi-currency accounts, transfers, balance fixes | Yes, with rates typed in by hand |
-| Net worth, gold, silver, certificates, owned items | Yes, with prices typed in by hand |
+| Net worth, gold, silver, certificates, owned items | Yes, with prices typed in by hand, by karat, and what you bought and sold |
 | Goals, backed by gold | Yes |
 | Gam'eya (rotating savings) | Yes. Shares, your turn, the pot and reminders |
-| Insights | Yes |
+| Insights | Yes. A weekly review, a year in review and a report for any dates |
 | Spreadsheet import, Excel export | Yes, as CSV from any bank or app, and a report to print |
 | Widgets, app lock | Yes. An add button, safe to spend, next bills, balance, accounts and a goal |
 | AI assistant, shopping agent, offers, household sharing, referrals | No. They need AI or a server |

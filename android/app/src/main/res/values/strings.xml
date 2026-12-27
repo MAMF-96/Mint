@@ -10,10 +10,13 @@
     <string name="widget_goal">Goal progress</string>
     <string name="widget_open">Open Mint</string>
     <color name="glance_card">#FFFFFF</color>
-    <color name="glance_ink">#24443A</color>
+    <color name="glance_ink">#234E40</color>
     <color name="glance_soft">#4B6459</color>
-    <color name="glance_track">#DFEDE6</color>
+    <color name="glance_track">#DCEEE5</color>
     <color name="glance_mark">#A9CDBE</color>
     <color name="glance_bar">#3F8F74</color>
+    <color name="icon_ground">#E3F1EA</color>
+    <!-- brandDeep in lib/widgets/brand.dart -->
+    <color name="brand_deep">#234E40</color>
     <color name="brand">#3C7D67</color>
 </resources>

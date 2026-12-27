@@ -8,6 +8,7 @@ import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/charts.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
@@ -166,12 +167,15 @@ class PlanScreen extends ConsumerWidget {
         for (final g in goals)
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            leading: RingMark(g.season?.emoji ?? '🎯', saved[g.id]! / g.target),
+            leading: Mark((g.season?.emoji ?? '🎯', const Color(0xFF10B981))),
             title: Text(g.name),
-            subtitle: Text('${'{saved} of {target}'.tr({
-                  'saved': formatMoney(saved[g.id]!, g.currency),
-                  'target': formatMoney(g.target, g.currency),
-                })}\n${_goalDetail(g, saved[g.id]!, today)}'),
+            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${'{saved} of {target}'.tr({
+                    'saved': formatMoney(saved[g.id]!, g.currency),
+                    'target': formatMoney(g.target, g.currency),
+                  })}\n${_goalDetail(g, saved[g.id]!, today)}'),
+              Sprig(saved[g.id]! / g.target),
+            ]),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => showSheet(context, GoalDetailSheet(g.id)),
           ),

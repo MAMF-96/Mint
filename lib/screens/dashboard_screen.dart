@@ -8,6 +8,7 @@ import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/charts.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import '../widgets/txn_tile.dart';
@@ -139,7 +140,7 @@ class WalletHeader extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(spacing: 12, children: [
-        Icon(Icons.eco, color: context.hero.accent, size: 28),
+        const MintMark(size: 32),
         Expanded(child: Text('Mint', style: text.titleLarge?.copyWith(color: context.hero.ink))),
         Consumer(builder: (context, ref, _) {
           final hidden = ref.watch(hideAmountsProvider);
@@ -238,6 +239,10 @@ class _SafeToSpend extends StatelessWidget {
             Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
             Text(label, style: text.bodySmall?.copyWith(color: context.hero.soft)),
           ]),
+        Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+          const MintMark(size: 14),
+          Text('Today'.tr(), style: text.bodySmall?.copyWith(color: context.hero.soft)),
+        ]),
       ]),
     ]);
   }

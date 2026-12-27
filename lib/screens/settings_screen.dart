@@ -203,7 +203,7 @@ class SettingsScreen extends ConsumerWidget {
         const _BackupSection(),
         Section('About'.tr(), children: [
           ListTile(
-              title: const Text('Mint 1.0.0'),
+              title: const Text('Mint 1.1.0'),
               subtitle: Text('Works fully offline. The app has no internet permission, so nothing can leave this phone unless you export it.'.tr())),
         ]),
       ]),
