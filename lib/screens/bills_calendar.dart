@@ -39,10 +39,10 @@ class _BillsCalendarPageState extends ConsumerState<BillsCalendarPage> {
     }
     final month = [for (final u in shown) if (!u.date.isBefore(_month)) u];
     final rates = ref.watch(ratesProvider);
-    final toPay = sumInBase([for (final u in month) if (!u.incoming) (u.amount, u.currency)], rates);
+    final toPay = sumInBase([for (final u in month) if (!u.incoming && !BillFilter.isMove(u)) (u.amount, u.currency)], rates);
     final toCome = sumInBase([for (final u in month) if (u.incoming) (u.amount, u.currency)], rates);
     final earlier = _month == DateTime(today.year, today.month)
-        ? sumInBase([for (final u in shown) if (!u.incoming && u.date.isBefore(_month)) (u.amount, u.currency)], rates).total
+        ? sumInBase([for (final u in shown) if (!u.incoming && !BillFilter.isMove(u) && u.date.isBefore(_month)) (u.amount, u.currency)], rates).total
         : 0;
     final kinds = {for (final u in month) BillFilter.of(u)};
     // Back to the oldest unpaid bill, and a year ahead.

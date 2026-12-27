@@ -69,6 +69,7 @@ class ExtraCard extends ConsumerWidget {
     bool reached(Goal g) => (saved[g.id] ?? 0) >= g.target;
     return [
       if (goals.isEmpty) EmptyHint('Save toward something, or for Ramadan, Eid and school before they come.'.tr()),
+      MissingRates(goalsMissing(ref), onTap: open),
       for (final g in [...goals.where((g) => !reached(g)), ...goals.where(reached)].take(_rows))
         ShareRow(
           leading: Mark((g.season?.emoji ?? '🎯', const Color(0xFF10B981)), size: 36),

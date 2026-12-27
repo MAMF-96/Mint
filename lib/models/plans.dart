@@ -75,12 +75,15 @@ enum BillFilter {
   final String _label;
   String get label => _label.tr();
 
+  /// Whether [u] moves money between the user's own accounts.
+  static bool isMove(Upcoming u) => u.kind == UpcomingKind.recurring && !u.incoming && !u.isSpending;
+
   bool shows(Upcoming u) => this == all || this == of(u);
   static BillFilter of(Upcoming u) => switch (u.kind) {
         UpcomingKind.debt => debts,
         UpcomingKind.circle => circles,
         UpcomingKind.card => cards,
-        UpcomingKind.recurring when !u.incoming => bills,
+        UpcomingKind.recurring when u.isSpending => bills,
         _ => other,
       };
 }

@@ -371,19 +371,27 @@ class PlanningRepository {
           final paid = earlier && a.cost > 0 ? (a.cost / a.quantity).round() : a.unitPrice;
           await _point(id, now: earlier ? paidOn : now, units: a.quantity, total: a.cost, price: paid);
           if (paid != a.unitPrice) await _point(id, now: now);
-        } else if (old == null || priced || old.quantity != a.quantity) {
-          await _point(id, now: now);
-        }
-        if (old != null && old.cost != a.cost) {
-          // A corrected cost, while its first purchase is all there is.
-          await (db.update(db.assetPoints)
-                ..where((p) => p.assetId.equals(id) & p.units.equals(old.quantity) & p.units.isBiggerThanValue(0) & p.total.equals(old.cost)))
-              .write(AssetPointsCompanion(total: Value(a.cost)));
+        } else {
+          final corrected = old != null && a.quantity > 0 && await _correctPurchase(old, a);
+          if (old == null || priced || old.quantity != a.quantity && !corrected) await _point(id, now: now);
         }
         await db.settingsDao.put('karat.$id', '${karat ?? ''}');
         if (priced) await db.settingsDao.put('priced.$id', now.toIso8601String());
         return id;
       });
+
+  /// While the first purchase is all there is, a new quantity or cost corrects
+  /// it. Later ones are recorded as purchases of their own.
+  Future<bool> _correctPurchase(Asset old, Asset a) async {
+    if (old.quantity == a.quantity && old.cost == a.cost) return false;
+    final points = db.update(db.assetPoints)..where((p) => p.assetId.equals(a.id));
+    final trades = await (db.select(db.assetPoints)..where((p) => p.assetId.equals(a.id) & p.units.equals(0).not())).get();
+    if (trades.length != 1 || trades.single.units != old.quantity || trades.single.total != old.cost) return false;
+    await points.write(AssetPointsCompanion(quantity: Value(a.quantity)));
+    await (db.update(db.assetPoints)..where((p) => p.id.equals(trades.single.id)))
+        .write(AssetPointsCompanion(units: Value(a.quantity), total: Value(a.cost)));
+    return true;
+  }
 
   /// Sets today's price of each asset in [prices] and, with [gold24], the gram
   /// of 24 karat gold that zakat uses.

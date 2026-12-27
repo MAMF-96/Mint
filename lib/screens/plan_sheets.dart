@@ -839,7 +839,11 @@ class _GoalDetailSheetState extends ConsumerState<GoalDetailSheet> {
       onSave: () async {
         final amount = readMoney(_amount, g.currency, allowZero: true);
         if (amount == 0) throw RuleException('Enter an amount. Use minus to take money out.'.tr());
-        if (total + amount < 0) throw RuleException('The goal only has {amount}.'.tr({'amount': formatMoney(total, g.currency)}));
+        // Assets and gam'eyas are not taken out here, and may stop counting.
+        final byHand = history.fold<int>(0, (s, c) => s + c.amount);
+        if (amount < 0 && byHand + amount < 0) {
+          throw RuleException('You can take out {amount} at most.'.tr({'amount': formatMoney(max(0, byHand), g.currency)}));
+        }
         await db.into(db.goalContributions).insert(
             GoalContributionsCompanion.insert(goalId: g.id, amount: amount, date: DateTime.now()));
       },
@@ -870,7 +874,7 @@ class _GoalDetailSheetState extends ConsumerState<GoalDetailSheet> {
           FilledButton.tonal(
               onPressed: () async {
                 if (await confirm(context, 'Start again for next year?'.tr(),
-                    'The saved amount goes back to zero. Your account balances do not change.'.tr(), action: 'Start again'.tr())) {
+                    "What you added goes back to zero. Assets and gam'eyas still count until you remove them from the goal.".tr(), action: 'Start again'.tr())) {
                   await ref.read(planningProvider).restartSeason(g, DateTime.now());
                 }
               },

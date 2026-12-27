@@ -208,13 +208,10 @@ const arMoney = <String, String>{
   'Backed by asset (optional)': 'مرتبط بأصل (اختياري)',
   'Add to goal': 'إضافة إلى الهدف',
   'Enter an amount. Use minus to take money out.': 'اكتب مبلغًا. استخدم علامة الناقص للسحب.',
-  'The goal only has {amount}.': 'الهدف به {amount} فقط.',
   'Delete this goal?': 'حذف هذا الهدف؟',
   'This marks money as set aside. It stays in its account.': 'هذا يحدد مبلغًا مخصصًا للهدف. الأموال تبقى في حسابها.',
   'Remove this amount?': 'إزالة هذا المبلغ؟',
   'Start again for next year?': 'البدء من جديد للسنة القادمة؟',
-  'The saved amount goes back to zero. Your account balances do not change.':
-      'سيرجع المبلغ المدخر إلى صفر. أرصدة حساباتك لن تتغير.',
   'Start again': 'بدء من جديد',
   'Start again for next year': 'البدء من جديد للسنة القادمة',
 

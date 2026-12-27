@@ -75,4 +75,8 @@ const arPlans = <String, String>{
   'Add your salary, rent you receive or any income that repeats, and see here what is still to come.':
       'أضف راتبك أو إيجارًا تحصّله أو أي دخل يتكرر، لترى هنا ما لم يصل بعد.',
   'Add income that repeats': 'إضافة دخل يتكرر',
+  'You can take out {amount} at most.': 'يمكنك سحب {amount} على الأكثر.',
+  "What you added goes back to zero. Assets and gam'eyas still count until you remove them from the goal.":
+      'ما أضفته بنفسك يرجع إلى الصفر. الأملاك والجمعيات تظل محسوبة حتى تزيلها من الهدف.',
+  'One of your turns is past the last share. Choose your turns again.': 'أحد أدوارك بعد آخر سهم. اختر أدوارك من جديد.',
 };

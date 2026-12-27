@@ -61,7 +61,7 @@ void main() {
       await edit(feb, (r) => r.copyWith(quantity: const Value(12)));
       await planning.updatePrices({id: 6000}, now: mar);
       await planning.updatePrices({id: 6000}, now: apr);
-      expect(await points(), [(jan, 10, 5000, 10, 45000), (feb, 12, 5000, 0, 0), (mar, 12, 6000, 0, 0)]);
+      expect(await points(), [(jan, 12, 5000, 12, 45000), (mar, 12, 6000, 0, 0)], reason: 'the quantity was corrected');
       expect(AppSettings(await db.settingsDao.readSettings()).pricedAt(id), apr, reason: 'the same price was confirmed');
     });
 

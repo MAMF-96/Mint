@@ -62,6 +62,10 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
         if (!valid) throw RuleException('Enter how many shares there are, from 2 to 120.'.tr());
         final name = readText(_name, 'name'), share = readMoney(_share, _currency);
         if (turns.isEmpty) throw RuleException('Choose the month you take the pot.'.tr());
+        if (c != null && turns.length < _chosen.length) {
+          setState(() => _chosen.removeWhere((t) => t > members));
+          throw RuleException('One of your turns is past the last share. Choose your turns again.'.tr());
+        }
         final row = CirclesCompanion.insert(
           workspaceId: ref.workspaceId,
           name: name,
@@ -103,7 +107,10 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
                     showCheckmark: false,
                     label: Text('$n · $month', semanticsLabel: 'Turn {n}, {month}'.tr({'n': n, 'month': month})),
                     selected: turns.contains(n),
-                    onSelected: (on) => setState(() => on ? _chosen.add(n) : _chosen.remove(n))),
+                    onSelected: (on) => setState(() {
+                          _chosen.removeWhere((t) => t > members);
+                          on ? _chosen.add(n) : _chosen.remove(n);
+                        })),
           ]),
         ],
         if (several)

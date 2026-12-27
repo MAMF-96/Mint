@@ -29,6 +29,13 @@ import 'package:mint/widgets/theme.dart';
 import 'helpers.dart';
 
 void main() {
+  test('a transfer between own accounts is not a bill', () {
+    final move = Upcoming(UpcomingKind.recurring, 1, 'To savings', DateTime(2026), 100, 'EGP');
+    final rent = Upcoming(UpcomingKind.recurring, 2, 'Rent', DateTime(2026), 100, 'EGP', isSpending: true);
+    expect((BillFilter.isMove(move), BillFilter.of(move)), (true, BillFilter.other));
+    expect((BillFilter.isMove(rent), BillFilter.of(rent)), (false, BillFilter.bills));
+  });
+
   late MintDatabase db;
   late PlanningRepository planning;
   late int ws;
@@ -388,6 +395,8 @@ void main() {
       expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '9 · Sep 2027')).selected, isTrue);
       await type(tester, 'Number of shares', '6');
       expect(find.textContaining('9 · '), findsNothing);
+      await tap(tester, find.text('Save'));
+      expect(find.textContaining('past the last share'), findsOneWidget);
       await tap(tester, find.textContaining('5 · '));
       await tap(tester, find.text('Save'));
       await tester.runAsync(() async => expect((await circle()).turns, [3, 5]));

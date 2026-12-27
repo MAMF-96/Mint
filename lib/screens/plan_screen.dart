@@ -17,6 +17,7 @@ import 'bills_calendar.dart';
 import 'circle_sheets.dart';
 import 'income_page.dart';
 import 'plan_sheets.dart';
+import 'settings_screen.dart' show openRates;
 import 'quick_entry_sheet.dart';
 import 'subscription_sheet.dart';
 import 'warranty_sheet.dart';
@@ -184,6 +185,7 @@ class PlanScreen extends ConsumerWidget {
       ]),
       Section('Goals'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const GoalSheet()), children: [
         if (goals.isEmpty) EmptyHint('Save toward something, or for Ramadan, Eid and school before they come.'.tr()),
+        MissingRates(goalsMissing(ref), onTap: () => openRates(context)),
         for (final g in goals)
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -253,12 +255,17 @@ class PlanScreen extends ConsumerWidget {
 }
 
 /// What counts toward each goal so far, by goal id.
-Map<int, int> goalTotals(WidgetRef ref) => {
+Map<int, int> goalTotals(WidgetRef ref) => {for (final e in _goalsSaved(ref).entries) e.key: e.value.total};
+
+/// The currencies left out of [goalTotals] because they have no rate.
+Set<String> goalsMissing(WidgetRef ref) => {for (final g in _goalsSaved(ref).values) ...g.missing};
+
+Map<int, ({int total, Set<String> missing})> _goalsSaved(WidgetRef ref) => {
       for (final g in ref.watch(goalsProvider).value ?? const <Goal>[])
         g.id: goalSaved(g,
             contributions: ref.watch(contributionsProvider).value ?? const [],
             sources: ref.watch(goalSourcesProvider).value ?? const [],
             assets: ref.watch(assetsProvider).value ?? const [],
             circles: ref.watch(circlesProvider),
-            rates: ref.watch(ratesProvider)).total,
+            rates: ref.watch(ratesProvider)),
     };
