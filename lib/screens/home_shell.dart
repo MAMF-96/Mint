@@ -36,7 +36,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(workspaceProvider) == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (ref.watch(workspaceProvider) == null) {
+      final error = ref.watch(openErrorProvider);
+      return Scaffold(
+        body: Center(
+          child: error == null
+              ? const CircularProgressIndicator()
+              : Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text(
+                      'Mint could not open your data. Free some space on the phone and restart it. '
+                      'Do not uninstall Mint, because that deletes the data.\n\n$error',
+                      textAlign: TextAlign.center),
+                ),
+        ),
+      );
+    }
     return PopScope(
       canPop: _index == 0,
       onPopInvokedWithResult: (popped, _) {

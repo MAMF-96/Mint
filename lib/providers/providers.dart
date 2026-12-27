@@ -57,6 +57,9 @@ final _workspaceStream = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao
 
 /// Null only while the database opens.
 final workspaceProvider = Provider<Workspace?>((ref) => ref.watch(_workspaceStream).value);
+
+/// Why the data cannot be opened, if it cannot.
+final openErrorProvider = Provider<Object?>((ref) => ref.watch(_workspaceStream).error);
 final _ws = Provider((ref) => ref.watch(workspaceProvider)?.id ?? -1);
 
 final accountsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchAccounts(ref.watch(_ws)));

@@ -138,9 +138,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final e = widget.edit;
     final sameTransfer = e != null &&
         e.amount == amount && e.currency == _currency && e.toAccountId == _toAccountId && e.accountId == _accountId;
-    await ref.read(ledgerProvider).saveTxn(
+    final db = ref.read(dbProvider), ledger = ref.read(ledgerProvider), ws = ref.workspaceId;
+    await db.transaction(() async {
+      if (widget.sms case final sms? when !await db.settingsDao.setSmsStatus(sms.key, SmsStatus.imported)) {
+        throw RuleException('This message was already added or ignored.');
+      }
+      await ledger.saveTxn(
           id: e?.id,
-          workspaceId: ref.workspaceId,
+          workspaceId: ws,
           type: _type,
           amount: amount,
           currency: _currency,
@@ -154,9 +159,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           note: _note.text,
           rates: rates,
         );
-    if (widget.sms case final sms?) {
-      await ref.read(dbProvider).settingsDao.setSmsStatus(sms.key, SmsStatus.imported);
-    }
+    });
   }
 
   @override

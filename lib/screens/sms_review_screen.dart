@@ -61,8 +61,13 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
                         Row(spacing: 8, children: [
                           Expanded(
                               child: OutlinedButton(
-                                  onPressed: () =>
-                                      ref.read(dbProvider).settingsDao.setSmsStatus(s.key, SmsStatus.ignored),
+                                  onPressed: () async {
+                                    final dao = ref.read(dbProvider).settingsDao;
+                                    if (await confirm(context, 'Ignore this message?', 'It will not be offered again.',
+                                        action: 'Ignore')) {
+                                      await dao.setSmsStatus(s.key, SmsStatus.ignored);
+                                    }
+                                  },
                                   child: const Text('Ignore'))),
                           Expanded(
                               child: FilledButton(

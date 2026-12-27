@@ -1,5 +1,7 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:mint/providers/providers.dart';
+import 'package:mint/screens/home_shell.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +20,14 @@ class _FakeAuth extends AuthService {
 }
 
 void main() {
+  testWidgets('data that cannot be opened says so instead of loading for ever', (tester) async {
+    await tester.pumpWidget(ProviderScope(overrides: [
+      workspaceProvider.overrideWithValue(null),
+      openErrorProvider.overrideWithValue('disk full'),
+    ], child: const MaterialApp(home: HomeShell())));
+    expect(find.textContaining('Do not uninstall Mint'), findsOneWidget);
+  });
+
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   bool? secure;
   var uptime = 0;
