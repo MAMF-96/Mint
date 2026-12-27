@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/dates.dart';
+import '../models/home_card.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
@@ -16,6 +18,7 @@ import '../widgets/upcoming_tile.dart';
 import 'accounts_screen.dart';
 import 'backup_screens.dart';
 import 'budgets_screen.dart';
+import 'home_cards.dart';
 import 'home_shell.dart';
 import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
@@ -25,6 +28,35 @@ import 'transactions_screen.dart';
 
 void push(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+
+class HomeAccountNotifier extends Notifier<int?> {
+  @override
+  int? build() => null;
+  void select(int? id) => state = id;
+}
+
+/// The account tapped on Home. Read [homeAccountProvider]: this one can be gone.
+final homeAccountIdProvider = NotifierProvider<HomeAccountNotifier, int?>(HomeAccountNotifier.new);
+
+/// The account Home is about, or null for all of them. Null too when the card that changes it is not there.
+final homeAccountProvider = Provider<Account?>((ref) {
+  final id = ref.watch(homeAccountIdProvider);
+  final open = [for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) if (!a.archived) a];
+  if (open.length < 2 || !ref.watch(settingsProvider).homeCards.contains(HomeCard.accounts)) return null;
+  return open.where((a) => a.id == id).firstOrNull;
+});
+
+/// This month of one account, in its own currency when nothing in it needs converting, else in the base currency.
+final accountMonthProvider = Provider.family<({Summary summary, String currency}), Account>((ref, a) {
+  final period = ref.watch(currentPeriodProvider);
+  final txns = [
+    for (final t in ref.watch(countedProvider))
+      if (t.accountId == a.id && (t.type.isExpense || t.type.isIncome) && period.contains(t.date)) t,
+  ];
+  final own = txns.every((t) => t.currency == a.currency);
+  final rates = own ? Rates(a.currency, const {}) : ref.watch(ratesProvider);
+  return (summary: Summary(txns, rates), currency: rates.base);
+});
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -48,10 +80,15 @@ class DashboardScreen extends ConsumerWidget {
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final backup = ref.watch(settingsProvider).lastBackupAt;
     final daysLeft = daysBetween(today, period.end);
+    final account = ref.watch(homeAccountProvider);
+    final shown = account == null ? (summary: month, currency: base) : ref.watch(accountMonthProvider(account));
 
     return HeroPage(
       header: WalletHeader(
-        summary: overall == null
+        summary: account != null
+            ? _HeroNumber(account.name.tr(), formatMoney(ref.watch(balancesProvider).value?[account.id] ?? 0, account.currency),
+                action: ('Open account'.tr(), () => push(context, AccountPage(account.id))))
+            : overall == null
             ? _HeroNumber('Money you can use'.tr(), formatMoney(worth.money, base),
                 action: ('Set a monthly budget to see what is safe to spend'.tr(),
                     () => showSheet(context, const BudgetSheet())))
@@ -64,11 +101,11 @@ class DashboardScreen extends ConsumerWidget {
                 daysLeft: daysLeft,
                 currency: base),
         stats: [
-          if (overall != null) ('Balance'.tr(), formatMoney(worth.money, base)),
-          ('Income'.tr(), formatMoney(month.income, base)),
-          ('Spent'.tr(), formatMoney(month.expense, base)),
+          if (overall != null && account == null) ('Balance'.tr(), formatMoney(worth.money, base)),
+          ('Income'.tr(), formatMoney(shown.summary.income, shown.currency)),
+          ('Spent'.tr(), formatMoney(shown.summary.expense, shown.currency)),
         ],
-        note: worth.owed == 0 ? null : 'You owe {amount} on cards'.tr({'amount': formatMoney(worth.owed, base)}),
+        note: worth.owed == 0 || account != null ? null : 'You owe {amount} on cards'.tr({'amount': formatMoney(worth.owed, base)}),
         actions: [
           HeroButton(Icons.swap_horiz, 'Transfer between accounts'.tr(),
               () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)), label: 'Transfer'.tr()),
@@ -124,13 +161,29 @@ class DashboardScreen extends ConsumerWidget {
                   ? 'You have no backup. If you lose this phone, your data is gone.'.tr()
                   : 'Last backup: {date}. Make a new one.'.tr({'date': shortDate(backup)}),
               onTap: () => push(context, const SettingsScreen())),
-        const AccountStrip(),
-        RecentTransactions('Nothing here yet. Tap + to add your first transaction.'.tr()),
-        if (upcoming.isNotEmpty)
-          Section('Coming up'.tr(), children: [for (final u in upcoming.take(4)) UpcomingTile(u)]),
-        Section('Spending in {month}'.tr({'month': dateFormat('MMMM').format(period.start)}), children: [
-          CategoryBreakdown(summary: month, categories: categories, currency: base),
-        ]),
+        for (final card in ref.watch(settingsProvider).homeCards)
+          switch (card) {
+            HomeCard.accounts => const AccountStrip(),
+            HomeCard.recent => RecentTransactions('Nothing here yet. Tap + to add your first transaction.'.tr(), account: account),
+            HomeCard.upcoming => upcoming.isEmpty
+                ? const SizedBox.shrink()
+                : Section(card.label, children: [for (final u in upcoming.take(4)) UpcomingTile(u)]),
+            HomeCard.spending => Section(
+                  'Spending in {month}'.tr({'month': dateFormat('MMMM').format(period.start)}), children: [
+                CategoryBreakdown(
+                    summary: shown.summary, categories: categories, groups: categoryGroupMap(ref), currency: shown.currency),
+              ]),
+            _ => ExtraCard(card),
+          },
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Center(
+            child: TextButton.icon(
+                onPressed: () => push(context, const EditHomePage()),
+                icon: const Icon(Icons.tune, size: 18),
+                label: Text('Edit Home'.tr())),
+          ),
+        ),
       ],
     );
   }
@@ -260,55 +313,103 @@ class _SafeToSpend extends StatelessWidget {
   }
 }
 
-/// Accounts as cards that scroll sideways off the page edge.
+/// Accounts as cards that scroll sideways off the page edge. With two or more, a
+/// tap makes Home about that account and a second tap opens it.
 class AccountStrip extends ConsumerWidget {
   const AccountStrip({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final balances = ref.watch(balancesProvider).value ?? const {};
-    final text = Theme.of(context).textTheme;
-    final accounts = (ref.watch(accountsProvider).value ?? const <Account>[]).where((a) => !a.archived);
+    final accounts = [for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) if (!a.archived) a];
+    final selected = ref.watch(homeAccountProvider)?.id;
     if (accounts.isEmpty) return const SizedBox.shrink();
+    void select(int? id) => ref.read(homeAccountIdProvider.notifier).select(id);
+    final several = accounts.length > 1;
     return Section('Accounts'.tr(), boxed: false, children: [
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
-        child: Row(spacing: 12, children: [
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+          if (several)
+            _AccountCard(const Mark(('👛', Color(0xFF10B981)), size: 32), 'All accounts'.tr(),
+                formatMoney(ref.watch(netWorthProvider).money, ref.watch(settingsProvider).baseCurrency),
+                selected: selected == null, onTap: () => select(null)),
           for (final a in accounts)
-            SizedBox(
-              width: 168,
-              child: Card(
-                child: InkWell(
-                  onTap: () => push(context, AccountPage(a.id)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
-                      Row(spacing: 10, children: [
-                        Mark(accountEmoji[a.type]!, size: 32, name: a.name),
-                        Expanded(
-                            child: Text(a.name.tr(), maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium)),
-                      ]),
-                      BigMoney(formatMoney(balances[a.id] ?? 0, a.currency), style: text.titleMedium),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
+            _AccountCard(Mark(accountEmoji[a.type]!, size: 32, name: a.name), a.name.tr(), formatMoney(balances[a.id] ?? 0, a.currency),
+                note: a.excluded ? 'Not in totals'.tr() : null,
+                selected: several ? a.id == selected : null,
+                onTap: () => several && a.id != selected ? select(a.id) : push(context, AccountPage(a.id))),
         ]),
       ),
     ]);
   }
 }
 
+class _AccountCard extends StatelessWidget {
+  const _AccountCard(this.mark, this.name, this.amount, {this.note, required this.selected, required this.onTap});
+  final Widget mark;
+  final String name, amount;
+  final String? note;
+
+  /// Null when there is nothing to choose from.
+  final bool? selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return SizedBox(
+      width: 168,
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: Card(
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: selected ?? false
+                    ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)
+                    : BorderSide.none),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(spacing: 10, children: [
+                    mark,
+                    Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium)),
+                  ]),
+                  const SizedBox(height: 10),
+                  BigMoney(amount, style: text.titleMedium),
+                  if (note case final note?) Text(note, style: text.bodySmall),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class RecentTransactions extends ConsumerWidget {
-  const RecentTransactions(this.empty, {super.key});
+  const RecentTransactions(this.empty, {super.key, this.account});
   final String empty;
+
+  /// Only what went in or out of this one.
+  final Account? account;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final recent = (ref.watch(historyProvider).value ?? const <Txn>[]).take(5);
-    return Section('Recent transactions'.tr(), action: 'View all'.tr(), onAction: () => push(context, const ActivityPage()), children: [
+    final a = account;
+    final recent = (ref.watch(historyProvider).value ?? const <Txn>[])
+        .where((t) => a == null || t.accountId == a.id || t.toAccountId == a.id)
+        .take(5);
+    return Section('Recent transactions'.tr(),
+        action: 'View all'.tr(),
+        onAction: () => a == null ? push(context, const ActivityPage()) : openTxns(context, a.name.tr(), TxFilter(accountId: a.id)),
+        children: [
       if (recent.isEmpty) EmptyHint(empty),
       for (final t in recent) TxnTile(t, showDate: true),
     ]);

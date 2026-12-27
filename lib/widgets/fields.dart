@@ -142,22 +142,46 @@ class DateField extends StatelessWidget {
   static String relativeOrDate(DateTime d) => daysBetween(DateTime.now(), d) == 0 ? 'Today'.tr() : shortDate(d);
 }
 
+/// The groups Mint has, then the ones the user typed.
+List<String> groupsIn(List<Category> categories) =>
+    {...categoryGroups, for (final c in categories) ?c.groupName}.toList();
+
+/// Spending categories by group, with the groups' names once there are many.
 class CategoryChips extends StatelessWidget {
   const CategoryChips({super.key, required this.categories, required this.selected, required this.onChanged});
   final List<Category> categories;
   final int? selected;
   final ValueChanged<int?> onChanged;
 
+  static const _many = 12;
+
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 4, children: [
-        for (final c in categories)
-          ChoiceChip(
-            avatar: ExcludeSemantics(
-                child: Text((categoryEmoji[c.icon] ?? categoryEmoji['other']!).$1, textScaler: TextScaler.noScaling)),
-            showCheckmark: false,
-            label: Text(c.name.tr()),
-            selected: c.id == selected,
-            onSelected: (on) => onChanged(on ? c.id : null),
-          ),
-      ]);
+  Widget build(BuildContext context) {
+    final byGroup = [
+      for (final g in groupsIn(categories))
+        (g, [for (final c in categories) if (!c.isIncome && groupOf(c.groupName, c.icon) == g) c]),
+      (null, [for (final c in categories) if (c.isIncome) c]),
+    ]..removeWhere((g) => g.$2.isEmpty);
+    Widget chips(Iterable<Category> all) => Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final c in all)
+            ChoiceChip(
+              avatar: ExcludeSemantics(
+                  child: Text((categoryEmoji[c.icon] ?? categoryEmoji['other']!).$1, textScaler: TextScaler.noScaling)),
+              showCheckmark: false,
+              label: Text(c.name.tr()),
+              selected: c.id == selected,
+              onSelected: (on) => onChanged(on ? c.id : null),
+            ),
+        ]);
+    if (categories.length <= _many) return chips(byGroup.expand((g) => g.$2));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final (i, (name, all)) in byGroup.indexed) ...[
+        if (name != null)
+          Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 8, bottom: 2),
+              child: Semantics(header: true, child: Text(name.tr(), style: Theme.of(context).textTheme.bodySmall))),
+        chips(all),
+      ],
+    ]);
+  }
 }

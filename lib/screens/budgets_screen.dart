@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/dates.dart';
 import '../models/insights.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
@@ -25,6 +26,60 @@ Map<int, ({String name, String icon})> categoryMap(WidgetRef ref) => {
       for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: (name: c.name.tr(), icon: c.icon),
     };
 
+/// The group of each category that has one. Income has none.
+Map<int, String> categoryGroupMap(WidgetRef ref) => {
+      for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
+        if (!c.isIncome) c.id: groupOf(c.groupName, c.icon),
+    };
+
+/// What the limits below the whole month's add up to. A category can have its own limit and be
+/// in named budgets too, so each named budget counts as the larger of its limit and the limits
+/// of its categories, and each category's limit is counted once.
+int allocated(List<Budget> budgets, Map<int, Set<int>> groups) {
+  final own = {for (final b in budgets) if (b.name == null && b.categoryId != null) b.categoryId!: b.amount};
+  var total = 0;
+  for (final b in budgets) {
+    if (b.name == null) continue;
+    final inside = (groups[b.id] ?? const {}).fold(0, (s, c) => s + (own.remove(c) ?? 0));
+    total += inside > b.amount ? inside : b.amount;
+  }
+  return own.values.fold(total, (s, v) => s + v);
+}
+
+class BudgetRow extends StatelessWidget {
+  const BudgetRow(this.status, this.categories, this.currency, {super.key, required this.onTap});
+  final BudgetStatus status;
+  final Map<int, ({String name, String icon})> categories;
+  final String currency;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = status;
+    final category = categories[b.budget.categoryId];
+    return ShareRow(
+      leading: b.isOverall
+          ? const Mark(('🎯', Color(0xFF0A7EA4)), size: 36)
+          : b.budget.name != null
+              ? const Mark(('🗂️', Color(0xFF6366F1)), size: 36)
+              : Mark.category(category?.icon, size: 36),
+      label: b.isOverall ? 'Whole month'.tr() : b.budget.name ?? category?.name ?? 'Budget'.tr(),
+      value: formatMoney(b.spent, currency),
+      fraction: b.ratio,
+      state: b.state,
+      detail: [
+        if (b.budget.month != null) 'Only this month'.tr(),
+        (b.remaining >= 0 ? '{amount} left of {limit}, {percent}% used' : '{amount} over {limit}, {percent}% used').tr({
+          'amount': formatMoney(b.remaining.abs(), currency),
+          'limit': formatMoney(b.budget.amount, currency),
+          'percent': (b.ratio * 100).round(),
+        }),
+      ].join(' · '),
+      onTap: onTap,
+    );
+  }
+}
+
 class BudgetsScreen extends ConsumerStatefulWidget {
   const BudgetsScreen({super.key});
   @override
@@ -33,6 +88,7 @@ class BudgetsScreen extends ConsumerStatefulWidget {
 
 class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
   int _offset = 0;
+  bool _showUnlimited = false;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +98,14 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     final month = ref.watch(summaryProvider(period));
     final budgets = ref.watch(budgetStatusProvider(period));
     final categories = categoryMap(ref);
+    final groups = ref.watch(budgetGroupsProvider).value ?? const <int, Set<int>>{};
+    final overall = budgets.where((b) => b.isOverall).firstOrNull;
+    final over = overall == null ? 0 : allocated([for (final b in budgets) b.budget], groups) - overall.budget.amount;
+    final limited = {for (final b in budgets) ...[?b.budget.categoryId, ...?groups[b.budget.id]]};
+    final unlimited = [
+      for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
+        if (!c.isIncome && !limited.contains(c.id)) (c, month.byCategory[c.id] ?? 0),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
     final forecast = ref.watch(forecastProvider);
     final prices = ref.watch(pricesProvider);
     final inflation = averageChange(prices);
@@ -114,26 +178,36 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page))),
       ]),
-      Section('Budgets'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const BudgetSheet()), children: [
+      Section('Budgets'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, BudgetSheet(period: period)), children: [
         if (budgets.isEmpty) EmptyHint('Set a monthly limit, overall or per category, and Mint warns you before you pass it.'.tr()),
         for (final b in budgets)
-          ShareRow(
-            leading: b.isOverall
-                ? const Mark(('🎯', Color(0xFF0A7EA4)), size: 36)
-                : b.budget.name != null
-                    ? const Mark(('🗂️', Color(0xFF6366F1)), size: 36)
-                    : Mark.category(categories[b.budget.categoryId]?.icon, size: 36),
-            label: b.isOverall ? 'Whole month'.tr() : b.budget.name ?? categories[b.budget.categoryId]?.name ?? 'Budget'.tr(),
-            value: formatMoney(b.spent, base),
-            fraction: b.ratio,
-            state: b.state,
-            detail: (b.remaining >= 0 ? '{amount} left of {limit}, {percent}% used' : '{amount} over {limit}, {percent}% used').tr({
-              'amount': formatMoney(b.remaining.abs(), base),
-              'limit': formatMoney(b.budget.amount, base),
-              'percent': (b.ratio * 100).round(),
-            }),
-            onTap: () => showSheet(context, BudgetSheet(edit: b.budget)),
+          BudgetRow(b, categories, base, onTap: () => showSheet(context, BudgetSheet(edit: b.budget, period: period))),
+        if (over > 0)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+                'The other budgets add up to {amount} more than the whole month allows.'.tr({'amount': formatMoney(over, base)}),
+                style: Theme.of(context).textTheme.bodySmall),
           ),
+        if (unlimited.isNotEmpty)
+          Semantics(
+            expanded: _showUnlimited,
+            child: ListTile(
+              title: Text((_showUnlimited ? 'Without a budget' : 'Show categories without a budget').tr()),
+              trailing: Icon(_showUnlimited ? Icons.expand_less : Icons.expand_more),
+              onTap: () => setState(() => _showUnlimited = !_showUnlimited),
+            ),
+          ),
+        if (_showUnlimited)
+          for (final (c, spent) in unlimited)
+            ListTile(
+              leading: Mark.category(c.icon, size: 36),
+              title: Text(c.name.tr()),
+              subtitle: Text('{amount} spent'.tr({'amount': formatMoney(spent, base)})),
+              trailing: TextButton(
+                  onPressed: () => showSheet(context, BudgetSheet(category: c.id, period: period)),
+                  child: Text('Set'.tr(), semanticsLabel: 'Set a budget for {name}'.tr({'name': c.name.tr()}))),
+            ),
       ]),
       Section('Prices'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const PriceSheet()), children: [
         if (prices.isEmpty) EmptyHint('Note what you pay for oil, rice or fuel and see how much dearer it gets.'.tr()),
@@ -153,6 +227,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         CategoryBreakdown(
           summary: month,
           categories: categories,
+          groups: categoryGroupMap(ref),
           currency: base,
           rows: true,
           onTap: (id) => openTxns(context, categories[id]?.name ?? 'Category'.tr(),
@@ -164,8 +239,14 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
 }
 
 class BudgetSheet extends ConsumerStatefulWidget {
-  const BudgetSheet({super.key, this.edit});
+  const BudgetSheet({super.key, this.edit, this.category, this.period});
   final Budget? edit;
+
+  /// The category a new budget starts with.
+  final int? category;
+
+  /// The month "only this month" is about. Null is the current one.
+  final Period? period;
   @override
   ConsumerState<BudgetSheet> createState() => _BudgetSheetState();
 }
@@ -174,7 +255,9 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
   late final _base = ref.read(settingsProvider).baseCurrency;
   late final _amount =
       TextEditingController(text: widget.edit == null ? '' : moneyToInput(widget.edit!.amount, _base));
-  late int? _category = widget.edit?.categoryId;
+  late int? _category = widget.edit?.categoryId ?? widget.category;
+  late final Period _period = widget.period ?? ref.read(currentPeriodProvider);
+  late bool _onlyMonth = widget.edit?.month != null;
   late double _alert = (widget.edit?.alertPercent ?? 80).toDouble();
 
   // A limit over several categories.
@@ -182,6 +265,19 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
   late bool _isGroup = widget.edit?.name != null;
   late final _name = TextEditingController(text: widget.edit?.name);
   late final Set<int> _members = {...?ref.read(budgetGroupsProvider).value?[widget.edit?.id]};
+
+  /// By id, because the day in [Budget.month] is another one after the start of the month changed.
+  Future<void> _saveLimit(int amount) {
+    final db = ref.read(dbProvider), ws = ref.workspaceId;
+    return db.transaction(() async {
+      for (final b in await db.select(db.budgets).get()) {
+        if (b.workspaceId == ws && b.name == null && b.categoryId == _category && b.month != null && _period.contains(b.month!)) {
+          await db.planningDao.deleteBudget(b.id);
+        }
+      }
+      await db.planningDao.setBudget(ws, _category, amount, _alert.round(), month: _onlyMonth ? _period.start : null);
+    });
+  }
 
   @override
   void dispose() {
@@ -200,7 +296,7 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
       title: widget.edit == null ? 'New budget'.tr() : 'Edit budget'.tr(),
       onSave: () {
         final amount = readMoney(_amount, _base);
-        if (!_isGroup) return dao.setBudget(ref.workspaceId, _category, amount, _alert.round());
+        if (!_isGroup) return _saveLimit(amount);
         final name = readText(_name, 'name');
         if (_members.isEmpty) throw RuleException('Choose the categories this budget covers.'.tr());
         return dao.saveBudgetGroup(ref.workspaceId, name, _members, amount, _alert.round(), id: widget.edit?.id);
@@ -208,7 +304,9 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
       onDelete: widget.edit == null
           ? null
           : () async {
-              if (!await confirm(context, 'Delete this budget?'.tr(), 'Your transactions stay.'.tr(), action: 'Delete'.tr())) {
+              if (!await confirm(context, 'Delete this budget?'.tr(), 
+                  (widget.edit!.month == null ? 'Your transactions stay.' : 'The usual limit, if there is one, is back for this month.').tr(),
+                  action: 'Delete'.tr())) {
                 return false;
               }
               await dao.deleteBudget(widget.edit!.id);
@@ -240,6 +338,11 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
                   onSelected: (on) => setState(() => on ? _members.add(c.id) : _members.remove(c.id))),
           ]),
         ],
+        if (!_isGroup)
+          PillTabs<bool>(
+              items: {false: 'Every month'.tr(), true: 'Only {month}'.tr({'month': dateFormat('MMMM').format(_period.start)})},
+              value: _onlyMonth,
+              onChanged: (v) => setState(() => _onlyMonth = v)),
         MoneyField(_amount, _base, label: 'Monthly limit'.tr()),
         Text('Warn me at {percent}%'.tr({'percent': _alert.round()})),
         Slider(

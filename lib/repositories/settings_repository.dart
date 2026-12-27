@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart' show WidgetsBinding;
 
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/home_card.dart';
 import '../models/money.dart';
 import '../services/capture.dart';
 import '../services/native.dart';
@@ -92,6 +93,12 @@ class AppSettings {
     final names = (_v['worthSkip'] ?? '').split(',');
     return {for (final p in WorthPart.values) if (names.contains(p.name)) p};
   }
+
+  /// What Home shows, in order.
+  List<HomeCard> get homeCards => switch (_v['homeCards']) {
+        null => HomeCard.usual,
+        final s => [for (final n in {...s.split(',')}) for (final c in HomeCard.values) if (c.name == n) c],
+      };
 
   DateTime? get zakatDue => DateTime.tryParse(_v['zakatDue'] ?? '');
 
