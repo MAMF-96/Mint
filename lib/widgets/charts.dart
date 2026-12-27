@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
@@ -30,9 +30,9 @@ class MonthlyBars extends StatelessWidget {
     final wide = MediaQuery.textScalerOf(context).scale(1) > 1.3 || months.length > 6;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        _Legend('Income', colors.income),
+        _Legend('Income'.tr(), colors.income),
         const SizedBox(width: 16),
-        _Legend('Spending', colors.expense),
+        _Legend('Spending'.tr(), colors.expense),
       ]),
       const SizedBox(height: 12),
       SizedBox(
@@ -40,7 +40,10 @@ class MonthlyBars extends StatelessWidget {
         child: Semantics(
           label: [
             for (final (p, s) in months)
-              '${DateFormat.MMMM().format(p.start)}: income ${formatMoney(s.income, currency)}, spending ${formatMoney(s.expense, currency)}',
+              '{month}: income {income}, spending {spending}'.tr({
+                'month': dateFormat('MMMM').format(p.start), 'income': formatMoney(s.income, currency), //
+                'spending': formatMoney(s.expense, currency),
+              }),
           ].join('. '),
           child: BarChart(
             duration: Duration.zero,
@@ -69,7 +72,7 @@ class MonthlyBars extends StatelessWidget {
                           final p = months[v.toInt()].$1;
                           return Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: Text((wide ? DateFormat('MMMMM') : DateFormat.MMM()).format(p.start),
+                            child: Text(dateFormat(wide ? 'MMMMM' : 'MMM').format(p.start),
                                 style: p == selected
                                     ? muted.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w700)
                                     : muted),
@@ -87,7 +90,7 @@ class MonthlyBars extends StatelessWidget {
                   fitInsideVertically: true,
                   getTooltipColor: (_) => scheme.inverseSurface,
                   getTooltipItem: (g, _, r, i) => BarTooltipItem(
-                      '${i == 0 ? 'Income' : 'Spending'}\n${formatMoney(r.toY.round(), currency)}',
+                      '${(i == 0 ? 'Income' : 'Spending').tr()}\n${formatMoney(r.toY.round(), currency)}',
                       TextStyle(color: scheme.onInverseSurface, fontSize: 12)),
                 ),
               ),
@@ -189,15 +192,15 @@ class CategoryBreakdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final all = summary.byCategory.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    if (all.isEmpty) return const EmptyHint('No spending in this month yet.');
+    if (all.isEmpty) return EmptyHint('No spending in this month yet.'.tr());
     final text = Theme.of(context).textTheme;
     final colors = context.series;
-    String name(int? id) => categories[id]?.name ?? 'No category';
+    String name(int? id) => (categories[id]?.name ?? 'No category').tr();
     String share(int v) => '${(v * 100 / summary.expense).toStringAsFixed(1)}%';
     final rest = all.skip(_slices).fold(0, (s, e) => s + e.value);
     final slices = [
       for (final (i, e) in all.take(_slices).indexed) (name(e.key), e.value, colors[i]),
-      if (rest > 0) ('${all.length - _slices} more', rest, context.otherSeries),
+      if (rest > 0) (trCount(all.length - _slices, '{n} more', '{n} more'), rest, context.otherSeries),
     ];
     final ring = SizedBox.square(
       dimension: 128,
@@ -215,7 +218,7 @@ class CategoryBreakdown extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Column(children: [
-              Text('SPENT', style: text.labelMedium?.copyWith(fontSize: 10)),
+              Text('SPENT'.tr(), style: text.labelMedium?.copyWith(fontSize: 10)),
               Text(formatCompact(summary.expense, currency), style: text.titleMedium),
             ]),
           ),
@@ -248,7 +251,7 @@ class CategoryBreakdown extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.all(16),
         child: Row(children: [
-          Expanded(child: Text('Total', style: text.bodyMedium)),
+          Expanded(child: Text('Total'.tr(), style: text.bodyMedium)),
           RowMoney(formatMoney(summary.expense, currency)),
         ]),
       ),
@@ -286,8 +289,10 @@ class BalanceLine extends StatelessWidget {
       SizedBox(
         height: 170,
         child: Semantics(
-          label: 'Money in accounts, from ${formatMoney(values.first, currency)} on ${shortDate(points.first.$1)} '
-              'to ${formatMoney(values.last, currency)} on ${shortDate(points.last.$1)}',
+          label: 'Money in accounts, from {first} on {from} to {last} on {to}'.tr({
+            'first': formatMoney(values.first, currency), 'from': shortDate(points.first.$1), //
+            'last': formatMoney(values.last, currency), 'to': shortDate(points.last.$1),
+          }),
           child: LineChart(
             duration: Duration.zero,
             LineChartData(
@@ -340,7 +345,8 @@ class BalanceLine extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 4),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+      // As the chart, which runs left to right in Arabic too.
+      Row(textDirection: TextDirection.ltr, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Text(pastDay(points.first.$1, today), style: text.bodySmall),
         Text(pastDay(points.last.$1, today), style: text.bodySmall),
       ]),
@@ -371,7 +377,7 @@ class ShareBar extends StatelessWidget {
             Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
             const SizedBox(width: 6),
             Text('$label ', style: Theme.of(context).textTheme.bodySmall),
-            Text(v * 100 < total ? '<1%' : '${(v * 100 / total).round()}%', style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 12)),
+            Text(v * 100 < total ? ltr('<1%') : '${(v * 100 / total).round()}%', style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 12)),
           ]),
       ]),
     ]);
@@ -411,13 +417,15 @@ class MonthArc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: '${(spent * 100).round()}% of the budget spent, ${(elapsed * 100).round()}% of the month gone',
+        label: '{spent}% of the budget spent, {gone}% of the month gone'
+            .tr({'spent': (spent * 100).round(), 'gone': (elapsed * 100).round()}),
         child: Center(
           child: SizedBox(
             width: 264,
             height: 206,
             child: CustomPaint(
-              painter: _MonthArcPainter(spent.clamp(0, 1), (spent + bills).clamp(0, 1), elapsed.clamp(0, 1), context.hero),
+              painter: _MonthArcPainter(spent.clamp(0, 1), (spent + bills).clamp(0, 1), elapsed.clamp(0, 1), context.hero,
+                  rtl: Directionality.of(context) == TextDirection.rtl),
               child: Padding(
                   padding: const EdgeInsets.fromLTRB(36, 40, 36, 10), child: FittedBox(fit: BoxFit.scaleDown, child: child)),
             ),
@@ -427,7 +435,8 @@ class MonthArc extends StatelessWidget {
 }
 
 class _MonthArcPainter extends CustomPainter {
-  _MonthArcPainter(this.spent, this.committed, this.elapsed, this.colors);
+  _MonthArcPainter(this.spent, this.committed, this.elapsed, this.colors, {required this.rtl});
+  final bool rtl;
   final double spent, committed, elapsed;
   final ({Color fill, Color ink, Color soft, Color button, Color accent, Color warm, Color warning, Color track}) colors;
 
@@ -435,6 +444,12 @@ class _MonthArcPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Fills from the right, as progress bars do.
+    if (rtl) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
     final radius = size.width / 2 - _stroke;
     final center = Offset(size.width / 2, radius + _stroke);
     void arc(double to, Color color, [double width = _stroke]) {
@@ -467,5 +482,5 @@ class _MonthArcPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MonthArcPainter old) =>
-      old.spent != spent || old.committed != committed || old.elapsed != elapsed || old.colors != colors;
+      old.rtl != rtl || old.spent != spent || old.committed != committed || old.elapsed != elapsed || old.colors != colors;
 }

@@ -2,9 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/tr.dart';
 import '../providers/lock_provider.dart';
 import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
+
+String _tooMany(Duration wait) => trCount(
+    wait.inSeconds + 1, 'Too many tries. Wait {n} seconds.', 'Too many tries. Wait {n} seconds.');
 
 /// Covers the whole app while it is locked.
 class LockScreen extends ConsumerStatefulWidget {
@@ -71,7 +75,7 @@ class _LockScreenState extends ConsumerState<LockScreen> with WidgetsBindingObse
     _pin.clear();
     setState(() {
       _busy = false;
-      _error = wait > Duration.zero ? 'Too many tries. Wait ${wait.inSeconds + 1} seconds.' : 'Wrong PIN. Try again.';
+      _error = wait > Duration.zero ? _tooMany(wait) : 'Wrong PIN. Try again.'.tr();
     });
   }
 
@@ -90,27 +94,27 @@ class _LockScreenState extends ConsumerState<LockScreen> with WidgetsBindingObse
                   ? const SizedBox.shrink()
                   : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 16, children: [
                       Icon(Icons.eco, size: 56, color: Theme.of(context).colorScheme.primary),
-                      Text(broken ? 'Mint cannot read its PIN' : 'Enter your PIN',
+                      Text((broken ? 'Mint cannot read its PIN' : 'Enter your PIN').tr(),
                           textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
                       if (broken) ...[
-                        const Text('Use your phone\'s screen lock, then set the PIN again in Settings.',
+                        Text('Use your phone\'s screen lock, then set the PIN again in Settings.'.tr(),
                             textAlign: TextAlign.center),
                         FilledButton(
-                            onPressed: () => _authenticate(deviceCredential: true), child: const Text('Unlock')),
+                            onPressed: () => _authenticate(deviceCredential: true), child: Text('Unlock'.tr())),
                       ] else ...[
-                        PinField(_pin, 'PIN', onSubmitted: _submit, autofocus: !lock.biometrics),
+                        PinField(_pin, 'PIN'.tr(), onSubmitted: _submit, autofocus: !lock.biometrics),
                         if (_error != null)
                           Semantics(
                               liveRegion: true,
                               child: Text(_error!,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(color: Theme.of(context).colorScheme.error))),
-                        FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Checking' : 'Unlock')),
+                        FilledButton(onPressed: _busy ? null : _submit, child: Text((_busy ? 'Checking' : 'Unlock').tr())),
                         if (lock.biometrics)
                           TextButton.icon(
                               onPressed: _authenticate,
                               icon: const Icon(Icons.fingerprint),
-                              label: const Text('Use fingerprint or face')),
+                              label: Text('Use fingerprint or face'.tr())),
                       ],
                     ]),
             ),
@@ -165,28 +169,28 @@ class _PinSheetState extends ConsumerState<PinSheet> {
     final auth = ref.read(authProvider);
     final lock = ref.read(lockProvider.notifier);
     if (!widget.remove) {
-      if (_new.text.length < 4) throw RuleException('Use at least 4 digits.');
-      if (_new.text != _again.text) throw RuleException('The two PINs do not match.');
+      if (_new.text.length < 4) throw RuleException('Use at least 4 digits.'.tr());
+      if (_new.text != _again.text) throw RuleException('The two PINs do not match.'.tr());
     }
     if (ref.read(lockProvider).hasPin && !await auth.checkPin(_old.text)) {
       final wait = await auth.lockedFor();
       throw RuleException(
-          wait > Duration.zero ? 'Too many tries. Wait ${wait.inSeconds + 1} seconds.' : 'The current PIN is wrong.');
+          wait > Duration.zero ? _tooMany(wait) : 'The current PIN is wrong.'.tr());
     }
     widget.remove ? await lock.removePin() : await lock.setPin(_new.text);
   }
 
   @override
   Widget build(BuildContext context) => FormSheet(
-        title: widget.remove ? 'Turn off PIN' : 'Set PIN',
-        saveLabel: widget.remove ? 'Turn off' : 'Save PIN',
+        title: (widget.remove ? 'Turn off PIN' : 'Set PIN').tr(),
+        saveLabel: (widget.remove ? 'Turn off' : 'Save PIN').tr(),
         onSave: _save,
         children: [
-          if (ref.watch(lockProvider).hasPin) PinField(_old, 'Current PIN'),
+          if (ref.watch(lockProvider).hasPin) PinField(_old, 'Current PIN'.tr()),
           if (!widget.remove) ...[
-            PinField(_new, 'New PIN (4 to 12 digits)'),
-            PinField(_again, 'New PIN again'),
-            const Text('There is no reset. If you forget it, you need fingerprint or face unlock, or a backup file and a reinstall.'),
+            PinField(_new, 'New PIN (4 to 12 digits)'.tr()),
+            PinField(_again, 'New PIN again'.tr()),
+            Text('There is no reset. If you forget it, you need fingerprint or face unlock, or a backup file and a reinstall.'.tr()),
           ],
         ],
       );

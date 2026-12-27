@@ -2,6 +2,8 @@
 
 Offline personal finance app for Android (`com.local.mint`). No account, AI, ads, analytics or network access.
 
+In Arabic or English: the phone's language at first, then the one chosen in Settings.
+
 ## Build
 
 Flutter 3.50 or later, Android SDK 37.
@@ -28,6 +30,7 @@ Building downloads packages. The app itself never goes online.
 | `lib/providers` | Riverpod state |
 | `lib/services` | PIN and biometrics, reminders, SMS and note parsing, Kotlin channel |
 | `lib/services/backup` | JSON snapshot, CSV import and export |
+| `lib/l10n` | Arabic for each English text, by feature. The English text is the key |
 | `lib/screens`, `lib/widgets` | UI. Colours, type and icons are in `widgets/theme.dart` |
 | `assets/fonts` | Readex Pro (Latin and Arabic), bundled so nothing is fetched. SIL Open Font License |
 

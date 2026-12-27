@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 
 import '../data/db/database.dart';
+import '../l10n/tr.dart';
 import '../models/money.dart';
 import '../services/native.dart';
 import '../services/text_parser.dart';
@@ -21,7 +23,8 @@ class AppSettings {
         final t? when const {'light', 'dark'}.contains(t) => t,
         _ => 'system', // Also for a name from a damaged backup, which would stop the app from opening.
       };
-  bool get arabic => _v['language'] == 'ar';
+  /// The phone's language until one is chosen in Settings.
+  bool get arabic => (_v['language'] ?? WidgetsBinding.instance.platformDispatcher.locale.languageCode) == 'ar';
   bool get reminders => _v['reminders'] == 'true';
   bool get smsImport => _v['smsImport'] == 'true';
 
@@ -90,7 +93,7 @@ class SettingsRepository {
   /// Re-expresses exchange rates, budgets and the gold price in the new base currency.
   Future<void> changeBaseCurrency(Rates old, String base) async {
     if (base == old.base) return;
-    final unit = old.rateOf(base) ?? (throw RuleException('Set the $base exchange rate first.'));
+    final unit = old.rateOf(base) ?? (throw RuleException('Set the {currency} exchange rate first.'.tr({'currency': base})));
     await db.transaction(() async {
       for (final b in await db.select(db.budgets).get()) {
         await (db.update(db.budgets)..where((x) => x.id.equals(b.id)))

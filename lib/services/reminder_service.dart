@@ -18,7 +18,7 @@ List<Note> scheduledNotes(ReminderPlan plan, DateTime now) {
       for (final days in {if (item.kind == UpcomingKind.warranty) 14, plan.daysBefore, 0})
         (
           at: at(item.date, days),
-          title: item.title,
+          title: item.title.tr(),
           // No amount: reminders can show on the lock screen.
           body: switch (item) {
             Upcoming(kind: UpcomingKind.warranty) => _when(days, 'Ends today', 'Ends tomorrow', 'Ends in {n} days'),

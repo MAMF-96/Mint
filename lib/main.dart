@@ -46,6 +46,10 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     }
   }
 
+  /// The phone's language counts until one is chosen in Settings.
+  @override
+  void didChangeLocales(List<Locale>? locales) => ref.invalidate(settingsProvider);
+
   bool _refreshing = false;
 
   /// Work due on every open: automatic transactions, new bank SMS and a
@@ -55,6 +59,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     _refreshing = true;
     try {
       await ref.read(settingsReadyProvider.future);
+      ref.read(arabicProvider); // Sets the language before a notification is written.
       final now = DateTime.now();
       await _step('recurring', () async {
         final posted = await ref.read(planningProvider).postDue(now, ref.read(ratesProvider));
@@ -109,8 +114,10 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     ref.watch(glanceSyncProvider);
     ref.watch(hideAmountsProvider);
     // Text already on screen was made with the old setting.
-    ref.listen(hideAmountsProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll()));
-    final arabic = useArabic = ref.watch(settingsProvider.select((s) => s.arabic));
+    for (final p in [hideAmountsProvider, arabicProvider]) {
+      ref.listen(p, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => rebuildAll()));
+    }
+    final arabic = ref.watch(arabicProvider);
     return MaterialApp(
       title: 'Mint',
       debugShowCheckedModeBanner: false,

@@ -68,17 +68,17 @@ ${s.missingRates.isEmpty ? '' : '<p class="warn">${e('{currencies} not included 
 <tr><td>${e('Spending'.tr())}</td>${money(s.expense, base)}</tr>
 <tr><td>${e('Saved'.tr())}</td>${money(s.income - s.expense, base)}</tr>
 </tbody></table>
-${table('Spending by category', 'Category', slices(txns, rates, (t) => t.categoryId), (r) => categories[r.key] ?? 'No category'.tr())}
-${table('Income by category', 'Category', slices(txns, rates, (t) => t.categoryId, type: TxType.income), (r) => categories[r.key] ?? 'No category'.tr())}
-${table('Spending by account', 'Account', slices(txns, rates, (t) => t.accountId), (r) => accounts[r.key] ?? 'No account'.tr())}
+${table('Spending by category', 'Category', slices(txns, rates, (t) => t.categoryId), (r) => (categories[r.key] ?? 'No category').tr())}
+${table('Income by category', 'Category', slices(txns, rates, (t) => t.categoryId, type: TxType.income), (r) => (categories[r.key] ?? 'No category').tr())}
+${table('Spending by account', 'Account', slices(txns, rates, (t) => t.accountId), (r) => (accounts[r.key] ?? 'No account').tr())}
 <h2>${e('Transactions'.tr())}</h2>
 <table><thead>${heads(['Date', 'Title', 'Category', 'Account', 'Amount'])}</thead><tbody>
 ${[
     for (final t in txns)
       '<tr><td>${day(t.date)}</td>'
           '<td dir="auto">${e(t.title)}${t.note.isEmpty ? '' : '<br><small>${e(t.note)}</small>'}</td>'
-          '<td dir="auto">${e(categories[t.categoryId] ?? t.type.label.tr())}</td>'
-          '<td dir="auto">${e([accounts[t.accountId] ?? '', if (t.toAccountId != null) accounts[t.toAccountId] ?? ''].join(' > '))}</td>'
+          '<td dir="auto">${e((categories[t.categoryId] ?? t.type.label).tr())}</td>'
+          '<td dir="auto">${e([(accounts[t.accountId] ?? '').tr(), if (t.toAccountId != null) (accounts[t.toAccountId] ?? '').tr()].join(' > '))}</td>'
           '${money(t.type.isOut && t.type != TxType.transfer ? -t.amount : t.amount, t.currency, sign: t.type != TxType.transfer)}</tr>',
   ].join('\n')}
 </tbody></table>

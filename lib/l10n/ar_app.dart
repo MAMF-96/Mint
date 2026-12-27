@@ -1,2 +1,211 @@
 const arApp = <String, String>{
+  // Shared
+  'Tomorrow': 'غدًا',
+  'Yesterday': 'أمس',
+  '{n} days late': 'متأخر يومًا واحدًا|متأخر يومين|متأخر {n} أيام|متأخر {n} يومًا',
+  'In {n} days': 'غدًا|بعد يومين|بعد {n} أيام|بعد {n} يومًا',
+  'next {day}': 'القادم {day}',
+  '{currencies} not included in totals. Set the exchange rate.': '{currencies} غير محسوبة في الإجمالي. حدد سعر الصرف.',
+  'Could not save: {error}': 'تعذر الحفظ: {error}',
+  'That did not work': 'لم تنجح العملية',
+  'OK': 'حسنًا',
+  'Close': 'إغلاق',
+  'Cancel': 'إلغاء',
+  'Save': 'حفظ',
+  'Clear': 'مسح',
+  'Add': 'إضافة',
+
+  // Fields
+  'Enter a valid amount.': 'اكتب المبلغ بشكل صحيح.',
+  'Enter a name.': 'اكتب الاسم.',
+
+  // Category pictures
+  'groceries': 'بقالة',
+  'food': 'طعام',
+  'coffee': 'قهوة',
+  'transport': 'مواصلات',
+  'home': 'منزل',
+  'bills': 'فواتير',
+  'phone': 'هاتف',
+  'shopping': 'تسوق',
+  'health': 'صحة',
+  'education': 'تعليم',
+  'fun': 'ترفيه',
+  'subscription': 'اشتراك',
+  'installment': 'قسط',
+  'family': 'عائلة',
+  'travel': 'سفر',
+  'salary': 'راتب',
+  'business': 'عمل',
+  'gift': 'هدية',
+  'office': 'مكتب',
+  'other': 'أخرى',
+
+  // Charts
+  '{month}: income {income}, spending {spending}': '{month}: الدخل {income}، المصروفات {spending}',
+  'No spending in this month yet.': 'لا توجد مصروفات في هذا الشهر بعد.',
+  '{n} more': 'تصنيف آخر|تصنيفان آخران|{n} تصنيفات أخرى|{n} تصنيفًا آخر',
+  'SPENT': 'المصروف',
+  'Money in accounts, from {first} on {from} to {last} on {to}':
+      'الأموال في الحسابات، من {first} يوم {from} إلى {last} يوم {to}',
+  '{spent}% of the budget spent, {gone}% of the month gone': 'صُرف {spent}% من الميزانية ومضى {gone}% من الشهر',
+
+  // Tabs
+  'Home': 'الرئيسية',
+  'Plan': 'الخطة',
+  'Insights': 'التحليلات',
+  'Wealth': 'الثروة',
+  'Add transaction': 'إضافة معاملة',
+  'Mint could not open your data. Free some space on the phone and restart it. '
+          'Do not uninstall Mint, because that deletes the data.\n\n{error}':
+      'لم يتمكن Mint من فتح بياناتك. وفّر مساحة على الهاتف ثم أعد تشغيله. '
+          'لا تحذف تطبيق Mint، لأن ذلك يحذف البيانات.\n\n{error}',
+
+  // Home
+  'Total balance': 'إجمالي الرصيد',
+  'Set a monthly budget to see what is safe to spend': 'حدد ميزانية شهرية لتعرف المتاح للصرف',
+  'Spent': 'المصروف',
+  'Transfer between accounts': 'تحويل بين الحسابات',
+  'Transfer': 'تحويل',
+  'Bank messages': 'رسائل البنك',
+  'Bank SMS': 'رسائل البنك',
+  'At this pace your money runs out on {date}': 'بهذا المعدل تنفد أموالك يوم {date}',
+  '{n} bank messages to review':
+      'رسالة بنكية واحدة للمراجعة|رسالتان بنكيتان للمراجعة|{n} رسائل بنكية للمراجعة|{n} رسالة بنكية للمراجعة',
+  'Budget used: {list}': 'المستخدم من الميزانية: {list}',
+  'whole month': 'الشهر كله',
+  'Start with the cash you have now': 'ابدأ بالنقدية المتاحة معك الآن',
+  'You have no backup. If you lose this phone, your data is gone.': 'لا توجد نسخة احتياطية. إذا فقدت الهاتف ستفقد بياناتك.',
+  'Last backup: {date}. Make a new one.': 'آخر نسخة احتياطية: {date}. أنشئ نسخة جديدة.',
+  'Nothing here yet. Tap + to add your first transaction.': 'لا يوجد شيء هنا بعد. اضغط + لإضافة أول معاملة.',
+  'Coming up': 'القادم',
+  'Spending in {month}': 'مصروفات {month}',
+  'Search transactions': 'البحث في المعاملات',
+  '{n} days left': 'باقي يوم واحد|باقي يومان|باقي {n} أيام|باقي {n} يومًا',
+  '{p}% spent': 'صُرف {p}%',
+  '{amount} for bills': '{amount} للفواتير',
+  '{amount} free': '{amount} متاح',
+  'Recent transactions': 'أحدث المعاملات',
+  'View all': 'عرض الكل',
+
+  // Lock
+  'Unlock Mint': 'افتح Mint',
+  'Authentication required': 'تأكيد الهوية',
+  'Verify identity': 'استخدم البصمة أو الوجه',
+  'Mint cannot read its PIN': 'لا يستطيع Mint قراءة الرقم السري',
+  'Enter your PIN': 'اكتب الرقم السري',
+  "Use your phone's screen lock, then set the PIN again in Settings.":
+      'استخدم قفل شاشة الهاتف، ثم حدد الرقم السري من جديد في الإعدادات.',
+  'Unlock': 'فتح',
+  'Checking': 'جارٍ التحقق',
+  'PIN': 'الرقم السري',
+  'Use fingerprint or face': 'استخدم البصمة أو الوجه',
+  'Wrong PIN. Try again.': 'الرقم السري خطأ. حاول مرة أخرى.',
+  'Too many tries. Wait {n} seconds.':
+      'محاولات كثيرة. انتظر ثانية واحدة.|محاولات كثيرة. انتظر ثانيتين.|محاولات كثيرة. انتظر {n} ثوانٍ.|محاولات كثيرة. انتظر {n} ثانية.',
+  'Use at least 4 digits.': 'استخدم 4 أرقام على الأقل.',
+  'The two PINs do not match.': 'الرقمان السريان غير متطابقين.',
+  'The current PIN is wrong.': 'الرقم السري الحالي خطأ.',
+  'Current PIN': 'الرقم السري الحالي',
+  'New PIN (4 to 12 digits)': 'رقم جديد (4 إلى 12 رقمًا)',
+  'New PIN again': 'الرقم الجديد مرة أخرى',
+  'There is no reset. If you forget it, you need fingerprint or face unlock, or a backup file and a reinstall.':
+      'لا يمكن استعادته. إذا نسيته ستحتاج إلى البصمة أو الوجه، أو إلى نسخة احتياطية وإعادة تثبيت التطبيق.',
+  'Set PIN': 'تحديد رقم سري',
+  'Save PIN': 'حفظ الرقم السري',
+  'Turn off PIN': 'إيقاف الرقم السري',
+  'Turn off': 'إيقاف',
+
+  // Settings
+  'Settings': 'الإعدادات',
+  'General': 'عام',
+  'Main currency': 'العملة الرئيسية',
+  'Totals and budgets use it': 'تُحسب بها الإجماليات والميزانيات',
+  'Exchange rates': 'أسعار الصرف',
+  'Entered by hand': 'تُكتب يدويًا',
+  'Month starts on': 'بداية الشهر',
+  'Set it to your payday': 'اجعلها يوم استلام الراتب',
+  'Day {n}': 'يوم {n}',
+  'Month starts on day': 'يبدأ الشهر يوم',
+  'Categories': 'التصنيفات',
+  'Theme': 'المظهر',
+  'System': 'مثل الهاتف',
+  'Light': 'فاتح',
+  'Dark': 'داكن',
+  'Security': 'الأمان',
+  'PIN lock': 'القفل برقم سري',
+  'Locks when you leave the app and hides it from screenshots': 'يُقفل عند الخروج من التطبيق ويخفيه من لقطات الشاشة',
+  'Change PIN': 'تغيير الرقم السري',
+  'Fingerprint or face': 'البصمة أو الوجه',
+  'Add a fingerprint or face in your phone settings first.': 'أضف بصمة أو وجهًا من إعدادات الهاتف أولًا.',
+  'Automation': 'التشغيل التلقائي',
+  'Read bank SMS': 'قراءة رسائل البنك',
+  'Finds payments in your inbox for you to approve. Read on this phone only.':
+      'يجد المدفوعات في رسائلك لتوافق عليها. تُقرأ على هذا الهاتف فقط.',
+  'Allow SMS for Mint in your phone settings.': 'اسمح لـ Mint بقراءة الرسائل من إعدادات الهاتف.',
+  'No bank messages found': 'لا توجد رسائل بنكية',
+  '{n} messages to review on Home':
+      'رسالة واحدة للمراجعة في الرئيسية|رسالتان للمراجعة في الرئيسية|{n} رسائل للمراجعة في الرئيسية|{n} رسالة للمراجعة في الرئيسية',
+  'Permission is off. Turn this off and on again to allow it.': 'الإذن متوقف. أوقف هذا الخيار ثم شغّله للسماح به.',
+  'About': 'عن التطبيق',
+  'Works fully offline. The app has no internet permission, so nothing can leave this phone unless you export it.':
+      'يعمل بالكامل بدون إنترنت. لا يملك التطبيق إذن الإنترنت، فلا يخرج شيء من هذا الهاتف إلا إذا صدّرته.',
+
+  // Backup and restore
+  'Backup & restore': 'النسخ الاحتياطي والاسترجاع',
+  'Saved {name}': 'تم حفظ {name}',
+  'This file is not UTF-8 text.': 'هذا الملف ليس نصًا بترميز UTF-8.',
+  'Export full backup': 'تصدير نسخة احتياطية كاملة',
+  'Last backup: {date}': 'آخر نسخة احتياطية: {date}',
+  'Never': 'لا يوجد',
+  'Restore backup': 'استرجاع نسخة احتياطية',
+  'Replaces everything in the app': 'تستبدل كل ما في التطبيق',
+  'Replace all data?': 'استبدال كل البيانات؟',
+  'Backup made: {date}\n'
+          'Transactions in the backup: {backup}\n'
+          'Transactions in Mint now: {now}\n\n'
+          'Everything now in Mint is deleted and replaced by the backup. This cannot be undone.':
+      'تاريخ النسخة: {date}\n'
+          'المعاملات في النسخة: {backup}\n'
+          'المعاملات في Mint الآن: {now}\n\n'
+          'سيُحذف كل ما في Mint الآن وتحل النسخة محله. لا يمكن التراجع عن ذلك.',
+  'date unknown': 'غير معروف',
+  'Replace': 'استبدال',
+  'Backup restored': 'تم استرجاع النسخة الاحتياطية',
+  'Import transactions': 'استيراد معاملات',
+  'From a CSV file': 'من ملف CSV',
+  'Add an account first.': 'أضف حسابًا أولًا.',
+  'The backup is damaged. Your current data was not changed.': 'النسخة الاحتياطية تالفة. لم تتغير بياناتك الحالية.',
+  'This file is not a Mint backup.': 'هذا الملف ليس نسخة احتياطية من Mint.',
+  'The backup could not be restored. Your phone may be out of space. Your current data was not changed.':
+      'تعذر استرجاع النسخة الاحتياطية. قد تكون مساحة الهاتف ممتلئة. لم تتغير بياناتك الحالية.',
+  'The file is empty.': 'الملف فارغ.',
+  'The first row must name the columns, with at least "date" and "amount".':
+      'يجب أن يحتوي الصف الأول على أسماء الأعمدة، ومنها على الأقل "date" و"amount".',
+  'Row {n}: date "{value}" is not YYYY-MM-DD or DD/MM/YYYY':
+      'الصف {n}: التاريخ "{value}" ليس بالصيغة \u2066YYYY-MM-DD\u2069 أو \u2066DD/MM/YYYY\u2069',
+  'Row {n}: amount "{value}" is not a number': 'الصف {n}: المبلغ "{value}" ليس رقمًا',
+  'Row {n}: type "{value}" cannot be imported (use expense, income or transfer)':
+      'الصف {n}: لا يمكن استيراد النوع "{value}" (استخدم expense أو income أو transfer)',
+  'Row {n}: transfer needs two existing accounts': 'الصف {n}: التحويل يحتاج إلى حسابين موجودين',
+  'Row {n}: no exchange rate for {currency}': 'الصف {n}: لا يوجد سعر صرف لعملة {currency}',
+  'Row {n} has a cell that opens with a quote (") and never closes it.':
+      'في الصف {n} خلية تبدأ بعلامة اقتباس (") ولا تنتهي بها.',
+
+  // Exchange rates
+  'Set the {currency} exchange rate first.': 'حدد سعر صرف {currency} أولًا.',
+  'How many {base} is one unit? Mint is offline, so update these when they change.':
+      'كم {base} تساوي وحدة واحدة؟ يعمل Mint بدون إنترنت، فحدّث الأسعار عندما تتغير.',
+  'Not set': 'غير محدد',
+  '1 {from} in {to}': 'سعر \u20661 {from}\u2069 بعملة {to}',
+  'Enter a rate above zero.': 'اكتب سعرًا أكبر من صفر.',
+  'Rate': 'السعر',
+  'Reports convert past transactions at the current rate.': 'تحوّل التقارير المعاملات السابقة بالسعر الحالي.',
+
+  // Categories
+  'Name': 'الاسم',
+  'New category': 'تصنيف جديد',
+  'Edit category': 'تعديل التصنيف',
+  'Delete {name}?': 'حذف {name}؟',
+  'Its transactions stay, without a category. Its budget is deleted.': 'تبقى معاملاته بدون تصنيف، وتُحذف ميزانيته.',
 };
