@@ -112,8 +112,8 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
         Text([shortDate(s.date), if (s.app != null) s.sender, kind].join(' · '), style: text.bodySmall),
         if (!c.kindSure && !c.isDuplicate) _Hint(Icons.help_outline, 'Check the kind before you add it.'.tr()),
         if (c.other != null) _Hint(Icons.link, 'These two messages look like one transfer.'.tr()),
-        Text(hideDigits(s.body), maxLines: 3, overflow: TextOverflow.ellipsis),
-        if (c.other case final o?) Text(hideDigits(o.sms.body), maxLines: 3, overflow: TextOverflow.ellipsis),
+        _Body(s.body),
+        if (c.other case final o?) _Body(o.sms.body),
         if (c.isDuplicate) ...[
           _Hint(Icons.content_copy, _sameAs(c)),
           _buttons(
@@ -315,4 +315,16 @@ class _Hint extends StatelessWidget {
         Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
         Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
       ]);
+}
+
+/// A message in its own direction, whatever the language of the app.
+class _Body extends StatelessWidget {
+  const _Body(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(hideDigits(text),
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
+      textDirection: RegExp('[\u0621-\u064A]').hasMatch(text) ? TextDirection.rtl : TextDirection.ltr);
 }
