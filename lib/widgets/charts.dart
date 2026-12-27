@@ -26,6 +26,8 @@ class MonthlyBars extends StatelessWidget {
     final peak = months.fold(0, (m, x) => [m, x.$2.income, x.$2.expense].reduce((a, b) => a > b ? a : b));
     BarChartRodData rod(int v, Color c) => BarChartRodData(
         toY: v.toDouble(), color: c, width: 10, borderRadius: const BorderRadius.vertical(top: Radius.circular(4)));
+    // One letter each when names would run into each other.
+    final wide = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         _Legend('Income', colors.income),
@@ -62,12 +64,12 @@ class MonthlyBars extends StatelessWidget {
                 bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 28,
+                        reservedSize: 12 + MediaQuery.textScalerOf(context).scale(16),
                         getTitlesWidget: (v, _) {
                           final p = months[v.toInt()].$1;
                           return Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: Text(DateFormat.MMM().format(p.start),
+                            child: Text((wide ? DateFormat('MMMMM') : DateFormat.MMM()).format(p.start),
                                 style: p == selected
                                     ? muted.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w700)
                                     : muted),
@@ -435,7 +437,7 @@ class _MonthArcPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final radius = size.width / 2 - _stroke;
     final center = Offset(size.width / 2, radius + _stroke);
-    void arc(double to, Color color) {
+    void arc(double to, Color color, [double width = _stroke]) {
       if (to <= 0) return;
       canvas.drawArc(
           Rect.fromCircle(center: center, radius: radius),
@@ -444,13 +446,14 @@ class _MonthArcPainter extends CustomPainter {
           false,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = _stroke
+            ..strokeWidth = width
             ..strokeCap = StrokeCap.round
             ..color = color);
     }
 
     arc(1, colors.track);
-    if (committed > spent) arc(committed, colors.warm);
+    // Thinner, so bills differ from spending by shape too.
+    if (committed > spent) arc(committed, colors.warm, _stroke / 2);
     arc(spent, colors.accent);
     final direction = Offset.fromDirection(_start + _sweep * elapsed);
     canvas.drawLine(

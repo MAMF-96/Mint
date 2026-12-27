@@ -148,6 +148,7 @@ final forecastProvider = Provider((ref) {
     accounts: ref.watch(accountsProvider).value ?? const [],
     balances: ref.watch(balancesProvider).value ?? const {},
     upcoming: ref.watch(upcomingProvider),
+    rules: ref.watch(rulesProvider).value ?? const [],
     txns: ref.watch(historyProvider).value ?? const [],
     rates: ref.watch(ratesProvider),
     today: today,

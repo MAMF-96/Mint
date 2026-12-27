@@ -19,6 +19,12 @@ class ReminderService {
         false;
   }
 
+  Future<bool> hasPermission() async =>
+      await _plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.areNotificationsEnabled() ??
+      false;
+
   // One change at a time, so an older schedule never lands on a newer one.
   Future<void> _last = Future.value();
   Future<void> _queued(Future<void> Function() action) =>
@@ -56,7 +62,10 @@ class ReminderService {
           body: item.kind == UpcomingKind.warranty ? 'Ends $label' : item.incoming ? 'Expected $label' : 'Due $label',
           scheduledDate: tz.TZDateTime.from(at, tz.UTC),
           notificationDetails: const NotificationDetails(
-              android: AndroidNotificationDetails('due', 'Due dates', channelDescription: 'Bills, installments and debts')),
+              android: AndroidNotificationDetails('due', 'Due dates',
+                  channelDescription: 'Bills, installments and debts',
+                  // Names people and shops. "private" hides them only if the phone is set to hide sensitive content.
+                  visibility: NotificationVisibility.secret)),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         );
       }

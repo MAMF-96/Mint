@@ -69,7 +69,7 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
         Row(children: [
           Expanded(child: MoneyField(_share, _currency, label: 'Monthly share')),
           const SizedBox(width: 8),
-          SizedBox(width: 104, child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
+          SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
         TextInput(_members, 'Number of shares', keyboard: TextInputType.number),
         TextInput(_turn, 'Your turn, from 1', keyboard: TextInputType.number),
@@ -98,11 +98,12 @@ class CircleDetailSheet extends ConsumerStatefulWidget {
 class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
   CircleStatus? _status() => ref.read(circlesProvider).where((c) => c.circle.id == widget.id).firstOrNull;
 
-  late TxType _type = () {
+  late TxType _type = _next();
+  TxType _next() {
     final c = _status()!;
     final potIsNext = !c.isReceived && (c.isPaid || c.payoutDate.isBefore(c.nextDue!));
     return potIsNext ? TxType.circleIn : TxType.circleOut;
-  }();
+  }
   late final _amount = TextEditingController(text: _suggested());
   late int? _account = (ref.read(accountsProvider).value ?? const []).where((a) => !a.archived).firstOrNull?.id;
   DateTime _date = DateTime.now();
@@ -123,6 +124,14 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
   Widget build(BuildContext context) {
     final c = ref.watch(circlesProvider).where((c) => c.circle.id == widget.id).firstOrNull;
     if (c == null) return const SizedBox.shrink();
+    // A payment deleted below changes what comes next.
+    ref.listen(circlesProvider, (old, _) {
+      if (_status() == null || old == null) return;
+      setState(() {
+        _type = _next();
+        _amount.text = _suggested();
+      });
+    });
     final circle = c.circle;
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final today = ref.watch(todayProvider);

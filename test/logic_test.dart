@@ -56,6 +56,13 @@ void main() {
     expect(safe(950000, [bill(100000, DateTime(2026, 1, 25))]), lessThan(0));
   });
 
+  test('a comma is a thousands separator unless it can only be a decimal one', () {
+    for (final (text, value) in [('1,250', 125000), ('12,50', 1250), ('1.250,75', 125075), ('1,250.75', 125075), ('0,500', 50), ('1,234,567', 123456700), ('١٢٫٥', 1250), ('-7,5', -750)]) {
+      expect(parseMoney(text, 'EGP'), value, reason: text);
+    }
+    expect(plainNumber('48,5'), '48.5');
+  });
+
   test('Islamic dates and seasons', () {
     // 1 Ramadan 1446 and 10 Dhu al-Hijja 1445, as the tabular calendar gives them.
     expect(daysBetween(hijriToDate(1446, 9, 1), DateTime(2025, 3, 1)).abs(), lessThan(2));

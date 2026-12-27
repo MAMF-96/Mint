@@ -16,10 +16,16 @@ class AppSettings {
   String get baseCurrency => _v['baseCurrency'] ?? 'EGP';
 
   /// First day of the budget month, e.g. payday. 1-28.
-  int get monthStartDay => int.tryParse(_v['monthStartDay'] ?? '') ?? 1;
-  String get themeMode => _v['themeMode'] ?? 'system';
+  int get monthStartDay => (int.tryParse(_v['monthStartDay'] ?? '') ?? 1).clamp(1, 28);
+  String get themeMode => switch (_v['themeMode']) {
+        final t? when const {'light', 'dark'}.contains(t) => t,
+        _ => 'system', // Also for a name from a damaged backup, which would stop the app from opening.
+      };
   bool get reminders => _v['reminders'] == 'true';
   bool get smsImport => _v['smsImport'] == 'true';
+
+  /// When a full backup was last saved. After a restore, when that backup was made.
+  DateTime? get lastBackupAt => DateTime.tryParse(_v['lastBackupAt'] ?? '');
 
   DateTime? get zakatDue => DateTime.tryParse(_v['zakatDue'] ?? '');
 
@@ -32,8 +38,8 @@ class AppSettings {
         final s => {for (final p in ZakatPart.values) if (s.split(',').contains(p.name)) p},
       };
   DateTime? get smsScannedTo => switch (int.tryParse(_v['smsScannedTo'] ?? '')) {
-        final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
-        null => null,
+        final ms? when ms.abs() <= 8640000000000000 => DateTime.fromMillisecondsSinceEpoch(ms),
+        _ => null, // Never scanned, or outside what DateTime can hold.
       };
 }
 
@@ -65,7 +71,11 @@ class SettingsRepository {
   /// dropped without being stored.
   Future<int> scanSms(AppSettings s, DateTime now) async {
     // Overlap by a day in case a message arrived late; keys prevent repeats.
-    final since = s.smsScannedTo?.subtract(const Duration(days: 1)) ?? now.subtract(const Duration(days: 60));
+    // A last scan in the future means the clock was wrong then.
+    final last = s.smsScannedTo;
+    final since = last == null
+        ? now.subtract(const Duration(days: 60))
+        : (last.isAfter(now) ? now : last).subtract(const Duration(days: 1));
     final messages = await Native.readSms(since);
     final rows = [
       for (final m in messages)
@@ -81,5 +91,25 @@ class SettingsRepository {
     await db.settingsDao.addSms(rows);
     await db.settingsDao.put('smsScannedTo', '${now.millisecondsSinceEpoch}');
     return rows.length;
+  }
+
+  /// Adds the transaction in a bank message, unless the message was already
+  /// imported or ignored.
+  Future<void> importSms(SmsItem s, BankSms p, Account account, List<Category> categories, Rates rates) {
+    final ledger = LedgerRepository(db);
+    return db.transaction(() async {
+      if (!await db.settingsDao.setSmsStatus(s.key, SmsStatus.imported)) return;
+      await ledger.saveTxn(
+        workspaceId: account.workspaceId,
+        type: p.isIncome ? TxType.income : TxType.expense,
+        amount: p.amount,
+        currency: p.currency,
+        account: account,
+        categoryId: await ledger.suggestCategory(account.workspaceId, p.merchant, categories, isIncome: p.isIncome),
+        date: s.date,
+        title: p.merchant,
+        rates: rates,
+      );
+    });
   }
 }

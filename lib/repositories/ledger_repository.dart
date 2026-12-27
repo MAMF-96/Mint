@@ -85,10 +85,11 @@ class LedgerRepository {
       (db.update(db.accounts)..where((x) => x.id.equals(a.id)))
           .write(AccountsCompanion(openingBalance: Value(a.openingBalance + target - current)));
 
-  /// Deletes an unused account. One with history is archived instead.
+  /// Deletes an unused account. One with history or repeats is archived instead.
   /// Returns true if it was deleted.
   Future<bool> removeAccount(Account a) => db.transaction(() async {
-        if (!await db.ledgerDao.accountInUse(a.id)) {
+        final rules = db.select(db.recurringRules)..where((r) => r.accountId.equals(a.id) | r.toAccountId.equals(a.id));
+        if (!await db.ledgerDao.accountInUse(a.id) && (await rules.get()).isEmpty) {
           await (db.delete(db.accounts)..where((x) => x.id.equals(a.id))).go();
           return true;
         }

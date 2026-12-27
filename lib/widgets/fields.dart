@@ -82,6 +82,9 @@ class Picker<T> extends StatelessWidget {
       );
 }
 
+/// Room for a currency code at the user's text size.
+double currencyWidth(BuildContext context) => 60 + MediaQuery.textScalerOf(context).scale(44);
+
 class CurrencyPicker extends StatelessWidget {
   const CurrencyPicker(this.value, this.onChanged, {super.key, this.label = 'Currency'});
   final String value, label;

@@ -12,10 +12,11 @@ import '../widgets/fields.dart';
 
 /// Adds or edits a transaction. [sms] pre-fills from a bank message.
 class QuickEntrySheet extends ConsumerStatefulWidget {
-  const QuickEntrySheet({super.key, this.edit, this.sms, this.type});
+  const QuickEntrySheet({super.key, this.edit, this.sms, this.type, this.repeat});
   final Txn? edit;
   final SmsItem? sms;
   final TxType? type;
+  final Frequency? repeat;
 
   @override
   ConsumerState<QuickEntrySheet> createState() => _QuickEntrySheetState();
@@ -28,7 +29,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   late DateTime _date;
   int? _accountId, _toAccountId, _categoryId;
   bool _categoryTouched = false;
-  Frequency? _repeat;
+  late Frequency? _repeat = widget.repeat;
   bool _subscription = false;
 
   List<Account> get _accounts => ref.read(accountsProvider).value ?? const [];
@@ -169,7 +170,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final accounts = accountItems(ref.watch(accountsProvider).value ?? const [], selected: _accountId);
 
     return FormSheet(
-      title: widget.edit != null ? 'Edit transaction' : widget.sms != null ? 'Add from SMS' : 'Add transaction',
+      title: widget.edit != null ? 'Edit transaction' : widget.sms != null ? 'Add from SMS' : widget.repeat != null ? 'Add something that repeats' : 'Add transaction',
       onSave: _save,
       onDelete: widget.edit == null
           ? null
@@ -191,17 +192,29 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           TextField(
             onChanged: _quick,
             decoration: const InputDecoration(
-                hintText: 'Type it: coffee 85', prefixIcon: Icon(Icons.edit_note)),
+                labelText: 'Type it: coffee 85', prefixIcon: Icon(Icons.edit_note)),
           ),
         if (widget.sms != null) Text(widget.sms!.body, style: Theme.of(context).textTheme.bodySmall),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(() {}), large: true)),
+          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(() {}), large: true, autofocus: isNew)),
           const SizedBox(width: 8),
-          SizedBox(width: 104, child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
+          SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
         if (converted != null)
           Text('${formatMoney(converted, account!.currency)} in ${account.name}',
               style: Theme.of(context).textTheme.bodySmall),
+        if (_type != TxType.transfer)
+          CategoryChips(
+            categories: [
+              for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
+                if (c.isIncome == _type.isIncome) c,
+            ],
+            selected: _categoryId,
+            onChanged: (id) => setState(() {
+              _categoryId = id;
+              _categoryTouched = true;
+            }),
+          ),
         Picker<int?>(
           label: _type == TxType.transfer ? 'From account' : 'Account',
           value: _accountId,
@@ -219,18 +232,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               items: accounts,
               onChanged: (v) => setState(() => _toAccountId = v)),
         TextInput(_title, _type == TxType.transfer ? 'Title (optional)' : 'Title or merchant', onChanged: (_) => _suggest()),
-        if (_type != TxType.transfer)
-          CategoryChips(
-            categories: [
-              for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
-                if (c.isIncome == _type.isIncome) c,
-            ],
-            selected: _categoryId,
-            onChanged: (id) => setState(() {
-              _categoryId = id;
-              _categoryTouched = true;
-            }),
-          ),
         DateField(_date, (d) => setState(() => _date = d)),
         TextInput(_note, 'Note', lines: 3),
         if (isNew)

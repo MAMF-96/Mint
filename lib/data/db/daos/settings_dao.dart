@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../services/text_parser.dart';
 import '../database.dart';
 import '../tables.dart';
 
@@ -26,11 +27,17 @@ class SettingsDao extends DatabaseAccessor<MintDatabase> with _$SettingsDaoMixin
   Stream<List<SmsItem>> watchPendingSms() => (select(smsItems)
         ..where((s) => s.status.equalsValue(SmsStatus.pending))
         ..orderBy([(s) => OrderingTerm.desc(s.date)]))
-      .watch();
+      .watch()
+      // Leaves out messages queued before the parser learned to ignore them.
+      .map((rows) => [for (final s in rows) if (parseBankSms(s.body) != null) s]);
 
   Future<void> addSms(List<SmsItemsCompanion> rows) =>
       batch((b) => b.insertAll(smsItems, rows, mode: InsertMode.insertOrIgnore));
 
-  Future<void> setSmsStatus(String key, SmsStatus status) =>
-      (update(smsItems)..where((s) => s.key.equals(key))).write(SmsItemsCompanion(status: Value(status)));
+  /// Takes a message off the pending list and forgets its text; the key stays,
+  /// so a rescan does not add it again. False if it was no longer pending.
+  Future<bool> setSmsStatus(String key, SmsStatus status) async =>
+      await (update(smsItems)..where((s) => s.key.equals(key) & s.status.equalsValue(SmsStatus.pending)))
+          .write(SmsItemsCompanion(status: Value(status), body: const Value(''))) >
+      0;
 }

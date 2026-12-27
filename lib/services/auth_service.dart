@@ -7,6 +7,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
+import 'native.dart';
+
 /// PBKDF2-HMAC-SHA256, first block only (32 bytes).
 Uint8List pbkdf2(String secret, List<int> salt, int iterations) {
   final mac = Hmac(sha256, utf8.encode(secret));
@@ -55,17 +57,29 @@ class AuthService {
   }
 
   Future<Duration> lockedFor() async {
-    final until = int.tryParse(await _store.read(key: 'lockedUntil') ?? '') ?? 0;
-    final left = until - DateTime.now().millisecondsSinceEpoch;
-    return left > 0 ? Duration(milliseconds: left) : Duration.zero;
+    final until = int.tryParse(await _store.read(key: 'lockedUntil') ?? '');
+    if (until == null) return Duration.zero;
+    final left = Duration(milliseconds: until - await Native.uptime());
+    if (left <= Duration.zero) return Duration.zero;
+    final wait = lockoutFor(await _failures());
+    if (left <= wait) return left;
+    // More than the whole wait: uptime started again with a reboot, so the wait does too.
+    await _startWait(wait);
+    return wait;
   }
+
+  Future<int> _failures() async => int.tryParse(await _store.read(key: 'failures') ?? '') ?? 0;
+
+  // In uptime, because the user can move the phone's date forward.
+  Future<void> _startWait(Duration wait) async =>
+      _store.write(key: 'lockedUntil', value: '${await Native.uptime() + wait.inMilliseconds}');
 
   Future<bool> checkPin(String pin) async {
     if (await lockedFor() > Duration.zero) return false;
     final stored = (await _store.read(key: 'pin'))?.split(':');
     if (stored == null) return false;
     // Counted before checking, so killing the app mid-check gains nothing.
-    final failures = (int.tryParse(await _store.read(key: 'failures') ?? '') ?? 0) + 1;
+    final failures = await _failures() + 1;
     await _store.write(key: 'failures', value: '$failures');
     final salt = base64.decode(stored[0]), expected = base64.decode(stored[1]);
     final hash = await _hash(pin, salt);
@@ -78,9 +92,7 @@ class AuthService {
       return true;
     }
     final wait = lockoutFor(failures);
-    if (wait > Duration.zero) {
-      await _store.write(key: 'lockedUntil', value: '${DateTime.now().add(wait).millisecondsSinceEpoch}');
-    }
+    if (wait > Duration.zero) await _startWait(wait);
     return false;
   }
 

@@ -160,9 +160,11 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               leading: const Mark(zakatLook),
               title: Text(zakat.nisab == null
                   ? 'Work out your zakat'
-                  : zakat.reached
-                      ? 'Zakat due'
-                      : 'Below nisab, nothing due'),
+                  : !zakat.reached
+                      ? 'Below nisab, nothing due'
+                      : settings.zakatDue?.isAfter(today) ?? false
+                          ? 'Zakat so far'
+                          : 'Zakat due'),
               subtitle: settings.zakatDue == null ? null : Text(relativeDay(settings.zakatDue!, today)),
               trailing: zakat.reached ? RowMoney(formatMoney(zakat.due, base)) : const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ZakatPage())),
@@ -268,7 +270,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
             ? null
             : () async {
                 if (!await confirm(context, 'Remove this account?',
-                    'If it has transactions it is archived instead, and its history stays.', action: 'Remove')) {
+                    'If it has transactions or repeats it is archived instead, and its history stays.', action: 'Remove')) {
                   return false;
                 }
                 final deleted = await ref.read(ledgerProvider).removeAccount(a!);
@@ -285,7 +287,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
           Row(children: [
             Expanded(child: MoneyField(_balance, _currency, label: 'Balance now')),
             const SizedBox(width: 8),
-            SizedBox(width: 104, child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
+            SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
           ]),
           if (a != null)
             Text('Changing the balance corrects it without adding a transaction.',

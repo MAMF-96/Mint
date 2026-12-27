@@ -35,6 +35,14 @@ class _WarrantySheetState extends ConsumerState<WarrantySheet> {
   late final _name = TextEditingController(text: w?.name), _store = TextEditingController(text: w?.store);
   late DateTime _bought = w?.bought ?? dayOf(DateTime.now());
   late DateTime _expires = w?.expires ?? addMonths(_bought, 12);
+
+  /// Years of cover, so a new purchase date moves the end. Null for any other end date.
+  late int? _years = const [1, 2, 3, 5].where((y) => _expires == addMonths(_bought, y * 12)).firstOrNull;
+  void _cover(int? years, DateTime bought) => setState(() {
+        _bought = bought;
+        _years = years;
+        if (years != null) _expires = addMonths(bought, years * 12);
+      });
   late Uint8List? _photo = widget.photo == null ? null : base64Decode(widget.photo!);
 
   @override
@@ -85,16 +93,19 @@ class _WarrantySheetState extends ConsumerState<WarrantySheet> {
       children: [
         TextInput(_name, 'Item', hint: 'Washing machine'),
         TextInput(_store, 'Shop (optional)'),
-        DateField(_bought, (d) => setState(() => _bought = dayOf(d)), label: 'Bought on'),
+        DateField(_bought, (d) => _cover(_years, dayOf(d)), label: 'Bought on'),
         Wrap(spacing: 8, children: [
           for (final (years, label) in const [(1, '1 year'), (2, '2 years'), (3, '3 years'), (5, '5 years')])
             ChoiceChip(
                 showCheckmark: false,
                 label: Text(label),
-                selected: _expires == addMonths(_bought, years * 12),
-                onSelected: (_) => setState(() => _expires = addMonths(_bought, years * 12))),
+                selected: years == _years,
+                onSelected: (_) => _cover(years, _bought)),
         ]),
-        DateField(_expires, (d) => setState(() => _expires = dayOf(d)), label: 'Warranty ends'),
+        DateField(_expires, (d) => setState(() {
+              _expires = dayOf(d);
+              _years = null;
+            }), label: 'Warranty ends'),
         if (_photo != null)
           Semantics(
             button: true,

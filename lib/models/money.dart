@@ -40,9 +40,19 @@ String asciiDigits(String s) => s
     .replaceAll('٫', '.')
     .replaceAll('٬', ',');
 
+/// ASCII digits with a dot for decimals and no grouping. A comma groups
+/// thousands ("1,250") unless it can only be a decimal comma ("12,50", "1.250,75").
+String plainNumber(String input) {
+  final s = asciiDigits(input).replaceAll(RegExp(r'\s'), '');
+  final decimalComma = s.contains('.')
+      ? s.lastIndexOf(',') > s.lastIndexOf('.')
+      : RegExp(r'^-?(0?,\d+|\d+,(\d{1,2}|\d{4,}))$').hasMatch(s);
+  return decimalComma ? s.replaceAll('.', '').replaceAll(',', '.') : s.replaceAll(',', '');
+}
+
 /// Parses user input to minor units. Null if it is not a plain number.
 int? parseMoney(String input, String currency) {
-  final s = asciiDigits(input).replaceAll(RegExp(r'[,\s]'), '');
+  final s = plainNumber(input);
   if (!RegExp(r'^-?(\d{1,12}(\.\d*)?|\.\d+)$').hasMatch(s)) return null;
   return (double.parse(s) * minorUnits(currency)).round();
 }

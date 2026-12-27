@@ -30,8 +30,11 @@ class PlanningRepository {
     return posted;
   }
 
-  /// Records occurrence [n] and advances the rule, atomically.
+  /// Records occurrence [n] and advances the rule, atomically. Does nothing if
+  /// [n] was already dealt with, as on a double tap.
   Future<void> payOccurrence(RecurringRule r, int n, Rates rates, {DateTime? date}) => db.transaction(() async {
+        final now = await (db.select(db.recurringRules)..where((x) => x.id.equals(r.id))).getSingle();
+        if (now.occurrence != n) return;
         await ledger.saveTxn(
           workspaceId: r.workspaceId,
           type: r.type,
@@ -73,9 +76,23 @@ class PlanningRepository {
     );
   }
 
-  Future<void> saveRule(RecurringRulesCompanion row) => row.id.present
-      ? (db.update(db.recurringRules)..where((r) => r.id.equals(row.id.value))).write(row)
-      : db.into(db.recurringRules).insert(row);
+  /// A paused rule that is turned on again continues from [today]: what fell due
+  /// in between is not charged.
+  Future<void> saveRule(RecurringRulesCompanion row, {DateTime? today}) => db.transaction(() async {
+        if (!row.id.present) {
+          await db.into(db.recurringRules).insert(row);
+          return;
+        }
+        final old = await (db.select(db.recurringRules)..where((r) => r.id.equals(row.id.value))).getSingle();
+        var n = old.occurrence;
+        if (!old.active && row.active.present && row.active.value) {
+          final from = dayOf(today ?? DateTime.now());
+          while (occurrenceDate(old.startDate, old.frequency, n).isBefore(from)) {
+            n++;
+          }
+        }
+        await (db.update(db.recurringRules)..where((r) => r.id.equals(old.id))).write(row.copyWith(occurrence: Value(n)));
+      });
 
   /// Turns a detected repeat into a rule. It asks before each charge, because
   /// the real charge may also arrive by SMS or be typed in.
@@ -176,7 +193,7 @@ class PlanningRepository {
       db.transaction(() async {
         await ledger.saveTxn(
             workspaceId: ws, type: TxType.expense, amount: amount, currency: currency, account: account,
-            date: date, title: 'Zakat', rates: rates);
+            date: date, title: zakatTitle, rates: rates);
         if (yearDone) {
           final from = due ?? date;
           final next = DateTime(from.year, from.month, from.day + hijriYearDays);

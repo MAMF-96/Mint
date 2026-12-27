@@ -8,6 +8,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -19,13 +21,29 @@ class MainActivity : FlutterFragmentActivity() {
     private var smsResult: MethodChannel.Result? = null
     private var addRequested = false
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Once per process: a second activity can start while the first waits for a picker.
+        if (savedInstanceState == null && !started) deletePickerLeftovers()
+        started = true
+        super.onCreate(savedInstanceState)
+    }
+
+    /** Plain-text copies flutter_file_dialog leaves when the app is killed during an import or export. */
+    private fun deletePickerLeftovers() {
+        // Imports: file_dialog-<uuid>/. Exports: the file name from settings_screen.dart plus random digits.
+        val prefixes = listOf("file_dialog-", "mint-backup-", "mint-transactions-")
+        cacheDir.listFiles()?.filter { f -> prefixes.any { f.name.startsWith(it) } }?.forEach { it.deleteRecursively() }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         addRequested = intent?.action == ACTION_ADD
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mint/native").setMethodCallHandler { call, result ->
             when (call.method) {
                 "requestSms" -> requestSms(result)
+                "hasSms" -> result.success(hasSms())
                 "readSms" -> readSms((call.arguments as Number).toLong(), result)
+                "uptime" -> result.success(SystemClock.elapsedRealtime())
                 "shrinkPhoto" -> shrinkPhoto(call.arguments as String, result)
                 "setSecure" -> {
                     if (call.arguments == true) {
@@ -107,15 +125,19 @@ class MainActivity : FlutterFragmentActivity() {
                 val scale = minOf(1f, MAX_PHOTO.toFloat() / maxOf(raw.width, raw.height))
                 val matrix = Matrix().apply { postScale(scale, scale); postRotate(turn) }
                 val out = ByteArrayOutputStream()
-                Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).compress(Bitmap.CompressFormat.JPEG, 80, out)
-                runOnUiThread { result.success(out.toByteArray()) }
-            } catch (e: Exception) {
+                val written = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+                    .compress(Bitmap.CompressFormat.JPEG, 80, out)
+                if (!written) throw IllegalStateException("cannot write the picture")
+                val bytes = out.toByteArray()
+                runOnUiThread { result.success(bytes) }
+            } catch (e: Throwable) { // OutOfMemoryError is not an Exception.
                 runOnUiThread { result.error("bad_photo", e.message, null) }
             }
         }.start()
     }
 
     companion object {
+        private var started = false
         private const val MAX_PHOTO = 1600
         const val ACTION_ADD = "com.local.mint.ADD"
         private const val SMS_REQUEST = 4301

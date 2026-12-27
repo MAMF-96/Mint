@@ -64,7 +64,7 @@ class Section extends StatelessWidget {
               TextButton(
                   onPressed: onAction,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(action!),
+                    Text(action!, semanticsLabel: '$action, $title'),
                     if (action != 'Add') const Icon(Icons.chevron_right, size: 18),
                   ])),
           ]),
@@ -170,7 +170,8 @@ class PillTabs<T> extends StatelessWidget {
               selected: e.key == value,
               child: Material(
                 color: e.key == value ? thumb : Colors.transparent,
-                shape: const StadiumBorder(),
+                shape: StadiumBorder(
+                    side: e.key == value ? BorderSide(color: scheme.primary, width: 1.5) : BorderSide.none),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => onChanged(e.key),

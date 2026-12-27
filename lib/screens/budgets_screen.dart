@@ -245,7 +245,7 @@ class _Forecast extends StatelessWidget {
       const SizedBox(height: 12),
       BalanceLine(line, currency),
       const SizedBox(height: 8),
-      Text('Bills and income in your plan, and ${formatMoney(daily, currency)} a day of usual spending. Card accounts are left out.',
+      Text('Bills and income in your plan, and ${formatMoney(daily, currency)} a day of usual spending. Credit cards are left out.',
           style: text.bodySmall),
     ]);
   }

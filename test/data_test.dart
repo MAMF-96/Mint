@@ -242,7 +242,8 @@ void main() {
     }
     final txns = await db.ledgerDao.watchTransactions(ws).first;
     ({List<(DateTime, int)> line, int daily})? run(int balance, {DateTime? from}) => forecast(
-        accounts: [cash], balances: {cash.id: balance}, txns: txns, rates: egp, today: from ?? today,
+        accounts: [cash.copyWith(type: AccountType.card)], balances: {cash.id: balance}, txns: txns, rates: egp, today: from ?? today,
+        rules: const [],
         until: (from ?? today).add(const Duration(days: 10)),
         upcoming: [
           Upcoming(UpcomingKind.debt, 1, 'Late', DateTime(2026, 6, 1), 5000, 'EGP', isSpending: true),
@@ -281,6 +282,39 @@ void main() {
     await dao.saveWarranty(w.toCompanion(false), 'def');
     await (db.delete(db.warranties)..where((x) => x.id.equals(w.id))).go();
     expect(await db.select(db.warrantyPhotos).get(), isEmpty);
+  });
+
+  test('a bill is charged once however often it is tapped, and a paused one does not catch up', () async {
+    await planning.saveRule(RecurringRulesCompanion.insert(
+        workspaceId: ws, title: 'Gym', type: TxType.expense, amount: 500, currency: 'EGP', accountId: cash.id,
+        frequency: Frequency.monthly, startDate: DateTime(2026, 1, 5), autoPost: const Value(false)));
+    Future<RecurringRule> rule() async => (await db.planningDao.watchRules(ws).first).single;
+    final stale = await rule();
+    await planning.payOccurrence(stale, 0, egp);
+    await planning.payOccurrence(stale, 0, egp);
+    expect(await db.balance(cash), -500);
+
+    await planning.saveRule(RecurringRulesCompanion(id: Value(stale.id), active: const Value(false)));
+    await planning.saveRule(
+        RecurringRulesCompanion(id: Value(stale.id), active: const Value(true), autoPost: const Value(true)),
+        today: DateTime(2026, 7, 5));
+    expect((await rule()).occurrence, 6, reason: '5 July itself is still due');
+    expect(await planning.postDue(DateTime(2026, 7, 4), egp), 0);
+    expect(await ledger.removeAccount(cash), isFalse);
+    expect((await rule()).active, isFalse);
+  });
+
+  test('every installment in the window is listed, the last one with the rest', () async {
+    await planning.addDebt(
+        DebtsCompanion.insert(workspaceId: ws, title: 'TV', direction: DebtDirection.owedByMe, principal: 1000,
+            currency: 'EGP', isInstallment: const Value(true), installments: const Value(3), firstDue: Value(DateTime(2027, 1, 1))),
+        date: day, rates: egp);
+    List<(DateTime, int)> due(List<Upcoming> items) => [for (final u in items) (u.date, u.amount)];
+    expect(due(await planning.upcoming(DateTime(2027, 2, 20))),
+        [(DateTime(2027, 1, 1), 334), (DateTime(2027, 2, 1), 334), (DateTime(2027, 3, 1), 332)]);
+    final debt = (await db.planningDao.watchDebts(ws).first).single;
+    await planning.payDebt(debt, 400, account: cash, date: day, rates: egp);
+    expect(due(await planning.upcoming(DateTime(2027, 2, 20))), [(DateTime(2027, 2, 1), 268), (DateTime(2027, 3, 1), 332)]);
   });
 
   test('changing the main currency converts rates and budgets', () async {

@@ -12,6 +12,7 @@ import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
 import 'circle_sheets.dart';
 import 'plan_sheets.dart';
+import 'quick_entry_sheet.dart';
 import 'warranty_sheet.dart';
 
 /// Bills, subscriptions, debts, gam'eyas, goals and warranties.
@@ -99,8 +100,10 @@ class PlanScreen extends ConsumerWidget {
         ]),
       Section(
         'Recurring & subscriptions',
+        action: 'Add',
+        onAction: () => showSheet(context, const QuickEntrySheet(repeat: Frequency.monthly)),
         children: [
-          if (rules.isEmpty) const EmptyHint('Add a transaction and choose Repeat to create one.'),
+          if (rules.isEmpty) const EmptyHint('Rent, salary, subscriptions and anything that repeats.'),
           for (final r in rules)
             ListTile(
               leading: Mark((r.active ? '🔁' : '⏸️', const Color(0xFF06B6D4))),
@@ -193,6 +196,7 @@ class PlanScreen extends ConsumerWidget {
       SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final (look, label, sheet) in const [
+            (('🔁', Color(0xFF06B6D4)), 'Bill, subscription or salary', QuickEntrySheet(repeat: Frequency.monthly)),
             (('📅', Color(0xFF6366F1)), 'Debt or installments', DebtSheet()),
             (circleLook, "Gam'eya", CircleSheet()),
             (('🎯', Color(0xFF10B981)), 'Goal', GoalSheet()),

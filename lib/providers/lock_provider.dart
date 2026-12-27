@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/auth_service.dart';
@@ -16,10 +17,26 @@ class AppLock {
 final lockProvider = NotifierProvider<LockNotifier, AppLock>(LockNotifier.new);
 
 class LockNotifier extends Notifier<AppLock> {
+  /// How long one of our own system screens may keep the app unlocked.
+  static const _grace = Duration(seconds: 60);
+
+  @visibleForTesting
+  DateTime Function() now = DateTime.now;
+
   bool _suspended = false;
+
+  /// When the app went behind a system screen we opened.
+  DateTime? _leftAt;
+
+  /// The PIN could not be read, so one may exist although hasPin is false.
+  /// hasPin stays false: Settings must allow a new PIN without the old one.
+  bool _broken = false;
 
   @override
   AppLock build() {
+    // onShow comes before the first frame, so nothing is seen before the lock.
+    final lifecycle = AppLifecycleListener(onShow: _onReturn);
+    ref.onDispose(lifecycle.dispose);
     _load();
     return const AppLock(LockStatus.loading);
   }
@@ -34,18 +51,40 @@ class LockNotifier extends Notifier<AppLock> {
     } catch (_) {
       // Unreadable key storage must not open the app. The lock screen offers
       // the phone's own screen lock instead.
+      _broken = true;
       state = const AppLock(LockStatus.storageError);
+      await Native.setSecure(true);
     }
   }
 
   void onBackground() {
-    if (state.hasPin && !_suspended && state.status == LockStatus.unlocked) {
+    if (_suspended) {
+      _leftAt = now();
+    } else {
+      _lock();
+    }
+  }
+
+  void _onReturn() {
+    final left = _leftAt;
+    _leftAt = null;
+    if (left == null) return;
+    final away = now().difference(left);
+    // Negative when the phone's clock was moved back meanwhile.
+    if (away.isNegative || away > _grace) _lock();
+  }
+
+  void _lock() {
+    if (state.status != LockStatus.unlocked) return;
+    if (_broken) {
+      state = const AppLock(LockStatus.storageError);
+    } else if (state.hasPin) {
       state = AppLock(LockStatus.locked, hasPin: true, biometrics: state.biometrics);
     }
   }
 
   /// Keeps the app unlocked while a system screen we opened (file picker,
-  /// permission dialog) is in front.
+  /// permission dialog) is in front, for a minute at most.
   Future<T> whileAway<T>(Future<T> Function() action) async {
     _suspended = true;
     try {
@@ -59,6 +98,7 @@ class LockNotifier extends Notifier<AppLock> {
 
   Future<void> setPin(String pin) async {
     await ref.read(authProvider).setPin(pin);
+    _broken = false;
     state = AppLock(LockStatus.unlocked, hasPin: true, biometrics: state.biometrics);
     await Native.setSecure(true);
   }

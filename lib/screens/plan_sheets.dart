@@ -27,6 +27,7 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
   late final _amount = TextEditingController(text: moneyToInput(r.amount, r.currency));
   late int _account = r.accountId;
   late bool _auto = r.autoPost, _active = r.active, _subscription = r.isSubscription;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -39,10 +40,15 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
   Widget build(BuildContext context) {
     final planning = ref.read(planningProvider);
     final next = occurrenceDate(r.startDate, r.frequency, r.occurrence);
-    void act(Future<void> Function() f) => guarded(context, () async {
-          await f();
-          if (context.mounted) Navigator.pop(context);
-        });
+    Future<void> act(Future<void> Function() f) async {
+      setState(() => _busy = true);
+      await guarded(context, () async {
+        await f();
+        if (context.mounted) Navigator.pop(context);
+      });
+      if (mounted) setState(() => _busy = false);
+    }
+
     return FormSheet(
       title: r.title,
       onSave: () async {
@@ -74,12 +80,12 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
                 Row(spacing: 8, children: [
                   Expanded(
                       child: FilledButton.tonal(
-                          onPressed: () => act(() =>
+                          onPressed: _busy ? null : () => act(() =>
                               planning.payOccurrence(r, r.occurrence, ref.read(ratesProvider), date: DateTime.now())),
                           child: Text(r.type == TxType.income ? 'Received' : 'Paid now'))),
                   Expanded(
                       child: OutlinedButton(
-                          onPressed: () => act(() => planning.setOccurrence(r, r.occurrence + 1)),
+                          onPressed: _busy ? null : () => act(() => planning.setOccurrence(r, r.occurrence + 1)),
                           child: const Text('Skip once'))),
                 ]),
               ]),
@@ -160,7 +166,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
                 firstDue: Value(_due),
                 note: Value(_note.text.trim()),
               ),
-              account: accounts.where((a) => a.id == _account).firstOrNull,
+              account: toMe || !_installment ? accounts.where((a) => a.id == _account).firstOrNull : null,
               date: _date,
               rates: ref.read(ratesProvider),
             );
@@ -175,7 +181,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         Row(children: [
           Expanded(child: MoneyField(_amount, _currency, label: _installment ? 'Total amount' : 'Amount')),
           const SizedBox(width: 8),
-          SizedBox(width: 104, child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
+          SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -355,7 +361,7 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
           Expanded(child: MoneyField(_target, _currency, label: 'Target')),
           const SizedBox(width: 8),
           SizedBox(
-              width: 104,
+              width: currencyWidth(context),
               child: CurrencyPicker(_currency, g == null ? (c) => setState(() => _currency = c) : null)),
         ]),
         DateField(_deadline, (d) => setState(() => _deadline = d),
@@ -422,7 +428,11 @@ class _GoalDetailSheetState extends ConsumerState<GoalDetailSheet> {
             IconButton(
                 tooltip: 'Remove',
                 icon: const Icon(Icons.close, size: 20),
-                onPressed: () => (db.delete(db.goalContributions)..where((x) => x.id.equals(c.id))).go()),
+                onPressed: () async {
+                  if (await confirm(context, 'Remove this amount?', 'Your account balances do not change.', action: 'Remove')) {
+                    await (db.delete(db.goalContributions)..where((x) => x.id.equals(c.id))).go();
+                  }
+                }),
           ]),
         if (g.season != null && g.deadline != null && g.deadline!.isBefore(ref.watch(todayProvider)))
           FilledButton.tonal(
@@ -477,7 +487,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
     return FormSheet(
       title: a == null ? 'New asset' : 'Edit asset',
       onSave: () async {
-        final quantity = double.tryParse(asciiDigits(_quantity.text).replaceAll(',', '')) ?? 0;
+        final quantity = double.tryParse(plainNumber(_quantity.text)) ?? 0;
         if (quantity <= 0 || !quantity.isFinite) throw RuleException('Enter how many ${_kind.unit} you own.');
         final row = AssetsCompanion(
           workspaceId: Value(ref.workspaceId),
@@ -511,7 +521,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
         Row(children: [
           Expanded(child: MoneyField(_price, _currency, label: 'Price today, each')),
           const SizedBox(width: 8),
-          SizedBox(width: 104, child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
+          SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
         MoneyField(_cost, _currency, label: 'Total paid for it (optional)'),
         if (_kind == AssetKind.certificate)

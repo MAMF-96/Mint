@@ -131,12 +131,12 @@ class DebtStatus {
   int get remaining => debt.principal - paid;
   bool get isSettled => remaining <= 0;
 
-  int get _perInstallment => (debt.principal / debt.installments).ceil();
-  int get paidInstallments => isSettled ? debt.installments : paid ~/ _perInstallment;
+  int get perInstallment => (debt.principal / debt.installments).ceil();
+  int get paidInstallments => isSettled ? debt.installments : paid ~/ perInstallment;
 
   /// What is still due on the next installment.
   int get nextAmount {
-    final due = _perInstallment * (paidInstallments + 1) - paid;
+    final due = perInstallment * (paidInstallments + 1) - paid;
     return due > remaining ? remaining : due;
   }
 
@@ -245,28 +245,34 @@ double? averageChange(Iterable<PriceStatus> prices) {
   return changes.isEmpty ? null : changes.reduce((a, b) => a + b) / changes.length;
 }
 
-/// Expected money in cash, bank and wallet accounts for each day from [today]
+const zakatTitle = 'Zakat';
+
+/// Expected money in every account but credit cards, for each day from [today]
 /// until [until]: known bills and income, plus everyday spending at the pace of
 /// the last 60 days. Null with under two weeks of history.
 ({List<(DateTime, int)> line, int daily})? forecast({
   required Iterable<Account> accounts,
   required Map<int, int> balances,
   required Iterable<Upcoming> upcoming,
+  required Iterable<RecurringRule> rules,
   required Iterable<Txn> txns,
   required Rates rates,
   required DateTime today,
   required DateTime until,
 }) {
-  final liquid = {for (final a in accounts) if (a.type != AccountType.card && !a.archived) a.id: a.currency};
+  final liquid = {for (final a in accounts) if (a.creditLimit == null && !a.archived) a.id: a.currency};
   final start = DateTime(today.year, today.month, today.day - 60);
   final recent = txns.where((t) => liquid.containsKey(t.accountId) && !t.date.isBefore(start) && t.date.isBefore(today));
   if (recent.isEmpty) return null;
   final first = recent.map((t) => t.date).reduce((a, b) => a.isBefore(b) ? a : b);
   final days = daysBetween(first, today);
   if (days < 14) return null;
+  // Payments typed in by hand before their bill was tracked are in [upcoming] too.
+  final tracked = {zakatTitle.toLowerCase(), for (final r in rules) if (r.active) r.title.trim().toLowerCase()};
   final everyday = sumInBase([
     for (final t in recent)
-      if (t.type.isExpense && t.recurringId == null && t.debtId == null) (t.amount, t.currency),
+      if (t.type.isExpense && t.recurringId == null && t.debtId == null && !tracked.contains(t.title.trim().toLowerCase()))
+        (t.amount, t.currency),
   ], rates).total;
   final daily = everyday ~/ days;
 
@@ -343,7 +349,7 @@ List<Upcoming> upcomingItems({
     }
   }
   if (zakat != null && zakat.date.isBefore(until)) {
-    out.add(Upcoming(UpcomingKind.zakat, 0, 'Zakat', zakat.date, zakat.amount, zakat.currency, isSpending: true));
+    out.add(Upcoming(UpcomingKind.zakat, 0, zakatTitle, zakat.date, zakat.amount, zakat.currency, isSpending: true));
   }
   for (final r in rules.where((r) => r.active)) {
     for (var n = r.occurrence;; n++) {
@@ -354,8 +360,14 @@ List<Upcoming> upcomingItems({
     }
   }
   for (final d in debts) {
-    if (d.nextDue case final due? when due.isBefore(until)) {
-      out.add(Upcoming(UpcomingKind.debt, d.debt.id, d.debt.title, due, d.nextAmount, d.debt.currency,
+    if (d.isSettled || d.debt.firstDue == null) continue;
+    for (var n = d.paidInstallments; n < d.debt.installments; n++) {
+      final due = addMonths(d.debt.firstDue!, n);
+      // The last one is smaller when the total does not divide evenly.
+      final left = d.debt.principal - d.perInstallment * n;
+      final amount = n == d.paidInstallments ? d.nextAmount : (left < d.perInstallment ? left : d.perInstallment);
+      if (!due.isBefore(until) || amount <= 0) break;
+      out.add(Upcoming(UpcomingKind.debt, d.debt.id, d.debt.title, due, amount, d.debt.currency,
           incoming: d.debt.direction == DebtDirection.owedToMe, isSpending: d.debt.isInstallment));
     }
   }

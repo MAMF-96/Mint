@@ -224,7 +224,7 @@ void main() {
 
         switch (t) {
           case 'Wealth':
-            await open('Zakat due', 'zakat', page: true);
+            await open('Zakat so far', 'zakat', page: true);
           case 'Plan':
             await open("Work gam'eya", 'circle');
             await open('Ramadan', 'season');

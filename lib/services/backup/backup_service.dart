@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
+import 'package:drift/native.dart' show SqliteException;
 
 import '../../data/db/database.dart';
 import '../../models/dates.dart';
@@ -14,6 +16,9 @@ class CsvImport {
   int duplicates = 0;
 }
 
+/// A backup file that passed every check that does not need the database.
+typedef BackupFile = ({Map tables, DateTime? exportedAt, int transactions});
+
 /// Builds and reads backup files. Choosing where they go is the UI's job (SAF).
 class BackupService {
   BackupService(this.db);
@@ -22,8 +27,9 @@ class BackupService {
   Future<String> exportJson() => db.transaction(() async {
         final tables = <String, Object>{};
         for (final t in db.allTables) {
+          // When this phone last made a backup is not data: restore takes it from exportedAt.
           final rows = await db.customSelect('SELECT * FROM "${t.actualTableName}"').get();
-          tables[t.actualTableName] = [for (final r in rows) r.data];
+          tables[t.actualTableName] = [for (final r in rows) if (r.data['key'] != 'lastBackupAt') r.data];
         }
         return jsonEncode({
           'app': 'mint',
@@ -33,8 +39,11 @@ class BackupService {
         });
       });
 
-  /// Replaces everything with the backup. On any problem nothing changes.
-  Future<void> restoreJson(String text) async {
+  static const _addedInV2 = {'circles', 'price_items', 'price_points', 'warranties', 'warranty_photos'};
+  static RuleException _damaged() => RuleException('The backup is damaged. Your current data was not changed.');
+
+  /// Checks the file and says what is in it, without changing anything.
+  BackupFile readBackup(String text) {
     final Object? json;
     try {
       json = jsonDecode(text);
@@ -49,9 +58,30 @@ class BackupService {
       throw RuleException('This backup is from a newer version of Mint. Update the app first.');
     }
     final tables = json['tables'] as Map;
+    for (final t in db.allTables) {
+      final name = t.actualTableName;
+      // Without this, a missing table would restore as an empty one.
+      if (tables[name] is! List && !(version == 1 && _addedInV2.contains(name))) throw _damaged();
+    }
+    try {
+      if (version == 1) _dropStaffLedger(tables);
+    } on Error {
+      throw _damaged(); // Rows that are not what they should be.
+    }
+    return (
+      tables: tables,
+      exportedAt: DateTime.tryParse('${json['exportedAt']}'),
+      transactions: (tables['transactions'] as List).length,
+    );
+  }
+
+  Future<void> restoreJson(String text) async => restore(readBackup(text));
+
+  /// Replaces everything with the backup. On any problem nothing changes.
+  Future<void> restore(BackupFile backup) async {
+    final tables = backup.tables;
     try {
       await db.transaction(() async {
-        if (version == 1) _dropStaffLedger(tables);
         for (final t in db.allTables.toList().reversed) {
           await db.customStatement('DELETE FROM "${t.actualTableName}"');
         }
@@ -71,12 +101,24 @@ class BackupService {
           await db.select(t).get();
         }
         await db.select(db.workspaces).getSingle();
+        if (backup.exportedAt case final at?) await db.settingsDao.put('lastBackupAt', at.toIso8601String());
       });
-    } catch (_) {
-      throw RuleException('The backup is damaged. Your current data was not changed.');
+    } catch (e) {
+      if (_isDamage(e)) throw _damaged();
+      throw RuleException('The backup could not be restored. Your phone may be out of space. '
+          'Your current data was not changed.');
     }
     db.markTablesUpdated(db.allTables);
   }
+
+  /// Whether the file is to blame, rather than the phone.
+  static bool _isDamage(Object e) => switch (e) {
+        CouldNotRollBackException(:final cause) => _isDamage(cause),
+        DriftRemoteException(:final remoteCause) => _isDamage(remoteCause),
+        // SQL error, value too big, broken constraint, wrong type.
+        SqliteException(:final resultCode) => const {1, 18, 19, 20}.contains(resultCode),
+        _ => e is FormatException || e is Error, // Errors: casts, unknown enum names, no workspace.
+      };
 
   /// Version 1 kept a second workspace for staff. The database migration drops
   /// it in the same way.
@@ -146,9 +188,13 @@ class BackupService {
     final categories = await db.ledgerDao.watchCategories(ws).first;
     Account? accountNamed(String name) =>
         accounts.where((a) => a.name.toLowerCase() == name.toLowerCase()).firstOrNull;
-    String identity(DateTime d, TxType t, int amount, String title) => '${dayOf(d)}|${t.name}|$amount|$title';
+    // Accounts by name: a CSV cannot tell two with the same name apart.
+    final names = {for (final a in accounts) a.id: a.name.toLowerCase()};
+    Object identity(DateTime d, TxType t, int amount, String currency, int? from, int? to, String title) =>
+        (dayOf(d), t, amount, currency, names[from], names[to], title);
     final existing = {
-      for (final t in await db.ledgerDao.watchTransactions(ws).first) identity(t.date, t.type, t.amount, t.title),
+      for (final t in await db.ledgerDao.watchTransactions(ws).first)
+        identity(t.date, t.type, t.amount, t.currency, t.accountId, t.toAccountId, t.title),
     };
 
     // Without a type column, a file with signed amounts uses minus for spending.
@@ -190,7 +236,7 @@ class BackupService {
         continue;
       }
       final title = cell(row, 'title');
-      if (existing.contains(identity(date, type, amount, title))) {
+      if (existing.contains(identity(date, type, amount, currency, account.id, to?.id, title))) {
         result.duplicates++;
         continue;
       }

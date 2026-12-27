@@ -10,11 +10,17 @@ import '../widgets/common.dart';
 import 'quick_entry_sheet.dart';
 
 /// Bank messages waiting for approval. Nothing is added without a tap.
-class SmsReviewScreen extends ConsumerWidget {
+class SmsReviewScreen extends ConsumerStatefulWidget {
   const SmsReviewScreen({super.key});
+  @override
+  ConsumerState<SmsReviewScreen> createState() => _SmsReviewScreenState();
+}
+
+class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
+  bool _adding = false;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final items = ref.watch(pendingSmsProvider).value ?? const [];
     final accounts = ref.watch(accountsProvider).value ?? const [];
     final parsed = [for (final s in items) if (parseBankSms(s.body) case final p?) (s, p)];
@@ -28,7 +34,7 @@ class SmsReviewScreen extends ConsumerWidget {
           : ListView(padding: pagePadding, children: [
               if (matched.isNotEmpty)
                 FilledButton.tonal(
-                  onPressed: () => guarded(context, () => _addAll(ref, matched)),
+                  onPressed: _adding ? null : () => guarded(context, () => _addAll(matched)),
                   child: Text('Add ${matched.length} matched to an account'),
                 )
               else
@@ -71,31 +77,22 @@ class SmsReviewScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _addAll(WidgetRef ref, List<(SmsItem, BankSms, Account)> items) async {
-    final db = ref.read(dbProvider);
-    final ledger = ref.read(ledgerProvider);
+  Future<void> _addAll(List<(SmsItem, BankSms, Account)> items) async {
+    final repo = ref.read(settingsRepoProvider);
     final rates = ref.read(ratesProvider);
     final categories = ref.read(categoriesProvider).value ?? const <Category>[];
     final skipped = <String>{};
-    for (final (s, p, account) in items) {
-      try {
-        await db.transaction(() async {
-          await ledger.saveTxn(
-            workspaceId: account.workspaceId,
-            type: p.isIncome ? TxType.income : TxType.expense,
-            amount: p.amount,
-            currency: p.currency,
-            account: account,
-            categoryId: await ledger.suggestCategory(account.workspaceId, p.merchant, categories, isIncome: p.isIncome),
-            date: s.date,
-            title: p.merchant,
-            rates: rates,
-          );
-          await db.settingsDao.setSmsStatus(s.key, SmsStatus.imported);
-        });
-      } on RuleException catch (e) {
-        skipped.add(e.message);
+    setState(() => _adding = true);
+    try {
+      for (final (s, p, account) in items) {
+        try {
+          await repo.importSms(s, p, account, categories, rates);
+        } on RuleException catch (e) {
+          skipped.add(e.message);
+        }
       }
+    } finally {
+      if (mounted) setState(() => _adding = false);
     }
     if (skipped.isNotEmpty) throw RuleException('Some messages were left: ${skipped.join(' ')}');
   }

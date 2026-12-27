@@ -21,12 +21,18 @@ const _tabs = <TabItem>[
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
+
+  /// Switches to the tab with [label] from inside another tab.
+  static void open(BuildContext context, String label) =>
+      context.findAncestorStateOfType<_HomeShellState>()?._go(_tabs.indexWhere((t) => t.label == label));
+
   @override
   ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
+  void _go(int i) => setState(() => _index = i);
 
   @override
   Widget build(BuildContext context) {
@@ -67,8 +73,12 @@ class MintNavBar extends StatelessWidget {
             onTap: () => onSelect(i),
             radius: 40,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.only(top: 6, bottom: 10),
               child: Column(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
+                Container(
+                    width: 20,
+                    height: 3,
+                    decoration: ShapeDecoration(color: on ? color : Colors.transparent, shape: const StadiumBorder())),
                 Icon(tabs[i].icon, size: 24, color: color),
                 MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 1.2,

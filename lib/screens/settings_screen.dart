@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show TableOrViewStatements, Value;
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -106,7 +106,8 @@ class SettingsScreen extends ConsumerWidget {
         Section('Automation', children: [
           SwitchListTile(
             title: const Text('Due date reminders'),
-            subtitle: const Text('9:00 the day before and on the day'),
+            subtitle: _SwitchNote('9:00 the day before and on the day',
+                on: s.reminders, allowed: () => ref.read(reminderProvider).hasPermission()),
             value: s.reminders,
             onChanged: (on) => guarded(context, () async {
               final reminders = ref.read(reminderProvider);
@@ -119,7 +120,8 @@ class SettingsScreen extends ConsumerWidget {
           ),
           SwitchListTile(
             title: const Text('Read bank SMS'),
-            subtitle: const Text('Finds payments in your inbox for you to approve. Read on this phone only.'),
+            subtitle: _SwitchNote('Finds payments in your inbox for you to approve. Read on this phone only.',
+                on: s.smsImport, allowed: Native.hasSmsPermission),
             value: s.smsImport,
             onChanged: (on) => guarded(context, () async {
               if (on && !await ref.read(lockProvider.notifier).whileAway(Native.requestSmsPermission)) {
@@ -144,20 +146,81 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+/// Text under a switch that needs an Android permission. Says so when the
+/// switch is on but the permission was taken away.
+class _SwitchNote extends StatefulWidget {
+  const _SwitchNote(this.text, {required this.on, required this.allowed});
+  final String text;
+  final bool on;
+  final Future<bool> Function() allowed;
+  @override
+  State<_SwitchNote> createState() => _SwitchNoteState();
+}
+
+class _SwitchNoteState extends State<_SwitchNote> {
+  late final _lifecycle = AppLifecycleListener(onResume: _check);
+  bool _allowed = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+    _check();
+  }
+
+  @override
+  void didUpdateWidget(_SwitchNote old) {
+    super.didUpdateWidget(old);
+    if (widget.on != old.on) _check();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    if (!widget.on) return;
+    var allowed = true;
+    try {
+      allowed = await widget.allowed();
+    } catch (_) {
+      // Not known, so claim nothing.
+    }
+    if (mounted) setState(() => _allowed = allowed);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.on && !_allowed
+      ? Text.rich(TextSpan(text: '${widget.text}\n', children: [
+          TextSpan(
+              text: 'Permission is off. Turn this off and on again to allow it.',
+              style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ]))
+      : Text(widget.text);
+}
+
 class _BackupSection extends ConsumerWidget {
   const _BackupSection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final db = ref.read(dbProvider);
     final backup = ref.read(backupProvider);
     final lock = ref.read(lockProvider.notifier);
+    final lastBackup = ref.watch(settingsProvider.select((s) => s.lastBackupAt));
     final stamp = DateTime.now().toIso8601String().substring(0, 10);
 
-    Future<void> save(String name, String mime, Future<String> Function() build) => guarded(context, () async {
+    Future<void> save(String name, String mime, Future<String> Function() build,
+            {Future<void> Function()? onSaved}) =>
+        guarded(context, () async {
           final data = utf8.encode(await build());
           final path = await lock.whileAway(() => FlutterFileDialog.saveFile(
               params: SaveFileDialogParams(data: data, fileName: name, mimeTypesFilter: [mime])));
-          if (path != null && context.mounted) toast(context, 'Saved $name');
+          if (path == null) return;
+          await onSaved?.call();
+          if (context.mounted) toast(context, 'Saved $name');
         });
 
     Future<String?> open(List<String> extensions) async {
@@ -179,21 +242,29 @@ class _BackupSection extends ConsumerWidget {
       ListTile(
           leading: const Icon(Icons.save_alt),
           title: const Text('Export full backup'),
-          subtitle: const Text('JSON. Not encrypted, so keep it somewhere safe.'),
-          onTap: () => save('mint-backup-$stamp.json', 'application/json', backup.exportJson)),
+          subtitle: Text('JSON. Not encrypted, so keep it somewhere safe.\n'
+              'Last backup: ${lastBackup == null ? 'Never' : shortDate(lastBackup)}'),
+          onTap: () => save('mint-backup-$stamp.json', 'application/json', backup.exportJson,
+              onSaved: () => db.settingsDao.put('lastBackupAt', DateTime.now().toIso8601String()))),
       ListTile(
         leading: const Icon(Icons.restore),
         title: const Text('Restore backup'),
         subtitle: const Text('Replaces everything in the app'),
         onTap: () => guarded(context, () async {
           final text = await open(['json']);
-          if (text == null || !context.mounted) return;
+          if (text == null) return;
+          final file = backup.readBackup(text);
+          final now = await db.transactions.count().getSingle();
+          if (!context.mounted) return;
           if (!await confirm(context, 'Replace all data?',
+              'Backup made: ${file.exportedAt == null ? 'date unknown' : shortDate(file.exportedAt!)}\n'
+              'Transactions in the backup: ${file.transactions}\n'
+              'Transactions in Mint now: $now\n\n'
               'Everything now in Mint is deleted and replaced by the backup. This cannot be undone.',
               action: 'Replace')) {
             return;
           }
-          await backup.restoreJson(text);
+          await backup.restore(file);
           if (context.mounted) toast(context, 'Backup restored');
         }),
       ),
@@ -282,7 +353,7 @@ class _RateSheetState extends ConsumerState<_RateSheet> {
   Widget build(BuildContext context) => FormSheet(
         title: '1 ${widget.currency} in ${ref.watch(ratesProvider).base}',
         onSave: () async {
-          final v = double.tryParse(asciiDigits(_rate.text).replaceAll(',', '')) ?? 0;
+          final v = double.tryParse(plainNumber(_rate.text)) ?? 0;
           if (v <= 0 || !v.isFinite) throw RuleException('Enter a rate above zero.');
           await ref.read(dbProvider).settingsDao.setRate(widget.currency, v);
         },

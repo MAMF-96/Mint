@@ -87,7 +87,7 @@ class _PriceSheetState extends ConsumerState<PriceSheet> {
           Expanded(child: MoneyField(_amount, currency, label: p == null ? 'Price' : 'Price now')),
           if (p == null) ...[
             const SizedBox(width: 8),
-            SizedBox(width: 104, child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
+            SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
           ],
         ]),
         TextInput(_place, 'Shop (optional)'),
@@ -101,7 +101,11 @@ class _PriceSheetState extends ConsumerState<PriceSheet> {
               IconButton(
                   tooltip: 'Delete price',
                   icon: const Icon(Icons.close, size: 20),
-                  onPressed: () => (db.delete(db.pricePoints)..where((q) => q.id.equals(x.id))).go()),
+                  onPressed: () async {
+                    if (await confirm(context, 'Delete this price?', '${shortDate(x.date)}, ${formatMoney(x.amount, currency)}')) {
+                      await (db.delete(db.pricePoints)..where((q) => q.id.equals(x.id))).go();
+                    }
+                  }),
             ]),
         ],
       ],

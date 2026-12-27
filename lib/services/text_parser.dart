@@ -59,6 +59,18 @@ typedef BankSms = ({int amount, String currency, bool isIncome, String merchant,
 final _ignore = RegExp(
     r'\bOTP\b|one[- ]time|verification code|passcode|declined|rejected|unsuccessful|failed|insufficient|كود|رمز (?:التحقق|السري|التفعيل)|الرقم السري|رفض|مرفوض|فشل|لم تتم|غير ناجح',
     caseSensitive: false);
+
+/// Codes to type in. "Approval code 1234" on a receipt is not one, so a code
+/// counts only with its number and wording that asks for it.
+final _code = RegExp(
+    r'\bcode(?: is)?[ :]*\d{4,8}[ ,.]*to (?:confirm|complete|verify|authori[sz]e|approve|proceed)'
+    r'|(?<!(?:approval|auth\w*|ref\w*|transaction|merchant|branch)\.? )\bcode(?: is)?[ :]*\d{4,8}[ ,.]*for\b'
+    r'|\b(?:use|enter)(?: \w+){0,3} code(?: is)?[ :]*\d{4,8}\b'
+    r'|\byour(?: \w+){0,2} (?<!(?:approval|auth\w*|ref\w*|transaction) )code(?: is|:)[ :]*\d{4,8}\b'
+    r'|\b\d{4,8} is (?:your|the)(?: \w+){0,3} code\b'
+    r"|\b(?:do not|don't|never) share (?:this code|it)\b"
+    r'|رمزك?(?: (?:هو|التأكيد|الدخول))*[ :]*\d{4,8}(?!\d)',
+    caseSensitive: false);
 final _debit = RegExp(
     r'purchase|spent|debited|deducted|withdraw|\bpaid\b|payment|charged|used at|transferred (?:to|from your)|\bsent\b|خصم|شراء|سحب|دفع|مشتريات|تحويل مبلغ|تم تحويل',
     caseSensitive: false);
@@ -76,7 +88,7 @@ final _merchant = RegExp(
 /// Reads a bank or wallet SMS. Null if it is not a completed money movement.
 BankSms? parseBankSms(String body) {
   final text = asciiDigits(body);
-  if (_ignore.hasMatch(text)) return null;
+  if (_ignore.hasMatch(text) || _code.hasMatch(text)) return null;
   final amount = _amounts(text).where((a) => !_balance.hasMatch(text.substring(0, a.start))).firstOrNull;
   if (amount == null) return null;
   final debit = _debit.firstMatch(text), credit = _credit.firstMatch(text);

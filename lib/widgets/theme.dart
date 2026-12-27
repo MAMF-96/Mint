@@ -88,7 +88,9 @@ ThemeData mintTheme(Brightness brightness) {
     ),
     chipTheme: ChipThemeData(
       shape: pill,
-      side: BorderSide.none,
+      // The fills are close in tone, so the edge shows what is chosen.
+      side: WidgetStateBorderSide.resolveWith((s) => BorderSide(
+          color: s.contains(WidgetState.selected) ? scheme.primary : Colors.transparent, width: 1.5)),
       backgroundColor: track,
       selectedColor: scheme.secondaryContainer,
       labelStyle: text.labelLarge?.copyWith(color: ink),
@@ -132,7 +134,7 @@ extension MintColors on BuildContext {
   List<Color> get series => isDark
       ? const [Color(0xFF3AA582), Color(0xFFC08F35), Color(0xFF6496DC), Color(0xFFD5735B), Color(0xFFB06CB8)]
       : const [Color(0xFF36A37F), Color(0xFFD9982F), Color(0xFF5F92DC), Color(0xFFDC7660), Color(0xFFA862B0)];
-  Color get otherSeries => isDark ? const Color(0xFF66737B) : const Color(0xFFB4BEC5);
+  Color get otherSeries => isDark ? const Color(0xFF66737B) : const Color(0xFF86939C);
 
   /// Page headers: a pale wash, not a block of strong colour.
   ({Color fill, Color ink, Color soft, Color button, Color accent, Color warm, Color warning, Color track}) get hero =>

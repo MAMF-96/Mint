@@ -14,6 +14,7 @@ import '../widgets/txn_tile.dart';
 import '../widgets/upcoming_tile.dart';
 import 'accounts_screen.dart';
 import 'budgets_screen.dart';
+import 'home_shell.dart';
 import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
 import 'sms_review_screen.dart';
@@ -40,6 +41,9 @@ class DashboardScreen extends ConsumerWidget {
     final upcoming = ref.watch(upcomingProvider);
     final categories = categoryMap(ref);
     final forecast = ref.watch(forecastProvider);
+    final history = ref.watch(historyProvider).value;
+    final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
+    final backup = ref.watch(settingsProvider).lastBackupAt;
     final daysLeft = daysBetween(today, period.end);
 
     return HeroPage(
@@ -73,7 +77,8 @@ class DashboardScreen extends ConsumerWidget {
         if (forecast != null && forecast.line.first.$2 >= 0)
           if (forecast.line.where((d) => d.$2 < 0).firstOrNull case (final day, _))
             Notice(
-                icon: Icons.trending_down, warning: true, text: 'At this pace your money runs out on ${shortDate(day)}'),
+                icon: Icons.trending_down, warning: true, text: 'At this pace your money runs out on ${shortDate(day)}',
+                onTap: () => HomeShell.open(context, 'Insights')),
         if (sms > 0)
           Notice(
               icon: Icons.sms_outlined,
@@ -87,7 +92,21 @@ class DashboardScreen extends ConsumerWidget {
               for (final b in alerts)
                 '${b.budget.categoryId == null ? 'whole month' : categories[b.budget.categoryId]?.name ?? 'other'} ${(b.ratio * 100).round()}%',
             ].join(', ')}',
+            onTap: () => HomeShell.open(context, 'Insights'),
           ),
+        if (history != null && history.isEmpty && worth.cash == 0 && accounts.isNotEmpty)
+          Notice(
+              icon: Icons.account_balance_wallet_outlined,
+              text: 'Start with the cash you have now',
+              onTap: () => showSheet(context, AccountSheet(edit: accounts.first))),
+        // shortcut: only counts entries of the last 12 months, enough to know there is something to lose.
+        if (history != null && history.length >= 20 && (backup == null || daysBetween(backup, today) > 30))
+          Notice(
+              icon: Icons.save_alt,
+              text: backup == null
+                  ? 'You have no backup. If you lose this phone, your data is gone.'
+                  : 'Last backup: ${shortDate(backup)}. Make a new one.',
+              onTap: () => push(context, const SettingsScreen())),
         const AccountStrip(),
         const RecentTransactions('Nothing here yet. Tap + to add your first transaction.'),
         if (upcoming.isNotEmpty)
@@ -184,7 +203,7 @@ class _SafeToSpend extends StatelessWidget {
         bills: bills / overall.budget.amount,
         elapsed: elapsed,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(free < 0 ? 'Over your plan by' : 'Safe to spend today', style: soft),
+          Text(free < 0 ? (overall.remaining < 0 ? 'Over your plan by' : 'Bills will put you over by') : 'Safe to spend today', style: soft),
           Text(formatMoney(free < 0 ? -free : safe, currency),
               style: text.displaySmall?.copyWith(color: free < 0 ? context.hero.warning : context.hero.ink)),
           Text(days, style: soft),

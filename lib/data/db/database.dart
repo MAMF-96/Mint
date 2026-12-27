@@ -41,6 +41,8 @@ class MintDatabase extends _$MintDatabase {
               }
               await m.addColumn(schema.goals, schema.goals.season);
               await _dropStaffLedger(m, schema);
+              // Drift sets this too, but after the commit: a crash in between would run this step again and fail.
+              await customStatement('PRAGMA user_version = 2');
             })),
         beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
       );

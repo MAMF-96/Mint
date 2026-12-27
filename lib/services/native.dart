@@ -9,6 +9,8 @@ abstract final class Native {
   /// Asks for READ_SMS if needed. False when the user refuses.
   static Future<bool> requestSmsPermission() async => await _channel.invokeMethod<bool>('requestSms') ?? false;
 
+  static Future<bool> hasSmsPermission() async => await _channel.invokeMethod<bool>('hasSms') ?? false;
+
   static Future<List<SmsMessage>> readSms(DateTime since) async {
     final rows = await _channel.invokeListMethod<Map>('readSms', since.millisecondsSinceEpoch) ?? [];
     return [
@@ -23,6 +25,9 @@ abstract final class Native {
 
   /// Hides the app from screenshots and the recent-apps preview.
   static Future<void> setSecure(bool on) => _channel.invokeMethod('setSecure', on);
+
+  /// Milliseconds since the phone started, sleep included.
+  static Future<int> uptime() async => (await _channel.invokeMethod<int>('uptime'))!;
 
   /// The picture at [path] as an upright JPEG, at most 1600 pixels a side.
   static Future<Uint8List> shrinkPhoto(String path) async => (await _channel.invokeMethod<Uint8List>('shrinkPhoto', path))!;
