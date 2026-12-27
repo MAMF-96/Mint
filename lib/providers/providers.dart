@@ -74,7 +74,7 @@ final arabicProvider = Provider((ref) {
 final loadedProvider = Provider((ref) =>
     ref.watch(workspaceProvider) != null &&
     [
-      _settingsStream, _ratesStream, accountsProvider, balancesProvider, historyProvider, budgetsProvider, rulesProvider, //
+      _settingsStream, _ratesStream, accountsProvider, balancesProvider, historyProvider, refundsProvider, budgetsProvider, rulesProvider, //
       _debtsStream, _debtTxns, _circlesStream, _circleTxns, assetsProvider, warrantiesProvider, goalsProvider,
       contributionsProvider,
     ].every((p) => ref.watch(p.select((v) => v.hasValue && !v.isLoading))));
@@ -122,6 +122,11 @@ final assetsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao
 final goalsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchGoals(ref.watch(_ws)));
 final contributionsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchContributions());
 
+/// What each asset was over time, oldest first.
+final assetPointsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchAssetPoints());
+final goalSourcesProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchGoalSources());
+final refundsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchRefunds());
+
 /// Transactions with a receipt photo.
 final photoIdsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchPhotoIds());
 final firstDateProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchFirstDate(ref.watch(_ws)));
@@ -140,11 +145,15 @@ final historyProvider = StreamProvider((ref) {
   return ref.watch(dbProvider).ledgerDao.watchTransactions(ref.watch(_ws), TxFilter(from: p.shift(-11).start));
 });
 
+/// [historyProvider] as it counts in reports: see [countedTxns].
+final countedProvider = Provider(
+    (ref) => countedTxns(ref.watch(historyProvider).value ?? const [], ref.watch(refundsProvider).value ?? const []));
+
 final summaryProvider = Provider.family<Summary, Period>((ref, period) => Summary(
-    (ref.watch(historyProvider).value ?? const []).where((t) => period.contains(t.date)), ref.watch(ratesProvider)));
+    ref.watch(countedProvider).where((t) => period.contains(t.date)), ref.watch(ratesProvider)));
 
 final budgetStatusProvider = Provider.family<List<BudgetStatus>, Period>(
-    (ref, period) => budgetStatuses(ref.watch(budgetsProvider).value ?? const [], ref.watch(summaryProvider(period)),
+    (ref, period) => budgetStatuses(budgetsFor(ref.watch(budgetsProvider).value ?? const [], period), ref.watch(summaryProvider(period)),
         ref.watch(budgetGroupsProvider).value ?? const {}));
 
 final upcomingProvider = Provider((ref) => ref.watch(upcomingUntilProvider(ref.watch(todayProvider).add(upcomingWindow))));
@@ -190,7 +199,7 @@ final forecastProvider = Provider((ref) {
     balances: ref.watch(balancesProvider).value ?? const {},
     upcoming: ref.watch(upcomingProvider),
     rules: ref.watch(rulesProvider).value ?? const [],
-    txns: ref.watch(historyProvider).value ?? const [],
+    txns: ref.watch(countedProvider),
     rates: ref.watch(ratesProvider),
     today: today,
     until: today.add(upcomingWindow),

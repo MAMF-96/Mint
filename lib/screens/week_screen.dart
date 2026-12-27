@@ -26,7 +26,7 @@ class WeekScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final base = ref.watch(settingsProvider).baseCurrency;
     final today = ref.watch(todayProvider);
-    final w = WeekReview(ref.watch(historyProvider).value ?? const [], ref.watch(ratesProvider), today,
+    final w = WeekReview(ref.watch(countedProvider), ref.watch(ratesProvider), today,
         firstDate: ref.watch(firstDateProvider).value);
     final categories = categoryMap(ref);
     final due = ref.watch(upcomingProvider).where((u) => u.date.isBefore(plusDays(today, 7)));

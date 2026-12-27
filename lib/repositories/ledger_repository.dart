@@ -40,6 +40,7 @@ class LedgerRepository {
     String title = '',
     String note = '',
     int? recurringId,
+    bool? uncounted,
     required Rates rates,
   }) async {
     if (amount <= 0) throw RuleException('Enter an amount above zero.'.tr());
@@ -62,11 +63,60 @@ class LedgerRepository {
       title: Value(title.trim()),
       note: Value(note.trim()),
       recurringId: recurringId == null ? const Value.absent() : Value(recurringId),
+      uncounted: uncounted == null ? const Value.absent() : Value(uncounted),
     );
     if (id == null) return db.into(db.transactions).insert(row);
-    await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(row);
-    return id;
+    return db.transaction(() async {
+      final links = await _refundsOf(id);
+      if (links.isNotEmpty) {
+        final old = await (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
+        final linked = links.fold(0, (s, r) => s + r.amount);
+        if (type != old.type || currency != old.currency || amount < linked) {
+          throw RuleException('{amount} of this is linked to a refund. Remove the link first.'
+              .tr({'amount': formatMoney(linked, old.currency)}));
+        }
+      }
+      await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(row);
+      return id;
+    });
   }
+
+  Future<List<Refund>> _refundsOf(int txn) =>
+      (db.select(db.refunds)..where((r) => r.refundId.equals(txn) | r.expenseId.equals(txn))).get();
+
+  Future<bool> hasRefund(int txn) async => (await _refundsOf(txn)).isNotEmpty;
+
+  /// Says what [refund] paid back: an amount for each expense id. It replaces
+  /// what was said before. What is left over stays income.
+  Future<void> linkRefund(Txn refund, Map<int, int> amounts) => db.transaction(() async {
+        await (db.delete(db.refunds)..where((r) => r.refundId.equals(refund.id))).go();
+        Future<Txn> read(int id) => (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
+        final from = await read(refund.id);
+        if (amounts.isNotEmpty && !from.type.isIncome) throw RuleException('This transaction cannot be used here.'.tr());
+        if (amounts.values.fold(0, (s, a) => s + a) > from.amount) {
+          throw RuleException('This is more than the {amount} that came back.'.tr({'amount': formatMoney(from.amount, from.currency)}));
+        }
+        for (final MapEntry(key: id, value: amount) in amounts.entries) {
+          if (amount <= 0) throw RuleException('Enter an amount above zero.'.tr());
+          final expense = await read(id);
+          if (!expense.type.isExpense || expense.currency != from.currency) {
+            throw RuleException('This transaction cannot be used here.'.tr());
+          }
+          final left = expense.amount - (await _refundsOf(id)).fold<int>(0, (s, r) => s + r.amount);
+          if (amount > left) throw RuleException('Only {amount} is left.'.tr({'amount': formatMoney(left, expense.currency)}));
+          await db.into(db.refunds).insert(RefundsCompanion.insert(refundId: refund.id, expenseId: id, amount: amount));
+        }
+      });
+
+  /// Money that came back for [expense], from a shop or from someone who shared it.
+  Future<void> recordRefund(Txn expense, int amount, {required Account account, required DateTime date, required Rates rates}) =>
+      db.transaction(() async {
+        final id = await saveTxn(
+            workspaceId: expense.workspaceId, type: TxType.income, amount: amount, currency: expense.currency,
+            account: account, date: date, title: expense.title, rates: rates);
+        final refund = await (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
+        await linkRefund(refund, {expense.id: amount});
+      });
 
   Future<void> deleteTxn(Txn t) => deleteTxns([t.id]);
 
@@ -106,7 +156,14 @@ class LedgerRepository {
     });
   }
 
-  Future<void> saveAccount(AccountsCompanion row) async {
+  Future<void> saveAccount(AccountsCompanion row) => db.transaction(() async {
+        if (row.isDefault.present && row.isDefault.value) {
+          await db.update(db.accounts).write(const AccountsCompanion(isDefault: Value(false)));
+        }
+        await _saveAccount(row);
+      });
+
+  Future<void> _saveAccount(AccountsCompanion row) async {
     if (!row.id.present) {
       await db.into(db.accounts).insert(row);
       return;
@@ -123,6 +180,10 @@ class LedgerRepository {
       (db.update(db.accounts)..where((x) => x.id.equals(a.id)))
           .write(AccountsCompanion(openingBalance: Value(a.openingBalance + target - current)));
 
+  /// Adds last-4 [digits] to those that find [a] in bank messages.
+  Future<void> addDigits(Account a, String digits) => (db.update(db.accounts)..where((x) => x.id.equals(a.id)))
+      .write(AccountsCompanion(cardDigits: Value({...a.cardDigits.split(',').where((d) => d.isNotEmpty), digits}.join(','))));
+
   /// Deletes an unused account. One with history or repeats is archived instead.
   /// Returns true if it was deleted.
   Future<bool> removeAccount(Account a) => db.transaction(() async {
@@ -133,7 +194,7 @@ class LedgerRepository {
           return true;
         }
         await (db.update(db.accounts)..where((x) => x.id.equals(a.id)))
-            .write(const AccountsCompanion(archived: Value(true)));
+            .write(const AccountsCompanion(archived: Value(true), isDefault: Value(false)));
         await (db.update(db.recurringRules)..where((r) => r.accountId.equals(a.id) | r.toAccountId.equals(a.id)))
             .write(const RecurringRulesCompanion(active: Value(false)));
         return false;

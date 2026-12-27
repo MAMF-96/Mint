@@ -332,6 +332,58 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _excludedMeta = const VerificationMeta(
+    'excluded',
+  );
+  @override
+  late final GeneratedColumn<bool> excluded = GeneratedColumn<bool>(
+    'excluded',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("excluded" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isDefaultMeta = const VerificationMeta(
+    'isDefault',
+  );
+  @override
+  late final GeneratedColumn<bool> isDefault = GeneratedColumn<bool>(
+    'is_default',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_default" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _billAmountMeta = const VerificationMeta(
+    'billAmount',
+  );
+  @override
+  late final GeneratedColumn<int> billAmount = GeneratedColumn<int>(
+    'bill_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _billClosedMeta = const VerificationMeta(
+    'billClosed',
+  );
+  @override
+  late final GeneratedColumn<DateTime> billClosed = GeneratedColumn<DateTime>(
+    'bill_closed',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -346,6 +398,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     minPercent,
     cardDigits,
     archived,
+    excluded,
+    isDefault,
+    billAmount,
+    billClosed,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -440,6 +496,30 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
       );
     }
+    if (data.containsKey('excluded')) {
+      context.handle(
+        _excludedMeta,
+        excluded.isAcceptableOrUnknown(data['excluded']!, _excludedMeta),
+      );
+    }
+    if (data.containsKey('is_default')) {
+      context.handle(
+        _isDefaultMeta,
+        isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
+      );
+    }
+    if (data.containsKey('bill_amount')) {
+      context.handle(
+        _billAmountMeta,
+        billAmount.isAcceptableOrUnknown(data['bill_amount']!, _billAmountMeta),
+      );
+    }
+    if (data.containsKey('bill_closed')) {
+      context.handle(
+        _billClosedMeta,
+        billClosed.isAcceptableOrUnknown(data['bill_closed']!, _billClosedMeta),
+      );
+    }
     return context;
   }
 
@@ -499,6 +579,22 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.bool,
         data['${effectivePrefix}archived'],
       )!,
+      excluded: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}excluded'],
+      )!,
+      isDefault: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_default'],
+      )!,
+      billAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bill_amount'],
+      ),
+      billClosed: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}bill_closed'],
+      ),
     );
   }
 
@@ -532,6 +628,14 @@ class Account extends DataClass implements Insertable<Account> {
   /// Comma-separated last-4 digits, used to match bank SMS.
   final String cardDigits;
   final bool archived;
+
+  /// Its balance stays out of totals.
+  final bool excluded;
+
+  /// Listed first, so new transactions start with it.
+  final bool isDefault;
+  final int? billAmount;
+  final DateTime? billClosed;
   const Account({
     required this.id,
     required this.workspaceId,
@@ -545,6 +649,10 @@ class Account extends DataClass implements Insertable<Account> {
     this.minPercent,
     required this.cardDigits,
     required this.archived,
+    required this.excluded,
+    required this.isDefault,
+    this.billAmount,
+    this.billClosed,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -571,6 +679,14 @@ class Account extends DataClass implements Insertable<Account> {
     }
     map['card_digits'] = Variable<String>(cardDigits);
     map['archived'] = Variable<bool>(archived);
+    map['excluded'] = Variable<bool>(excluded);
+    map['is_default'] = Variable<bool>(isDefault);
+    if (!nullToAbsent || billAmount != null) {
+      map['bill_amount'] = Variable<int>(billAmount);
+    }
+    if (!nullToAbsent || billClosed != null) {
+      map['bill_closed'] = Variable<DateTime>(billClosed);
+    }
     return map;
   }
 
@@ -596,6 +712,14 @@ class Account extends DataClass implements Insertable<Account> {
           : Value(minPercent),
       cardDigits: Value(cardDigits),
       archived: Value(archived),
+      excluded: Value(excluded),
+      isDefault: Value(isDefault),
+      billAmount: billAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(billAmount),
+      billClosed: billClosed == null && nullToAbsent
+          ? const Value.absent()
+          : Value(billClosed),
     );
   }
 
@@ -619,6 +743,10 @@ class Account extends DataClass implements Insertable<Account> {
       minPercent: serializer.fromJson<int?>(json['minPercent']),
       cardDigits: serializer.fromJson<String>(json['cardDigits']),
       archived: serializer.fromJson<bool>(json['archived']),
+      excluded: serializer.fromJson<bool>(json['excluded']),
+      isDefault: serializer.fromJson<bool>(json['isDefault']),
+      billAmount: serializer.fromJson<int?>(json['billAmount']),
+      billClosed: serializer.fromJson<DateTime?>(json['billClosed']),
     );
   }
   @override
@@ -639,6 +767,10 @@ class Account extends DataClass implements Insertable<Account> {
       'minPercent': serializer.toJson<int?>(minPercent),
       'cardDigits': serializer.toJson<String>(cardDigits),
       'archived': serializer.toJson<bool>(archived),
+      'excluded': serializer.toJson<bool>(excluded),
+      'isDefault': serializer.toJson<bool>(isDefault),
+      'billAmount': serializer.toJson<int?>(billAmount),
+      'billClosed': serializer.toJson<DateTime?>(billClosed),
     };
   }
 
@@ -655,6 +787,10 @@ class Account extends DataClass implements Insertable<Account> {
     Value<int?> minPercent = const Value.absent(),
     String? cardDigits,
     bool? archived,
+    bool? excluded,
+    bool? isDefault,
+    Value<int?> billAmount = const Value.absent(),
+    Value<DateTime?> billClosed = const Value.absent(),
   }) => Account(
     id: id ?? this.id,
     workspaceId: workspaceId ?? this.workspaceId,
@@ -668,6 +804,10 @@ class Account extends DataClass implements Insertable<Account> {
     minPercent: minPercent.present ? minPercent.value : this.minPercent,
     cardDigits: cardDigits ?? this.cardDigits,
     archived: archived ?? this.archived,
+    excluded: excluded ?? this.excluded,
+    isDefault: isDefault ?? this.isDefault,
+    billAmount: billAmount.present ? billAmount.value : this.billAmount,
+    billClosed: billClosed.present ? billClosed.value : this.billClosed,
   );
   Account copyWithCompanion(AccountsCompanion data) {
     return Account(
@@ -695,6 +835,14 @@ class Account extends DataClass implements Insertable<Account> {
           ? data.cardDigits.value
           : this.cardDigits,
       archived: data.archived.present ? data.archived.value : this.archived,
+      excluded: data.excluded.present ? data.excluded.value : this.excluded,
+      isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+      billAmount: data.billAmount.present
+          ? data.billAmount.value
+          : this.billAmount,
+      billClosed: data.billClosed.present
+          ? data.billClosed.value
+          : this.billClosed,
     );
   }
 
@@ -712,7 +860,11 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('statementDay: $statementDay, ')
           ..write('minPercent: $minPercent, ')
           ..write('cardDigits: $cardDigits, ')
-          ..write('archived: $archived')
+          ..write('archived: $archived, ')
+          ..write('excluded: $excluded, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('billAmount: $billAmount, ')
+          ..write('billClosed: $billClosed')
           ..write(')'))
         .toString();
   }
@@ -731,6 +883,10 @@ class Account extends DataClass implements Insertable<Account> {
     minPercent,
     cardDigits,
     archived,
+    excluded,
+    isDefault,
+    billAmount,
+    billClosed,
   );
   @override
   bool operator ==(Object other) =>
@@ -747,7 +903,11 @@ class Account extends DataClass implements Insertable<Account> {
           other.statementDay == this.statementDay &&
           other.minPercent == this.minPercent &&
           other.cardDigits == this.cardDigits &&
-          other.archived == this.archived);
+          other.archived == this.archived &&
+          other.excluded == this.excluded &&
+          other.isDefault == this.isDefault &&
+          other.billAmount == this.billAmount &&
+          other.billClosed == this.billClosed);
 }
 
 class AccountsCompanion extends UpdateCompanion<Account> {
@@ -763,6 +923,10 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<int?> minPercent;
   final Value<String> cardDigits;
   final Value<bool> archived;
+  final Value<bool> excluded;
+  final Value<bool> isDefault;
+  final Value<int?> billAmount;
+  final Value<DateTime?> billClosed;
   const AccountsCompanion({
     this.id = const Value.absent(),
     this.workspaceId = const Value.absent(),
@@ -776,6 +940,10 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.minPercent = const Value.absent(),
     this.cardDigits = const Value.absent(),
     this.archived = const Value.absent(),
+    this.excluded = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.billAmount = const Value.absent(),
+    this.billClosed = const Value.absent(),
   });
   AccountsCompanion.insert({
     this.id = const Value.absent(),
@@ -790,6 +958,10 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.minPercent = const Value.absent(),
     this.cardDigits = const Value.absent(),
     this.archived = const Value.absent(),
+    this.excluded = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.billAmount = const Value.absent(),
+    this.billClosed = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        name = Value(name),
        type = Value(type),
@@ -807,6 +979,10 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<int>? minPercent,
     Expression<String>? cardDigits,
     Expression<bool>? archived,
+    Expression<bool>? excluded,
+    Expression<bool>? isDefault,
+    Expression<int>? billAmount,
+    Expression<DateTime>? billClosed,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -821,6 +997,10 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (minPercent != null) 'min_percent': minPercent,
       if (cardDigits != null) 'card_digits': cardDigits,
       if (archived != null) 'archived': archived,
+      if (excluded != null) 'excluded': excluded,
+      if (isDefault != null) 'is_default': isDefault,
+      if (billAmount != null) 'bill_amount': billAmount,
+      if (billClosed != null) 'bill_closed': billClosed,
     });
   }
 
@@ -837,6 +1017,10 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<int?>? minPercent,
     Value<String>? cardDigits,
     Value<bool>? archived,
+    Value<bool>? excluded,
+    Value<bool>? isDefault,
+    Value<int?>? billAmount,
+    Value<DateTime?>? billClosed,
   }) {
     return AccountsCompanion(
       id: id ?? this.id,
@@ -851,6 +1035,10 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       minPercent: minPercent ?? this.minPercent,
       cardDigits: cardDigits ?? this.cardDigits,
       archived: archived ?? this.archived,
+      excluded: excluded ?? this.excluded,
+      isDefault: isDefault ?? this.isDefault,
+      billAmount: billAmount ?? this.billAmount,
+      billClosed: billClosed ?? this.billClosed,
     );
   }
 
@@ -895,6 +1083,18 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (archived.present) {
       map['archived'] = Variable<bool>(archived.value);
     }
+    if (excluded.present) {
+      map['excluded'] = Variable<bool>(excluded.value);
+    }
+    if (isDefault.present) {
+      map['is_default'] = Variable<bool>(isDefault.value);
+    }
+    if (billAmount.present) {
+      map['bill_amount'] = Variable<int>(billAmount.value);
+    }
+    if (billClosed.present) {
+      map['bill_closed'] = Variable<DateTime>(billClosed.value);
+    }
     return map;
   }
 
@@ -912,7 +1112,11 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('statementDay: $statementDay, ')
           ..write('minPercent: $minPercent, ')
           ..write('cardDigits: $cardDigits, ')
-          ..write('archived: $archived')
+          ..write('archived: $archived, ')
+          ..write('excluded: $excluded, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('billAmount: $billAmount, ')
+          ..write('billClosed: $billClosed')
           ..write(')'))
         .toString();
   }
@@ -985,8 +1189,26 @@ class $CategoriesTable extends Categories
     requiredDuringInsert: false,
     defaultValue: const Constant('other'),
   );
+  static const VerificationMeta _groupNameMeta = const VerificationMeta(
+    'groupName',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, workspaceId, name, isIncome, icon];
+  late final GeneratedColumn<String> groupName = GeneratedColumn<String>(
+    'group_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    workspaceId,
+    name,
+    isIncome,
+    icon,
+    groupName,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1033,6 +1255,12 @@ class $CategoriesTable extends Categories
         icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
       );
     }
+    if (data.containsKey('group_name')) {
+      context.handle(
+        _groupNameMeta,
+        groupName.isAcceptableOrUnknown(data['group_name']!, _groupNameMeta),
+      );
+    }
     return context;
   }
 
@@ -1062,6 +1290,10 @@ class $CategoriesTable extends Categories
         DriftSqlType.string,
         data['${effectivePrefix}icon'],
       )!,
+      groupName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_name'],
+      ),
     );
   }
 
@@ -1077,12 +1309,16 @@ class Category extends DataClass implements Insertable<Category> {
   final String name;
   final bool isIncome;
   final String icon;
+
+  /// Which categories it is shown and summed with. Null follows the icon.
+  final String? groupName;
   const Category({
     required this.id,
     required this.workspaceId,
     required this.name,
     required this.isIncome,
     required this.icon,
+    this.groupName,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1092,6 +1328,9 @@ class Category extends DataClass implements Insertable<Category> {
     map['name'] = Variable<String>(name);
     map['is_income'] = Variable<bool>(isIncome);
     map['icon'] = Variable<String>(icon);
+    if (!nullToAbsent || groupName != null) {
+      map['group_name'] = Variable<String>(groupName);
+    }
     return map;
   }
 
@@ -1102,6 +1341,9 @@ class Category extends DataClass implements Insertable<Category> {
       name: Value(name),
       isIncome: Value(isIncome),
       icon: Value(icon),
+      groupName: groupName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(groupName),
     );
   }
 
@@ -1116,6 +1358,7 @@ class Category extends DataClass implements Insertable<Category> {
       name: serializer.fromJson<String>(json['name']),
       isIncome: serializer.fromJson<bool>(json['isIncome']),
       icon: serializer.fromJson<String>(json['icon']),
+      groupName: serializer.fromJson<String?>(json['groupName']),
     );
   }
   @override
@@ -1127,6 +1370,7 @@ class Category extends DataClass implements Insertable<Category> {
       'name': serializer.toJson<String>(name),
       'isIncome': serializer.toJson<bool>(isIncome),
       'icon': serializer.toJson<String>(icon),
+      'groupName': serializer.toJson<String?>(groupName),
     };
   }
 
@@ -1136,12 +1380,14 @@ class Category extends DataClass implements Insertable<Category> {
     String? name,
     bool? isIncome,
     String? icon,
+    Value<String?> groupName = const Value.absent(),
   }) => Category(
     id: id ?? this.id,
     workspaceId: workspaceId ?? this.workspaceId,
     name: name ?? this.name,
     isIncome: isIncome ?? this.isIncome,
     icon: icon ?? this.icon,
+    groupName: groupName.present ? groupName.value : this.groupName,
   );
   Category copyWithCompanion(CategoriesCompanion data) {
     return Category(
@@ -1152,6 +1398,7 @@ class Category extends DataClass implements Insertable<Category> {
       name: data.name.present ? data.name.value : this.name,
       isIncome: data.isIncome.present ? data.isIncome.value : this.isIncome,
       icon: data.icon.present ? data.icon.value : this.icon,
+      groupName: data.groupName.present ? data.groupName.value : this.groupName,
     );
   }
 
@@ -1162,13 +1409,15 @@ class Category extends DataClass implements Insertable<Category> {
           ..write('workspaceId: $workspaceId, ')
           ..write('name: $name, ')
           ..write('isIncome: $isIncome, ')
-          ..write('icon: $icon')
+          ..write('icon: $icon, ')
+          ..write('groupName: $groupName')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, workspaceId, name, isIncome, icon);
+  int get hashCode =>
+      Object.hash(id, workspaceId, name, isIncome, icon, groupName);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1177,7 +1426,8 @@ class Category extends DataClass implements Insertable<Category> {
           other.workspaceId == this.workspaceId &&
           other.name == this.name &&
           other.isIncome == this.isIncome &&
-          other.icon == this.icon);
+          other.icon == this.icon &&
+          other.groupName == this.groupName);
 }
 
 class CategoriesCompanion extends UpdateCompanion<Category> {
@@ -1186,12 +1436,14 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<String> name;
   final Value<bool> isIncome;
   final Value<String> icon;
+  final Value<String?> groupName;
   const CategoriesCompanion({
     this.id = const Value.absent(),
     this.workspaceId = const Value.absent(),
     this.name = const Value.absent(),
     this.isIncome = const Value.absent(),
     this.icon = const Value.absent(),
+    this.groupName = const Value.absent(),
   });
   CategoriesCompanion.insert({
     this.id = const Value.absent(),
@@ -1199,6 +1451,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     required String name,
     this.isIncome = const Value.absent(),
     this.icon = const Value.absent(),
+    this.groupName = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        name = Value(name);
   static Insertable<Category> custom({
@@ -1207,6 +1460,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Expression<String>? name,
     Expression<bool>? isIncome,
     Expression<String>? icon,
+    Expression<String>? groupName,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1214,6 +1468,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       if (name != null) 'name': name,
       if (isIncome != null) 'is_income': isIncome,
       if (icon != null) 'icon': icon,
+      if (groupName != null) 'group_name': groupName,
     });
   }
 
@@ -1223,6 +1478,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Value<String>? name,
     Value<bool>? isIncome,
     Value<String>? icon,
+    Value<String?>? groupName,
   }) {
     return CategoriesCompanion(
       id: id ?? this.id,
@@ -1230,6 +1486,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       name: name ?? this.name,
       isIncome: isIncome ?? this.isIncome,
       icon: icon ?? this.icon,
+      groupName: groupName ?? this.groupName,
     );
   }
 
@@ -1251,6 +1508,9 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     if (icon.present) {
       map['icon'] = Variable<String>(icon.value);
     }
+    if (groupName.present) {
+      map['group_name'] = Variable<String>(groupName.value);
+    }
     return map;
   }
 
@@ -1261,7 +1521,8 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
           ..write('workspaceId: $workspaceId, ')
           ..write('name: $name, ')
           ..write('isIncome: $isIncome, ')
-          ..write('icon: $icon')
+          ..write('icon: $icon, ')
+          ..write('groupName: $groupName')
           ..write(')'))
         .toString();
   }
@@ -1399,6 +1660,28 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
       'REFERENCES accounts (id) ON DELETE SET NULL',
     ),
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<Frequency, String> frequency =
+      GeneratedColumn<String>(
+        'frequency',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('monthly'),
+      ).withConverter<Frequency>($DebtsTable.$converterfrequency);
+  static const VerificationMeta _scheduleMeta = const VerificationMeta(
+    'schedule',
+  );
+  @override
+  late final GeneratedColumn<String> schedule = GeneratedColumn<String>(
+    'schedule',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
@@ -1422,6 +1705,8 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
     firstDue,
     fees,
     cardId,
+    frequency,
+    schedule,
     note,
   ];
   @override
@@ -1510,6 +1795,12 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
         cardId.isAcceptableOrUnknown(data['card_id']!, _cardIdMeta),
       );
     }
+    if (data.containsKey('schedule')) {
+      context.handle(
+        _scheduleMeta,
+        schedule.isAcceptableOrUnknown(data['schedule']!, _scheduleMeta),
+      );
+    }
     if (data.containsKey('note')) {
       context.handle(
         _noteMeta,
@@ -1571,6 +1862,16 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
         DriftSqlType.int,
         data['${effectivePrefix}card_id'],
       ),
+      frequency: $DebtsTable.$converterfrequency.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}frequency'],
+        )!,
+      ),
+      schedule: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}schedule'],
+      )!,
       note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}note'],
@@ -1585,6 +1886,8 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
 
   static JsonTypeConverter2<DebtDirection, String, String> $converterdirection =
       const EnumNameConverter<DebtDirection>(DebtDirection.values);
+  static JsonTypeConverter2<Frequency, String, String> $converterfrequency =
+      const EnumNameConverter<Frequency>(Frequency.values);
 }
 
 class Debt extends DataClass implements Insertable<Debt> {
@@ -1605,6 +1908,13 @@ class Debt extends DataClass implements Insertable<Debt> {
 
   /// The credit card the bank charges each installment to.
   final int? cardId;
+
+  /// How far apart the installments are.
+  final Frequency frequency;
+
+  /// Every payment as `2027-01-15:50000`, comma-separated, when they are not
+  /// all the same. Empty when they are.
+  final String schedule;
   final String note;
   const Debt({
     required this.id,
@@ -1618,6 +1928,8 @@ class Debt extends DataClass implements Insertable<Debt> {
     this.firstDue,
     required this.fees,
     this.cardId,
+    required this.frequency,
+    required this.schedule,
     required this.note,
   });
   @override
@@ -1642,6 +1954,12 @@ class Debt extends DataClass implements Insertable<Debt> {
     if (!nullToAbsent || cardId != null) {
       map['card_id'] = Variable<int>(cardId);
     }
+    {
+      map['frequency'] = Variable<String>(
+        $DebtsTable.$converterfrequency.toSql(frequency),
+      );
+    }
+    map['schedule'] = Variable<String>(schedule);
     map['note'] = Variable<String>(note);
     return map;
   }
@@ -1663,6 +1981,8 @@ class Debt extends DataClass implements Insertable<Debt> {
       cardId: cardId == null && nullToAbsent
           ? const Value.absent()
           : Value(cardId),
+      frequency: Value(frequency),
+      schedule: Value(schedule),
       note: Value(note),
     );
   }
@@ -1686,6 +2006,10 @@ class Debt extends DataClass implements Insertable<Debt> {
       firstDue: serializer.fromJson<DateTime?>(json['firstDue']),
       fees: serializer.fromJson<int>(json['fees']),
       cardId: serializer.fromJson<int?>(json['cardId']),
+      frequency: $DebtsTable.$converterfrequency.fromJson(
+        serializer.fromJson<String>(json['frequency']),
+      ),
+      schedule: serializer.fromJson<String>(json['schedule']),
       note: serializer.fromJson<String>(json['note']),
     );
   }
@@ -1706,6 +2030,10 @@ class Debt extends DataClass implements Insertable<Debt> {
       'firstDue': serializer.toJson<DateTime?>(firstDue),
       'fees': serializer.toJson<int>(fees),
       'cardId': serializer.toJson<int?>(cardId),
+      'frequency': serializer.toJson<String>(
+        $DebtsTable.$converterfrequency.toJson(frequency),
+      ),
+      'schedule': serializer.toJson<String>(schedule),
       'note': serializer.toJson<String>(note),
     };
   }
@@ -1722,6 +2050,8 @@ class Debt extends DataClass implements Insertable<Debt> {
     Value<DateTime?> firstDue = const Value.absent(),
     int? fees,
     Value<int?> cardId = const Value.absent(),
+    Frequency? frequency,
+    String? schedule,
     String? note,
   }) => Debt(
     id: id ?? this.id,
@@ -1735,6 +2065,8 @@ class Debt extends DataClass implements Insertable<Debt> {
     firstDue: firstDue.present ? firstDue.value : this.firstDue,
     fees: fees ?? this.fees,
     cardId: cardId.present ? cardId.value : this.cardId,
+    frequency: frequency ?? this.frequency,
+    schedule: schedule ?? this.schedule,
     note: note ?? this.note,
   );
   Debt copyWithCompanion(DebtsCompanion data) {
@@ -1756,6 +2088,8 @@ class Debt extends DataClass implements Insertable<Debt> {
       firstDue: data.firstDue.present ? data.firstDue.value : this.firstDue,
       fees: data.fees.present ? data.fees.value : this.fees,
       cardId: data.cardId.present ? data.cardId.value : this.cardId,
+      frequency: data.frequency.present ? data.frequency.value : this.frequency,
+      schedule: data.schedule.present ? data.schedule.value : this.schedule,
       note: data.note.present ? data.note.value : this.note,
     );
   }
@@ -1774,6 +2108,8 @@ class Debt extends DataClass implements Insertable<Debt> {
           ..write('firstDue: $firstDue, ')
           ..write('fees: $fees, ')
           ..write('cardId: $cardId, ')
+          ..write('frequency: $frequency, ')
+          ..write('schedule: $schedule, ')
           ..write('note: $note')
           ..write(')'))
         .toString();
@@ -1792,6 +2128,8 @@ class Debt extends DataClass implements Insertable<Debt> {
     firstDue,
     fees,
     cardId,
+    frequency,
+    schedule,
     note,
   );
   @override
@@ -1809,6 +2147,8 @@ class Debt extends DataClass implements Insertable<Debt> {
           other.firstDue == this.firstDue &&
           other.fees == this.fees &&
           other.cardId == this.cardId &&
+          other.frequency == this.frequency &&
+          other.schedule == this.schedule &&
           other.note == this.note);
 }
 
@@ -1824,6 +2164,8 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
   final Value<DateTime?> firstDue;
   final Value<int> fees;
   final Value<int?> cardId;
+  final Value<Frequency> frequency;
+  final Value<String> schedule;
   final Value<String> note;
   const DebtsCompanion({
     this.id = const Value.absent(),
@@ -1837,6 +2179,8 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     this.firstDue = const Value.absent(),
     this.fees = const Value.absent(),
     this.cardId = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.schedule = const Value.absent(),
     this.note = const Value.absent(),
   });
   DebtsCompanion.insert({
@@ -1851,6 +2195,8 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     this.firstDue = const Value.absent(),
     this.fees = const Value.absent(),
     this.cardId = const Value.absent(),
+    this.frequency = const Value.absent(),
+    this.schedule = const Value.absent(),
     this.note = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        title = Value(title),
@@ -1869,6 +2215,8 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     Expression<DateTime>? firstDue,
     Expression<int>? fees,
     Expression<int>? cardId,
+    Expression<String>? frequency,
+    Expression<String>? schedule,
     Expression<String>? note,
   }) {
     return RawValuesInsertable({
@@ -1883,6 +2231,8 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
       if (firstDue != null) 'first_due': firstDue,
       if (fees != null) 'fees': fees,
       if (cardId != null) 'card_id': cardId,
+      if (frequency != null) 'frequency': frequency,
+      if (schedule != null) 'schedule': schedule,
       if (note != null) 'note': note,
     });
   }
@@ -1899,6 +2249,8 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     Value<DateTime?>? firstDue,
     Value<int>? fees,
     Value<int?>? cardId,
+    Value<Frequency>? frequency,
+    Value<String>? schedule,
     Value<String>? note,
   }) {
     return DebtsCompanion(
@@ -1913,6 +2265,8 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
       firstDue: firstDue ?? this.firstDue,
       fees: fees ?? this.fees,
       cardId: cardId ?? this.cardId,
+      frequency: frequency ?? this.frequency,
+      schedule: schedule ?? this.schedule,
       note: note ?? this.note,
     );
   }
@@ -1955,6 +2309,14 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     if (cardId.present) {
       map['card_id'] = Variable<int>(cardId.value);
     }
+    if (frequency.present) {
+      map['frequency'] = Variable<String>(
+        $DebtsTable.$converterfrequency.toSql(frequency.value),
+      );
+    }
+    if (schedule.present) {
+      map['schedule'] = Variable<String>(schedule.value);
+    }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
@@ -1975,6 +2337,8 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
           ..write('firstDue: $firstDue, ')
           ..write('fees: $fees, ')
           ..write('cardId: $cardId, ')
+          ..write('frequency: $frequency, ')
+          ..write('schedule: $schedule, ')
           ..write('note: $note')
           ..write(')'))
         .toString();
@@ -3655,6 +4019,21 @@ class $TransactionsTable extends Transactions
       'REFERENCES recurring_rules (id) ON DELETE SET NULL',
     ),
   );
+  static const VerificationMeta _uncountedMeta = const VerificationMeta(
+    'uncounted',
+  );
+  @override
+  late final GeneratedColumn<bool> uncounted = GeneratedColumn<bool>(
+    'uncounted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("uncounted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3673,6 +4052,7 @@ class $TransactionsTable extends Transactions
     debtId,
     circleId,
     recurringId,
+    uncounted,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3795,6 +4175,12 @@ class $TransactionsTable extends Transactions
         ),
       );
     }
+    if (data.containsKey('uncounted')) {
+      context.handle(
+        _uncountedMeta,
+        uncounted.isAcceptableOrUnknown(data['uncounted']!, _uncountedMeta),
+      );
+    }
     return context;
   }
 
@@ -3870,6 +4256,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.int,
         data['${effectivePrefix}recurring_id'],
       ),
+      uncounted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}uncounted'],
+      )!,
     );
   }
 
@@ -3903,6 +4293,9 @@ class Txn extends DataClass implements Insertable<Txn> {
   final int? debtId;
   final int? circleId;
   final int? recurringId;
+
+  /// Moves the balance but stays out of spending, income and budgets.
+  final bool uncounted;
   const Txn({
     required this.id,
     required this.workspaceId,
@@ -3920,6 +4313,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     this.debtId,
     this.circleId,
     this.recurringId,
+    required this.uncounted,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3958,6 +4352,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     if (!nullToAbsent || recurringId != null) {
       map['recurring_id'] = Variable<int>(recurringId);
     }
+    map['uncounted'] = Variable<bool>(uncounted);
     return map;
   }
 
@@ -3993,6 +4388,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       recurringId: recurringId == null && nullToAbsent
           ? const Value.absent()
           : Value(recurringId),
+      uncounted: Value(uncounted),
     );
   }
 
@@ -4020,6 +4416,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       debtId: serializer.fromJson<int?>(json['debtId']),
       circleId: serializer.fromJson<int?>(json['circleId']),
       recurringId: serializer.fromJson<int?>(json['recurringId']),
+      uncounted: serializer.fromJson<bool>(json['uncounted']),
     );
   }
   @override
@@ -4044,6 +4441,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       'debtId': serializer.toJson<int?>(debtId),
       'circleId': serializer.toJson<int?>(circleId),
       'recurringId': serializer.toJson<int?>(recurringId),
+      'uncounted': serializer.toJson<bool>(uncounted),
     };
   }
 
@@ -4064,6 +4462,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     Value<int?> debtId = const Value.absent(),
     Value<int?> circleId = const Value.absent(),
     Value<int?> recurringId = const Value.absent(),
+    bool? uncounted,
   }) => Txn(
     id: id ?? this.id,
     workspaceId: workspaceId ?? this.workspaceId,
@@ -4081,6 +4480,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     debtId: debtId.present ? debtId.value : this.debtId,
     circleId: circleId.present ? circleId.value : this.circleId,
     recurringId: recurringId.present ? recurringId.value : this.recurringId,
+    uncounted: uncounted ?? this.uncounted,
   );
   Txn copyWithCompanion(TransactionsCompanion data) {
     return Txn(
@@ -4110,6 +4510,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       recurringId: data.recurringId.present
           ? data.recurringId.value
           : this.recurringId,
+      uncounted: data.uncounted.present ? data.uncounted.value : this.uncounted,
     );
   }
 
@@ -4131,7 +4532,8 @@ class Txn extends DataClass implements Insertable<Txn> {
           ..write('note: $note, ')
           ..write('debtId: $debtId, ')
           ..write('circleId: $circleId, ')
-          ..write('recurringId: $recurringId')
+          ..write('recurringId: $recurringId, ')
+          ..write('uncounted: $uncounted')
           ..write(')'))
         .toString();
   }
@@ -4154,6 +4556,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     debtId,
     circleId,
     recurringId,
+    uncounted,
   );
   @override
   bool operator ==(Object other) =>
@@ -4174,7 +4577,8 @@ class Txn extends DataClass implements Insertable<Txn> {
           other.note == this.note &&
           other.debtId == this.debtId &&
           other.circleId == this.circleId &&
-          other.recurringId == this.recurringId);
+          other.recurringId == this.recurringId &&
+          other.uncounted == this.uncounted);
 }
 
 class TransactionsCompanion extends UpdateCompanion<Txn> {
@@ -4194,6 +4598,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
   final Value<int?> debtId;
   final Value<int?> circleId;
   final Value<int?> recurringId;
+  final Value<bool> uncounted;
   const TransactionsCompanion({
     this.id = const Value.absent(),
     this.workspaceId = const Value.absent(),
@@ -4211,6 +4616,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.debtId = const Value.absent(),
     this.circleId = const Value.absent(),
     this.recurringId = const Value.absent(),
+    this.uncounted = const Value.absent(),
   });
   TransactionsCompanion.insert({
     this.id = const Value.absent(),
@@ -4229,6 +4635,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.debtId = const Value.absent(),
     this.circleId = const Value.absent(),
     this.recurringId = const Value.absent(),
+    this.uncounted = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        type = Value(type),
        amount = Value(amount),
@@ -4252,6 +4659,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Expression<int>? debtId,
     Expression<int>? circleId,
     Expression<int>? recurringId,
+    Expression<bool>? uncounted,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4270,6 +4678,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       if (debtId != null) 'debt_id': debtId,
       if (circleId != null) 'circle_id': circleId,
       if (recurringId != null) 'recurring_id': recurringId,
+      if (uncounted != null) 'uncounted': uncounted,
     });
   }
 
@@ -4290,6 +4699,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Value<int?>? debtId,
     Value<int?>? circleId,
     Value<int?>? recurringId,
+    Value<bool>? uncounted,
   }) {
     return TransactionsCompanion(
       id: id ?? this.id,
@@ -4308,6 +4718,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       debtId: debtId ?? this.debtId,
       circleId: circleId ?? this.circleId,
       recurringId: recurringId ?? this.recurringId,
+      uncounted: uncounted ?? this.uncounted,
     );
   }
 
@@ -4364,6 +4775,9 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     if (recurringId.present) {
       map['recurring_id'] = Variable<int>(recurringId.value);
     }
+    if (uncounted.present) {
+      map['uncounted'] = Variable<bool>(uncounted.value);
+    }
     return map;
   }
 
@@ -4385,7 +4799,276 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
           ..write('note: $note, ')
           ..write('debtId: $debtId, ')
           ..write('circleId: $circleId, ')
-          ..write('recurringId: $recurringId')
+          ..write('recurringId: $recurringId, ')
+          ..write('uncounted: $uncounted')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RefundsTable extends Refunds with TableInfo<$RefundsTable, Refund> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RefundsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _refundIdMeta = const VerificationMeta(
+    'refundId',
+  );
+  @override
+  late final GeneratedColumn<int> refundId = GeneratedColumn<int>(
+    'refund_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _expenseIdMeta = const VerificationMeta(
+    'expenseId',
+  );
+  @override
+  late final GeneratedColumn<int> expenseId = GeneratedColumn<int>(
+    'expense_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [refundId, expenseId, amount];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'refunds';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Refund> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('refund_id')) {
+      context.handle(
+        _refundIdMeta,
+        refundId.isAcceptableOrUnknown(data['refund_id']!, _refundIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_refundIdMeta);
+    }
+    if (data.containsKey('expense_id')) {
+      context.handle(
+        _expenseIdMeta,
+        expenseId.isAcceptableOrUnknown(data['expense_id']!, _expenseIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expenseIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {refundId, expenseId};
+  @override
+  Refund map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Refund(
+      refundId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}refund_id'],
+      )!,
+      expenseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expense_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+    );
+  }
+
+  @override
+  $RefundsTable createAlias(String alias) {
+    return $RefundsTable(attachedDatabase, alias);
+  }
+}
+
+class Refund extends DataClass implements Insertable<Refund> {
+  final int refundId;
+  final int expenseId;
+  final int amount;
+  const Refund({
+    required this.refundId,
+    required this.expenseId,
+    required this.amount,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['refund_id'] = Variable<int>(refundId);
+    map['expense_id'] = Variable<int>(expenseId);
+    map['amount'] = Variable<int>(amount);
+    return map;
+  }
+
+  RefundsCompanion toCompanion(bool nullToAbsent) {
+    return RefundsCompanion(
+      refundId: Value(refundId),
+      expenseId: Value(expenseId),
+      amount: Value(amount),
+    );
+  }
+
+  factory Refund.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Refund(
+      refundId: serializer.fromJson<int>(json['refundId']),
+      expenseId: serializer.fromJson<int>(json['expenseId']),
+      amount: serializer.fromJson<int>(json['amount']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'refundId': serializer.toJson<int>(refundId),
+      'expenseId': serializer.toJson<int>(expenseId),
+      'amount': serializer.toJson<int>(amount),
+    };
+  }
+
+  Refund copyWith({int? refundId, int? expenseId, int? amount}) => Refund(
+    refundId: refundId ?? this.refundId,
+    expenseId: expenseId ?? this.expenseId,
+    amount: amount ?? this.amount,
+  );
+  Refund copyWithCompanion(RefundsCompanion data) {
+    return Refund(
+      refundId: data.refundId.present ? data.refundId.value : this.refundId,
+      expenseId: data.expenseId.present ? data.expenseId.value : this.expenseId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Refund(')
+          ..write('refundId: $refundId, ')
+          ..write('expenseId: $expenseId, ')
+          ..write('amount: $amount')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(refundId, expenseId, amount);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Refund &&
+          other.refundId == this.refundId &&
+          other.expenseId == this.expenseId &&
+          other.amount == this.amount);
+}
+
+class RefundsCompanion extends UpdateCompanion<Refund> {
+  final Value<int> refundId;
+  final Value<int> expenseId;
+  final Value<int> amount;
+  final Value<int> rowid;
+  const RefundsCompanion({
+    this.refundId = const Value.absent(),
+    this.expenseId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RefundsCompanion.insert({
+    required int refundId,
+    required int expenseId,
+    required int amount,
+    this.rowid = const Value.absent(),
+  }) : refundId = Value(refundId),
+       expenseId = Value(expenseId),
+       amount = Value(amount);
+  static Insertable<Refund> custom({
+    Expression<int>? refundId,
+    Expression<int>? expenseId,
+    Expression<int>? amount,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (refundId != null) 'refund_id': refundId,
+      if (expenseId != null) 'expense_id': expenseId,
+      if (amount != null) 'amount': amount,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RefundsCompanion copyWith({
+    Value<int>? refundId,
+    Value<int>? expenseId,
+    Value<int>? amount,
+    Value<int>? rowid,
+  }) {
+    return RefundsCompanion(
+      refundId: refundId ?? this.refundId,
+      expenseId: expenseId ?? this.expenseId,
+      amount: amount ?? this.amount,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (refundId.present) {
+      map['refund_id'] = Variable<int>(refundId.value);
+    }
+    if (expenseId.present) {
+      map['expense_id'] = Variable<int>(expenseId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RefundsCompanion(')
+          ..write('refundId: $refundId, ')
+          ..write('expenseId: $expenseId, ')
+          ..write('amount: $amount, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -4663,6 +5346,15 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _monthMeta = const VerificationMeta('month');
+  @override
+  late final GeneratedColumn<DateTime> month = GeneratedColumn<DateTime>(
+    'month',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4671,6 +5363,7 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
     amount,
     alertPercent,
     name,
+    month,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4727,6 +5420,12 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
         name.isAcceptableOrUnknown(data['name']!, _nameMeta),
       );
     }
+    if (data.containsKey('month')) {
+      context.handle(
+        _monthMeta,
+        month.isAcceptableOrUnknown(data['month']!, _monthMeta),
+      );
+    }
     return context;
   }
 
@@ -4760,6 +5459,10 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       ),
+      month: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}month'],
+      ),
     );
   }
 
@@ -4776,6 +5479,10 @@ class Budget extends DataClass implements Insertable<Budget> {
   final int amount;
   final int alertPercent;
   final String? name;
+
+  /// A day in the only budget month this is for. It replaces the usual limit
+  /// then. Null is every month.
+  final DateTime? month;
   const Budget({
     required this.id,
     required this.workspaceId,
@@ -4783,6 +5490,7 @@ class Budget extends DataClass implements Insertable<Budget> {
     required this.amount,
     required this.alertPercent,
     this.name,
+    this.month,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4797,6 +5505,9 @@ class Budget extends DataClass implements Insertable<Budget> {
     if (!nullToAbsent || name != null) {
       map['name'] = Variable<String>(name);
     }
+    if (!nullToAbsent || month != null) {
+      map['month'] = Variable<DateTime>(month);
+    }
     return map;
   }
 
@@ -4810,6 +5521,9 @@ class Budget extends DataClass implements Insertable<Budget> {
       amount: Value(amount),
       alertPercent: Value(alertPercent),
       name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      month: month == null && nullToAbsent
+          ? const Value.absent()
+          : Value(month),
     );
   }
 
@@ -4825,6 +5539,7 @@ class Budget extends DataClass implements Insertable<Budget> {
       amount: serializer.fromJson<int>(json['amount']),
       alertPercent: serializer.fromJson<int>(json['alertPercent']),
       name: serializer.fromJson<String?>(json['name']),
+      month: serializer.fromJson<DateTime?>(json['month']),
     );
   }
   @override
@@ -4837,6 +5552,7 @@ class Budget extends DataClass implements Insertable<Budget> {
       'amount': serializer.toJson<int>(amount),
       'alertPercent': serializer.toJson<int>(alertPercent),
       'name': serializer.toJson<String?>(name),
+      'month': serializer.toJson<DateTime?>(month),
     };
   }
 
@@ -4847,6 +5563,7 @@ class Budget extends DataClass implements Insertable<Budget> {
     int? amount,
     int? alertPercent,
     Value<String?> name = const Value.absent(),
+    Value<DateTime?> month = const Value.absent(),
   }) => Budget(
     id: id ?? this.id,
     workspaceId: workspaceId ?? this.workspaceId,
@@ -4854,6 +5571,7 @@ class Budget extends DataClass implements Insertable<Budget> {
     amount: amount ?? this.amount,
     alertPercent: alertPercent ?? this.alertPercent,
     name: name.present ? name.value : this.name,
+    month: month.present ? month.value : this.month,
   );
   Budget copyWithCompanion(BudgetsCompanion data) {
     return Budget(
@@ -4869,6 +5587,7 @@ class Budget extends DataClass implements Insertable<Budget> {
           ? data.alertPercent.value
           : this.alertPercent,
       name: data.name.present ? data.name.value : this.name,
+      month: data.month.present ? data.month.value : this.month,
     );
   }
 
@@ -4880,14 +5599,22 @@ class Budget extends DataClass implements Insertable<Budget> {
           ..write('categoryId: $categoryId, ')
           ..write('amount: $amount, ')
           ..write('alertPercent: $alertPercent, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('month: $month')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, workspaceId, categoryId, amount, alertPercent, name);
+  int get hashCode => Object.hash(
+    id,
+    workspaceId,
+    categoryId,
+    amount,
+    alertPercent,
+    name,
+    month,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4897,7 +5624,8 @@ class Budget extends DataClass implements Insertable<Budget> {
           other.categoryId == this.categoryId &&
           other.amount == this.amount &&
           other.alertPercent == this.alertPercent &&
-          other.name == this.name);
+          other.name == this.name &&
+          other.month == this.month);
 }
 
 class BudgetsCompanion extends UpdateCompanion<Budget> {
@@ -4907,6 +5635,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
   final Value<int> amount;
   final Value<int> alertPercent;
   final Value<String?> name;
+  final Value<DateTime?> month;
   const BudgetsCompanion({
     this.id = const Value.absent(),
     this.workspaceId = const Value.absent(),
@@ -4914,6 +5643,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     this.amount = const Value.absent(),
     this.alertPercent = const Value.absent(),
     this.name = const Value.absent(),
+    this.month = const Value.absent(),
   });
   BudgetsCompanion.insert({
     this.id = const Value.absent(),
@@ -4922,6 +5652,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     required int amount,
     this.alertPercent = const Value.absent(),
     this.name = const Value.absent(),
+    this.month = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        amount = Value(amount);
   static Insertable<Budget> custom({
@@ -4931,6 +5662,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     Expression<int>? amount,
     Expression<int>? alertPercent,
     Expression<String>? name,
+    Expression<DateTime>? month,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4939,6 +5671,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
       if (amount != null) 'amount': amount,
       if (alertPercent != null) 'alert_percent': alertPercent,
       if (name != null) 'name': name,
+      if (month != null) 'month': month,
     });
   }
 
@@ -4949,6 +5682,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     Value<int>? amount,
     Value<int>? alertPercent,
     Value<String?>? name,
+    Value<DateTime?>? month,
   }) {
     return BudgetsCompanion(
       id: id ?? this.id,
@@ -4957,6 +5691,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
       amount: amount ?? this.amount,
       alertPercent: alertPercent ?? this.alertPercent,
       name: name ?? this.name,
+      month: month ?? this.month,
     );
   }
 
@@ -4981,6 +5716,9 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
+    if (month.present) {
+      map['month'] = Variable<DateTime>(month.value);
+    }
     return map;
   }
 
@@ -4992,7 +5730,8 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
           ..write('categoryId: $categoryId, ')
           ..write('amount: $amount, ')
           ..write('alertPercent: $alertPercent, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('month: $month')
           ..write(')'))
         .toString();
   }
@@ -6518,6 +7257,450 @@ class AssetsCompanion extends UpdateCompanion<Asset> {
   }
 }
 
+class $AssetPointsTable extends AssetPoints
+    with TableInfo<$AssetPointsTable, AssetPoint> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AssetPointsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<int> assetId = GeneratedColumn<int>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES assets (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _quantityMeta = const VerificationMeta(
+    'quantity',
+  );
+  @override
+  late final GeneratedColumn<double> quantity = GeneratedColumn<double>(
+    'quantity',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitPriceMeta = const VerificationMeta(
+    'unitPrice',
+  );
+  @override
+  late final GeneratedColumn<int> unitPrice = GeneratedColumn<int>(
+    'unit_price',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitsMeta = const VerificationMeta('units');
+  @override
+  late final GeneratedColumn<double> units = GeneratedColumn<double>(
+    'units',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _totalMeta = const VerificationMeta('total');
+  @override
+  late final GeneratedColumn<int> total = GeneratedColumn<int>(
+    'total',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    assetId,
+    date,
+    quantity,
+    unitPrice,
+    units,
+    total,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'asset_points';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AssetPoint> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('quantity')) {
+      context.handle(
+        _quantityMeta,
+        quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_quantityMeta);
+    }
+    if (data.containsKey('unit_price')) {
+      context.handle(
+        _unitPriceMeta,
+        unitPrice.isAcceptableOrUnknown(data['unit_price']!, _unitPriceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitPriceMeta);
+    }
+    if (data.containsKey('units')) {
+      context.handle(
+        _unitsMeta,
+        units.isAcceptableOrUnknown(data['units']!, _unitsMeta),
+      );
+    }
+    if (data.containsKey('total')) {
+      context.handle(
+        _totalMeta,
+        total.isAcceptableOrUnknown(data['total']!, _totalMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AssetPoint map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AssetPoint(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}asset_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      quantity: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}quantity'],
+      )!,
+      unitPrice: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}unit_price'],
+      )!,
+      units: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}units'],
+      )!,
+      total: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total'],
+      )!,
+    );
+  }
+
+  @override
+  $AssetPointsTable createAlias(String alias) {
+    return $AssetPointsTable(attachedDatabase, alias);
+  }
+}
+
+class AssetPoint extends DataClass implements Insertable<AssetPoint> {
+  final int id;
+  final int assetId;
+  final DateTime date;
+
+  /// Held after this, and the price of one then.
+  final double quantity;
+  final int unitPrice;
+
+  /// Bought (above zero) or sold (below), for [total]. Zero for a new price only.
+  final double units;
+  final int total;
+  const AssetPoint({
+    required this.id,
+    required this.assetId,
+    required this.date,
+    required this.quantity,
+    required this.unitPrice,
+    required this.units,
+    required this.total,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['asset_id'] = Variable<int>(assetId);
+    map['date'] = Variable<DateTime>(date);
+    map['quantity'] = Variable<double>(quantity);
+    map['unit_price'] = Variable<int>(unitPrice);
+    map['units'] = Variable<double>(units);
+    map['total'] = Variable<int>(total);
+    return map;
+  }
+
+  AssetPointsCompanion toCompanion(bool nullToAbsent) {
+    return AssetPointsCompanion(
+      id: Value(id),
+      assetId: Value(assetId),
+      date: Value(date),
+      quantity: Value(quantity),
+      unitPrice: Value(unitPrice),
+      units: Value(units),
+      total: Value(total),
+    );
+  }
+
+  factory AssetPoint.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AssetPoint(
+      id: serializer.fromJson<int>(json['id']),
+      assetId: serializer.fromJson<int>(json['assetId']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      quantity: serializer.fromJson<double>(json['quantity']),
+      unitPrice: serializer.fromJson<int>(json['unitPrice']),
+      units: serializer.fromJson<double>(json['units']),
+      total: serializer.fromJson<int>(json['total']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'assetId': serializer.toJson<int>(assetId),
+      'date': serializer.toJson<DateTime>(date),
+      'quantity': serializer.toJson<double>(quantity),
+      'unitPrice': serializer.toJson<int>(unitPrice),
+      'units': serializer.toJson<double>(units),
+      'total': serializer.toJson<int>(total),
+    };
+  }
+
+  AssetPoint copyWith({
+    int? id,
+    int? assetId,
+    DateTime? date,
+    double? quantity,
+    int? unitPrice,
+    double? units,
+    int? total,
+  }) => AssetPoint(
+    id: id ?? this.id,
+    assetId: assetId ?? this.assetId,
+    date: date ?? this.date,
+    quantity: quantity ?? this.quantity,
+    unitPrice: unitPrice ?? this.unitPrice,
+    units: units ?? this.units,
+    total: total ?? this.total,
+  );
+  AssetPoint copyWithCompanion(AssetPointsCompanion data) {
+    return AssetPoint(
+      id: data.id.present ? data.id.value : this.id,
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      date: data.date.present ? data.date.value : this.date,
+      quantity: data.quantity.present ? data.quantity.value : this.quantity,
+      unitPrice: data.unitPrice.present ? data.unitPrice.value : this.unitPrice,
+      units: data.units.present ? data.units.value : this.units,
+      total: data.total.present ? data.total.value : this.total,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AssetPoint(')
+          ..write('id: $id, ')
+          ..write('assetId: $assetId, ')
+          ..write('date: $date, ')
+          ..write('quantity: $quantity, ')
+          ..write('unitPrice: $unitPrice, ')
+          ..write('units: $units, ')
+          ..write('total: $total')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, assetId, date, quantity, unitPrice, units, total);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AssetPoint &&
+          other.id == this.id &&
+          other.assetId == this.assetId &&
+          other.date == this.date &&
+          other.quantity == this.quantity &&
+          other.unitPrice == this.unitPrice &&
+          other.units == this.units &&
+          other.total == this.total);
+}
+
+class AssetPointsCompanion extends UpdateCompanion<AssetPoint> {
+  final Value<int> id;
+  final Value<int> assetId;
+  final Value<DateTime> date;
+  final Value<double> quantity;
+  final Value<int> unitPrice;
+  final Value<double> units;
+  final Value<int> total;
+  const AssetPointsCompanion({
+    this.id = const Value.absent(),
+    this.assetId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.quantity = const Value.absent(),
+    this.unitPrice = const Value.absent(),
+    this.units = const Value.absent(),
+    this.total = const Value.absent(),
+  });
+  AssetPointsCompanion.insert({
+    this.id = const Value.absent(),
+    required int assetId,
+    required DateTime date,
+    required double quantity,
+    required int unitPrice,
+    this.units = const Value.absent(),
+    this.total = const Value.absent(),
+  }) : assetId = Value(assetId),
+       date = Value(date),
+       quantity = Value(quantity),
+       unitPrice = Value(unitPrice);
+  static Insertable<AssetPoint> custom({
+    Expression<int>? id,
+    Expression<int>? assetId,
+    Expression<DateTime>? date,
+    Expression<double>? quantity,
+    Expression<int>? unitPrice,
+    Expression<double>? units,
+    Expression<int>? total,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (assetId != null) 'asset_id': assetId,
+      if (date != null) 'date': date,
+      if (quantity != null) 'quantity': quantity,
+      if (unitPrice != null) 'unit_price': unitPrice,
+      if (units != null) 'units': units,
+      if (total != null) 'total': total,
+    });
+  }
+
+  AssetPointsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? assetId,
+    Value<DateTime>? date,
+    Value<double>? quantity,
+    Value<int>? unitPrice,
+    Value<double>? units,
+    Value<int>? total,
+  }) {
+    return AssetPointsCompanion(
+      id: id ?? this.id,
+      assetId: assetId ?? this.assetId,
+      date: date ?? this.date,
+      quantity: quantity ?? this.quantity,
+      unitPrice: unitPrice ?? this.unitPrice,
+      units: units ?? this.units,
+      total: total ?? this.total,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (assetId.present) {
+      map['asset_id'] = Variable<int>(assetId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (quantity.present) {
+      map['quantity'] = Variable<double>(quantity.value);
+    }
+    if (unitPrice.present) {
+      map['unit_price'] = Variable<int>(unitPrice.value);
+    }
+    if (units.present) {
+      map['units'] = Variable<double>(units.value);
+    }
+    if (total.present) {
+      map['total'] = Variable<int>(total.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AssetPointsCompanion(')
+          ..write('id: $id, ')
+          ..write('assetId: $assetId, ')
+          ..write('date: $date, ')
+          ..write('quantity: $quantity, ')
+          ..write('unitPrice: $unitPrice, ')
+          ..write('units: $units, ')
+          ..write('total: $total')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -6754,7 +7937,8 @@ class Goal extends DataClass implements Insertable<Goal> {
   /// Set when the goal is for a time of year, so it can start again.
   final Season? season;
 
-  /// An asset whose value counts toward the goal.
+  /// An asset whose value counts toward the goal. Mint 1.4 allowed only one;
+  /// [GoalSources] has the rest, and saving a goal moves this one there.
   final int? assetId;
   const Goal({
     required this.id,
@@ -7035,6 +8219,315 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
           ..write('deadline: $deadline, ')
           ..write('season: $season, ')
           ..write('assetId: $assetId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GoalSourcesTable extends GoalSources
+    with TableInfo<$GoalSourcesTable, GoalSource> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GoalSourcesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _goalIdMeta = const VerificationMeta('goalId');
+  @override
+  late final GeneratedColumn<int> goalId = GeneratedColumn<int>(
+    'goal_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES goals (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<int> assetId = GeneratedColumn<int>(
+    'asset_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES assets (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _circleIdMeta = const VerificationMeta(
+    'circleId',
+  );
+  @override
+  late final GeneratedColumn<int> circleId = GeneratedColumn<int>(
+    'circle_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES circles (id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, goalId, assetId, circleId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'goal_sources';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GoalSource> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('goal_id')) {
+      context.handle(
+        _goalIdMeta,
+        goalId.isAcceptableOrUnknown(data['goal_id']!, _goalIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_goalIdMeta);
+    }
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    }
+    if (data.containsKey('circle_id')) {
+      context.handle(
+        _circleIdMeta,
+        circleId.isAcceptableOrUnknown(data['circle_id']!, _circleIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GoalSource map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GoalSource(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      goalId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}goal_id'],
+      )!,
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}asset_id'],
+      ),
+      circleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}circle_id'],
+      ),
+    );
+  }
+
+  @override
+  $GoalSourcesTable createAlias(String alias) {
+    return $GoalSourcesTable(attachedDatabase, alias);
+  }
+}
+
+class GoalSource extends DataClass implements Insertable<GoalSource> {
+  final int id;
+  final int goalId;
+  final int? assetId;
+  final int? circleId;
+  const GoalSource({
+    required this.id,
+    required this.goalId,
+    this.assetId,
+    this.circleId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['goal_id'] = Variable<int>(goalId);
+    if (!nullToAbsent || assetId != null) {
+      map['asset_id'] = Variable<int>(assetId);
+    }
+    if (!nullToAbsent || circleId != null) {
+      map['circle_id'] = Variable<int>(circleId);
+    }
+    return map;
+  }
+
+  GoalSourcesCompanion toCompanion(bool nullToAbsent) {
+    return GoalSourcesCompanion(
+      id: Value(id),
+      goalId: Value(goalId),
+      assetId: assetId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(assetId),
+      circleId: circleId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(circleId),
+    );
+  }
+
+  factory GoalSource.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GoalSource(
+      id: serializer.fromJson<int>(json['id']),
+      goalId: serializer.fromJson<int>(json['goalId']),
+      assetId: serializer.fromJson<int?>(json['assetId']),
+      circleId: serializer.fromJson<int?>(json['circleId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'goalId': serializer.toJson<int>(goalId),
+      'assetId': serializer.toJson<int?>(assetId),
+      'circleId': serializer.toJson<int?>(circleId),
+    };
+  }
+
+  GoalSource copyWith({
+    int? id,
+    int? goalId,
+    Value<int?> assetId = const Value.absent(),
+    Value<int?> circleId = const Value.absent(),
+  }) => GoalSource(
+    id: id ?? this.id,
+    goalId: goalId ?? this.goalId,
+    assetId: assetId.present ? assetId.value : this.assetId,
+    circleId: circleId.present ? circleId.value : this.circleId,
+  );
+  GoalSource copyWithCompanion(GoalSourcesCompanion data) {
+    return GoalSource(
+      id: data.id.present ? data.id.value : this.id,
+      goalId: data.goalId.present ? data.goalId.value : this.goalId,
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      circleId: data.circleId.present ? data.circleId.value : this.circleId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoalSource(')
+          ..write('id: $id, ')
+          ..write('goalId: $goalId, ')
+          ..write('assetId: $assetId, ')
+          ..write('circleId: $circleId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, goalId, assetId, circleId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GoalSource &&
+          other.id == this.id &&
+          other.goalId == this.goalId &&
+          other.assetId == this.assetId &&
+          other.circleId == this.circleId);
+}
+
+class GoalSourcesCompanion extends UpdateCompanion<GoalSource> {
+  final Value<int> id;
+  final Value<int> goalId;
+  final Value<int?> assetId;
+  final Value<int?> circleId;
+  const GoalSourcesCompanion({
+    this.id = const Value.absent(),
+    this.goalId = const Value.absent(),
+    this.assetId = const Value.absent(),
+    this.circleId = const Value.absent(),
+  });
+  GoalSourcesCompanion.insert({
+    this.id = const Value.absent(),
+    required int goalId,
+    this.assetId = const Value.absent(),
+    this.circleId = const Value.absent(),
+  }) : goalId = Value(goalId);
+  static Insertable<GoalSource> custom({
+    Expression<int>? id,
+    Expression<int>? goalId,
+    Expression<int>? assetId,
+    Expression<int>? circleId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (goalId != null) 'goal_id': goalId,
+      if (assetId != null) 'asset_id': assetId,
+      if (circleId != null) 'circle_id': circleId,
+    });
+  }
+
+  GoalSourcesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? goalId,
+    Value<int?>? assetId,
+    Value<int?>? circleId,
+  }) {
+    return GoalSourcesCompanion(
+      id: id ?? this.id,
+      goalId: goalId ?? this.goalId,
+      assetId: assetId ?? this.assetId,
+      circleId: circleId ?? this.circleId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (goalId.present) {
+      map['goal_id'] = Variable<int>(goalId.value);
+    }
+    if (assetId.present) {
+      map['asset_id'] = Variable<int>(assetId.value);
+    }
+    if (circleId.present) {
+      map['circle_id'] = Variable<int>(circleId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoalSourcesCompanion(')
+          ..write('id: $id, ')
+          ..write('goalId: $goalId, ')
+          ..write('assetId: $assetId, ')
+          ..write('circleId: $circleId')
           ..write(')'))
         .toString();
   }
@@ -9421,6 +10914,7 @@ abstract class _$MintDatabase extends GeneratedDatabase {
   late final $CirclesTable circles = $CirclesTable(this);
   late final $RecurringRulesTable recurringRules = $RecurringRulesTable(this);
   late final $TransactionsTable transactions = $TransactionsTable(this);
+  late final $RefundsTable refunds = $RefundsTable(this);
   late final $TxnPhotosTable txnPhotos = $TxnPhotosTable(this);
   late final $BudgetsTable budgets = $BudgetsTable(this);
   late final $BudgetCategoriesTable budgetCategories = $BudgetCategoriesTable(
@@ -9428,7 +10922,9 @@ abstract class _$MintDatabase extends GeneratedDatabase {
   );
   late final $CaptureRulesTable captureRules = $CaptureRulesTable(this);
   late final $AssetsTable assets = $AssetsTable(this);
+  late final $AssetPointsTable assetPoints = $AssetPointsTable(this);
   late final $GoalsTable goals = $GoalsTable(this);
+  late final $GoalSourcesTable goalSources = $GoalSourcesTable(this);
   late final $GoalContributionsTable goalContributions =
       $GoalContributionsTable(this);
   late final $PriceItemsTable priceItems = $PriceItemsTable(this);
@@ -9465,12 +10961,15 @@ abstract class _$MintDatabase extends GeneratedDatabase {
     circles,
     recurringRules,
     transactions,
+    refunds,
     txnPhotos,
     budgets,
     budgetCategories,
     captureRules,
     assets,
+    assetPoints,
     goals,
+    goalSources,
     goalContributions,
     priceItems,
     pricePoints,
@@ -9588,6 +11087,20 @@ abstract class _$MintDatabase extends GeneratedDatabase {
         'transactions',
         limitUpdateKind: UpdateKind.delete,
       ),
+      result: [TableUpdate('refunds', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'transactions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('refunds', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'transactions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
       result: [TableUpdate('txn_photos', kind: UpdateKind.delete)],
     ),
     WritePropagation(
@@ -9662,6 +11175,13 @@ abstract class _$MintDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'assets',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('asset_points', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'workspaces',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -9673,6 +11193,27 @@ abstract class _$MintDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('goals', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'goals',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('goal_sources', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'assets',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('goal_sources', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'circles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('goal_sources', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -10981,6 +12522,10 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<int?> minPercent,
   Value<String> cardDigits,
   Value<bool> archived,
+  Value<bool> excluded,
+  Value<bool> isDefault,
+  Value<int?> billAmount,
+  Value<DateTime?> billClosed,
 });
 typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<int> id,
@@ -10995,6 +12540,10 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<int?> minPercent,
   Value<String> cardDigits,
   Value<bool> archived,
+  Value<bool> excluded,
+  Value<bool> isDefault,
+  Value<int?> billAmount,
+  Value<DateTime?> billClosed,
 });
 
 final class $$AccountsTableReferences
@@ -11231,6 +12780,26 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<bool> get archived => $composableBuilder(
     column: $table.archived,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get excluded => $composableBuilder(
+    column: $table.excluded,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get billAmount => $composableBuilder(
+    column: $table.billAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get billClosed => $composableBuilder(
+    column: $table.billClosed,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11522,6 +13091,26 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get excluded => $composableBuilder(
+    column: $table.excluded,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get billAmount => $composableBuilder(
+    column: $table.billAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get billClosed => $composableBuilder(
+    column: $table.billClosed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkspacesTableOrderingComposer get workspaceId {
     final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -11597,6 +13186,22 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<bool> get archived =>
       $composableBuilder(column: $table.archived, builder: (column) => column);
+
+  GeneratedColumn<bool> get excluded =>
+      $composableBuilder(column: $table.excluded, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDefault =>
+      $composableBuilder(column: $table.isDefault, builder: (column) => column);
+
+  GeneratedColumn<int> get billAmount => $composableBuilder(
+    column: $table.billAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get billClosed => $composableBuilder(
+    column: $table.billClosed,
+    builder: (column) => column,
+  );
 
   $$WorkspacesTableAnnotationComposer get workspaceId {
     final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
@@ -11872,6 +13477,10 @@ class $$AccountsTableTableManager
                 Value<int?> minPercent = const Value.absent(),
                 Value<String> cardDigits = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
+                Value<bool> excluded = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<int?> billAmount = const Value.absent(),
+                Value<DateTime?> billClosed = const Value.absent(),
               }) => AccountsCompanion(
                 id: id,
                 workspaceId: workspaceId,
@@ -11885,6 +13494,10 @@ class $$AccountsTableTableManager
                 minPercent: minPercent,
                 cardDigits: cardDigits,
                 archived: archived,
+                excluded: excluded,
+                isDefault: isDefault,
+                billAmount: billAmount,
+                billClosed: billClosed,
               ),
           createCompanionCallback:
               ({
@@ -11900,6 +13513,10 @@ class $$AccountsTableTableManager
                 Value<int?> minPercent = const Value.absent(),
                 Value<String> cardDigits = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
+                Value<bool> excluded = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<int?> billAmount = const Value.absent(),
+                Value<DateTime?> billClosed = const Value.absent(),
               }) => AccountsCompanion.insert(
                 id: id,
                 workspaceId: workspaceId,
@@ -11913,6 +13530,10 @@ class $$AccountsTableTableManager
                 minPercent: minPercent,
                 cardDigits: cardDigits,
                 archived: archived,
+                excluded: excluded,
+                isDefault: isDefault,
+                billAmount: billAmount,
+                billClosed: billClosed,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -12176,6 +13797,7 @@ typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   required String name,
   Value<bool> isIncome,
   Value<String> icon,
+  Value<String?> groupName,
 });
 typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<int> id,
@@ -12183,6 +13805,7 @@ typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<String> name,
   Value<bool> isIncome,
   Value<String> icon,
+  Value<String?> groupName,
 });
 
 final class $$CategoriesTableReferences
@@ -12327,6 +13950,11 @@ class $$CategoriesTableFilterComposer
 
   ColumnFilters<String> get icon => $composableBuilder(
     column: $table.icon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get groupName => $composableBuilder(
+    column: $table.groupName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12508,6 +14136,11 @@ class $$CategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get groupName => $composableBuilder(
+    column: $table.groupName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkspacesTableOrderingComposer get workspaceId {
     final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -12552,6 +14185,9 @@ class $$CategoriesTableAnnotationComposer
 
   GeneratedColumn<String> get icon =>
       $composableBuilder(column: $table.icon, builder: (column) => column);
+
+  GeneratedColumn<String> get groupName =>
+      $composableBuilder(column: $table.groupName, builder: (column) => column);
 
   $$WorkspacesTableAnnotationComposer get workspaceId {
     final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
@@ -12742,12 +14378,14 @@ class $$CategoriesTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<bool> isIncome = const Value.absent(),
                 Value<String> icon = const Value.absent(),
+                Value<String?> groupName = const Value.absent(),
               }) => CategoriesCompanion(
                 id: id,
                 workspaceId: workspaceId,
                 name: name,
                 isIncome: isIncome,
                 icon: icon,
+                groupName: groupName,
               ),
           createCompanionCallback:
               ({
@@ -12756,12 +14394,14 @@ class $$CategoriesTableTableManager
                 required String name,
                 Value<bool> isIncome = const Value.absent(),
                 Value<String> icon = const Value.absent(),
+                Value<String?> groupName = const Value.absent(),
               }) => CategoriesCompanion.insert(
                 id: id,
                 workspaceId: workspaceId,
                 name: name,
                 isIncome: isIncome,
                 icon: icon,
+                groupName: groupName,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -12962,6 +14602,8 @@ typedef $$DebtsTableCreateCompanionBuilder = DebtsCompanion Function({
   Value<DateTime?> firstDue,
   Value<int> fees,
   Value<int?> cardId,
+  Value<Frequency> frequency,
+  Value<String> schedule,
   Value<String> note,
 });
 typedef $$DebtsTableUpdateCompanionBuilder = DebtsCompanion Function({
@@ -12976,6 +14618,8 @@ typedef $$DebtsTableUpdateCompanionBuilder = DebtsCompanion Function({
   Value<DateTime?> firstDue,
   Value<int> fees,
   Value<int?> cardId,
+  Value<Frequency> frequency,
+  Value<String> schedule,
   Value<String> note,
 });
 
@@ -13087,6 +14731,17 @@ class $$DebtsTableFilterComposer extends Composer<_$MintDatabase, $DebtsTable> {
 
   ColumnFilters<int> get fees => $composableBuilder(
     column: $table.fees,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Frequency, Frequency, String> get frequency =>
+      $composableBuilder(
+        column: $table.frequency,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get schedule => $composableBuilder(
+    column: $table.schedule,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13221,6 +14876,16 @@ class $$DebtsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get frequency => $composableBuilder(
+    column: $table.frequency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get schedule => $composableBuilder(
+    column: $table.schedule,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get note => $composableBuilder(
     column: $table.note,
     builder: (column) => ColumnOrderings(column),
@@ -13312,6 +14977,12 @@ class $$DebtsTableAnnotationComposer
 
   GeneratedColumn<int> get fees =>
       $composableBuilder(column: $table.fees, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Frequency, String> get frequency =>
+      $composableBuilder(column: $table.frequency, builder: (column) => column);
+
+  GeneratedColumn<String> get schedule =>
+      $composableBuilder(column: $table.schedule, builder: (column) => column);
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
@@ -13431,6 +15102,8 @@ class $$DebtsTableTableManager
                 Value<DateTime?> firstDue = const Value.absent(),
                 Value<int> fees = const Value.absent(),
                 Value<int?> cardId = const Value.absent(),
+                Value<Frequency> frequency = const Value.absent(),
+                Value<String> schedule = const Value.absent(),
                 Value<String> note = const Value.absent(),
               }) => DebtsCompanion(
                 id: id,
@@ -13444,6 +15117,8 @@ class $$DebtsTableTableManager
                 firstDue: firstDue,
                 fees: fees,
                 cardId: cardId,
+                frequency: frequency,
+                schedule: schedule,
                 note: note,
               ),
           createCompanionCallback:
@@ -13459,6 +15134,8 @@ class $$DebtsTableTableManager
                 Value<DateTime?> firstDue = const Value.absent(),
                 Value<int> fees = const Value.absent(),
                 Value<int?> cardId = const Value.absent(),
+                Value<Frequency> frequency = const Value.absent(),
+                Value<String> schedule = const Value.absent(),
                 Value<String> note = const Value.absent(),
               }) => DebtsCompanion.insert(
                 id: id,
@@ -13472,6 +15149,8 @@ class $$DebtsTableTableManager
                 firstDue: firstDue,
                 fees: fees,
                 cardId: cardId,
+                frequency: frequency,
+                schedule: schedule,
                 note: note,
               ),
           withReferenceMapper: (p0) => p0
@@ -13643,6 +15322,24 @@ final class $$CirclesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$GoalSourcesTable, List<GoalSource>>
+  _goalSourcesRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
+    db.goalSources,
+    aliasName: 'circles__id__goal_sources__circle_id',
+  );
+
+  $$GoalSourcesTableProcessedTableManager get goalSourcesRefs {
+    final manager = $$GoalSourcesTableTableManager(
+      $_db,
+      $_db.goalSources,
+    ).filter((f) => f.circleId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_goalSourcesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$CirclesTableFilterComposer
@@ -13733,6 +15430,31 @@ class $$CirclesTableFilterComposer
           }) => $$TransactionsTableFilterComposer(
             $db: $db,
             $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> goalSourcesRefs(
+    Expression<bool> Function($$GoalSourcesTableFilterComposer f) f,
+  ) {
+    final $$GoalSourcesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.goalSources,
+      getReferencedColumn: (t) => t.circleId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalSourcesTableFilterComposer(
+            $db: $db,
+            $table: $db.goalSources,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -13898,6 +15620,31 @@ class $$CirclesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> goalSourcesRefs<T extends Object>(
+    Expression<T> Function($$GoalSourcesTableAnnotationComposer a) f,
+  ) {
+    final $$GoalSourcesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.goalSources,
+      getReferencedColumn: (t) => t.circleId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalSourcesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.goalSources,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$CirclesTableTableManager
@@ -13913,7 +15660,11 @@ class $$CirclesTableTableManager
           $$CirclesTableUpdateCompanionBuilder,
           (Circle, $$CirclesTableReferences),
           Circle,
-          PrefetchHooks Function({bool workspaceId, bool transactionsRefs})
+          PrefetchHooks Function({
+            bool workspaceId,
+            bool transactionsRefs,
+            bool goalSourcesRefs,
+          })
         > {
   $$CirclesTableTableManager(_$MintDatabase db, $CirclesTable table)
     : super(
@@ -13979,11 +15730,16 @@ class $$CirclesTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({workspaceId = false, transactionsRefs = false}) {
+              ({
+                workspaceId = false,
+                transactionsRefs = false,
+                goalSourcesRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (transactionsRefs) db.transactions,
+                    if (goalSourcesRefs) db.goalSources,
                   ],
                   addJoins:
                       <
@@ -14037,6 +15793,26 @@ class $$CirclesTableTableManager
                           referencedColumn: 'circle_id',
                           typedResults: items,
                         ),
+                      if (goalSourcesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Circle,
+                          $CirclesTable,
+                          GoalSource,
+                          $GoalSourcesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CirclesTableReferences
+                              ._goalSourcesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CirclesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).goalSourcesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'circle_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -14057,7 +15833,11 @@ typedef $$CirclesTableProcessedTableManager =
       $$CirclesTableUpdateCompanionBuilder,
       (Circle, $$CirclesTableReferences),
       Circle,
-      PrefetchHooks Function({bool workspaceId, bool transactionsRefs})
+      PrefetchHooks Function({
+        bool workspaceId,
+        bool transactionsRefs,
+        bool goalSourcesRefs,
+      })
     >;
 typedef $$RecurringRulesTableCreateCompanionBuilder =
     RecurringRulesCompanion Function({
@@ -14970,6 +16750,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<int?> debtId,
       Value<int?> circleId,
       Value<int?> recurringId,
+      Value<bool> uncounted,
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
     TransactionsCompanion Function({
@@ -14989,6 +16770,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<int?> debtId,
       Value<int?> circleId,
       Value<int?> recurringId,
+      Value<bool> uncounted,
     });
 
 final class $$TransactionsTableReferences
@@ -15115,6 +16897,44 @@ final class $$TransactionsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$RefundsTable, List<Refund>> _refundsGivenTable(
+    _$MintDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.refunds,
+    aliasName: 'transactions__id__refunds__refund_id',
+  );
+
+  $$RefundsTableProcessedTableManager get refundsGiven {
+    final manager = $$RefundsTableTableManager(
+      $_db,
+      $_db.refunds,
+    ).filter((f) => f.refundId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_refundsGivenTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$RefundsTable, List<Refund>> _refundsGotTable(
+    _$MintDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.refunds,
+    aliasName: 'transactions__id__refunds__expense_id',
+  );
+
+  $$RefundsTableProcessedTableManager get refundsGot {
+    final manager = $$RefundsTableTableManager(
+      $_db,
+      $_db.refunds,
+    ).filter((f) => f.expenseId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_refundsGotTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$TxnPhotosTable, List<TxnPhoto>>
   _txnPhotosRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
     db.txnPhotos,
@@ -15186,6 +17006,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get uncounted => $composableBuilder(
+    column: $table.uncounted,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15350,6 +17175,56 @@ class $$TransactionsTableFilterComposer
     return composer;
   }
 
+  Expression<bool> refundsGiven(
+    Expression<bool> Function($$RefundsTableFilterComposer f) f,
+  ) {
+    final $$RefundsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.refunds,
+      getReferencedColumn: (t) => t.refundId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RefundsTableFilterComposer(
+            $db: $db,
+            $table: $db.refunds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> refundsGot(
+    Expression<bool> Function($$RefundsTableFilterComposer f) f,
+  ) {
+    final $$RefundsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.refunds,
+      getReferencedColumn: (t) => t.expenseId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RefundsTableFilterComposer(
+            $db: $db,
+            $table: $db.refunds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<bool> txnPhotosRefs(
     Expression<bool> Function($$TxnPhotosTableFilterComposer f) f,
   ) {
@@ -15427,6 +17302,11 @@ class $$TransactionsTableOrderingComposer
 
   ColumnOrderings<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get uncounted => $composableBuilder(
+    column: $table.uncounted,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -15630,6 +17510,9 @@ class $$TransactionsTableAnnotationComposer
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
 
+  GeneratedColumn<bool> get uncounted =>
+      $composableBuilder(column: $table.uncounted, builder: (column) => column);
+
   $$WorkspacesTableAnnotationComposer get workspaceId {
     final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -15791,6 +17674,56 @@ class $$TransactionsTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> refundsGiven<T extends Object>(
+    Expression<T> Function($$RefundsTableAnnotationComposer a) f,
+  ) {
+    final $$RefundsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.refunds,
+      getReferencedColumn: (t) => t.refundId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RefundsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.refunds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> refundsGot<T extends Object>(
+    Expression<T> Function($$RefundsTableAnnotationComposer a) f,
+  ) {
+    final $$RefundsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.refunds,
+      getReferencedColumn: (t) => t.expenseId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RefundsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.refunds,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> txnPhotosRefs<T extends Object>(
     Expression<T> Function($$TxnPhotosTableAnnotationComposer a) f,
   ) {
@@ -15838,6 +17771,8 @@ class $$TransactionsTableTableManager
             bool debtId,
             bool circleId,
             bool recurringId,
+            bool refundsGiven,
+            bool refundsGot,
             bool txnPhotosRefs,
           })
         > {
@@ -15870,6 +17805,7 @@ class $$TransactionsTableTableManager
                 Value<int?> debtId = const Value.absent(),
                 Value<int?> circleId = const Value.absent(),
                 Value<int?> recurringId = const Value.absent(),
+                Value<bool> uncounted = const Value.absent(),
               }) => TransactionsCompanion(
                 id: id,
                 workspaceId: workspaceId,
@@ -15887,6 +17823,7 @@ class $$TransactionsTableTableManager
                 debtId: debtId,
                 circleId: circleId,
                 recurringId: recurringId,
+                uncounted: uncounted,
               ),
           createCompanionCallback:
               ({
@@ -15906,6 +17843,7 @@ class $$TransactionsTableTableManager
                 Value<int?> debtId = const Value.absent(),
                 Value<int?> circleId = const Value.absent(),
                 Value<int?> recurringId = const Value.absent(),
+                Value<bool> uncounted = const Value.absent(),
               }) => TransactionsCompanion.insert(
                 id: id,
                 workspaceId: workspaceId,
@@ -15923,6 +17861,7 @@ class $$TransactionsTableTableManager
                 debtId: debtId,
                 circleId: circleId,
                 recurringId: recurringId,
+                uncounted: uncounted,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -15941,11 +17880,17 @@ class $$TransactionsTableTableManager
                 debtId = false,
                 circleId = false,
                 recurringId = false,
+                refundsGiven = false,
+                refundsGot = false,
                 txnPhotosRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
-                  explicitlyWatchedTables: [if (txnPhotosRefs) db.txnPhotos],
+                  explicitlyWatchedTables: [
+                    if (refundsGiven) db.refunds,
+                    if (refundsGot) db.refunds,
+                    if (txnPhotosRefs) db.txnPhotos,
+                  ],
                   addJoins:
                       <
                         T extends TableManagerState<
@@ -16044,6 +17989,46 @@ class $$TransactionsTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (refundsGiven)
+                        await $_getPrefetchedDataByColumns<
+                          Txn,
+                          $TransactionsTable,
+                          Refund,
+                          $RefundsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._refundsGivenTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).refundsGiven,
+                          currentColumn: 'id',
+                          referencedColumn: 'refund_id',
+                          typedResults: items,
+                        ),
+                      if (refundsGot)
+                        await $_getPrefetchedDataByColumns<
+                          Txn,
+                          $TransactionsTable,
+                          Refund,
+                          $RefundsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._refundsGotTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).refundsGot,
+                          currentColumn: 'id',
+                          referencedColumn: 'expense_id',
+                          typedResults: items,
+                        ),
                       if (txnPhotosRefs)
                         await $_getPrefetchedDataByColumns<
                           Txn,
@@ -16092,8 +18077,369 @@ typedef $$TransactionsTableProcessedTableManager =
         bool debtId,
         bool circleId,
         bool recurringId,
+        bool refundsGiven,
+        bool refundsGot,
         bool txnPhotosRefs,
       })
+    >;
+typedef $$RefundsTableCreateCompanionBuilder = RefundsCompanion Function({
+  required int refundId,
+  required int expenseId,
+  required int amount,
+  Value<int> rowid,
+});
+typedef $$RefundsTableUpdateCompanionBuilder = RefundsCompanion Function({
+  Value<int> refundId,
+  Value<int> expenseId,
+  Value<int> amount,
+  Value<int> rowid,
+});
+
+final class $$RefundsTableReferences
+    extends BaseReferences<_$MintDatabase, $RefundsTable, Refund> {
+  $$RefundsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $TransactionsTable _refundIdTable(_$MintDatabase db) =>
+      db.transactions.createAlias('refunds__refund_id__transactions__id');
+
+  $$TransactionsTableProcessedTableManager get refundId {
+    final $_column = $_itemColumn<int>('refund_id')!;
+
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_refundIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionsTable _expenseIdTable(_$MintDatabase db) =>
+      db.transactions.createAlias('refunds__expense_id__transactions__id');
+
+  $$TransactionsTableProcessedTableManager get expenseId {
+    final $_column = $_itemColumn<int>('expense_id')!;
+
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_expenseIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$RefundsTableFilterComposer
+    extends Composer<_$MintDatabase, $RefundsTable> {
+  $$RefundsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$TransactionsTableFilterComposer get refundId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.refundId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get expenseId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.expenseId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RefundsTableOrderingComposer
+    extends Composer<_$MintDatabase, $RefundsTable> {
+  $$RefundsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$TransactionsTableOrderingComposer get refundId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.refundId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableOrderingComposer get expenseId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.expenseId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RefundsTableAnnotationComposer
+    extends Composer<_$MintDatabase, $RefundsTable> {
+  $$RefundsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  $$TransactionsTableAnnotationComposer get refundId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.refundId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableAnnotationComposer get expenseId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.expenseId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$RefundsTableTableManager
+    extends
+        RootTableManager<
+          _$MintDatabase,
+          $RefundsTable,
+          Refund,
+          $$RefundsTableFilterComposer,
+          $$RefundsTableOrderingComposer,
+          $$RefundsTableAnnotationComposer,
+          $$RefundsTableCreateCompanionBuilder,
+          $$RefundsTableUpdateCompanionBuilder,
+          (Refund, $$RefundsTableReferences),
+          Refund,
+          PrefetchHooks Function({bool refundId, bool expenseId})
+        > {
+  $$RefundsTableTableManager(_$MintDatabase db, $RefundsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RefundsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RefundsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RefundsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> refundId = const Value.absent(),
+                Value<int> expenseId = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RefundsCompanion(
+                refundId: refundId,
+                expenseId: expenseId,
+                amount: amount,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int refundId,
+                required int expenseId,
+                required int amount,
+                Value<int> rowid = const Value.absent(),
+              }) => RefundsCompanion.insert(
+                refundId: refundId,
+                expenseId: expenseId,
+                amount: amount,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RefundsTable, Refund>(table),
+                  $$RefundsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({refundId = false, expenseId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (refundId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.refundId,
+                        referencedTable: $$RefundsTableReferences
+                            ._refundIdTable(db),
+                        referencedColumn: $$RefundsTableReferences
+                            ._refundIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (expenseId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.expenseId,
+                        referencedTable: $$RefundsTableReferences
+                            ._expenseIdTable(db),
+                        referencedColumn: $$RefundsTableReferences
+                            ._expenseIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$RefundsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MintDatabase,
+      $RefundsTable,
+      Refund,
+      $$RefundsTableFilterComposer,
+      $$RefundsTableOrderingComposer,
+      $$RefundsTableAnnotationComposer,
+      $$RefundsTableCreateCompanionBuilder,
+      $$RefundsTableUpdateCompanionBuilder,
+      (Refund, $$RefundsTableReferences),
+      Refund,
+      PrefetchHooks Function({bool refundId, bool expenseId})
     >;
 typedef $$TxnPhotosTableCreateCompanionBuilder = TxnPhotosCompanion Function({
   Value<int> txnId,
@@ -16345,6 +18691,7 @@ typedef $$BudgetsTableCreateCompanionBuilder = BudgetsCompanion Function({
   required int amount,
   Value<int> alertPercent,
   Value<String?> name,
+  Value<DateTime?> month,
 });
 typedef $$BudgetsTableUpdateCompanionBuilder = BudgetsCompanion Function({
   Value<int> id,
@@ -16353,6 +18700,7 @@ typedef $$BudgetsTableUpdateCompanionBuilder = BudgetsCompanion Function({
   Value<int> amount,
   Value<int> alertPercent,
   Value<String?> name,
+  Value<DateTime?> month,
 });
 
 final class $$BudgetsTableReferences
@@ -16441,6 +18789,11 @@ class $$BudgetsTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get month => $composableBuilder(
+    column: $table.month,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -16545,6 +18898,11 @@ class $$BudgetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkspacesTableOrderingComposer get workspaceId {
     final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -16614,6 +18972,9 @@ class $$BudgetsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get month =>
+      $composableBuilder(column: $table.month, builder: (column) => column);
 
   $$WorkspacesTableAnnotationComposer get workspaceId {
     final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
@@ -16725,6 +19086,7 @@ class $$BudgetsTableTableManager
                 Value<int> amount = const Value.absent(),
                 Value<int> alertPercent = const Value.absent(),
                 Value<String?> name = const Value.absent(),
+                Value<DateTime?> month = const Value.absent(),
               }) => BudgetsCompanion(
                 id: id,
                 workspaceId: workspaceId,
@@ -16732,6 +19094,7 @@ class $$BudgetsTableTableManager
                 amount: amount,
                 alertPercent: alertPercent,
                 name: name,
+                month: month,
               ),
           createCompanionCallback:
               ({
@@ -16741,6 +19104,7 @@ class $$BudgetsTableTableManager
                 required int amount,
                 Value<int> alertPercent = const Value.absent(),
                 Value<String?> name = const Value.absent(),
+                Value<DateTime?> month = const Value.absent(),
               }) => BudgetsCompanion.insert(
                 id: id,
                 workspaceId: workspaceId,
@@ -16748,6 +19112,7 @@ class $$BudgetsTableTableManager
                 amount: amount,
                 alertPercent: alertPercent,
                 name: name,
+                month: month,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -17893,6 +20258,24 @@ final class $$AssetsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$AssetPointsTable, List<AssetPoint>>
+  _assetPointsRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
+    db.assetPoints,
+    aliasName: 'assets__id__asset_points__asset_id',
+  );
+
+  $$AssetPointsTableProcessedTableManager get assetPointsRefs {
+    final manager = $$AssetPointsTableTableManager(
+      $_db,
+      $_db.assetPoints,
+    ).filter((f) => f.assetId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_assetPointsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$GoalsTable, List<Goal>> _goalsRefsTable(
     _$MintDatabase db,
   ) => MultiTypedResultKey.fromTable(
@@ -17907,6 +20290,24 @@ final class $$AssetsTableReferences
     ).filter((f) => f.assetId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_goalsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$GoalSourcesTable, List<GoalSource>>
+  _goalSourcesRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
+    db.goalSources,
+    aliasName: 'assets__id__goal_sources__asset_id',
+  );
+
+  $$GoalSourcesTableProcessedTableManager get goalSourcesRefs {
+    final manager = $$GoalSourcesTableTableManager(
+      $_db,
+      $_db.goalSources,
+    ).filter((f) => f.assetId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_goalSourcesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -18030,6 +20431,31 @@ class $$AssetsTableFilterComposer
     return composer;
   }
 
+  Expression<bool> assetPointsRefs(
+    Expression<bool> Function($$AssetPointsTableFilterComposer f) f,
+  ) {
+    final $$AssetPointsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.assetPoints,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AssetPointsTableFilterComposer(
+            $db: $db,
+            $table: $db.assetPoints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<bool> goalsRefs(
     Expression<bool> Function($$GoalsTableFilterComposer f) f,
   ) {
@@ -18046,6 +20472,31 @@ class $$AssetsTableFilterComposer
           }) => $$GoalsTableFilterComposer(
             $db: $db,
             $table: $db.goals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> goalSourcesRefs(
+    Expression<bool> Function($$GoalSourcesTableFilterComposer f) f,
+  ) {
+    final $$GoalSourcesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.goalSources,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalSourcesTableFilterComposer(
+            $db: $db,
+            $table: $db.goalSources,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -18263,6 +20714,31 @@ class $$AssetsTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> assetPointsRefs<T extends Object>(
+    Expression<T> Function($$AssetPointsTableAnnotationComposer a) f,
+  ) {
+    final $$AssetPointsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.assetPoints,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AssetPointsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.assetPoints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> goalsRefs<T extends Object>(
     Expression<T> Function($$GoalsTableAnnotationComposer a) f,
   ) {
@@ -18279,6 +20755,31 @@ class $$AssetsTableAnnotationComposer
           }) => $$GoalsTableAnnotationComposer(
             $db: $db,
             $table: $db.goals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> goalSourcesRefs<T extends Object>(
+    Expression<T> Function($$GoalSourcesTableAnnotationComposer a) f,
+  ) {
+    final $$GoalSourcesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.goalSources,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalSourcesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.goalSources,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -18305,7 +20806,9 @@ class $$AssetsTableTableManager
           PrefetchHooks Function({
             bool workspaceId,
             bool accountId,
+            bool assetPointsRefs,
             bool goalsRefs,
+            bool goalSourcesRefs,
           })
         > {
   $$AssetsTableTableManager(_$MintDatabase db, $AssetsTable table)
@@ -18392,10 +20895,20 @@ class $$AssetsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({workspaceId = false, accountId = false, goalsRefs = false}) {
+              ({
+                workspaceId = false,
+                accountId = false,
+                assetPointsRefs = false,
+                goalsRefs = false,
+                goalSourcesRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
-                  explicitlyWatchedTables: [if (goalsRefs) db.goals],
+                  explicitlyWatchedTables: [
+                    if (assetPointsRefs) db.assetPoints,
+                    if (goalsRefs) db.goals,
+                    if (goalSourcesRefs) db.goalSources,
+                  ],
                   addJoins:
                       <
                         T extends TableManagerState<
@@ -18439,6 +20952,26 @@ class $$AssetsTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (assetPointsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Asset,
+                          $AssetsTable,
+                          AssetPoint,
+                          $AssetPointsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AssetsTableReferences
+                              ._assetPointsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AssetsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).assetPointsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'asset_id',
+                          typedResults: items,
+                        ),
                       if (goalsRefs)
                         await $_getPrefetchedDataByColumns<
                           Asset,
@@ -18451,6 +20984,26 @@ class $$AssetsTableTableManager
                               ._goalsRefsTable(db),
                           managerFromTypedResult: (p0) =>
                               $$AssetsTableReferences(db, table, p0).goalsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'asset_id',
+                          typedResults: items,
+                        ),
+                      if (goalSourcesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Asset,
+                          $AssetsTable,
+                          GoalSource,
+                          $GoalSourcesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AssetsTableReferences
+                              ._goalSourcesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AssetsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).goalSourcesRefs,
                           currentColumn: 'id',
                           referencedColumn: 'asset_id',
                           typedResults: items,
@@ -18475,7 +21028,360 @@ typedef $$AssetsTableProcessedTableManager =
       $$AssetsTableUpdateCompanionBuilder,
       (Asset, $$AssetsTableReferences),
       Asset,
-      PrefetchHooks Function({bool workspaceId, bool accountId, bool goalsRefs})
+      PrefetchHooks Function({
+        bool workspaceId,
+        bool accountId,
+        bool assetPointsRefs,
+        bool goalsRefs,
+        bool goalSourcesRefs,
+      })
+    >;
+typedef $$AssetPointsTableCreateCompanionBuilder =
+    AssetPointsCompanion Function({
+      Value<int> id,
+      required int assetId,
+      required DateTime date,
+      required double quantity,
+      required int unitPrice,
+      Value<double> units,
+      Value<int> total,
+    });
+typedef $$AssetPointsTableUpdateCompanionBuilder =
+    AssetPointsCompanion Function({
+      Value<int> id,
+      Value<int> assetId,
+      Value<DateTime> date,
+      Value<double> quantity,
+      Value<int> unitPrice,
+      Value<double> units,
+      Value<int> total,
+    });
+
+final class $$AssetPointsTableReferences
+    extends BaseReferences<_$MintDatabase, $AssetPointsTable, AssetPoint> {
+  $$AssetPointsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $AssetsTable _assetIdTable(_$MintDatabase db) =>
+      db.assets.createAlias('asset_points__asset_id__assets__id');
+
+  $$AssetsTableProcessedTableManager get assetId {
+    final $_column = $_itemColumn<int>('asset_id')!;
+
+    final manager = $$AssetsTableTableManager(
+      $_db,
+      $_db.assets,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_assetIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AssetPointsTableFilterComposer
+    extends Composer<_$MintDatabase, $AssetPointsTable> {
+  $$AssetPointsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get unitPrice => $composableBuilder(
+    column: $table.unitPrice,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get units => $composableBuilder(
+    column: $table.units,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get total => $composableBuilder(
+    column: $table.total,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AssetsTableFilterComposer get assetId {
+    final $$AssetsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.assets,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AssetsTableFilterComposer(
+            $db: $db,
+            $table: $db.assets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AssetPointsTableOrderingComposer
+    extends Composer<_$MintDatabase, $AssetPointsTable> {
+  $$AssetPointsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get unitPrice => $composableBuilder(
+    column: $table.unitPrice,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get units => $composableBuilder(
+    column: $table.units,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get total => $composableBuilder(
+    column: $table.total,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AssetsTableOrderingComposer get assetId {
+    final $$AssetsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.assets,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AssetsTableOrderingComposer(
+            $db: $db,
+            $table: $db.assets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AssetPointsTableAnnotationComposer
+    extends Composer<_$MintDatabase, $AssetPointsTable> {
+  $$AssetPointsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<double> get quantity =>
+      $composableBuilder(column: $table.quantity, builder: (column) => column);
+
+  GeneratedColumn<int> get unitPrice =>
+      $composableBuilder(column: $table.unitPrice, builder: (column) => column);
+
+  GeneratedColumn<double> get units =>
+      $composableBuilder(column: $table.units, builder: (column) => column);
+
+  GeneratedColumn<int> get total =>
+      $composableBuilder(column: $table.total, builder: (column) => column);
+
+  $$AssetsTableAnnotationComposer get assetId {
+    final $$AssetsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.assets,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AssetsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.assets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AssetPointsTableTableManager
+    extends
+        RootTableManager<
+          _$MintDatabase,
+          $AssetPointsTable,
+          AssetPoint,
+          $$AssetPointsTableFilterComposer,
+          $$AssetPointsTableOrderingComposer,
+          $$AssetPointsTableAnnotationComposer,
+          $$AssetPointsTableCreateCompanionBuilder,
+          $$AssetPointsTableUpdateCompanionBuilder,
+          (AssetPoint, $$AssetPointsTableReferences),
+          AssetPoint,
+          PrefetchHooks Function({bool assetId})
+        > {
+  $$AssetPointsTableTableManager(_$MintDatabase db, $AssetPointsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AssetPointsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AssetPointsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AssetPointsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> assetId = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<double> quantity = const Value.absent(),
+                Value<int> unitPrice = const Value.absent(),
+                Value<double> units = const Value.absent(),
+                Value<int> total = const Value.absent(),
+              }) => AssetPointsCompanion(
+                id: id,
+                assetId: assetId,
+                date: date,
+                quantity: quantity,
+                unitPrice: unitPrice,
+                units: units,
+                total: total,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int assetId,
+                required DateTime date,
+                required double quantity,
+                required int unitPrice,
+                Value<double> units = const Value.absent(),
+                Value<int> total = const Value.absent(),
+              }) => AssetPointsCompanion.insert(
+                id: id,
+                assetId: assetId,
+                date: date,
+                quantity: quantity,
+                unitPrice: unitPrice,
+                units: units,
+                total: total,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AssetPointsTable, AssetPoint>(table),
+                  $$AssetPointsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({assetId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (assetId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.assetId,
+                        referencedTable: $$AssetPointsTableReferences
+                            ._assetIdTable(db),
+                        referencedColumn: $$AssetPointsTableReferences
+                            ._assetIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AssetPointsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MintDatabase,
+      $AssetPointsTable,
+      AssetPoint,
+      $$AssetPointsTableFilterComposer,
+      $$AssetPointsTableOrderingComposer,
+      $$AssetPointsTableAnnotationComposer,
+      $$AssetPointsTableCreateCompanionBuilder,
+      $$AssetPointsTableUpdateCompanionBuilder,
+      (AssetPoint, $$AssetPointsTableReferences),
+      AssetPoint,
+      PrefetchHooks Function({bool assetId})
     >;
 typedef $$GoalsTableCreateCompanionBuilder = GoalsCompanion Function({
   Value<int> id,
@@ -18533,6 +21439,24 @@ final class $$GoalsTableReferences
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$GoalSourcesTable, List<GoalSource>>
+  _goalSourcesRefsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
+    db.goalSources,
+    aliasName: 'goals__id__goal_sources__goal_id',
+  );
+
+  $$GoalSourcesTableProcessedTableManager get goalSourcesRefs {
+    final manager = $$GoalSourcesTableTableManager(
+      $_db,
+      $_db.goalSources,
+    ).filter((f) => f.goalId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_goalSourcesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
     );
   }
 
@@ -18641,6 +21565,31 @@ class $$GoalsTableFilterComposer extends Composer<_$MintDatabase, $GoalsTable> {
           ),
     );
     return composer;
+  }
+
+  Expression<bool> goalSourcesRefs(
+    Expression<bool> Function($$GoalSourcesTableFilterComposer f) f,
+  ) {
+    final $$GoalSourcesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.goalSources,
+      getReferencedColumn: (t) => t.goalId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalSourcesTableFilterComposer(
+            $db: $db,
+            $table: $db.goalSources,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 
   Expression<bool> goalContributionsRefs(
@@ -18828,6 +21777,31 @@ class $$GoalsTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> goalSourcesRefs<T extends Object>(
+    Expression<T> Function($$GoalSourcesTableAnnotationComposer a) f,
+  ) {
+    final $$GoalSourcesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.goalSources,
+      getReferencedColumn: (t) => t.goalId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalSourcesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.goalSources,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> goalContributionsRefs<T extends Object>(
     Expression<T> Function($$GoalContributionsTableAnnotationComposer a) f,
   ) {
@@ -18871,6 +21845,7 @@ class $$GoalsTableTableManager
           PrefetchHooks Function({
             bool workspaceId,
             bool assetId,
+            bool goalSourcesRefs,
             bool goalContributionsRefs,
           })
         > {
@@ -18937,11 +21912,13 @@ class $$GoalsTableTableManager
               ({
                 workspaceId = false,
                 assetId = false,
+                goalSourcesRefs = false,
                 goalContributionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
+                    if (goalSourcesRefs) db.goalSources,
                     if (goalContributionsRefs) db.goalContributions,
                   ],
                   addJoins:
@@ -18987,6 +21964,26 @@ class $$GoalsTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (goalSourcesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Goal,
+                          $GoalsTable,
+                          GoalSource,
+                          $GoalSourcesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$GoalsTableReferences
+                              ._goalSourcesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$GoalsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).goalSourcesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'goal_id',
+                          typedResults: items,
+                        ),
                       if (goalContributionsRefs)
                         await $_getPrefetchedDataByColumns<
                           Goal,
@@ -19030,8 +22027,468 @@ typedef $$GoalsTableProcessedTableManager =
       PrefetchHooks Function({
         bool workspaceId,
         bool assetId,
+        bool goalSourcesRefs,
         bool goalContributionsRefs,
       })
+    >;
+typedef $$GoalSourcesTableCreateCompanionBuilder =
+    GoalSourcesCompanion Function({
+      Value<int> id,
+      required int goalId,
+      Value<int?> assetId,
+      Value<int?> circleId,
+    });
+typedef $$GoalSourcesTableUpdateCompanionBuilder =
+    GoalSourcesCompanion Function({
+      Value<int> id,
+      Value<int> goalId,
+      Value<int?> assetId,
+      Value<int?> circleId,
+    });
+
+final class $$GoalSourcesTableReferences
+    extends BaseReferences<_$MintDatabase, $GoalSourcesTable, GoalSource> {
+  $$GoalSourcesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $GoalsTable _goalIdTable(_$MintDatabase db) =>
+      db.goals.createAlias('goal_sources__goal_id__goals__id');
+
+  $$GoalsTableProcessedTableManager get goalId {
+    final $_column = $_itemColumn<int>('goal_id')!;
+
+    final manager = $$GoalsTableTableManager(
+      $_db,
+      $_db.goals,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_goalIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $AssetsTable _assetIdTable(_$MintDatabase db) =>
+      db.assets.createAlias('goal_sources__asset_id__assets__id');
+
+  $$AssetsTableProcessedTableManager? get assetId {
+    final $_column = $_itemColumn<int>('asset_id');
+    if ($_column == null) return null;
+    final manager = $$AssetsTableTableManager(
+      $_db,
+      $_db.assets,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_assetIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $CirclesTable _circleIdTable(_$MintDatabase db) =>
+      db.circles.createAlias('goal_sources__circle_id__circles__id');
+
+  $$CirclesTableProcessedTableManager? get circleId {
+    final $_column = $_itemColumn<int>('circle_id');
+    if ($_column == null) return null;
+    final manager = $$CirclesTableTableManager(
+      $_db,
+      $_db.circles,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_circleIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$GoalSourcesTableFilterComposer
+    extends Composer<_$MintDatabase, $GoalSourcesTable> {
+  $$GoalSourcesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$GoalsTableFilterComposer get goalId {
+    final $$GoalsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalId,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableFilterComposer(
+            $db: $db,
+            $table: $db.goals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AssetsTableFilterComposer get assetId {
+    final $$AssetsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.assets,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AssetsTableFilterComposer(
+            $db: $db,
+            $table: $db.assets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CirclesTableFilterComposer get circleId {
+    final $$CirclesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circleId,
+      referencedTable: $db.circles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CirclesTableFilterComposer(
+            $db: $db,
+            $table: $db.circles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GoalSourcesTableOrderingComposer
+    extends Composer<_$MintDatabase, $GoalSourcesTable> {
+  $$GoalSourcesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$GoalsTableOrderingComposer get goalId {
+    final $$GoalsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalId,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableOrderingComposer(
+            $db: $db,
+            $table: $db.goals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AssetsTableOrderingComposer get assetId {
+    final $$AssetsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.assets,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AssetsTableOrderingComposer(
+            $db: $db,
+            $table: $db.assets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CirclesTableOrderingComposer get circleId {
+    final $$CirclesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circleId,
+      referencedTable: $db.circles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CirclesTableOrderingComposer(
+            $db: $db,
+            $table: $db.circles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GoalSourcesTableAnnotationComposer
+    extends Composer<_$MintDatabase, $GoalSourcesTable> {
+  $$GoalSourcesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  $$GoalsTableAnnotationComposer get goalId {
+    final $$GoalsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.goalId,
+      referencedTable: $db.goals,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$GoalsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.goals,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AssetsTableAnnotationComposer get assetId {
+    final $$AssetsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.assets,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AssetsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.assets,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$CirclesTableAnnotationComposer get circleId {
+    final $$CirclesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.circleId,
+      referencedTable: $db.circles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CirclesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.circles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$GoalSourcesTableTableManager
+    extends
+        RootTableManager<
+          _$MintDatabase,
+          $GoalSourcesTable,
+          GoalSource,
+          $$GoalSourcesTableFilterComposer,
+          $$GoalSourcesTableOrderingComposer,
+          $$GoalSourcesTableAnnotationComposer,
+          $$GoalSourcesTableCreateCompanionBuilder,
+          $$GoalSourcesTableUpdateCompanionBuilder,
+          (GoalSource, $$GoalSourcesTableReferences),
+          GoalSource,
+          PrefetchHooks Function({bool goalId, bool assetId, bool circleId})
+        > {
+  $$GoalSourcesTableTableManager(_$MintDatabase db, $GoalSourcesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GoalSourcesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GoalSourcesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GoalSourcesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> goalId = const Value.absent(),
+                Value<int?> assetId = const Value.absent(),
+                Value<int?> circleId = const Value.absent(),
+              }) => GoalSourcesCompanion(
+                id: id,
+                goalId: goalId,
+                assetId: assetId,
+                circleId: circleId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int goalId,
+                Value<int?> assetId = const Value.absent(),
+                Value<int?> circleId = const Value.absent(),
+              }) => GoalSourcesCompanion.insert(
+                id: id,
+                goalId: goalId,
+                assetId: assetId,
+                circleId: circleId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GoalSourcesTable, GoalSource>(table),
+                  $$GoalSourcesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({goalId = false, assetId = false, circleId = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (goalId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.goalId,
+                            referencedTable: $$GoalSourcesTableReferences
+                                ._goalIdTable(db),
+                            referencedColumn: $$GoalSourcesTableReferences
+                                ._goalIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (assetId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.assetId,
+                            referencedTable: $$GoalSourcesTableReferences
+                                ._assetIdTable(db),
+                            referencedColumn: $$GoalSourcesTableReferences
+                                ._assetIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (circleId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.circleId,
+                            referencedTable: $$GoalSourcesTableReferences
+                                ._circleIdTable(db),
+                            referencedColumn: $$GoalSourcesTableReferences
+                                ._circleIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$GoalSourcesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MintDatabase,
+      $GoalSourcesTable,
+      GoalSource,
+      $$GoalSourcesTableFilterComposer,
+      $$GoalSourcesTableOrderingComposer,
+      $$GoalSourcesTableAnnotationComposer,
+      $$GoalSourcesTableCreateCompanionBuilder,
+      $$GoalSourcesTableUpdateCompanionBuilder,
+      (GoalSource, $$GoalSourcesTableReferences),
+      GoalSource,
+      PrefetchHooks Function({bool goalId, bool assetId, bool circleId})
     >;
 typedef $$GoalContributionsTableCreateCompanionBuilder =
     GoalContributionsCompanion Function({
@@ -21224,6 +24681,8 @@ class $MintDatabaseManager {
       $$RecurringRulesTableTableManager(_db, _db.recurringRules);
   $$TransactionsTableTableManager get transactions =>
       $$TransactionsTableTableManager(_db, _db.transactions);
+  $$RefundsTableTableManager get refunds =>
+      $$RefundsTableTableManager(_db, _db.refunds);
   $$TxnPhotosTableTableManager get txnPhotos =>
       $$TxnPhotosTableTableManager(_db, _db.txnPhotos);
   $$BudgetsTableTableManager get budgets =>
@@ -21234,8 +24693,12 @@ class $MintDatabaseManager {
       $$CaptureRulesTableTableManager(_db, _db.captureRules);
   $$AssetsTableTableManager get assets =>
       $$AssetsTableTableManager(_db, _db.assets);
+  $$AssetPointsTableTableManager get assetPoints =>
+      $$AssetPointsTableTableManager(_db, _db.assetPoints);
   $$GoalsTableTableManager get goals =>
       $$GoalsTableTableManager(_db, _db.goals);
+  $$GoalSourcesTableTableManager get goalSources =>
+      $$GoalSourcesTableTableManager(_db, _db.goalSources);
   $$GoalContributionsTableTableManager get goalContributions =>
       $$GoalContributionsTableTableManager(_db, _db.goalContributions);
   $$PriceItemsTableTableManager get priceItems =>

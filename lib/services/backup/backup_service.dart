@@ -46,7 +46,8 @@ class BackupService {
   /// The version that added each table. Those not listed were there from the start.
   static const _addedIn = {
     'circles': 2, 'price_items': 2, 'price_points': 2, 'warranties': 2, 'warranty_photos': 2, //
-    'txn_photos': 3, 'budget_categories': 3, 'capture_rules': 3,
+    'txn_photos': 3, 'budget_categories': 3, 'capture_rules': 3, //
+    'refunds': 5, 'asset_points': 5, 'goal_sources': 5,
   };
   static RuleException _damaged() => RuleException('The backup is damaged. Your current data was not changed.'.tr());
 

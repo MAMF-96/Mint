@@ -112,7 +112,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       if (rows.isEmpty || dayOf((rows.last as Txn).date) != day) rows.add(day);
       rows.add(t);
     }
-    final total = Summary(txns ?? const [], ref.watch(ratesProvider));
+    final total = Summary(countedTxns(txns ?? const [], ref.watch(refundsProvider).value ?? const []), ref.watch(ratesProvider));
     // What a search or filter hides is not touched.
     final chosen = [for (final t in txns ?? const <Txn>[]) if (_chosen?.contains(t.id) ?? false) t];
 

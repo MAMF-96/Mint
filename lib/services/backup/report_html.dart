@@ -12,6 +12,7 @@ String _iso(DateTime d) => d.toIso8601String().substring(0, 10);
 /// elsewhere. Every text goes through [HtmlEscape], because titles can come from bank messages.
 String reportHtml({
   required List<Txn> txns,
+  List<Refund> refunds = const [],
   required Map<int, String> categories,
   required Map<int, String> accounts,
   required Rates rates,
@@ -22,7 +23,8 @@ String reportHtml({
   required DateTime madeOn,
 }) {
   final base = rates.base;
-  final s = Summary(txns, rates);
+  final counted = countedTxns(txns, refunds);
+  final s = Summary(counted, rates);
   String e(String v) => const HtmlEscape().convert(v);
   // Amounts and dates read left to right inside Arabic too.
   String money(int v, String currency, {bool sign = false}) =>
@@ -68,9 +70,9 @@ ${s.missingRates.isEmpty ? '' : '<p class="warn">${e('{currencies} not included 
 <tr><td>${e('Spending'.tr())}</td>${money(s.expense, base)}</tr>
 <tr><td>${e('Saved'.tr())}</td>${money(s.income - s.expense, base)}</tr>
 </tbody></table>
-${table('Spending by category', 'Category', slices(txns, rates, (t) => t.categoryId), (r) => (categories[r.key] ?? 'No category').tr())}
-${table('Income by category', 'Category', slices(txns, rates, (t) => t.categoryId, type: TxType.income), (r) => (categories[r.key] ?? 'No category').tr())}
-${table('Spending by account', 'Account', slices(txns, rates, (t) => t.accountId), (r) => (accounts[r.key] ?? 'No account').tr())}
+${table('Spending by category', 'Category', slices(counted, rates, (t) => t.categoryId), (r) => (categories[r.key] ?? 'No category').tr())}
+${table('Income by category', 'Category', slices(counted, rates, (t) => t.categoryId, type: TxType.income), (r) => (categories[r.key] ?? 'No category').tr())}
+${table('Spending by account', 'Account', slices(counted, rates, (t) => t.accountId), (r) => (accounts[r.key] ?? 'No account').tr())}
 <h2>${e('Transactions'.tr())}</h2>
 <table><thead>${heads(['Date', 'Title', 'Category', 'Account', 'Amount'])}</thead><tbody>
 ${[

@@ -313,7 +313,7 @@ void main() {
 
     test('money running out and a nearly full card', () {
       final period = Period.containing(DateTime(2026, 3, 10), 1);
-      Account card(int limit) => Account(
+      Account card(int limit) => Account(excluded: false, isDefault: false, 
           id: 1, workspaceId: 1, name: 'Visa', type: AccountType.card, currency: 'EGP', openingBalance: 0, creditLimit: limit,
           cardDigits: '', archived: false);
       List<Alert> due(int balance, List<int> line, {Set<String> sent = const {}, bool on = true}) => [

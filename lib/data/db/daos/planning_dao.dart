@@ -12,14 +12,15 @@ class PlanningDao extends DatabaseAccessor<MintDatabase> with _$PlanningDaoMixin
 
   Stream<List<Budget>> watchBudgets(int ws) => (select(budgets)..where((b) => b.workspaceId.equals(ws))).watch();
 
-  /// Replaces the limit for this category (null = whole month).
-  Future<void> setBudget(int ws, int? categoryId, int amount, int alertPercent) => transaction(() async {
+  /// Replaces the limit for this category (null = whole month), for every month
+  /// or only for the one that starts on [month].
+  Future<void> setBudget(int ws, int? categoryId, int amount, int alertPercent, {DateTime? month}) => transaction(() async {
         await (delete(budgets)
-              ..where((b) => b.workspaceId.equals(ws) & b.categoryId.equalsNullable(categoryId) & b.name.isNull()))
+              ..where((b) => b.workspaceId.equals(ws) & b.categoryId.equalsNullable(categoryId) & b.name.isNull() & b.month.equalsNullable(month)))
             .go();
         if (amount > 0) {
           await into(budgets).insert(BudgetsCompanion.insert(
-              workspaceId: ws, categoryId: Value(categoryId), amount: amount, alertPercent: Value(alertPercent)));
+              workspaceId: ws, categoryId: Value(categoryId), amount: amount, alertPercent: Value(alertPercent), month: Value(month)));
         }
       });
 
@@ -66,6 +67,15 @@ class PlanningDao extends DatabaseAccessor<MintDatabase> with _$PlanningDaoMixin
   Stream<List<Asset>> watchAssets(int ws) => (select(assets)..where((a) => a.workspaceId.equals(ws))).watch();
 
   Stream<List<Goal>> watchGoals(int ws) => (select(goals)..where((g) => g.workspaceId.equals(ws))).watch();
+
+  /// The assets and gam'eyas that count toward goals.
+  Stream<List<GoalSource>> watchGoalSources() => select(attachedDatabase.goalSources).watch();
+
+  /// Oldest first.
+  Stream<List<AssetPoint>> watchAssetPoints() {
+    final points = attachedDatabase.assetPoints;
+    return (select(points)..orderBy([(p) => OrderingTerm(expression: p.date), (p) => OrderingTerm(expression: p.id)])).watch();
+  }
 
   Stream<List<GoalContribution>> watchContributions() =>
       (select(goalContributions)..orderBy([(c) => OrderingTerm.desc(c.date), (c) => OrderingTerm.desc(c.id)])).watch();

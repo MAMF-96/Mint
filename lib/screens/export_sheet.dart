@@ -28,6 +28,7 @@ String photosNote(({int count, int bytes})? photos) {
 Future<String> buildReport(WidgetRef ref, DateTime? from, DateTime? to) async {
   final db = ref.read(dbProvider), rates = ref.read(ratesProvider), ws = ref.workspaceId;
   return reportHtml(
+    refunds: await db.ledgerDao.watchRefunds().first,
     txns: await db.ledgerDao.watchTransactions(ws, TxFilter(from: from, to: to)).first,
     categories: {for (final c in await db.ledgerDao.watchCategories(ws).first) c.id: c.name.tr()},
     accounts: {for (final a in await db.ledgerDao.watchAccounts(ws).first) a.id: a.name.tr()},

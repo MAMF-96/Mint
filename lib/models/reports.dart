@@ -5,7 +5,27 @@ import '../l10n/tr.dart';
 import 'dates.dart';
 import 'money.dart';
 
+/// [txns] as they count in reports: without those the user left out, and with
+/// each refund taken off what it paid back instead of being income. Balances
+/// need the transactions as they are.
+List<Txn> countedTxns(Iterable<Txn> txns, Iterable<Refund> refunds) {
+  final back = <int, int>{};
+  for (final r in refunds) {
+    for (final id in [r.refundId, r.expenseId]) {
+      back[id] = (back[id] ?? 0) + r.amount;
+    }
+  }
+  return [
+    for (final t in txns)
+      if (!t.type.isExpense && !t.type.isIncome)
+        t
+      else if (!t.uncounted)
+        if (back[t.id] case final b?) ...[if (t.amount > b) t.copyWith(amount: t.amount - b)] else t,
+  ];
+}
+
 /// Income and spending over a set of transactions, in the base currency.
+/// [txns] come from [countedTxns].
 class Summary {
   Summary(Iterable<Txn> txns, Rates rates) {
     for (final t in txns) {
@@ -44,7 +64,10 @@ class Summary {
   return (total: total, missing: missing);
 }
 
-/// End-of-day balance of the open [accounts] together, in the base currency, from [from]
+/// Whether the balance of [a] is in the user's totals.
+bool isCounted(Account a) => !a.archived && !a.excluded;
+
+/// End-of-day balance of the counted [accounts] together, in the base currency, from [from]
 /// to [today]. Works back from today's [balances] through [txns], which must
 /// reach back to [from]. Starts at the first transaction if that is later.
 List<(DateTime, int)> balanceHistory({
@@ -55,7 +78,7 @@ List<(DateTime, int)> balanceHistory({
   required DateTime from,
   required DateTime today,
 }) {
-  final open = accounts.where((a) => !a.archived);
+  final open = accounts.where(isCounted);
   final currency = {for (final a in open) a.id: a.currency};
   final change = <DateTime, int>{};
   DateTime? first;
@@ -100,6 +123,17 @@ class BudgetStatus {
           : BudgetState.ok;
 }
 
+/// The budgets that hold in [period]: one set only for that month stands in for
+/// the usual one.
+List<Budget> budgetsFor(List<Budget> budgets, Period period) {
+  final only = [for (final b in budgets) if (b.month != null && period.contains(b.month!)) b];
+  return [
+    ...only,
+    for (final b in budgets)
+      if (b.month == null && (b.name != null || !only.any((o) => o.categoryId == b.categoryId))) b,
+  ];
+}
+
 /// [groups] has the categories of each budget group, by budget id.
 List<BudgetStatus> budgetStatuses(List<Budget> budgets, Summary month, [Map<int, Set<int>> groups = const {}]) => [
       for (final b in budgets)
@@ -130,6 +164,35 @@ int billsBefore(DateTime end, Iterable<Upcoming> upcoming, Rates rates) => sumIn
         if (u.isSpending && u.date.isBefore(end)) (u.amount, u.currency),
     ], rates).total;
 
+typedef PlannedPayment = ({DateTime? due, int amount});
+
+/// [total] in [count] equal payments. The last is smaller when it does not divide evenly.
+List<PlannedPayment> equalPayments(int total, int count, DateTime? first, Frequency every) {
+  final each = (total / count).ceil();
+  return [
+    for (var n = 0; n == 0 || n < count && total > each * n; n++)
+      (due: first == null ? null : occurrenceDate(first, every, n), amount: min(each, total - each * n)),
+  ];
+}
+
+/// Payments that go from [first] down to [last] in equal steps, as when a bank
+/// takes the same part of the loan each time and interest on what is left.
+List<PlannedPayment> steppedPayments(int first, int last, int count, DateTime start, Frequency every) => [
+      for (var n = 0; n < count; n++)
+        (
+          due: occurrenceDate(start, every, n),
+          amount: count == 1 ? first : (first + (last - first) * n / (count - 1)).round(),
+        ),
+    ];
+
+/// The text in [Debts.schedule].
+String writeSchedule(Iterable<PlannedPayment> plan) =>
+    [for (final p in plan) '${p.due!.toIso8601String().substring(0, 10)}:${p.amount}'].join(',');
+List<PlannedPayment> readSchedule(String text) => [
+      for (final p in text.split(','))
+        if (p.split(':') case [final date, final amount]) (due: DateTime.parse(date), amount: int.parse(amount)),
+    ];
+
 /// Where a debt stands, derived from the transactions linked to it.
 class DebtStatus {
   DebtStatus(this.debt, Iterable<Txn> linked) : payments = [for (final t in linked) if (_isPayment(debt, t)) t];
@@ -153,16 +216,24 @@ class DebtStatus {
   /// What the plan costs above the cash price.
   int get extraCost => max(0, debt.fees - discount);
 
-  int get perInstallment => (debt.principal / debt.installments).ceil();
-  int get paidInstallments => isSettled ? debt.installments : paid ~/ perInstallment;
+  /// Every payment in order. They add up to the principal.
+  late final List<PlannedPayment> plan = debt.schedule.isNotEmpty
+      ? readSchedule(debt.schedule)
+      : equalPayments(debt.principal, debt.installments, debt.firstDue, debt.frequency);
+
+  /// How many of [plan] are paid in full.
+  late final int paidInstallments = () {
+    if (isSettled) return debt.installments;
+    var n = 0;
+    for (var due = 0; n < plan.length - 1 && (due += plan[n].amount) <= paid; n++) {}
+    return n;
+  }();
 
   /// What is still due on the next installment.
-  int get nextAmount {
-    final due = perInstallment * (paidInstallments + 1) - paid;
-    return due > remaining ? remaining : due;
-  }
+  int get nextAmount =>
+      isSettled ? 0 : min(remaining, plan.take(paidInstallments + 1).fold(0, (s, p) => s + p.amount) - paid);
 
-  DateTime? get nextDue => isSettled || debt.firstDue == null ? null : addMonths(debt.firstDue!, paidInstallments);
+  DateTime? get nextDue => isSettled ? null : plan[paidInstallments].due;
 }
 
 /// Where a gam'eya stands, derived from the transactions linked to it.
@@ -212,6 +283,12 @@ class CircleStatus {
   int get potLeft => isReceived ? 0 : pot - received % pot;
 }
 
+/// When a card whose statement closes on this day of the month last closed.
+DateTime lastClosing(int day, DateTime today) {
+  final next = nextDayOfMonth(day, today);
+  return dayInMonth(next.year, next.month - 1, day);
+}
+
 /// Where a credit card stands. With a statement day, what is owed splits into
 /// the closed statement and what was spent since. Amounts are in the card's
 /// currency.
@@ -222,7 +299,7 @@ class CardStatus {
     final day = card.statementDay;
     if (day == null) return;
     final nextClose = nextDayOfMonth(day, today);
-    closed = dayInMonth(nextClose.year, nextClose.month - 1, day);
+    closed = lastClosing(day, today);
     DateTime after(DateTime d) => DateTime(d.year, d.month, d.day + 1);
     var owed = -balance, atClose = -balance;
     for (final t in txns) {
@@ -236,6 +313,8 @@ class CardStatus {
         _paidSince += change;
       }
     }
+    // The bank's own figure wins, until the next bill.
+    if (card.billAmount case final bill? when card.billClosed == closed) atClose = bill;
     statement = max(0, atClose);
     statementLeft = max(0, atClose - _paidSince);
     nextStatement = max(0, owed - statementLeft);
@@ -303,6 +382,7 @@ class Zakat {
       v == null ? missing.add(currency) : parts[part] = (parts[part] ?? 0) + v;
     }
 
+    // Also those left out of the totals: zakat may be due on them.
     for (final a in accounts.where((a) => !a.archived)) {
       final balance = balances[a.id] ?? 0;
       add(ZakatPart.accounts, balance, a.currency);
@@ -382,7 +462,7 @@ String shownTitle(String title) => title == zakatTitle ? title.tr() : title;
   required DateTime today,
   required DateTime until,
 }) {
-  final liquid = {for (final a in accounts) if (a.creditLimit == null && !a.archived) a.id: a.currency};
+  final liquid = {for (final a in accounts) if (a.creditLimit == null && isCounted(a)) a.id: a.currency};
   final start = DateTime(today.year, today.month, today.day - 60);
   final recent = txns.where((t) => liquid.containsKey(t.accountId) && !t.date.isBefore(start) && t.date.isBefore(today));
   if (recent.isEmpty) return null;
@@ -493,19 +573,17 @@ List<Upcoming> upcomingItems({
   }
   for (final d in debts) {
     if (d.isSettled || d.debt.firstDue == null) continue;
-    for (var n = d.paidInstallments; n < d.debt.installments; n++) {
-      final due = addMonths(d.debt.firstDue!, n);
-      // The last one is smaller when the total does not divide evenly.
-      final left = d.debt.principal - d.perInstallment * n;
-      final amount = n == d.paidInstallments ? d.nextAmount : (left < d.perInstallment ? left : d.perInstallment);
-      if (!due.isBefore(until) || amount <= 0) break;
+    for (var n = d.paidInstallments; n < d.plan.length; n++) {
+      final due = d.plan[n].due!;
+      final amount = n == d.paidInstallments ? d.nextAmount : d.plan[n].amount;
+      if (!due.isBefore(until)) break;
       out.add(Upcoming(UpcomingKind.debt, d.debt.id, d.debt.title, due, amount, d.debt.currency,
           incoming: d.debt.direction == DebtDirection.owedToMe, isSpending: d.debt.isInstallment));
     }
   }
   for (final a in accounts.where((a) => !a.archived)) {
     final balance = balances[a.id] ?? 0;
-    if (a.dueDay == null || balance >= 0) continue;
+    if (a.dueDay == null || balance >= 0 && a.billAmount == null) continue;
     final card = CardStatus(a, balance, txns, now);
     for (final (due, amount) in card.closed == null
         ? [(nextDayOfMonth(a.dueDay!, now), -balance)]
@@ -530,10 +608,10 @@ List<Upcoming> upcomingItems({
   return out..sort((a, b) => a.date.compareTo(b.date));
 }
 
-/// Money to spend: what is in open accounts. A credit card that owes is a debt,
+/// Money to spend: what is in open accounts that count. A credit card that owes is a debt,
 /// so it is in [owed] and does not lower [money].
 ({int money, int owed, Set<String> missing}) moneyIn(Iterable<Account> accounts, Map<int, int> balances, Rates rates) {
-  final open = [for (final a in accounts) if (!a.archived) (a, balances[a.id] ?? 0)];
+  final open = [for (final a in accounts) if (isCounted(a)) (a, balances[a.id] ?? 0)];
   bool owes((Account, int) x) => x.$1.type == AccountType.card && x.$2 < 0;
   final money = sumInBase([for (final x in open) if (!owes(x)) (x.$2, x.$1.currency)], rates);
   final owed = sumInBase([for (final x in open) if (owes(x)) (-x.$2, x.$1.currency)], rates);
@@ -597,13 +675,15 @@ List<RecurringSuggestion> detectRecurring(List<Txn> txns, List<RecurringRule> ru
             ? Frequency.biweekly
             : all(26, 35)
                 ? Frequency.monthly
-                : all(85, 97)
-                    ? Frequency.quarterly
-                    : all(176, 190)
-                        ? Frequency.halfYearly
-                        : all(355, 375)
-                            ? Frequency.yearly
-                            : null;
+                : all(56, 65)
+                    ? Frequency.bimonthly
+                    : all(85, 97)
+                        ? Frequency.quarterly
+                        : all(176, 190)
+                            ? Frequency.halfYearly
+                            : all(355, 375)
+                                ? Frequency.yearly
+                                : null;
     if (f == null) continue;
     final next = occurrenceDate(a.date, f, 1);
     // A charge that already missed its date has probably been cancelled.

@@ -176,11 +176,13 @@ class PlanningRepository {
   /// Creates a debt and, when [account] is given, the money movement that opened it.
   /// [replaces]: purchases on the card that the installments stand for. They are
   /// deleted, or the same money would count twice.
-  Future<void> addDebt(DebtsCompanion debt, {Account? account, Set<int> replaces = const {}, required DateTime date, required Rates rates}) =>
+  /// [inBalance]: the card's balance already has the whole purchase in it.
+  Future<void> addDebt(DebtsCompanion debt, {Account? account, Set<int> replaces = const {}, bool inBalance = false, required DateTime date, required Rates rates}) =>
       db.transaction(() async {
         _checkFees(debt);
+        _checkSchedule(debt);
         final id = await db.into(db.debts).insert(debt);
-        if (debt.cardId.present && debt.cardId.value != null) await _putOnCard(id, replaces, date, rates);
+        if (debt.cardId.present && debt.cardId.value != null) await _putOnCard(id, replaces, inBalance, date, rates);
         if (account == null) return;
         await _linked(
           ws: debt.workspaceId.value,
@@ -197,16 +199,36 @@ class PlanningRepository {
 
   /// From here on each installment goes on the card by itself. Those due before
   /// [today] were charged already, so they count as paid and move no balance.
-  Future<void> _putOnCard(int debtId, Set<int> replaces, DateTime today, Rates rates) async {
+  Future<void> _putOnCard(int debtId, Set<int> replaces, bool inBalance, DateTime today, Rates rates) async {
     final d = await (db.select(db.debts)..where((x) => x.id.equals(debtId))).getSingle();
     await ledger.deleteTxns(replaces);
     final category = await _categoryWith('installment', income: false);
     while (true) {
       final status = await _debtStatus(d);
       final due = status.nextDue;
-      if (due == null || !due.isBefore(dayOf(today))) return;
+      if (due == null || !due.isBefore(dayOf(today))) {
+        if (inBalance && !status.isSettled) {
+          // Each installment brings its part back when it is charged.
+          final card = await db.ledgerDao.account(d.cardId!);
+          final left = LedgerRepository.inCurrencyOf(card, status.remaining, d.currency, rates);
+          await ledger.correctBalance(card, current: 0, target: left);
+        }
+        return;
+      }
       await payDebt(d, status.nextAmount, categoryId: category, date: due, rates: rates);
     }
+  }
+
+  static void _checkSchedule(DebtsCompanion row) {
+    if (!row.schedule.present || row.schedule.value.isEmpty) return;
+    final plan = readSchedule(row.schedule.value);
+    if (plan.any((p) => p.amount <= 0)) throw RuleException('Enter an amount above zero.'.tr());
+    for (final (i, p) in plan.indexed.skip(1)) {
+      if (p.due!.isBefore(plan[i - 1].due!)) throw RuleException('Put the payments in the order of their dates.'.tr());
+    }
+    // The form fills these from the plan.
+    assert(plan.length == row.installments.value && plan.first.due == row.firstDue.value);
+    assert(plan.fold(0, (s, p) => s + p.amount) == row.principal.value);
   }
 
   static void _checkFees(DebtsCompanion row) {
@@ -226,12 +248,15 @@ class PlanningRepository {
   /// and kind cannot change.
   Future<void> saveDebt(Debt old, {required String title, required int principal, required int installments,
           required DateTime? firstDue, required int fees, required String note,
-          int? cardId, Set<int> replaces = const {}, DateTime? today, Rates? rates}) =>
+          Frequency frequency = Frequency.monthly, String schedule = '',
+          int? cardId, Set<int> replaces = const {}, bool inBalance = false, DateTime? today, Rates? rates}) =>
       db.transaction(() async {
         final row = DebtsCompanion(
             title: Value(title), principal: Value(principal), installments: Value(installments),
-            firstDue: Value(firstDue), fees: Value(fees), note: Value(note), cardId: Value(cardId));
+            firstDue: Value(firstDue), fees: Value(fees), note: Value(note), cardId: Value(cardId),
+            frequency: Value(frequency), schedule: Value(schedule));
         _checkFees(row);
+        _checkSchedule(row);
         final linked = await (db.select(db.transactions)..where((t) => t.debtId.equals(old.id))).get();
         final status = DebtStatus(old, linked);
         if (principal < status.paid) {
@@ -243,7 +268,7 @@ class PlanningRepository {
         }
         await (db.update(db.debts)..where((d) => d.id.equals(old.id))).write(row);
         if (cardId != null && old.cardId == null) {
-          await _putOnCard(old.id, replaces, today ?? DateTime.now(), rates ?? Rates(old.currency, const {}));
+          await _putOnCard(old.id, replaces, inBalance, today ?? DateTime.now(), rates ?? Rates(old.currency, const {}));
         }
       });
 
@@ -276,7 +301,7 @@ class PlanningRepository {
         final t = await (db.select(db.transactions)..where((x) => x.id.equals(txn.id))).getSingle();
         final plain = (t.type.isExpense || t.type.isIncome) && t.debtId == null && t.circleId == null;
         final fits = debt == null || t.type.isIncome == (debt.direction == DebtDirection.owedToMe);
-        if (!plain || !fits || t.currency != (debt?.currency ?? circle!.currency)) {
+        if (!plain || !fits || await ledger.hasRefund(t.id) || t.currency != (debt?.currency ?? circle!.currency)) {
           throw RuleException('This transaction cannot be used here.'.tr());
         }
         final int left;
@@ -341,6 +366,10 @@ class PlanningRepository {
         if (old == null && paidFrom != null) {
           await _moveForAsset(a, paidFrom, a.cost > 0 ? a.cost : assetValue(a), buying: true, date: paidOn ?? now, rates: rates!);
         }
+        if (old == null || priced || old.quantity != a.quantity) {
+          final bought = old == null && a.quantity > 0;
+          await _point(id, now: paidOn ?? now, units: bought ? a.quantity : 0, total: bought ? a.cost : 0);
+        }
         await db.settingsDao.put('karat.$id', '${karat ?? ''}');
         if (priced) await db.settingsDao.put('priced.$id', now.toIso8601String());
         return id;
@@ -352,6 +381,7 @@ class PlanningRepository {
       db.transaction(() async {
         for (final MapEntry(key: id, value: price) in prices.entries) {
           await (db.update(db.assets)..where((a) => a.id.equals(id))).write(AssetsCompanion(unitPrice: Value(price)));
+          await _point(id, now: now);
           await db.settingsDao.put('priced.$id', now.toIso8601String());
         }
         for (final MapEntry(key: id, value: karat) in karats.entries) {
@@ -359,6 +389,13 @@ class PlanningRepository {
         }
         if (gold24 != null) await db.settingsDao.put('goldPrice', '$gold24');
       });
+
+  /// Notes what the asset is now, for its history.
+  Future<void> _point(int id, {required DateTime now, double units = 0, int total = 0}) async {
+    final a = await (db.select(db.assets)..where((x) => x.id.equals(id))).getSingle();
+    await db.into(db.assetPoints).insert(AssetPointsCompanion.insert(
+        assetId: id, date: now, quantity: a.quantity, unitPrice: a.unitPrice, units: Value(units), total: Value(total)));
+  }
 
   /// Records [units] of [asset] bought or sold for [total] in its currency.
   /// Selling keeps the average cost. With an [account] the money moves too, as a
@@ -381,6 +418,7 @@ class PlanningRepository {
                 : (a.cost * quantity / a.quantity).round();
         await (db.update(db.assets)..where((x) => x.id.equals(a.id)))
             .write(AssetsCompanion(quantity: Value(quantity), cost: Value(cost)));
+        await _point(a.id, now: date, units: buying ? units : -units, total: total);
         if (account != null) await _moveForAsset(a, account, total, buying: buying, date: date, rates: rates);
       });
 
@@ -453,16 +491,7 @@ class PlanningRepository {
   /// [potsReceived] pots. Those happened before, so no balance changes.
   /// [sharesPaid] counts months, each for all the shares held.
   Future<void> addCircle(CirclesCompanion row, {int sharesPaid = 0, int potsReceived = 0, required Rates rates}) async {
-    if (row.myTurn.value < 1 || row.myTurn.value > row.members.value) {
-      throw RuleException('Your turn must be between 1 and {n}.'.tr({'n': row.members.value}));
-    }
-    final seen = {row.myTurn.value};
-    for (final t in row.extraTurns.present ? row.extraTurns.value.split(',') : const <String>[]) {
-      final turn = int.tryParse(t.trim());
-      if (t.trim().isNotEmpty && (turn == null || turn < 1 || turn > row.members.value || !seen.add(turn))) {
-        throw RuleException('Your other turns must be different months between 1 and {n}.'.tr({'n': row.members.value}));
-      }
-    }
+    _checkTurns(row);
     if (sharesPaid < 0 || sharesPaid > row.members.value) throw RuleException('Check how many shares you have paid.'.tr());
     await db.transaction(() async {
       final id = await db.into(db.circles).insert(row);
@@ -479,6 +508,57 @@ class PlanningRepository {
       }
     });
   }
+
+  static void _checkTurns(CirclesCompanion row) {
+    if (row.myTurn.value < 1 || row.myTurn.value > row.members.value) {
+      throw RuleException('Your turn must be between 1 and {n}.'.tr({'n': row.members.value}));
+    }
+    final seen = {row.myTurn.value};
+    for (final t in row.extraTurns.present ? row.extraTurns.value.split(',') : const <String>[]) {
+      final turn = int.tryParse(t.trim());
+      if (t.trim().isNotEmpty && (turn == null || turn < 1 || turn > row.members.value || !seen.add(turn))) {
+        throw RuleException('Your other turns must be different months between 1 and {n}.'.tr({'n': row.members.value}));
+      }
+    }
+  }
+
+  /// Changes a gam'eya. What was paid and received stays, so what is due each
+  /// month can only change while nothing is recorded.
+  Future<void> saveCircle(Circle old, CirclesCompanion row) => db.transaction(() async {
+        _checkTurns(row);
+        final before = await _circleStatus(old);
+        final after = CircleStatus(
+            old.copyWith(share: row.share.value, members: row.members.value, myTurn: row.myTurn.value, extraTurns: row.extraTurns.value),
+            before.moves);
+        if (before.moves.isNotEmpty && after.monthly != before.monthly) {
+          throw RuleException('You already recorded payments, so what you pay each month cannot change.'.tr());
+        }
+        if (after.total < max(before.paid, before.received) || before.received > 0 && after.pot != before.pot) {
+          throw RuleException('This does not fit what is already paid or received.'.tr());
+        }
+        await (db.update(db.circles)..where((c) => c.id.equals(old.id))).write(row);
+      });
+
+  /// Adds or changes a goal and what counts toward it.
+  Future<int> saveGoal(GoalsCompanion row, {Set<int> assets = const {}, Set<int> circles = const {}}) => db.transaction(() async {
+        // [GoalSources] has the asset too now.
+        final goal = row.copyWith(assetId: const Value(null));
+        final int id;
+        if (row.id.present) {
+          id = row.id.value;
+          await (db.update(db.goals)..where((g) => g.id.equals(id))).write(goal);
+          await (db.delete(db.goalSources)..where((s) => s.goalId.equals(id))).go();
+        } else {
+          id = await db.into(db.goals).insert(goal);
+        }
+        for (final a in assets) {
+          await db.into(db.goalSources).insert(GoalSourcesCompanion.insert(goalId: id, assetId: Value(a)));
+        }
+        for (final c in circles) {
+          await db.into(db.goalSources).insert(GoalSourcesCompanion.insert(goalId: id, circleId: Value(c)));
+        }
+        return id;
+      });
 
   /// A share paid or the pot received.
   Future<void> moveCircle(Circle c, TxType type, int amount, {Account? account, required DateTime date, required Rates rates}) =>

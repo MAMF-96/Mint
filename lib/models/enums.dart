@@ -13,6 +13,19 @@ enum AccountType {
   String get label => _label.tr();
 }
 
+/// The group of a category that was not given one, by its icon.
+const _groups = {
+  'groceries': 'Food & drinks', 'food': 'Food & drinks', 'coffee': 'Food & drinks', //
+  'home': 'Home & bills', 'bills': 'Home & bills', 'phone': 'Home & bills', 'installment': 'Home & bills',
+  'transport': 'Getting around', 'travel': 'Getting around',
+  'shopping': 'Shopping & fun', 'fun': 'Shopping & fun', 'subscription': 'Shopping & fun',
+  'health': 'Health & learning', 'education': 'Health & learning', 'family': 'Family & gifts',
+};
+final categoryGroups = {..._groups.values, 'Other'}.toList();
+
+/// The name of the group a category is in, in English when it is one of [categoryGroups].
+String groupOf(String? groupName, String? icon) => groupName ?? _groups[icon] ?? 'Other';
+
 /// How a transaction moves money.
 ///
 /// [isOut] is the effect on `accountId`; [isExpense]/[isIncome] decide whether
@@ -37,6 +50,7 @@ enum Frequency {
   weekly('Weekly', 'week'),
   biweekly('Every 2 weeks', '2 weeks'),
   monthly('Monthly', 'month'),
+  bimonthly('Every 2 months', '2 months'),
   quarterly('Every 3 months', '3 months'),
   halfYearly('Every 6 months', '6 months'),
   yearly('Yearly', 'year');

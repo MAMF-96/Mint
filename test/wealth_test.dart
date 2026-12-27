@@ -110,7 +110,7 @@ void main() {
   });
 
   test('money to spend leaves out card debt and archived accounts', () {
-    Account account(int id, AccountType type, {bool archived = false}) => Account(
+    Account account(int id, AccountType type, {bool archived = false}) => Account(excluded: false, isDefault: false, 
         id: id, workspaceId: 1, name: '$id', type: type, currency: 'EGP', openingBalance: 0, cardDigits: '',
         archived: archived);
     final m = moneyIn([

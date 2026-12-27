@@ -64,14 +64,14 @@ void main() {
 
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     final tables = jsonDecode(await BackupService(db).exportJson())['tables'] as Map;
     expect({for (final e in tables.entries) e.key: (e.value as List).length}, {
       'workspaces': 1, 'accounts': 2, 'categories': 1, 'debts': 1, 'recurring_rules': 1, 'transactions': 3, 'budgets': 1,
       'assets': 1, 'goals': 1, 'goal_contributions': 1, 'exchange_rates': 1, 'settings': 1, 'sms_items': 0,
       'circles': 0, 'price_items': 0, 'price_points': 0, 'warranties': 0, 'warranty_photos': 0,
-      'txn_photos': 0, 'budget_categories': 0, 'capture_rules': 0, //
+      'txn_photos': 0, 'budget_categories': 0, 'capture_rules': 0, 'refunds': 0, 'asset_points': 0, 'goal_sources': 0, //
     });
     expect(await db.ledgerDao.watchBalances(await db.ws()).first, {1: 5000 - 85 - 1000 - 700, 3: 1000});
     final coffee = (await db.ledgerDao.watchTransactions(1).first).last;
@@ -91,7 +91,7 @@ void main() {
     await old.close();
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
     final budget = await db.select(db.budgets).getSingle();
     expect((budget.amount, budget.name), (500, null));
   });

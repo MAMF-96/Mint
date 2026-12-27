@@ -45,7 +45,11 @@ class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
 
   Stream<List<Account>> watchAccounts(int ws) => (select(accounts)
         ..where((a) => a.workspaceId.equals(ws))
-        ..orderBy([(a) => OrderingTerm(expression: a.archived), (a) => OrderingTerm(expression: a.id)]))
+        ..orderBy([
+          (a) => OrderingTerm(expression: a.archived),
+          (a) => OrderingTerm.desc(a.isDefault),
+          (a) => OrderingTerm(expression: a.id),
+        ]))
       .watch();
 
   Stream<List<Category>> watchCategories(int ws) =>
@@ -108,6 +112,8 @@ class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
               t,
         ]);
   }
+
+  Stream<List<Refund>> watchRefunds() => select(attachedDatabase.refunds).watch();
 
   /// Which transactions have a receipt photo, without loading any.
   Stream<Set<int>> watchPhotoIds() {

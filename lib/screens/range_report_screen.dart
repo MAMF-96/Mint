@@ -51,7 +51,7 @@ class _RangeReportScreenState extends ConsumerState<RangeReportScreen> {
     final text = Theme.of(context).textTheme;
     final categories = categoryMap(ref);
     final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a};
-    final report = RangeReport(txns ?? const [], rates, _from, _to);
+    final report = RangeReport(countedTxns(txns ?? const [], ref.watch(refundsProvider).value ?? const []), rates, _from, _to);
 
     Object? keyOf(Txn t) => switch (_by) {
           _By.category => t.categoryId,

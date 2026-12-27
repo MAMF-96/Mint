@@ -59,7 +59,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
         else
           ..._review(
               context,
-              YearReview(txns, ref.watch(ratesProvider), _year, today,
+              YearReview(countedTxns(txns, ref.watch(refundsProvider).value ?? const []), ref.watch(ratesProvider), _year, today,
                   firstDate: first,
                   subscriptionRules: {
                     for (final r in ref.watch(rulesProvider).value ?? const <RecurringRule>[]) if (r.isSubscription) r.id,

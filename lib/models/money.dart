@@ -76,6 +76,10 @@ int? parseMoney(String input, String currency) {
   return (double.parse(s) * minorUnits(currency)).round();
 }
 
+/// What InstaPay takes from a transfer in EGP: 0.1%, at least 50 piastres and
+/// at most 20 pounds. The user can change it, because banks may charge differently.
+int instapayFee(int amount) => (amount / 1000).round().clamp(50, 2000);
+
 /// Hand-entered exchange rates: one unit of a currency in [base].
 class Rates {
   const Rates(this.base, this.perUnit);

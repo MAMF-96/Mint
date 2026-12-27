@@ -16,7 +16,7 @@ part 'database.g.dart';
   // Parents before children: restore inserts in this order.
   tables: [
     Workspaces, Accounts, Categories, Debts, Circles, //
-    RecurringRules, Transactions, TxnPhotos, Budgets, BudgetCategories, CaptureRules, Assets, Goals, GoalContributions, PriceItems, PricePoints, //
+    RecurringRules, Transactions, Refunds, TxnPhotos, Budgets, BudgetCategories, CaptureRules, Assets, AssetPoints, Goals, GoalSources, GoalContributions, PriceItems, PricePoints, //
     Warranties, WarrantyPhotos, ExchangeRates, Settings, SmsItems,
   ],
   daos: [LedgerDao, PlanningDao, SettingsDao],
@@ -25,7 +25,7 @@ class MintDatabase extends _$MintDatabase {
   MintDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'mint'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   /// To change the schema: edit tables.dart, bump [schemaVersion], run
   /// `dart run drift_dev make-migrations`, then add the step below.
@@ -61,6 +61,18 @@ class MintDatabase extends _$MintDatabase {
                 await m.addColumn(a, c);
               }
               await customStatement('PRAGMA user_version = 4');
+            }), from4To5: (m, schema) => transaction(() async {
+              for (final t in [schema.refunds, schema.assetPoints, schema.goalSources]) {
+                await m.createTable(t);
+              }
+              final a = schema.accounts, d = schema.debts;
+              for (final (table, column) in [
+                (a, a.excluded), (a, a.isDefault), (a, a.billAmount), (a, a.billClosed), (schema.categories, schema.categories.groupName), //
+                (d, d.frequency), (d, d.schedule), (schema.transactions, schema.transactions.uncounted), (schema.budgets, schema.budgets.month),
+              ]) {
+                await m.addColumn(table, column);
+              }
+              await customStatement('PRAGMA user_version = 5');
             })),
         beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
       );

@@ -34,6 +34,16 @@ class Accounts extends Table with InWorkspace {
   /// Comma-separated last-4 digits, used to match bank SMS.
   TextColumn get cardDigits => text().withDefault(const Constant(''))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
+
+  /// Its balance stays out of totals.
+  BoolColumn get excluded => boolean().withDefault(const Constant(false))();
+
+  /// Listed first, so new transactions start with it.
+  BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
+
+  // Credit cards only: what the bank says the bill that closed on [billClosed] is.
+  IntColumn get billAmount => integer().nullable()();
+  DateTimeColumn get billClosed => dateTime().nullable()();
 }
 
 @DataClassName('Category')
@@ -41,6 +51,9 @@ class Categories extends Table with InWorkspace {
   TextColumn get name => text()();
   BoolColumn get isIncome => boolean().withDefault(const Constant(false))();
   TextColumn get icon => text().withDefault(const Constant('other'))();
+
+  /// Which categories it is shown and summed with. Null follows the icon.
+  TextColumn get groupName => text().nullable()();
 }
 
 /// Loans and installment plans.
@@ -60,6 +73,13 @@ class Debts extends Table with InWorkspace {
 
   /// The credit card the bank charges each installment to.
   IntColumn get cardId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.setNull)();
+
+  /// How far apart the installments are.
+  TextColumn get frequency => textEnum<Frequency>().withDefault(const Constant('monthly'))();
+
+  /// Every payment as `2027-01-15:50000`, comma-separated, when they are not
+  /// all the same. Empty when they are.
+  TextColumn get schedule => text().withDefault(const Constant(''))();
   TextColumn get note => text().withDefault(const Constant(''))();
 }
 
@@ -127,6 +147,22 @@ class Transactions extends Table with InWorkspace {
   IntColumn get debtId => integer().nullable().references(Debts, #id, onDelete: KeyAction.cascade)();
   IntColumn get circleId => integer().nullable().references(Circles, #id, onDelete: KeyAction.cascade)();
   IntColumn get recurringId => integer().nullable().references(RecurringRules, #id, onDelete: KeyAction.setNull)();
+
+  /// Moves the balance but stays out of spending, income and budgets.
+  BoolColumn get uncounted => boolean().withDefault(const Constant(false))();
+}
+
+/// Money that came in ([refundId]) for something paid before ([expenseId]).
+/// [amount] is in their currency, which is the same. It lowers that spending
+/// and is not income.
+class Refunds extends Table {
+  @ReferenceName('refundsGiven')
+  IntColumn get refundId => integer().references(Transactions, #id, onDelete: KeyAction.cascade)();
+  @ReferenceName('refundsGot')
+  IntColumn get expenseId => integer().references(Transactions, #id, onDelete: KeyAction.cascade)();
+  IntColumn get amount => integer()();
+  @override
+  Set<Column> get primaryKey => {refundId, expenseId};
 }
 
 /// A monthly limit in the base currency. With no category it covers the whole
@@ -136,6 +172,10 @@ class Budgets extends Table with InWorkspace {
   IntColumn get amount => integer()();
   IntColumn get alertPercent => integer().withDefault(const Constant(80))();
   TextColumn get name => text().nullable()();
+
+  /// A day in the only budget month this is for. It replaces the usual limit
+  /// then. Null is every month.
+  DateTimeColumn get month => dateTime().nullable()();
 }
 
 class BudgetCategories extends Table {
@@ -192,6 +232,21 @@ class Assets extends Table with InWorkspace {
   IntColumn get accountId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.setNull)();
 }
 
+/// What an asset was on a day: each price typed in, purchase and sale.
+class AssetPoints extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get assetId => integer().references(Assets, #id, onDelete: KeyAction.cascade)();
+  DateTimeColumn get date => dateTime()();
+
+  /// Held after this, and the price of one then.
+  RealColumn get quantity => real()();
+  IntColumn get unitPrice => integer()();
+
+  /// Bought (above zero) or sold (below), for [total]. Zero for a new price only.
+  RealColumn get units => real().withDefault(const Constant(0))();
+  IntColumn get total => integer().withDefault(const Constant(0))();
+}
+
 class Goals extends Table with InWorkspace {
   TextColumn get name => text()();
   IntColumn get target => integer()();
@@ -201,8 +256,17 @@ class Goals extends Table with InWorkspace {
   /// Set when the goal is for a time of year, so it can start again.
   TextColumn get season => textEnum<Season>().nullable()();
 
-  /// An asset whose value counts toward the goal.
+  /// An asset whose value counts toward the goal. Mint 1.4 allowed only one;
+  /// [GoalSources] has the rest, and saving a goal moves this one there.
   IntColumn get assetId => integer().nullable().references(Assets, #id, onDelete: KeyAction.setNull)();
+}
+
+/// An asset or a gam'eya that counts toward a goal: one of the two is set.
+class GoalSources extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get goalId => integer().references(Goals, #id, onDelete: KeyAction.cascade)();
+  IntColumn get assetId => integer().nullable().references(Assets, #id, onDelete: KeyAction.cascade)();
+  IntColumn get circleId => integer().nullable().references(Circles, #id, onDelete: KeyAction.cascade)();
 }
 
 /// Money earmarked for a goal. It does not move between accounts.
