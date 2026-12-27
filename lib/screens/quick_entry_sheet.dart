@@ -18,7 +18,7 @@ import '../widgets/photo_field.dart';
 
 /// Adds or edits a transaction. [capture] pre-fills from a bank message.
 class QuickEntrySheet extends ConsumerStatefulWidget {
-  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat});
+  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat, this.title = '', this.subscription = false});
   final Txn? edit;
   final Capture? capture;
 
@@ -28,19 +28,24 @@ class QuickEntrySheet extends ConsumerStatefulWidget {
   final TxType? type;
   final Frequency? repeat;
 
+  /// Filled in for a new one.
+  final String title;
+  final bool subscription;
+
   @override
   ConsumerState<QuickEntrySheet> createState() => _QuickEntrySheetState();
 }
 
 class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
-  final _amount = TextEditingController(), _title = TextEditingController(), _note = TextEditingController();
+  final _amount = TextEditingController(), _note = TextEditingController();
+  late final _title = TextEditingController(text: widget.title);
   late TxType _type;
   late String _currency;
   late DateTime _date;
   int? _accountId, _toAccountId, _categoryId;
   bool _categoryTouched = false;
   late Frequency? _repeat = widget.repeat;
-  bool _subscription = false;
+  late bool _subscription = widget.subscription;
   bool _remember = false;
 
   /// Saved only when changed here, so saving can never drop one that is not shown yet.
@@ -77,6 +82,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _categoryTouched = true;
       _loadPhoto(e.id);
     }
+    if (widget.title.isNotEmpty) _suggest();
     if (widget.capture case final capture?) {
       final p = capture.parsed;
       _date = capture.sms.date;
