@@ -504,7 +504,7 @@ void main() {
       });
       await open(tester, CircleDetailSheet(id));
       expect(find.text('استلمت \u2066EGP 4,000\u2069 من القبض، وباقي \u2066EGP 6,000\u2069'), findsOneWidget);
-      expect(find.text('معاك 2 أسهم، أدوار 3, 7: EGP 2,000 في الشهر'), findsOneWidget);
+      expect(find.text('معاك 2 أسهم، أدوار 3, 7: \u2066EGP 2,000\u2069 في الشهر'), findsOneWidget);
       await close(tester);
     });
 

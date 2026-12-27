@@ -1,0 +1,2 @@
+const arMoney = <String, String>{
+};
