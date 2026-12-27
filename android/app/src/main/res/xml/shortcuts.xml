@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_notification"
+        android:shortcutId="add"
+        android:shortcutShortLabel="@string/add_transaction">
+        <intent
+            android:action="com.local.mint.ADD"
+            android:targetClass="com.local.mint.MainActivity"
+            android:targetPackage="com.local.mint" />
+    </shortcut>
+</shortcuts>

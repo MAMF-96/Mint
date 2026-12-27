@@ -1,0 +1,121 @@
+import 'package:drift/drift.dart';
+
+import '../data/db/database.dart';
+import '../models/money.dart';
+import '../services/text_parser.dart';
+
+/// A rule was broken. [message] is shown to the user as is.
+class RuleException implements Exception {
+  RuleException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+class LedgerRepository {
+  LedgerRepository(this.db);
+  final MintDatabase db;
+
+  /// [amount] in [account]'s currency, or an error naming the missing rate.
+  static int inCurrencyOf(Account account, int amount, String currency, Rates rates) =>
+      rates.convert(amount, currency, account.currency) ??
+      (throw RuleException('Set the $currency to ${account.currency} exchange rate in Settings first.'));
+
+  /// Inserts when [id] is null, otherwise replaces the row. Amounts for the
+  /// accounts are converted at today's rate unless given.
+  Future<int> saveTxn({
+    int? id,
+    required int workspaceId,
+    required TxType type,
+    required int amount,
+    required String currency,
+    required Account account,
+    int? accountAmount,
+    Account? toAccount,
+    int? toAmount,
+    int? categoryId,
+    required DateTime date,
+    String title = '',
+    String note = '',
+    int? recurringId,
+    required Rates rates,
+  }) async {
+    if (amount <= 0) throw RuleException('Enter an amount above zero.');
+    if (type == TxType.transfer) {
+      if (toAccount == null) throw RuleException('Choose the account to transfer to.');
+      if (toAccount.id == account.id) throw RuleException('Choose two different accounts.');
+    }
+    final row = TransactionsCompanion(
+      workspaceId: Value(workspaceId),
+      type: Value(type),
+      amount: Value(amount),
+      currency: Value(currency),
+      accountId: Value(account.id),
+      accountAmount: Value(accountAmount ?? inCurrencyOf(account, amount, currency, rates)),
+      toAccountId: Value(type == TxType.transfer ? toAccount!.id : null),
+      toAmount: Value(
+          type == TxType.transfer ? toAmount ?? inCurrencyOf(toAccount!, amount, currency, rates) : null),
+      categoryId: Value(type.isExpense || type.isIncome ? categoryId : null),
+      date: Value(date),
+      title: Value(title.trim()),
+      note: Value(note.trim()),
+      recurringId: recurringId == null ? const Value.absent() : Value(recurringId),
+    );
+    if (id == null) return db.into(db.transactions).insert(row);
+    await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(row);
+    return id;
+  }
+
+  /// Staff transactions are one side of a ledger entry: deleting one removes
+  /// that entry or settlement too, and the foreign key removes the transaction.
+  Future<void> deleteTxn(Txn t) async {
+    if (t.settlementId case final id?) {
+      await (db.delete(db.settlements)..where((s) => s.id.equals(id))).go();
+    } else if (t.staffEntryId case final id?) {
+      await (db.delete(db.staffEntries)..where((s) => s.id.equals(id))).go();
+    } else {
+      await (db.delete(db.transactions)..where((x) => x.id.equals(t.id))).go();
+    }
+  }
+
+  Future<void> saveAccount(AccountsCompanion row) async {
+    if (!row.id.present) {
+      await db.into(db.accounts).insert(row);
+      return;
+    }
+    final old = await db.ledgerDao.account(row.id.value);
+    if (row.currency.present && row.currency.value != old.currency && await db.ledgerDao.accountInUse(old.id)) {
+      throw RuleException('This account has transactions, so its currency cannot change.');
+    }
+    await (db.update(db.accounts)..where((a) => a.id.equals(old.id))).write(row);
+  }
+
+  /// Makes the current balance equal [target] without adding a transaction.
+  Future<void> correctBalance(Account a, {required int current, required int target}) =>
+      (db.update(db.accounts)..where((x) => x.id.equals(a.id)))
+          .write(AccountsCompanion(openingBalance: Value(a.openingBalance + target - current)));
+
+  /// Deletes an unused account. One with history is archived instead.
+  /// Returns true if it was deleted.
+  Future<bool> removeAccount(Account a) => db.transaction(() async {
+        if (!await db.ledgerDao.accountInUse(a.id)) {
+          await (db.delete(db.accounts)..where((x) => x.id.equals(a.id))).go();
+          return true;
+        }
+        await (db.update(db.accounts)..where((x) => x.id.equals(a.id)))
+            .write(const AccountsCompanion(archived: Value(true)));
+        await (db.update(db.recurringRules)..where((r) => r.accountId.equals(a.id) | r.toAccountId.equals(a.id)))
+            .write(const RecurringRulesCompanion(active: Value(false)));
+        return false;
+      });
+
+  /// The category used last time for this title, else a keyword match.
+  Future<int?> suggestCategory(int ws, String title, List<Category> categories, {required bool isIncome}) async {
+    if (title.trim().isEmpty) return null;
+    final allowed = categories.where((c) => c.isIncome == isIncome);
+    final last = await db.ledgerDao.lastWithTitle(ws, title.trim());
+    if (allowed.any((c) => c.id == last?.categoryId)) return last!.categoryId;
+    final icon = guessCategoryIcon(title);
+    return allowed.where((c) => c.icon == icon).firstOrNull?.id;
+  }
+}

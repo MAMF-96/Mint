@@ -1,0 +1,72 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart';
+
+import '../data/db/database.dart';
+import '../models/money.dart';
+import '../services/native.dart';
+import '../services/text_parser.dart';
+import 'ledger_repository.dart';
+
+class AppSettings {
+  AppSettings(this._v);
+  final Map<String, String> _v;
+
+  String get baseCurrency => _v['baseCurrency'] ?? 'EGP';
+
+  /// First day of the budget month, e.g. payday. 1-28.
+  int get monthStartDay => int.tryParse(_v['monthStartDay'] ?? '') ?? 1;
+  String get themeMode => _v['themeMode'] ?? 'system';
+  int? get workspaceId => int.tryParse(_v['workspaceId'] ?? '');
+  bool get reminders => _v['reminders'] == 'true';
+  bool get smsImport => _v['smsImport'] == 'true';
+  DateTime? get smsScannedTo => switch (int.tryParse(_v['smsScannedTo'] ?? '')) {
+        final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
+        null => null,
+      };
+}
+
+class SettingsRepository {
+  SettingsRepository(this.db);
+  final MintDatabase db;
+
+  /// Re-expresses exchange rates and budgets in the new base currency.
+  Future<void> changeBaseCurrency(Rates old, String base) async {
+    if (base == old.base) return;
+    final unit = old.rateOf(base) ?? (throw RuleException('Set the $base exchange rate first.'));
+    await db.transaction(() async {
+      for (final b in await db.select(db.budgets).get()) {
+        await (db.update(db.budgets)..where((x) => x.id.equals(b.id)))
+            .write(BudgetsCompanion(amount: Value(old.convert(b.amount, old.base, base)!)));
+      }
+      await db.delete(db.exchangeRates).go();
+      for (final e in {...old.perUnit, old.base: 1.0}.entries) {
+        if (e.key != base) await db.settingsDao.setRate(e.key, e.value / unit);
+      }
+      await db.settingsDao.put('baseCurrency', base);
+    });
+  }
+
+  /// Reads new inbox messages and queues bank SMS for review. The rest are
+  /// dropped without being stored.
+  Future<int> scanSms(AppSettings s, DateTime now) async {
+    // Overlap by a day in case a message arrived late; keys prevent repeats.
+    final since = s.smsScannedTo?.subtract(const Duration(days: 1)) ?? now.subtract(const Duration(days: 60));
+    final messages = await Native.readSms(since);
+    final rows = [
+      for (final m in messages)
+        if (parseBankSms(m.body) != null)
+          SmsItemsCompanion.insert(
+            key: sha256.convert(utf8.encode('${m.sender}|${m.date.millisecondsSinceEpoch}|${m.body}')).toString(),
+            sender: m.sender,
+            body: m.body,
+            date: m.date,
+            status: SmsStatus.pending,
+          ),
+    ];
+    await db.settingsDao.addSms(rows);
+    await db.settingsDao.put('smsScannedTo', '${now.millisecondsSinceEpoch}');
+    return rows.length;
+  }
+}

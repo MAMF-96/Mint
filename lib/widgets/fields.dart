@@ -1,0 +1,152 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/db/database.dart';
+import '../models/dates.dart';
+import '../models/money.dart';
+import '../repositories/ledger_repository.dart';
+import 'common.dart';
+import 'theme.dart';
+
+/// Reads a money field, or explains what is wrong with it.
+int readMoney(TextEditingController c, String currency, {bool allowZero = false, String name = 'amount'}) {
+  final text = c.text.trim();
+  if (text.isEmpty && allowZero) return 0;
+  final v = parseMoney(text, currency);
+  if (v == null || (v <= 0 && !allowZero)) throw RuleException('Enter a valid $name.');
+  return v;
+}
+
+String readText(TextEditingController c, String name) =>
+    c.text.trim().isEmpty ? throw RuleException('Enter a $name.') : c.text.trim();
+
+class MoneyField extends StatelessWidget {
+  const MoneyField(this.controller, this.currency, {super.key, this.label = 'Amount', this.onChanged, this.autofocus = false, this.large = false});
+  final TextEditingController controller;
+  final String currency, label;
+  final ValueChanged<String>? onChanged;
+  final bool autofocus, large;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: controller,
+        autofocus: autofocus,
+        onChanged: onChanged,
+        style: large ? Theme.of(context).textTheme.headlineSmall : null,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[-0-9٠-٩۰-۹.,٫٬]'))],
+        decoration: InputDecoration(labelText: label, prefixText: '$currency '),
+      );
+}
+
+class TextInput extends StatelessWidget {
+  const TextInput(this.controller, this.label, {super.key, this.hint, this.onChanged, this.keyboard, this.lines = 1});
+  final TextEditingController controller;
+  final String label;
+  final String? hint;
+  final ValueChanged<String>? onChanged;
+  final TextInputType? keyboard;
+  final int lines;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: controller,
+        onChanged: onChanged,
+        keyboardType: keyboard,
+        minLines: 1,
+        maxLines: lines,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(labelText: label, hintText: hint),
+      );
+}
+
+class Picker<T> extends StatelessWidget {
+  const Picker({super.key, required this.label, required this.value, required this.items, required this.onChanged});
+  final String label;
+  final T value;
+  final Map<T, String> items;
+  final ValueChanged<T>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<T>(
+        // The field keeps its own state, so rebuild it when the value changes elsewhere.
+        key: ValueKey((label, value, items.length)),
+        initialValue: items.containsKey(value) ? value : null,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          for (final e in items.entries)
+            DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: onChanged == null ? null : (v) => onChanged!(v as T),
+      );
+}
+
+class CurrencyPicker extends StatelessWidget {
+  const CurrencyPicker(this.value, this.onChanged, {super.key, this.label = 'Currency'});
+  final String value, label;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => Picker<String>(
+      label: label, value: value, items: {for (final c in {...currencies, value}) c: c}, onChanged: onChanged);
+}
+
+/// Open accounts, plus [selected] even if it is archived.
+Map<int, String> accountItems(List<Account> accounts, {int? selected, String? currency}) => {
+      for (final a in accounts)
+        if ((!a.archived || a.id == selected) && (currency == null || a.currency == currency))
+          a.id: '${a.name} (${a.currency})',
+    };
+
+class DateField extends StatelessWidget {
+  const DateField(this.value, this.onChanged, {super.key, this.label = 'Date', this.onClear});
+  final DateTime? value;
+  final ValueChanged<DateTime> onChanged;
+  final String label;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () async {
+          final now = DateTime.now();
+          final old = value ?? now;
+          final d = await showDatePicker(
+              context: context, initialDate: old, firstDate: DateTime(2000), lastDate: DateTime(now.year + 30));
+          // Keep the time of day so same-day items stay in entry order.
+          if (d != null) onChanged(DateTime(d.year, d.month, d.day, old.hour, old.minute));
+        },
+        child: InputDecorator(
+          isEmpty: value == null,
+          decoration: InputDecoration(
+            labelText: label,
+            suffixIcon: value != null && onClear != null
+                ? IconButton(tooltip: 'Clear', onPressed: onClear, icon: const Icon(Icons.close))
+                : const Icon(Icons.calendar_today_outlined, size: 20),
+          ),
+          child: Text(value == null ? '' : relativeOrDate(value!)),
+        ),
+      );
+
+  static String relativeOrDate(DateTime d) => daysBetween(DateTime.now(), d) == 0 ? 'Today' : shortDate(d);
+}
+
+class CategoryChips extends StatelessWidget {
+  const CategoryChips({super.key, required this.categories, required this.selected, required this.onChanged});
+  final List<Category> categories;
+  final int? selected;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 4, children: [
+        for (final c in categories)
+          ChoiceChip(
+            avatar: Icon(categoryIcon(c.icon), size: 18),
+            showCheckmark: false,
+            label: Text(c.name),
+            selected: c.id == selected,
+            onSelected: (on) => onChanged(on ? c.id : null),
+          ),
+      ]);
+}

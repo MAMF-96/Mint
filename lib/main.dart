@@ -1,0 +1,123 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'providers/lock_provider.dart';
+import 'providers/providers.dart';
+import 'screens/home_shell.dart';
+import 'screens/lock_screen.dart';
+import 'screens/quick_entry_sheet.dart';
+import 'services/native.dart';
+import 'widgets/common.dart';
+import 'widgets/theme.dart';
+
+void main() => runApp(const ProviderScope(child: MintApp()));
+
+class MintApp extends ConsumerStatefulWidget {
+  const MintApp({super.key});
+  @override
+  ConsumerState<MintApp> createState() => _MintAppState();
+}
+
+class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Once the settings and rates have loaded.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) ref.read(lockProvider.notifier).onBackground();
+    if (state == AppLifecycleState.resumed) {
+      ref.read(todayProvider.notifier).refresh();
+      _refresh();
+    }
+  }
+
+  bool _refreshing = false;
+
+  /// Work due on every open: automatic transactions, new bank SMS and a
+  /// request from the home-screen widget.
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    _refreshing = true;
+    try {
+      await ref.read(settingsReadyProvider.future);
+      final now = DateTime.now();
+      await _step('recurring', () => ref.read(planningProvider).postDue(now, ref.read(ratesProvider)));
+      final settings = ref.read(settingsProvider);
+      if (settings.smsImport) {
+        // Fails when the permission was revoked: Settings shows how to fix it.
+        await _step('sms', () => ref.read(settingsRepoProvider).scanSms(settings, now));
+      }
+      await _step('shortcut', () async {
+        if (await Native.takeAddRequest()) _addRequested = true;
+      });
+      _openAdd();
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  static Future<void> _step(String name, Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e, s) {
+      FlutterError.reportError(FlutterErrorDetails(exception: e, stack: s, library: 'mint $name'));
+    }
+  }
+
+  bool _addRequested = false;
+  void _openAdd() {
+    final context = navigatorKey.currentContext;
+    if (!_addRequested || context == null || ref.read(workspaceProvider) == null) return;
+    if (ref.read(lockProvider).status != LockStatus.unlocked) return;
+    _addRequested = false;
+    showSheet(context, const QuickEntrySheet());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locked = ref.watch(lockProvider.select((s) => s.status)) != LockStatus.unlocked;
+    ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openAdd()));
+    // Keep reminders in step with every change to bills and debts.
+    ref.listen(
+        remindersProvider,
+        (_, next) => _step('reminders', () async {
+              if (!next.hasValue) return;
+              final items = next.value;
+              final reminders = ref.read(reminderProvider);
+              items == null ? await reminders.cancelAll() : await reminders.schedule(items, DateTime.now());
+            }));
+    return MaterialApp(
+      title: 'Mint',
+      debugShowCheckedModeBanner: false,
+      navigatorKey: navigatorKey,
+      theme: mintTheme(Brightness.light),
+      darkTheme: mintTheme(Brightness.dark),
+      themeMode: ThemeMode.values.byName(ref.watch(settingsProvider).themeMode),
+      home: const HomeShell(),
+      // Above the navigator, so sheets and pages keep their state under the lock.
+      builder: (context, child) => Stack(children: [
+        Offstage(offstage: locked, child: ExcludeFocus(excluding: locked, child: child!)),
+        if (locked) const Positioned.fill(child: _LockLayer()),
+      ]),
+    );
+  }
+}
+
+/// The lock screen has text fields, which need an Overlay of their own here.
+class _LockLayer extends StatelessWidget {
+  const _LockLayer();
+  @override
+  Widget build(BuildContext context) =>
+      Overlay(initialEntries: [OverlayEntry(builder: (_) => const LockScreen())]);
+}

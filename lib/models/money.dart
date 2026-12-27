@@ -1,0 +1,67 @@
+import 'dart:math';
+
+import 'package:intl/intl.dart';
+
+/// Currencies offered in pickers. Any other code still displays correctly.
+const currencies = [
+  'EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR', 'JOD', 'LYD', 'TRY', 'CHF', 'CAD', 'CNY', 'JPY', //
+];
+
+const _decimals = {'KWD': 3, 'BHD': 3, 'OMR': 3, 'JOD': 3, 'LYD': 3, 'TND': 3, 'IQD': 3, 'JPY': 0};
+
+int decimalsOf(String currency) => _decimals[currency] ?? 2;
+int minorUnits(String currency) => pow(10, decimalsOf(currency)).toInt();
+
+/// 123450 EGP minor units -> "EGP 1,234.5".
+String formatMoney(int minor, String currency, {bool sign = false}) {
+  final digits = decimalsOf(currency);
+  final whole = minor % minorUnits(currency) == 0;
+  final text = NumberFormat.currency(symbol: '', decimalDigits: whole ? 0 : digits, locale: 'en_US')
+      .format(minor.abs() / minorUnits(currency));
+  final prefix = minor < 0 ? '−' : (sign && minor > 0 ? '+' : '');
+  return '$prefix$currency $text';
+}
+
+/// For axis ticks and tight spaces: "12.5K".
+String formatCompact(int minor, String currency) =>
+    NumberFormat.compact(locale: 'en_US').format(minor / minorUnits(currency));
+
+/// Plain number for text fields and CSV, without grouping.
+String moneyToInput(int minor, String currency) {
+  final digits = decimalsOf(currency);
+  final text = (minor / minorUnits(currency)).toStringAsFixed(digits);
+  return digits > 0 && text.endsWith('.${'0' * digits}') ? text.substring(0, text.length - digits - 1) : text;
+}
+
+/// Arabic-Indic and Persian digits and separators to ASCII.
+String asciiDigits(String s) => s
+    .replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x660}')
+    .replaceAllMapped(RegExp('[۰-۹]'), (m) => '${m[0]!.codeUnitAt(0) - 0x6F0}')
+    .replaceAll('٫', '.')
+    .replaceAll('٬', ',');
+
+/// Parses user input to minor units. Null if it is not a plain number.
+int? parseMoney(String input, String currency) {
+  final s = asciiDigits(input).replaceAll(RegExp(r'[,\s]'), '');
+  if (!RegExp(r'^-?(\d{1,12}(\.\d*)?|\.\d+)$').hasMatch(s)) return null;
+  return (double.parse(s) * minorUnits(currency)).round();
+}
+
+/// Hand-entered exchange rates: one unit of a currency in [base].
+class Rates {
+  const Rates(this.base, this.perUnit);
+  final String base;
+  final Map<String, double> perUnit;
+
+  double? rateOf(String currency) => currency == base ? 1 : perUnit[currency];
+
+  /// Null when a rate is missing. Callers must surface that, not assume 1:1.
+  int? convert(int minor, String from, String to) {
+    if (from == to) return minor;
+    final a = rateOf(from), b = rateOf(to);
+    if (a == null || b == null) return null;
+    return (minor / minorUnits(from) * a / b * minorUnits(to)).round();
+  }
+
+  int? toBase(int minor, String from) => convert(minor, from, base);
+}

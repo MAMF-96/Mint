@@ -1,0 +1,254 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mint/data/db/database.dart';
+import 'package:mint/models/dates.dart';
+import 'package:mint/providers/lock_provider.dart';
+import 'package:mint/providers/providers.dart';
+import 'package:mint/repositories/hr_repository.dart';
+import 'package:mint/repositories/ledger_repository.dart';
+import 'package:mint/repositories/planning_repository.dart';
+import 'package:mint/screens/home_shell.dart';
+import 'package:mint/screens/lock_screen.dart';
+import 'package:mint/widgets/theme.dart';
+
+import 'helpers.dart';
+
+/// Opens every screen with real data. A layout overflow or build error fails
+/// the test. Set MINT_SHOTS to a folder to save screenshots.
+final _shots = Platform.environment['MINT_SHOTS'];
+
+class _FakeLock extends LockNotifier {
+  _FakeLock(this._initial);
+  final AppLock _initial;
+  @override
+  AppLock build() => _initial;
+}
+
+// The default test font is far wider than Roboto and reports false overflows.
+Future<void> _loadFonts() async {
+  final root = Platform.environment['FLUTTER_ROOT'];
+  if (root == null) return;
+  final dir = '$root/bin/cache/artifacts/material_fonts';
+  Future<ByteData> read(String f) async => ByteData.sublistView(await File('$dir/$f').readAsBytes());
+  final roboto = FontLoader('Roboto');
+  for (final w in ['Regular', 'Medium', 'Bold']) {
+    roboto.addFont(read('Roboto-$w.ttf'));
+  }
+  await roboto.load();
+  await (FontLoader('MaterialIcons')..addFont(read('MaterialIcons-Regular.otf'))).load();
+}
+
+Future<void> _seed(MintDatabase db) async {
+  final ledger = LedgerRepository(db), hr = HrRepository(db);
+  final planning = PlanningRepository(db, ledger);
+  final now = DateTime.now(), ws = await db.ws(WorkspaceKind.personal), hrWs = await db.ws(WorkspaceKind.hr);
+  final cash = await db.cash(ws), hrCash = await db.cash(hrWs);
+  await db.settingsDao.setRate('USD', 50);
+  // One account is far larger than the rest, to test long amounts.
+  Future<Account> account(String name, AccountType type, {String currency = 'EGP', int opening = 0, int? limit}) async {
+    final id = await db.into(db.accounts).insert(AccountsCompanion.insert(
+        workspaceId: ws, name: name, type: type, currency: currency, openingBalance: Value(opening),
+        creditLimit: Value(limit), dueDay: Value(limit == null ? null : 5), cardDigits: const Value('1234')));
+    return db.ledgerDao.account(id);
+  }
+
+  final bank = await account('CIB', AccountType.bank, opening: 8000000);
+  await account('Vodafone Cash', AccountType.wallet, opening: 125050);
+  await account('A very long account name for land', AccountType.bank, opening: 98765432109);
+  final visa = await account('Visa Platinum', AccountType.card, limit: 5000000);
+  await account('Dollar savings', AccountType.bank, currency: 'USD', opening: 120000);
+  final cats = {for (final c in await db.ledgerDao.watchCategories(ws).first) (c.icon, c.isIncome): c.id};
+  for (var m = 0; m < 6; m++) {
+    final month = addMonths(DateTime(now.year, now.month), -m);
+    Future<void> add(TxType type, int amount, String title, String icon, Account a, [int day = 1]) => ledger.saveTxn(
+        workspaceId: ws, type: type, amount: amount, currency: 'EGP', account: a, title: title,
+        categoryId: cats[(icon, type.isIncome)], date: DateTime(month.year, month.month, day, 12), rates: egp);
+    await add(TxType.income, 3500000, 'Salary', 'salary', bank);
+    await add(TxType.expense, 900000, 'Rent', 'home', bank);
+    await add(TxType.expense, 420000 + m * 35000, 'Carrefour', 'groceries', visa);
+    await add(TxType.expense, 260000 - m * 20000, 'Talabat', 'food', visa);
+    await add(TxType.expense, 19999, 'Netflix', 'subscription', visa);
+    await add(TxType.expense, 95000, 'Uber', 'transport', cash);
+    await add(TxType.expense, 8500, 'قهوة مع أحمد', 'coffee', cash);
+  }
+  await db.planningDao.setBudget(ws, null, 2000000, 80);
+  await db.planningDao.setBudget(ws, cats[('groceries', false)], 400000, 80);
+  await db.planningDao.setBudget(ws, cats[('food', false)], 300000, 80);
+  await planning.saveRule(RecurringRulesCompanion.insert(
+      workspaceId: ws, title: 'Gym', type: TxType.expense, amount: 65000, currency: 'EGP', accountId: cash.id,
+      frequency: Frequency.monthly, startDate: DateTime(now.year, now.month, now.day + 1),
+      isSubscription: const Value(true)));
+  await planning.addDebt(
+      DebtsCompanion.insert(
+          workspaceId: ws, title: 'Laptop, B.TECH', direction: DebtDirection.owedByMe, principal: 3600000,
+          currency: 'EGP', isInstallment: const Value(true), installments: const Value(12),
+          firstDue: Value(DateTime(now.year, now.month, now.day - 2))),
+      date: now, rates: egp);
+  await planning.addDebt(
+      DebtsCompanion.insert(
+          workspaceId: ws, title: 'Ahmed', direction: DebtDirection.owedToMe, principal: 500000, currency: 'EGP'),
+      account: cash, date: now, rates: egp);
+  final gold = await db.into(db.assets).insert(AssetsCompanion.insert(
+      workspaceId: ws, name: '21k bracelet', kind: AssetKind.gold, quantity: 12.5, unitPrice: 520000,
+      cost: const Value(4500000), currency: 'EGP'));
+  await db.into(db.goals).insert(GoalsCompanion.insert(
+      workspaceId: ws, name: 'New car', target: 40000000, currency: 'EGP', assetId: Value(gold),
+      deadline: Value(DateTime(now.year + 2))));
+
+  await ledger.saveTxn(
+      workspaceId: hrWs, type: TxType.income, amount: 15000000, currency: 'EGP', account: hrCash, title: 'Monthly funding',
+      date: DateTime(now.year, now.month), rates: egp);
+  for (final (i, (name, role)) in [('Mona Adel', 'Accountant'), ('كريم حسن', 'Driver'), ('Sara Nabil', 'Sales')].indexed) {
+    await hr.saveEmployee(EmployeesCompanion.insert(
+        workspaceId: hrWs, name: name, role: Value(role), currency: 'EGP', salary: Value(900000 + i * 150000)));
+  }
+  final staff = {for (final e in await db.hrDao.watchEmployees(hrWs).first) e.name: e};
+  final mona = staff['Mona Adel']!;
+  final advance = await hr.addEntry(mona, StaffEntryKind.advance, 200000, account: hrCash, date: now, note: 'Family', rates: egp);
+  await hr.settle(mona, advance, 50000, SettlementMethod.cash, account: hrCash, date: now, rates: egp);
+  await hr.addEntry(mona, StaffEntryKind.deduction, 30000, date: now, note: 'Late 2 days', rates: egp);
+  await hr.addEntry(mona, StaffEntryKind.note, 0, date: now, note: 'Raise from March', rates: egp);
+  await hr.addEntry(staff['كريم حسن']!, StaffEntryKind.custody, 300000, account: hrCash, date: now, note: 'Fuel', rates: egp);
+  await hr.addReimbursement(staff['Sara Nabil']!, 45000, date: now, note: 'Client lunch', rates: egp);
+}
+
+void main() {
+  late MintDatabase db;
+  setUpAll(_loadFonts);
+  setUp(() async {
+    db = await openTestDb();
+  });
+  tearDown(() => db.close());
+
+  final boundary = GlobalKey();
+  Future<void> shot(WidgetTester tester, String name) async {
+    await tester.pumpAndSettle();
+    if (_shots == null) return;
+    await tester.runAsync(() async {
+      final image = await (boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File('$_shots/$name.png').writeAsBytes(png!.buffer.asUint8List());
+    });
+  }
+
+  Future<void> start(WidgetTester tester, {Brightness brightness = Brightness.light, double scale = 1, Size size = const Size(400, 860), Widget home = const HomeShell(), AppLock lock = const AppLock(LockStatus.unlocked)}) async {
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [dbProvider.overrideWithValue(db), lockProvider.overrideWith(() => _FakeLock(lock))],
+      child: RepaintBoundary(
+          key: boundary,
+          child: MaterialApp(debugShowCheckedModeBanner: false, theme: mintTheme(brightness), home: home)),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tab(WidgetTester tester, String name) async {
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(name)));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> scrollDown(WidgetTester tester) async {
+    await tester.dragFrom(tester.getCenter(find.byType(MaterialApp)), const Offset(0, -250));
+    await tester.pumpAndSettle();
+  }
+
+  // Large text on a small phone finds overflow; the other two are for looking at.
+  for (final (label, brightness, scale, size) in [
+    ('light', Brightness.light, 1.0, const Size(400, 860)),
+    ('dark', Brightness.dark, 1.0, const Size(400, 860)),
+    ('small', Brightness.light, 1.5, const Size(340, 600)),
+  ]) {
+    testWidgets('every screen renders ($label)', (tester) async {
+      await tester.runAsync(() => _seed(db));
+      await start(tester, brightness: brightness, scale: scale, size: size);
+      await shot(tester, '$label-01-home');
+      await scrollDown(tester);
+      await shot(tester, '$label-02-home2');
+      for (final (i, t) in ['Activity', 'Budgets', 'Plan', 'Accounts'].indexed) {
+        await tab(tester, t);
+        await shot(tester, '$label-1$i-$t');
+        await scrollDown(tester);
+        await shot(tester, '$label-1$i-${t}2');
+      }
+      await tester.tap(find.byType(FloatingActionButton));
+      await shot(tester, '$label-20-add');
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await shot(tester, '$label-21-settings');
+      await scrollDown(tester);
+      await shot(tester, '$label-22-settings2');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('HR'));
+      await shot(tester, '$label-30-hr');
+      await tab(tester, 'Staff');
+      await shot(tester, '$label-31-staff');
+      await tester.tap(find.text('Mona Adel'));
+      await shot(tester, '$label-32-employee');
+      await tester.tap(find.text('Run payroll'));
+      await shot(tester, '$label-33-payroll');
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('empty app renders and a typed note becomes a transaction', (tester) async {
+    await start(tester);
+    await shot(tester, 'empty-home');
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Type it: coffee 85'), 'coffee 85');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    // Database futures never complete in the test's fake clock.
+    await tester.runAsync(() async {
+      final ws = await db.ws(WorkspaceKind.personal);
+      final t = (await db.ledgerDao.watchTransactions(ws).first).single;
+      final coffee = (await db.ledgerDao.watchCategories(ws).first).firstWhere((c) => c.icon == 'coffee');
+      expect((t.title, t.amount, t.categoryId), ('coffee', 8500, coffee.id));
+    });
+    expect(find.text('−EGP 85'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('form errors stay in the sheet', (tester) async {
+    await start(tester);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid amount.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('leaving the app locks it, except while our own picker is open', (tester) async {
+    final container = ProviderContainer(overrides: [
+      lockProvider.overrideWith(() => _FakeLock(const AppLock(LockStatus.unlocked, hasPin: true))),
+    ]);
+    addTearDown(container.dispose);
+    final lock = container.read(lockProvider.notifier);
+    await lock.whileAway(() async => lock.onBackground());
+    expect(container.read(lockProvider).status, LockStatus.unlocked);
+    lock.onBackground();
+    expect(container.read(lockProvider).status, LockStatus.locked);
+  });
+
+  testWidgets('lock screen renders', (tester) async {
+    await start(tester, home: const LockScreen(), lock: const AppLock(LockStatus.locked, hasPin: true));
+    await shot(tester, 'lock');
+    expect(find.text('Unlock'), findsOneWidget);
+  });
+}
