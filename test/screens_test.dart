@@ -360,6 +360,9 @@ void main() {
     await shot(tester, 'empty-home');
     await tester.tap(find.byTooltip('Add transaction'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('More options'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(TextField, 'Type it: coffee 85'));
     await tester.enterText(find.widgetWithText(TextField, 'Type it: coffee 85'), 'coffee 85');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
