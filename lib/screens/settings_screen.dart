@@ -32,6 +32,7 @@ import 'import_screen.dart';
 import 'capture_rules_screen.dart';
 import 'lock_screen.dart';
 import 'transactions_screen.dart';
+import 'online_prices.dart';
 import 'update_dialog.dart';
 
 void openRates(BuildContext context) =>
@@ -141,12 +142,15 @@ class SettingsScreen extends ConsumerWidget {
           subtitle: Text('Totals and budgets use it'.tr()),
           trailing: Text(s.baseCurrency),
           onTap: () => pick('Main currency'.tr(), s.baseCurrency, {for (final c in currencies) c: c},
-              (c) => ref.read(settingsRepoProvider).changeBaseCurrency(ref.read(ratesProvider), c)),
+              (c) async {
+            await ref.read(settingsRepoProvider).changeBaseCurrency(ref.read(ratesProvider), c);
+            await ref.read(onlinePricesProvider).apply();
+          }),
         ),
         ListTile(
             leading: const Icon(Icons.currency_exchange),
             title: Text('Exchange rates'.tr()),
-            subtitle: Text('Entered by hand'.tr()),
+            subtitle: Text('From the internet, or typed by you'.tr()),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openRates(context)),
         ListTile(
@@ -302,7 +306,7 @@ class SettingsScreen extends ConsumerWidget {
         SwitchListTile(
             secondary: const Icon(Icons.autorenew),
             title: Text('Check when Mint opens'.tr()),
-            subtitle: Text('This is the only time Mint goes online. It asks for the newest version and sends none of your data.'.tr()),
+            subtitle: Text('It asks for the newest version and sends none of your data.'.tr()),
             value: s.checkUpdates,
             onChanged: (on) => guarded(context, () => dao.put('checkUpdates', '$on'))),
       ],
@@ -579,11 +583,16 @@ class RatesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rates = ref.watch(ratesProvider);
+    final rates = ref.watch(ratesProvider), s = ref.watch(settingsProvider);
     return Scaffold(
       appBar: AppBar(title: Text('Exchange rates'.tr())),
       body: ListView(padding: pagePadding, children: [
-        Text('How many {base} is one unit? Mint does not fetch rates, so update these when they change.'.tr({'base': rates.base})),
+        const OnlinePricesCard(),
+        gap,
+        Text((s.onlinePrices
+                ? 'How many {base} is one unit? These are world rates, and your bank may differ. Tap one to type your own.'
+                : 'How many {base} is one unit? Update these when they change.')
+            .tr({'base': rates.base})),
         gap,
         Card(
           child: Column(children: [
@@ -591,6 +600,9 @@ class RatesScreen extends ConsumerWidget {
               if (c != rates.base)
                 ListTile(
                   title: Text(ltr('1 $c')),
+                  subtitle: s.typed(c)
+                      ? Text('Typed by you'.tr())
+                      : s.prices?.rate(c, rates.base) == null ? null : Text('From the internet'.tr()),
                   trailing: Text(rates.perUnit[c] == null ? 'Not set'.tr() : ltr('${rates.base} ${_text(rates.perUnit[c]!)}')),
                   onTap: () => showSheet(context, _RateSheet(c)),
                 ),
@@ -611,7 +623,8 @@ class _RateSheet extends ConsumerStatefulWidget {
 }
 
 class _RateSheetState extends ConsumerState<_RateSheet> {
-  late final _rate = TextEditingController(text: ref.read(ratesProvider).perUnit[widget.currency]?.toString());
+  late final _before = ref.read(ratesProvider).perUnit[widget.currency]?.toString() ?? '';
+  late final _rate = TextEditingController(text: _before);
 
   @override
   void dispose() {
@@ -620,18 +633,33 @@ class _RateSheetState extends ConsumerState<_RateSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => FormSheet(
+  Widget build(BuildContext context) {
+    final s = ref.watch(settingsProvider);
+    return FormSheet(
         title: '1 {from} in {to}'.tr({'from': widget.currency, 'to': ref.watch(ratesProvider).base}),
         onSave: () async {
           final v = double.tryParse(plainNumber(_rate.text)) ?? 0;
           if (v <= 0 || !v.isFinite) throw RuleException('Enter a rate above zero.'.tr());
-          await ref.read(dbProvider).settingsDao.setRate(widget.currency, v);
+          if (_rate.text == _before) return; // Not the user's own just because it was looked at.
+          final db = ref.read(dbProvider);
+          await db.transaction(() async {
+            await db.settingsDao.setRate(widget.currency, v);
+            await db.settingsDao.put('typed.${widget.currency}', 'true');
+          });
         },
         children: [
           TextInput(_rate, 'Rate'.tr(), keyboard: const TextInputType.numberWithOptions(decimal: true)),
           Text('Reports convert past transactions at the current rate.'.tr(), style: Theme.of(context).textTheme.bodySmall),
+          if (s.typed(widget.currency) && s.prices?.rate(widget.currency, s.baseCurrency) != null)
+            OutlinedButton(
+                onPressed: () => guarded(context, () async {
+                      await ref.read(onlinePricesProvider).followRate(widget.currency);
+                      if (context.mounted) Navigator.pop(context);
+                    }),
+                child: Text('Use the internet price'.tr())),
         ],
       );
+  }
 }
 
 class CategoriesScreen extends ConsumerWidget {

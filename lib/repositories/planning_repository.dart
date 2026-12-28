@@ -375,8 +375,9 @@ class PlanningRepository {
 
   /// Adds or changes an asset, and notes when its price was typed in. With
   /// [paidFrom], a new one takes its cost, or else its value, out of that account.
+  /// An [automatic] price came from the internet and will follow it.
   Future<int> saveAsset(AssetsCompanion row,
-          {int? karat, Account? paidFrom, DateTime? paidOn, Rates? rates, required DateTime now}) => db.transaction(() async {
+          {int? karat, bool automatic = false, Account? paidFrom, DateTime? paidOn, Rates? rates, required DateTime now}) => db.transaction(() async {
         final int id;
         var priced = true;
         final old = row.id.present
@@ -418,6 +419,7 @@ class PlanningRepository {
         }
         await db.settingsDao.put('karat.$id', '${karat ?? ''}');
         if (priced) await db.settingsDao.put('priced.$id', now.toIso8601String());
+        if (priced || automatic) await db.settingsDao.put('typed.$id', '${!automatic}');
         return id;
       });
 
@@ -435,20 +437,38 @@ class PlanningRepository {
   }
 
   /// Sets today's price of each asset in [prices] and, with [gold24], the gram
-  /// of 24 karat gold that zakat uses.
-  Future<void> updatePrices(Map<int, int> prices, {Map<int, int> karats = const {}, int? gold24, required DateTime now}) =>
+  /// of 24 karat gold that zakat uses. [typed] says which are the user's own, as
+  /// in [AppSettings.typed]. An [automatic] price takes the place of an earlier one that day.
+  Future<void> updatePrices(Map<int, int> prices,
+          {Map<int, int> karats = const {}, int? gold24, Map<String, bool?> typed = const {}, bool automatic = false,
+          required DateTime now}) =>
       db.transaction(() async {
         for (final MapEntry(key: id, value: price) in prices.entries) {
           final changed = await (db.update(db.assets)..where((a) => a.id.equals(id) & a.unitPrice.equals(price).not()))
               .write(AssetsCompanion(unitPrice: Value(price)));
-          if (changed > 0) await _point(id, now: now);
+          if (changed > 0 && !(automatic && await _replacePoint(id, price, now))) await _point(id, now: now);
           await db.settingsDao.put('priced.$id', now.toIso8601String());
         }
         for (final MapEntry(key: id, value: karat) in karats.entries) {
           await db.settingsDao.put('karat.$id', '$karat');
         }
         if (gold24 != null) await db.settingsDao.put('goldPrice', '$gold24');
+        for (final MapEntry(key: what, value: own) in typed.entries) {
+          if (own != null) await db.settingsDao.put('typed.$what', '$own');
+        }
       });
+
+  /// Changes the last point when it is only a price from the day of [now]. False when it is not.
+  Future<bool> _replacePoint(int id, int price, DateTime now) async {
+    final last = await (db.select(db.assetPoints)
+          ..where((p) => p.assetId.equals(id))
+          ..orderBy([(p) => OrderingTerm.desc(p.date), (p) => OrderingTerm.desc(p.id)])
+          ..limit(1))
+        .getSingleOrNull();
+    if (last == null || last.units != 0 || dayOf(last.date) != dayOf(now)) return false;
+    await (db.update(db.assetPoints)..where((p) => p.id.equals(last.id))).write(AssetPointsCompanion(unitPrice: Value(price)));
+    return true;
+  }
 
   /// Notes what the asset is on the day of [now], for its history. A purchase or
   /// sale from before other points takes its place among them, so they held more or less too.

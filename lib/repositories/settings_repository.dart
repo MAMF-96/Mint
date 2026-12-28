@@ -11,6 +11,7 @@ import '../l10n/tr.dart';
 import '../models/home_card.dart';
 import '../models/money.dart';
 import '../models/payoff.dart';
+import '../models/prices.dart';
 import '../services/capture.dart';
 import '../services/native.dart';
 import '../services/text_parser.dart';
@@ -41,8 +42,19 @@ class AppSettings {
       };
   bool get smsImport => _v['smsImport'] == 'true';
 
-  /// Asks GitHub for a newer Mint when the app opens. The only thing that goes online.
+  /// Asks GitHub for a newer Mint when the app opens. Only this and [onlinePrices] go online.
   bool get checkUpdates => _v['checkUpdates'] != 'false';
+
+  /// Downloads exchange rates and metal prices when the app opens.
+  bool get onlinePrices => _v['onlinePrices'] != 'false';
+
+  /// The last downloaded prices. Null while [onlinePrices] is off.
+  late final Prices? prices = onlinePrices ? Prices.parse(_v['prices']) : null;
+  DateTime? get pricesAt => DateTime.tryParse(_v['pricesAt'] ?? '');
+
+  /// Whether the user typed the price of [what] by hand, so the internet leaves
+  /// it alone: a currency code, 'gold' for 24 karat, or the id of an asset.
+  bool typed(String what) => _v['typed.$what'] == 'true';
 
   bool get flipToHide => _v['flipToHide'] == 'true';
 
@@ -170,6 +182,9 @@ class SettingsRepository {
       for (final e in {...old.perUnit, old.base: 1.0}.entries) {
         if (e.key != base) await db.settingsDao.setRate(e.key, e.value / unit);
       }
+      // The same rate, seen from the other side.
+      await db.settingsDao.put('typed.${old.base}', '${settings.typed(base)}');
+      await db.settingsDao.put('typed.$base', '');
       await db.settingsDao.put('baseCurrency', base);
     });
   }

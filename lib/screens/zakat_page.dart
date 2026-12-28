@@ -5,10 +5,12 @@ import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
+import '../models/prices.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import 'online_prices.dart';
 import 'settings_screen.dart';
 
 class ZakatPage extends ConsumerWidget {
@@ -100,14 +102,25 @@ class _GoldPriceSheetState extends ConsumerState<_GoldPriceSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => FormSheet(
-        title: 'Gold price'.tr(),
-        onSave: () => ref
-            .read(dbProvider)
-            .settingsDao
-            .put('goldPrice', '${readMoney(_price, widget.currency, name: 'price')}'),
-        children: [MoneyField(_price, widget.currency, label: 'One gram, 24k'.tr(), autofocus: true)],
-      );
+  Widget build(BuildContext context) {
+    final prices = ref.watch(settingsProvider).prices, online = prices?.gold24(widget.currency);
+    return FormSheet(
+      title: 'Gold price'.tr(),
+      onSave: () async {
+        final price = readMoney(_price, widget.currency, name: 'price');
+        await ref.read(planningProvider).updatePrices(const {},
+            gold24: price, typed: {'gold': isTyped(price, widget.price, online)}, now: DateTime.now());
+      },
+      children: [
+        MoneyField(_price, widget.currency, label: 'One gram, 24k'.tr(), autofocus: true, onChanged: (_) => setState(() {})),
+        if (online != null)
+          WorldPriceNote(prices!,
+              onUse: parseMoney(_price.text, widget.currency) == online
+                  ? null
+                  : () => setState(() => _price.text = moneyToInput(online, widget.currency))),
+      ],
+    );
+  }
 }
 
 class _PayZakatSheet extends ConsumerStatefulWidget {

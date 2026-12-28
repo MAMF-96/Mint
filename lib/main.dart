@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import 'l10n/tr.dart';
 import 'providers/glance_provider.dart';
 import 'providers/lock_provider.dart';
 import 'providers/providers.dart';
+import 'repositories/ledger_repository.dart';
 import 'screens/home_shell.dart';
 import 'screens/lock_screen.dart';
 import 'screens/quick_entry_sheet.dart';
@@ -63,6 +66,14 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
       await ref.read(settingsReadyProvider.future);
       ref.read(arabicProvider); // Sets the language before a notification is written.
       final now = DateTime.now();
+      // Not awaited: a slow connection holds nothing up.
+      unawaited(_step('prices', () async {
+        try {
+          await ref.read(onlinePricesProvider).refresh(now);
+        } on RuleException {
+          // No connection. The last prices stay, and the next open tries again.
+        }
+      }));
       await _step('recurring', () async {
         final posted = await ref.read(planningProvider).postDue(now, ref.read(ratesProvider));
         if (posted > 0 && ref.read(settingsProvider).postedAlerts) {

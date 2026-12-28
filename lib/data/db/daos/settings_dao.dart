@@ -13,7 +13,7 @@ class SettingsDao extends DatabaseAccessor<MintDatabase> with _$SettingsDaoMixin
   Stream<Map<String, String>> watchSettings() =>
       select(settings).watch().map((rows) => {for (final r in rows) r.key: r.value});
 
-  Future<Map<String, String>> readSettings() => watchSettings().first;
+  Future<Map<String, String>> readSettings() async => {for (final r in await select(settings).get()) r.key: r.value};
 
   Future<void> put(String key, String value) =>
       into(settings).insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value));

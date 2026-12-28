@@ -14,6 +14,7 @@ import '../repositories/ledger_repository.dart';
 import '../repositories/planning_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../services/backup/backup_service.dart';
+import '../services/price_service.dart';
 import '../services/reminder_service.dart';
 import '../services/update_service.dart';
 import '../widgets/common.dart' show dateLocale;
@@ -26,6 +27,7 @@ final dbProvider = Provider<MintDatabase>((ref) {
 
 final ledgerProvider = Provider((ref) => LedgerRepository(ref.watch(dbProvider)));
 final planningProvider = Provider((ref) => PlanningRepository(ref.watch(dbProvider), ref.watch(ledgerProvider)));
+final onlinePricesProvider = Provider((ref) => PriceService(ref.watch(dbProvider), ref.watch(planningProvider)));
 final settingsRepoProvider = Provider((ref) => SettingsRepository(ref.watch(dbProvider)));
 final captureProvider = Provider((ref) => CaptureRepository(ref.watch(dbProvider)));
 final backupProvider = Provider((ref) => BackupService(ref.watch(dbProvider)));
