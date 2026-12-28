@@ -265,6 +265,8 @@ void main() {
       }
       await tester.tap(find.byTooltip('Add transaction'.tr()));
       await shot(tester, '$label-20-add');
+      await tester.ensureVisible(find.text('An account, subscription or something else'.tr()));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('An account, subscription or something else'.tr()));
       await shot(tester, '$label-21-menu');
       await tester.tap(find.text('What you own'.tr()).last);
@@ -292,6 +294,8 @@ void main() {
         await tester.tap(find.byTooltip('Close'.tr()).last);
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Add transaction'.tr()));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('An account, subscription or something else'.tr()));
         await tester.pumpAndSettle();
         await tester.tap(find.text('An account, subscription or something else'.tr()));
         await tester.pumpAndSettle();

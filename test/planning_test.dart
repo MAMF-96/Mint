@@ -514,8 +514,8 @@ void main() {
         await planning.moveCircle(c, TxType.circleIn, 400000, account: cash, date: DateTime.now(), rates: egp);
       });
       await open(tester, CircleDetailSheet(id));
-      expect(find.text('استلمت \u2066EGP 4,000\u2069 من القبض، وباقي \u2066EGP 6,000\u2069'), findsOneWidget);
-      expect(find.text('لك 2 أسهم، أدوار 3, 7: \u2066EGP 2,000\u2069 في الشهر'), findsOneWidget);
+      expect(find.text('استلمت \u2067\u20664,000\u2069 ج.م\u2069 من القبض، وباقي \u2067\u20666,000\u2069 ج.م\u2069'), findsOneWidget);
+      expect(find.text('عدد أدوارك 2، وهي 3, 7: \u2067\u20662,000\u2069 ج.م\u2069 في الشهر'), findsOneWidget);
       await close(tester);
     });
 

@@ -73,7 +73,7 @@ const arPlanning = <String, String>{
   'Pots you already took': 'عدد المرات التي قبضت فيها',
   'Your other turns must be different months between 1 and {n}.': 'يجب أن تكون أدوارك الأخرى شهورًا مختلفة بين 1 و{n}.',
   'Check how many pots you have taken.': 'راجع عدد المرات التي قبضت فيها.',
-  'You hold {n} shares, turns {turns}: {amount} a month': 'لك {n} أدوار، وهي {turns}: {amount} في الشهر',
+  'You hold {n} shares, turns {turns}: {amount} a month': 'عدد أدوارك {n}، وهي {turns}: {amount} في الشهر',
   '{amount} already paid toward the next month': 'مدفوع {amount} من الشهر التالي',
   '{got} of the pot received, {left} still to come': 'استلمت {got} من القبض، وباقي {left}',
 

@@ -270,7 +270,9 @@ void main() {
         await shot('zakat');
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
-        await tab('Home');
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+        await tester.pumpAndSettle();
+        await view('Accounts');
         await tester.tap(find.text('Add'.tr()).first);
         await shot('menu');
         await tester.tap(find.text('Bank account or debit card'.tr()));

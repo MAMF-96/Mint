@@ -115,7 +115,7 @@ void main() {
     ];
     for (final p in tester.renderObjectList<RenderParagraph>(find.byType(RichText))) {
       final text = p.text.toPlainText();
-      if (!text.startsWith('\u2066')) continue;
+      if (!text.startsWith(RegExp('[\u2066\u2067]'))) continue;
       final lines = {for (final b in p.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: text.length))) b.top.round()};
       expect(lines, hasLength(lessThan(2)), reason: 'An amount on two lines: "$text"');
       expect(p.didExceedMaxLines, isFalse, reason: 'An amount cut off: "$text"');
