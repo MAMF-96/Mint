@@ -231,4 +231,4 @@ Open **Wealth**, tap that account, then the pencil, and choose **This is somethi
 
 ---
 
-<sub>This page describes Mint 1.8.1. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>
+<sub>This page describes Mint 1.9.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>
