@@ -47,6 +47,7 @@ class MainActivity : FlutterFragmentActivity() {
         addRequested = launchIntent?.action == ACTION_ADD
         Glance(this, flutterEngine.dartExecutor.binaryMessenger)
         Camera(this, flutterEngine.dartExecutor.binaryMessenger)
+        Receipts(this, flutterEngine.dartExecutor.binaryMessenger)
         Updater(this, flutterEngine.dartExecutor.binaryMessenger)
         capture.attach(flutterEngine.dartExecutor.binaryMessenger, launchIntent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mint/native").setMethodCallHandler { call, result ->
