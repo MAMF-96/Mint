@@ -46,7 +46,6 @@ const arPlans = <String, String>{
   'Search for a service': 'ابحث عن خدمة',
   'Something else': 'اشتراك آخر',
   'Type its name yourself': 'اكتب اسمه بنفسك',
-  'Bill or salary': 'فاتورة أو راتب',
 
   // Calendar
   'Bills & subscriptions': 'الفواتير والاشتراكات',

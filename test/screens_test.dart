@@ -264,6 +264,61 @@ void main() {
       }
       await tester.tap(find.byTooltip('Add transaction'.tr()));
       await shot(tester, '$label-20-add');
+      await tester.tap(find.text('An account, subscription or something else'.tr()));
+      await shot(tester, '$label-21-menu');
+      await tester.tap(find.text('What you own'.tr()).last);
+      await shot(tester, '$label-21-own');
+      await tester.tap(find.text('Plan'.tr()).last);
+      await shot(tester, '$label-21-plan');
+      await tester.tap(find.text('Accounts'.tr()).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Credit card'.tr()).last);
+      await shot(tester, '$label-22-bank');
+      await tester.ensureVisible(find.text('CIB').last);
+      await tester.tap(find.text('CIB').last);
+      await shot(tester, '$label-22-card');
+      Future<void> fill(String field, String text) async {
+        final f = find.widgetWithText(TextField, field.tr());
+        await tester.ensureVisible(f);
+        await tester.enterText(f, text);
+        await tester.pumpAndSettle();
+      }
+
+      await fill('Credit limit', '8000');
+      await fill('What you owe now', '2400');
+      await shot(tester, '$label-22-card-filled');
+      Future<void> plan(String item) async {
+        await tester.tap(find.byTooltip('Close'.tr()).last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Add transaction'.tr()));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('An account, subscription or something else'.tr()));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Plan'.tr()).last);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text(item.tr()).last);
+        await tester.tap(find.text(item.tr()).last);
+        await tester.pumpAndSettle();
+      }
+
+      await plan("Gam'eya");
+      await fill('Monthly share', '5000');
+      await tester.ensureVisible(find.byKey(const ValueKey('turn 6')));
+      await tester.tap(find.byKey(const ValueKey('turn 6')));
+      await shot(tester, '$label-24-gameya');
+      await plan('Installments or loan');
+      await fill('Total amount', '24000');
+      await tester.ensureVisible(find.text('Phone'.tr()));
+      await tester.tap(find.text('Phone'.tr()));
+      await tester.tap(find.text('valU'));
+      await shot(tester, '$label-24-installments');
+      await plan('Bill that repeats');
+      await fill('Amount', '650');
+      await shot(tester, '$label-24-bill');
+      await tester.tap(find.byTooltip('Close'.tr()).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Add transaction'.tr()));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Category'.tr()));
       await tester.tap(find.text('Category'.tr()));
       await shot(tester, '$label-20-category');

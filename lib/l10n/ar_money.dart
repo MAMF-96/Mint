@@ -152,7 +152,6 @@ const arMoney = <String, String>{
   'Ended {date}': 'انتهى في {date}',
   'Until {date}': 'حتى {date}',
   'Bill, subscription or salary': 'فاتورة أو اشتراك أو راتب',
-  'Debt or installments': 'دين أو أقساط',
   'Warranty': 'ضمان',
   'Reached': 'تحقق الهدف',
   '{percent}% saved': 'تم ادخار {percent}%',

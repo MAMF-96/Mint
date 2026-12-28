@@ -67,6 +67,46 @@ class TextInput extends StatelessWidget {
       );
 }
 
+/// A whole number, typed or changed one at a time.
+class CountField extends StatelessWidget {
+  const CountField(this.controller, this.label, {super.key, this.min = 1, required this.max, required this.onChanged});
+  final TextEditingController controller;
+  final String label;
+  final int min, max;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = int.tryParse(asciiDigits(controller.text.trim()));
+    Widget step(IconData icon, String name, int by) {
+      final next = ((n ?? 0) + by).clamp(min, max);
+      return IconButton(
+          tooltip: '$name: $label',
+          icon: Icon(icon),
+          onPressed: next == n
+              ? null
+              : () {
+                  controller.text = '$next';
+                  onChanged();
+                });
+    }
+
+    return Row(spacing: 4, children: [
+      step(Icons.remove, 'Less'.tr(), -1),
+      Expanded(
+        child: TextField(
+          controller: controller,
+          onChanged: (_) => onChanged(),
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          decoration: InputDecoration(labelText: label),
+        ),
+      ),
+      step(Icons.add, 'More'.tr(), 1),
+    ]);
+  }
+}
+
 class Picker<T> extends StatelessWidget {
   const Picker({super.key, required this.label, required this.value, required this.items, required this.onChanged});
   final String label;

@@ -74,7 +74,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               child: Semantics(header: true, child: Text('Plan'.tr(), style: text.headlineMedium?.copyWith(color: context.hero.ink)))),
           FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: context.hero.button, foregroundColor: context.hero.ink),
-              onPressed: () => showAddMenu(context),
+              onPressed: () => showAddMenu(context, tab: AddTab.plan),
               icon: const Icon(Icons.add),
               label: Text('Add'.tr())),
         ]),

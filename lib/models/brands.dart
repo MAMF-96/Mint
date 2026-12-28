@@ -27,7 +27,7 @@ const _names = <String, List<String>>{
   'mashreq': ['mashreq', 'بنك المشرق'],
   'arab': ['arab bank', 'البنك العربي'],
   'attijari': ['attijariwafa', 'التجاري وفا'],
-  'adcb': ['adcb', 'ابوظبي التجاري', 'ابو ظبي التجاري'],
+  'adcb': ['adcb', 'abu dhabi commercial', 'ابوظبي التجاري', 'ابو ظبي التجاري'],
   'aib': ['arab investment bank', 'aiib', 'بنك الاستثمار العربي'],
   'post': ['egypt post', 'post office', 'البريد المصري'],
   // Telecoms, wallets and paying later

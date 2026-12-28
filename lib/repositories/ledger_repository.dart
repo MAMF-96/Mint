@@ -156,23 +156,24 @@ class LedgerRepository {
     });
   }
 
-  Future<void> saveAccount(AccountsCompanion row) => db.transaction(() async {
+  /// Returns its id.
+  Future<int> saveAccount(AccountsCompanion row) => db.transaction(() async {
         if (row.isDefault.present && row.isDefault.value) {
           await db.update(db.accounts).write(const AccountsCompanion(isDefault: Value(false)));
         }
-        await _saveAccount(row);
+        return _saveAccount(row);
       });
 
-  Future<void> _saveAccount(AccountsCompanion row) async {
+  Future<int> _saveAccount(AccountsCompanion row) async {
     if (!row.id.present) {
-      await db.into(db.accounts).insert(row);
-      return;
+      return db.into(db.accounts).insert(row);
     }
     final old = await db.ledgerDao.account(row.id.value);
     if (row.currency.present && row.currency.value != old.currency && await db.ledgerDao.accountInUse(old.id)) {
       throw RuleException('This account has transactions, so its currency cannot change.'.tr());
     }
     await (db.update(db.accounts)..where((a) => a.id.equals(old.id))).write(row);
+    return old.id;
   }
 
   /// Makes the current balance equal [target] without adding a transaction.

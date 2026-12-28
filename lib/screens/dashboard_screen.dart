@@ -16,6 +16,7 @@ import '../widgets/theme.dart';
 import '../widgets/txn_tile.dart';
 import '../widgets/upcoming_tile.dart';
 import 'accounts_screen.dart';
+import 'add_menu.dart';
 import 'asset_sheets.dart';
 import 'backup_screens.dart';
 import 'budgets_screen.dart';
@@ -304,24 +305,101 @@ class AccountStrip extends ConsumerWidget {
     if (accounts.isEmpty) return const SizedBox.shrink();
     void select(int? id) => ref.read(homeAccountIdProvider.notifier).select(id);
     final several = accounts.length > 1;
-    return Section('Accounts'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const AccountSheet()), boxed: false, children: [
+    return Section('Accounts'.tr(), action: 'Add'.tr(), onAction: () => showAddMenu(context), boxed: false, children: [
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+        child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
           if (several)
             _AccountCard(const Mark(('👛', Color(0xFF10B981)), size: 32), 'All accounts'.tr(),
                 formatMoney(ref.watch(netWorthProvider).money, ref.watch(settingsProvider).baseCurrency),
                 selected: selected == null, onTap: () => select(null)),
           for (final a in accounts)
-            _AccountCard(Mark(accountEmoji[a.type]!, size: 32, name: a.name), a.name.tr(), formatMoney(balances[a.id] ?? 0, a.currency),
+            _Reveal(key: ValueKey(a.id), when: several && a.id == selected, child: _AccountCard(Mark(accountEmoji[a.type]!, size: 32, name: a.name), a.name.tr(), formatMoney(balances[a.id] ?? 0, a.currency),
                 note: a.excluded ? 'Not in totals'.tr() : null,
                 selected: several ? a.id == selected : null,
-                onTap: () => several && a.id != selected ? select(a.id) : push(context, AccountPage(a.id))),
-        ]),
+                onTap: () => several && a.id != selected ? select(a.id) : push(context, AccountPage(a.id)))),
+          const _AddCard(),
+        ])),
       ),
     ]);
   }
+}
+
+/// Scrolls the row it is in to [child] when it becomes the chosen one.
+class _Reveal extends StatefulWidget {
+  const _Reveal({super.key, required this.when, required this.child});
+  final bool when;
+  final Widget child;
+
+  @override
+  State<_Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<_Reveal> {
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final box = mounted ? context.findRenderObject() : null;
+        // Of the row alone, so the page itself stays where it is.
+        if (box != null) Scrollable.maybeOf(context)?.position.ensureVisible(box, alignment: 0.5, duration: const Duration(milliseconds: 300));
+      });
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.when) _show();
+  }
+
+  @override
+  void didUpdateWidget(_Reveal old) {
+    super.didUpdateWidget(old);
+    if (widget.when && !old.when) _show();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Ends the row of accounts.
+class _AddCard extends StatelessWidget {
+  const _AddCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Semantics(
+      button: true,
+      label: 'Add an account or card'.tr(),
+      child: CustomPaint(
+        painter: _Dashes(color.withValues(alpha: 0.6)),
+        child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => showAddMenu(context),
+            child: SizedBox(width: 72, child: Icon(Icons.add, color: color))),
+      ),
+    );
+  }
+}
+
+class _Dashes extends CustomPainter {
+  const _Dashes(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final edge = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(1), const Radius.circular(20)));
+    for (final line in edge.computeMetrics()) {
+      for (var at = 0.0; at < line.length; at += 9) {
+        canvas.drawPath(line.extractPath(at, at + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dashes old) => old.color != color;
 }
 
 class _AccountCard extends StatelessWidget {

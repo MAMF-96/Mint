@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mint/data/db/database.dart';
 import 'package:mint/l10n/tr.dart';
+import 'package:mint/models/brands.dart';
 import 'package:mint/models/dates.dart';
 import 'package:mint/models/money.dart';
 import 'package:mint/models/reports.dart';
@@ -11,8 +12,11 @@ import 'package:mint/providers/providers.dart';
 import 'package:mint/repositories/ledger_repository.dart';
 import 'package:mint/repositories/settings_repository.dart';
 import 'package:mint/screens/accounts_screen.dart';
+import 'package:mint/screens/add_menu.dart';
 import 'package:mint/screens/asset_sheets.dart';
 import 'package:mint/screens/circle_sheets.dart';
+import 'package:mint/screens/company_sheet.dart';
+import 'package:mint/screens/plan_sheets.dart';
 import 'package:mint/screens/quick_entry_sheet.dart';
 import 'package:mint/screens/refund_sheets.dart';
 import 'package:mint/screens/sms_review_screen.dart';
@@ -351,14 +355,102 @@ void main() {
   testWidgets('the add button reaches accounts, subscriptions and the rest', (tester) async {
     await open(tester, Builder(builder: (context) => TextButton(
         onPressed: () => showSheet<void>(context, const QuickEntrySheet()), child: const Text('go'))));
-    for (final (item, form) in [('Card', AccountSheet), ("Gam'eya", CircleSheet), ('Property', AssetSheet)]) {
+    for (final (tab, item, form) in [('Accounts', 'Cash', AccountSheet), ('Plan', "Gam'eya", CircleSheet), ('What you own', 'Property', AssetSheet)]) {
       await tap(tester, find.text('go'));
       await tap(tester, find.text('An account, subscription or something else'));
+      await tap(tester, find.text(tab));
       await tap(tester, find.text(item).last);
       expect(find.byType(form), findsOneWidget);
       expect(find.byType(QuickEntrySheet), findsNothing);
       await tap(tester, find.byTooltip('Close'));
     }
+    await close(tester);
+  });
+
+  testWidgets('a new account starts from its bank, or from a name typed', (tester) async {
+    await open(tester, Builder(builder: (context) => TextButton(onPressed: () => showAddMenu(context), child: const Text('go'))));
+    await tap(tester, find.text('go'));
+    await tap(tester, find.text('Credit card'));
+    await tester.enterText(find.widgetWithText(TextField, 'Search or type a name'), 'بنك مصر');
+    await tester.pumpAndSettle();
+    expect(find.text('CIB'), findsNothing);
+    await tap(tester, find.text('Banque Misr'));
+    expect(find.widgetWithText(TextField, 'Banque Misr'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Credit limit'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Credit limit'), '8000');
+    await tester.enterText(find.widgetWithText(TextField, 'What you owe now'), '2400');
+    await tester.pumpAndSettle();
+    expect(find.text('EGP 5,600 left to spend of EGP 8,000.'), findsOneWidget);
+    expect(find.text('All accounts'), findsNothing, reason: 'a debt on a card does not change the money');
+    await tester.enterText(find.widgetWithText(TextField, 'Card or account last 4 digits'), '1234');
+    await tap(tester, find.text('Save'));
+    await tap(tester, find.text('go'));
+    await tap(tester, find.text('E-wallet'));
+    await tester.enterText(find.widgetWithText(TextField, 'Search or type a name'), 'My pocket');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Use "My pocket"'));
+    await tester.enterText(find.widgetWithText(TextField, 'Balance now'), '50');
+    await tap(tester, find.text('Save'));
+    await tester.runAsync(() async {
+      final all = {for (final a in await db.ledgerDao.watchAccounts(ws).first) a.name: a};
+      expect((all['Banque Misr']!.type, all['Banque Misr']!.creditLimit, all['Banque Misr']!.cardDigits), (AccountType.card, 800000, '1234'));
+      expect((all['My pocket']!.type, all['My pocket']!.openingBalance), (AccountType.wallet, 5000));
+    });
+    await close(tester);
+  });
+
+  test('every bank and wallet offered has its own logo in both languages', () {
+    addTearDown(() => useArabic = false);
+    for (final type in AccountType.values) {
+      final names = [for (final group in companiesFor(type).values) ...group];
+      expect({for (final n in names) brandOf(n)}, hasLength(names.length));
+      for (final n in names) {
+        useArabic = true;
+        expect(brandOf(n.tr()), brandOf(n), reason: n);
+        useArabic = false;
+        expect(brandOf(n), isNotNull, reason: n);
+      }
+    }
+  });
+
+  testWidgets('a form says what it will change before it is saved', (tester) async {
+    late int before;
+    await tester.runAsync(() async => before = (await db.ledgerDao.watchBalances(ws).first)[bank.id]!);
+    Finder change(String from, String to) =>
+        find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'CIB: from $from to $to');
+    await open(tester, QuickEntrySheet(key: UniqueKey(), type: TxType.expense));
+    await tap(tester, find.text('Cash (EGP)'));
+    await tap(tester, find.text('CIB (EGP)').last);
+    expect(find.text('After you save'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'Amount'), '300');
+    await tester.pumpAndSettle();
+    expect(change(formatMoney(before, 'EGP'), formatMoney(before - 30000, 'EGP')), findsOneWidget);
+    await tap(tester, find.text('Income'));
+    expect(change(formatMoney(before, 'EGP'), formatMoney(before + 30000, 'EGP')), findsOneWidget);
+    await close(tester);
+
+    await open(tester, QuickEntrySheet(key: UniqueKey(), type: TxType.expense, repeat: Frequency.monthly));
+    await tester.enterText(find.widgetWithText(TextField, 'Amount'), '50');
+    await tester.pumpAndSettle();
+    expect(find.text('Added today.'), findsOneWidget);
+    expect(find.text('EGP 600 a year.'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('shortcuts name an installment plan, and keep a name typed by hand', (tester) async {
+    await open(tester, const DebtSheet(installment: true));
+    final name = find.widgetWithText(TextField, 'Who or what for');
+    await tap(tester, find.text('Phone'));
+    await tap(tester, find.text('valU'));
+    expect(tester.widget<TextField>(name).controller!.text, 'Phone · valU');
+    await tester.enterText(name, 'My phone');
+    await tap(tester, find.text('Car'));
+    expect(tester.widget<TextField>(name).controller!.text, 'My phone');
+    await tap(tester, find.byTooltip('Less: Number of installments'));
+    await tester.enterText(find.widgetWithText(TextField, 'Total amount'), '1100');
+    await tester.pumpAndSettle();
+    expect(find.text('11 payments.'), findsOneWidget);
+    expect(find.text('You pay back EGP 1,100 in all.'), findsOneWidget);
     await close(tester);
   });
 

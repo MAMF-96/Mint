@@ -524,8 +524,12 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Family');
       await tester.enterText(find.widgetWithText(TextField, 'Monthly share'), '500');
       for (final turn in [9, 3, 7]) {
-        await tap(tester, find.textContaining('$turn · '));
+        await tester.ensureVisible(find.byKey(ValueKey('turn $turn')));
+        await tester.pumpAndSettle();
+        await tap(tester, find.byKey(ValueKey('turn $turn')));
       }
+      expect(find.textContaining('You pay EGP 1,500 a month for 10 months, until '), findsOneWidget);
+      expect(find.textContaining('You take EGP 5,000 in '), findsNWidgets(3));
       await tap(tester, find.text('Save'));
       await tester.runAsync(() async => expect((await circle()).turns, [3, 7, 9]));
       await close(tester);
@@ -568,6 +572,7 @@ void main() {
           workspaceId: ws, name: 'Flat', type: AccountType.bank, currency: 'EGP', openingBalance: const Value(500000000)))));
       await open(tester, const Scaffold(body: AccountsScreen()), page: true);
       await tap(tester, find.text('Add'));
+      await tap(tester, find.text('What you own').last);
       await tap(tester, find.text('Bank certificate'));
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'NBE 3 years');
       await tester.enterText(find.widgetWithText(TextField, 'Amount'), '100000');

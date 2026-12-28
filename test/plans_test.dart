@@ -392,12 +392,13 @@ void main() {
       await open(tester, CircleDetailSheet(id));
       await tap(tester, find.text('Edit'));
       expect(find.text('Months you already paid'), findsNothing);
-      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '9 · Sep 2027')).selected, isTrue);
+      expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Turn 9, September 2027' && w.properties.selected == true),
+          findsOneWidget);
       await type(tester, 'Number of shares', '6');
-      expect(find.textContaining('9 · '), findsNothing);
+      expect(find.byKey(const ValueKey('turn 9')), findsNothing);
       await tap(tester, find.text('Save'));
       expect(find.textContaining('past the last share'), findsOneWidget);
-      await tap(tester, find.textContaining('5 · '));
+      await tap(tester, find.byKey(const ValueKey('turn 5')));
       await tap(tester, find.text('Save'));
       await tester.runAsync(() async => expect((await circle()).turns, [3, 5]));
       await close(tester);

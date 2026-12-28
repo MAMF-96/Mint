@@ -12,6 +12,7 @@ import '../repositories/ledger_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/outcome.dart';
 import 'asset_page.dart';
 
 List<Account> _accounts(WidgetRef ref) => ref.watch(accountsProvider).value ?? const [];
@@ -149,7 +150,16 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
     final accounts = accountItems(_accounts(ref), selected: _into);
     final amount = parseMoney(_price.text, _currency) ?? 0;
     final interest = _isCertificate ? interestOf(amount, _percent, _payout) : 0;
+    final units = _kind.isSingle ? 1.0 : double.tryParse(plainNumber(_quantity.text)) ?? 0;
+    final worth = units.isFinite ? (amount * units).round() : 0;
+    // What leaves the account is what was paid, when that is known.
+    final paid = _isCertificate ? worth : switch (parseMoney(_cost.text, _currency)) { final c? when c > 0 => c, _ => worth };
     return FormSheet(
+      outcome: Outcome(changes: [
+        if (a == null) balanceChange(ref, _account(ref, _paidFrom), -paid, _currency),
+      ], lines: [
+        if (!_kind.isSingle && worth > 0) 'Worth {amount} in all.'.tr({'amount': formatMoney(worth, _currency)}),
+      ]),
       title: a == null ? 'New: {name}'.tr({'name': _kind.label}) : 'Edit {name}'.tr({'name': a!.name}),
       onSave: _save,
       onDelete: a == null
@@ -175,12 +185,13 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
                   onSelected: (on) => setState(() => _karat = on ? k : null)),
           ]),
         if (!_kind.isSingle)
-          TextInput(_quantity, 'Quantity ({unit})'.tr({'unit': _kind.unit}), keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          TextInput(_quantity, 'Quantity ({unit})'.tr({'unit': _kind.unit}),
+              keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() {})),
         Row(children: [
           Expanded(
               child: MoneyField(_price, _currency,
                   label: (_isCertificate ? 'Amount' : _kind.isSingle ? 'Worth today' : 'Price today, each').tr(),
-                  onChanged: _isCertificate ? (_) => setState(() {}) : null)),
+                  onChanged: (_) => setState(() {}))),
           const SizedBox(width: 8),
           SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
@@ -216,7 +227,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
                   .tr(),
               style: small),
         ] else
-          MoneyField(_cost, _currency, label: 'Total paid for it (optional)'.tr()),
+          MoneyField(_cost, _currency, label: 'Total paid for it (optional)'.tr(), onChanged: (_) => setState(() {})),
         if (a == null) ...[
           Picker<int?>(
               label: 'Paid from'.tr(),
@@ -279,6 +290,10 @@ class _TradeSheetState extends ConsumerState<TradeSheet> {
   @override
   Widget build(BuildContext context) => FormSheet(
         title: a.name,
+        outcome: Outcome(changes: [
+          if (parseMoney(_total.text, a.currency) case final total? when total > 0)
+            balanceChange(ref, _account(ref, _into), _buying ? -total : total, a.currency),
+        ]),
         saveLabel: !_single ? 'Save' : a.kind == AssetKind.certificate ? 'Money received' : 'Sold',
         onSave: () => ref.read(planningProvider).tradeAsset(a,
             buying: _buying,
@@ -304,7 +319,8 @@ class _TradeSheetState extends ConsumerState<TradeSheet> {
                     ? 'This certificate ended. Where did its money go?'
                     : 'Breaking a certificate early often costs part of the money. Enter what you really got.')
                 .tr()),
-          MoneyField(_total, a.currency, label: _buying ? 'Total paid, with fees'.tr() : 'Total received, after fees'.tr()),
+          MoneyField(_total, a.currency,
+              label: _buying ? 'Total paid, with fees'.tr() : 'Total received, after fees'.tr(), onChanged: (_) => setState(() {})),
           Picker<int?>(
               label: _buying ? 'Paid from'.tr() : 'Received into'.tr(),
               value: _into,

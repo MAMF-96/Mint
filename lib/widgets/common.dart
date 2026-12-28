@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../repositories/ledger_repository.dart';
+import 'outcome.dart';
 import 'theme.dart';
 
 const gap = SizedBox(height: 12, width: 12);
@@ -371,8 +372,11 @@ Future<T?> showSheet<T>(BuildContext context, Widget child) => showModalBottomSh
 /// A form in a bottom sheet. [onSave] closes it on success; a [RuleException]
 /// is shown above the button instead.
 class FormSheet extends StatefulWidget {
-  const FormSheet({super.key, required this.title, required this.children, required this.onSave, this.saveLabel = 'Save', this.onDelete});
+  const FormSheet({super.key, required this.title, required this.children, required this.onSave, this.saveLabel = 'Save', this.onDelete, this.outcome});
   final String title, saveLabel;
+
+  /// Stays in sight above the button while there is room for it.
+  final Outcome? outcome;
   final List<Widget> children;
   final Future<void> Function() onSave;
 
@@ -400,8 +404,12 @@ class _FormSheetState extends State<FormSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+  Widget build(BuildContext context) {
+    final outcome = widget.outcome?.isEmpty ?? true ? null : widget.outcome;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final roomy = MediaQuery.sizeOf(context).height - keyboard > 600 && MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+    return Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + keyboard),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.headlineSmall)),
@@ -422,9 +430,10 @@ class _FormSheetState extends State<FormSheet> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 12,
-                  children: widget.children),
+                  children: [...widget.children, if (!roomy) ?outcome]),
             ),
           ),
+          if (roomy && outcome != null) Padding(padding: const EdgeInsets.only(top: 12), child: outcome),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -445,6 +454,7 @@ class _FormSheetState extends State<FormSheet> {
           ),
         ]),
       );
+  }
 }
 
 Future<bool> confirm(BuildContext context, String title, String body, {String action = 'Delete'}) async =>

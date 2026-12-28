@@ -15,8 +15,10 @@ import '../repositories/ledger_repository.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/outcome.dart';
 import '../widgets/theme.dart';
 import 'add_menu.dart';
+import 'dashboard_screen.dart';
 import 'asset_sheets.dart';
 import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
@@ -90,7 +92,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
 
     return TitledPage('Wealth'.tr(),
         action: FilledButton.tonalIcon(
-            onPressed: () => showAddMenu(context), icon: const Icon(Icons.add), label: Text('Add'.tr())),
+            onPressed: () => showAddMenu(context, tab: view == 2 ? AddTab.own : AddTab.accounts),
+            icon: const Icon(Icons.add), label: Text('Add'.tr())),
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -175,7 +178,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                     children: [for (final a in group) tile(a)]),
             const SizedBox(height: 16),
             FilledButton.tonalIcon(
-                onPressed: () => showSheet(context, const AccountSheet()),
+                onPressed: () => showAddMenu(context),
                 icon: const Icon(Icons.add),
                 label: Text('Add an account or card'.tr())),
             if (accounts.where((a) => !a.archived).length > 1) ...[
@@ -457,6 +460,12 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
   @override
   Widget build(BuildContext context) => FormSheet(
         title: 'Pay {name}'.tr({'name': _card.name.tr()}),
+        outcome: Outcome(changes: [
+          if (parseMoney(_amount.text, _card.currency) case final amount? when amount > 0) ...[
+            balanceChange(ref, _from.where((a) => a.id == _account).firstOrNull, -amount, _card.currency),
+            balanceChange(ref, _card, amount, _card.currency),
+          ],
+        ]),
         saveLabel: 'Record payment'.tr(),
         onSave: () async {
           final from = _from.where((a) => a.id == _account).firstOrNull ?? (throw RuleException('Choose an account.'.tr()));
@@ -480,7 +489,7 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
                       _choice = v;
                       _amount.text = moneyToInput(v, _card.currency);
                     })),
-          MoneyField(_amount, _card.currency),
+          MoneyField(_amount, _card.currency, onChanged: (_) => setState(() {})),
           Picker<int?>(
               label: 'Paid from'.tr(),
               value: _account,
@@ -534,11 +543,12 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
 }
 
 class AccountSheet extends ConsumerStatefulWidget {
-  const AccountSheet({super.key, this.edit, this.digits = '', this.type = AccountType.bank});
+  const AccountSheet({super.key, this.edit, this.digits = '', this.type = AccountType.bank, this.name = '', this.credit = false});
 
   /// Filled in for a new account.
-  final String digits;
+  final String digits, name;
   final AccountType type;
+  final bool credit;
   final Account? edit;
   @override
   ConsumerState<AccountSheet> createState() => _AccountSheetState();
@@ -549,8 +559,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
   late final int _current = a == null ? 0 : ref.read(balancesProvider).value?[a!.id] ?? a!.openingBalance;
   late AccountType _type = a?.type ?? widget.type;
   late String _currency = a?.currency ?? ref.read(settingsProvider).baseCurrency;
-  late bool _credit = a?.creditLimit != null;
-  late final _name = TextEditingController(text: a?.name);
+  late bool _credit = a == null ? widget.credit : a!.creditLimit != null;
+  late final _name = TextEditingController(text: a?.name ?? widget.name);
 
   /// A credit card shows what is owed, or what is left to spend, instead of a balance below zero.
   bool get _owing => _credit && _type == AccountType.card;
@@ -601,6 +611,25 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     super.dispose();
   }
 
+  Outcome _outcome() {
+    final target = _target(), limit = parseMoney(_limit.text, _currency) ?? 0;
+    if (target == null) return const Outcome();
+    final base = ref.watch(settingsProvider).baseCurrency, money = ref.watch(netWorthProvider).money;
+    final adds = ref.watch(ratesProvider).convert(target, _currency, base);
+    String show(int v) => formatMoney(_owing ? -v : v, _currency);
+    return Outcome(changes: [
+      // What a card owes is counted apart from the money.
+      if (a == null && !_excluded && adds != null && adds != 0 && !(_type == AccountType.card && target < 0))
+        (name: 'All accounts'.tr(), before: formatMoney(money, base), after: formatMoney(money + adds, base)),
+      if (a != null && target != _current)
+        (name: _owing ? 'What you owe'.tr() : 'Balance'.tr(), before: show(_current), after: show(target)),
+    ], lines: [
+      if (_owing && limit > 0)
+        '{left} left to spend of {limit}.'
+            .tr({'left': formatMoney(limit + target - _held, _currency), 'limit': formatMoney(limit, _currency)}),
+    ]);
+  }
+
   Future<void> _save() async {
     final ledger = ref.read(ledgerProvider);
     final credit = _credit && _type == AccountType.card;
@@ -623,8 +652,9 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     final bill = a == null && statementDay != null && _bill.text.trim().isNotEmpty
         ? readMoney(_bill, _currency, allowZero: true)
         : null;
+    int? created;
     await ref.read(dbProvider).transaction(() async {
-      await ledger.saveAccount(AccountsCompanion(
+      final id = await ledger.saveAccount(AccountsCompanion(
         id: a == null ? const Value.absent() : Value(a!.id),
         workspaceId: Value(ref.workspaceId),
         name: Value(readText(_name, 'name')),
@@ -642,12 +672,16 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
         billAmount: a == null ? Value(bill) : const Value.absent(),
         billClosed: bill == null ? const Value.absent() : Value(lastClosing(statementDay!, ref.read(todayProvider))),
       ));
+      // Home turns to the new account, so its balance is the next thing seen.
+      if (a == null) created = id;
       if (a != null && target != _current) await ledger.correctBalance(a!, current: _current, target: target);
     });
+    if (created != null && widget.digits.isEmpty) ref.read(homeAccountIdProvider.notifier).select(created);
   }
 
   @override
   Widget build(BuildContext context) => FormSheet(
+        outcome: _outcome(),
         title: a == null ? 'New account'.tr() : a!.archived ? 'Restore account'.tr() : 'Edit account'.tr(),
         saveLabel: a?.archived ?? false ? 'Restore'.tr() : 'Save'.tr(),
         onSave: _save,
@@ -668,7 +702,11 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
               ChoiceChip(
                   showCheckmark: false, label: Text(t.label), selected: t == _type, onSelected: (_) => _rephrase(() => _type = t)),
           ]),
-          TextInput(_name, 'Name'.tr(), hint: 'CIB, Vodafone Cash, Wallet'.tr()),
+          Row(spacing: 12, children: [
+            // The logo follows the name.
+            ListenableBuilder(listenable: _name, builder: (_, _) => Mark(accountEmoji[_type]!, name: _name.text, size: 48)),
+            Expanded(child: TextInput(_name, 'Name'.tr(), hint: 'CIB, Vodafone Cash, Wallet'.tr())),
+          ]),
           if (_type == AccountType.card)
             SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -683,7 +721,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                 onChanged: (v) => _rephrase(() => _byAvailable = v)),
           Row(children: [
             Expanded(
-                child: MoneyField(_balance, _currency, onChanged: (_) => _kept = null,
+                child: MoneyField(_balance, _currency, onChanged: (_) => setState(() => _kept = null),
                     label: (!_owing ? 'Balance now' : _byAvailable ? 'Left to spend now' : 'What you owe now').tr())),
             const SizedBox(width: 8),
             SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() {
@@ -714,9 +752,11 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                     style: Theme.of(context).textTheme.bodySmall),
               ],
           ],
-          MoreOptions(open: a != null && _excluded || widget.digits.isNotEmpty, children: [
-            if (_type != AccountType.cash)
-              TextInput(_digits, 'Card or account last 4 digits'.tr(), hint: '1234, 5678', keyboard: TextInputType.text),
+          if (_type != AccountType.cash) ...[
+            TextInput(_digits, 'Card or account last 4 digits'.tr(), hint: '1234, 5678', keyboard: TextInputType.text),
+            Text('Optional. They tell Mint which account a bank message is about.'.tr(), style: Theme.of(context).textTheme.bodySmall),
+          ],
+          MoreOptions(open: a != null && _excluded, children: [
             SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text('Count it in my totals'.tr()),

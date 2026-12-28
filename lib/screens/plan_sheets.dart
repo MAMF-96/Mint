@@ -14,6 +14,7 @@ import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/outcome.dart';
 import '../widgets/theme.dart';
 import 'plan_screen.dart';
 
@@ -137,7 +138,10 @@ class _Payment {
 }
 
 class DebtSheet extends ConsumerStatefulWidget {
-  const DebtSheet({super.key, this.edit});
+  const DebtSheet({super.key, this.edit, this.installment = false});
+
+  /// Whether a new one starts as paid in parts.
+  final bool installment;
   final Debt? edit;
   @override
   ConsumerState<DebtSheet> createState() => _DebtSheetState();
@@ -154,7 +158,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   late final _monthly = TextEditingController(
       text: d == null ? '' : moneyToInput((d!.principal / d!.installments).ceil(), d!.currency));
   late DebtDirection _direction = d?.direction ?? DebtDirection.owedByMe;
-  late bool _installment = d != null && (d!.isInstallment || d!.installments > 1 || d!.schedule.isNotEmpty);
+  late bool _installment = d == null ? widget.installment : (d!.isInstallment || d!.installments > 1 || d!.schedule.isNotEmpty);
   late PlanKind _kind = d == null ? PlanKind.same : planKind(d!);
   late Frequency _every = d?.frequency ?? Frequency.monthly;
   late final _old = readSchedule(d?.schedule ?? '');
@@ -174,6 +178,34 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
 
   /// Whether the card's balance already has the purchase in it. Null until the user says.
   bool? _inBalance;
+
+  static const _things = [('📱', 'Phone'), ('🚗', 'Car'), ('💻', 'Laptop'), ('🛋️', 'Furniture'), ('❄️', 'Air conditioner'), ('🧊', 'Fridge')];
+  static const _lenders = ['valU', 'Souhoola', 'MNT-Halan', 'Aman Store', 'Forsa App', 'Sympl', 'CIB', 'NBE', 'Banque Misr'];
+  String? _thing, _lender;
+
+  /// Shortcuts that write the name. One typed by hand is kept.
+  Widget _picks(String label, Map<String, Widget> items, String? chosen, void Function(String?) set) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 6, children: [
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(spacing: 8, children: [
+            for (final MapEntry(key: name, value: mark) in items.entries)
+              ChoiceChip(
+                  showCheckmark: false,
+                  avatar: ExcludeSemantics(child: mark),
+                  label: Text(name),
+                  selected: name == chosen,
+                  onSelected: (on) => setState(() {
+                        String written() => [?_thing, ?_lender].join(' · ');
+                        final byHand = _title.text.trim().isNotEmpty && _title.text != written();
+                        set(on ? name : null);
+                        if (!byHand) _title.text = written();
+                      })),
+          ]),
+        ),
+      ]);
 
   String _input(int amount) => moneyToInput(amount, _currency);
   int _read(TextEditingController c) => max(0, parseMoney(c.text, _currency) ?? 0);
@@ -304,7 +336,20 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     final inBalance = card != null && !replacing &&
         (_inBalance ?? (onCard != null && onCard > 0 && -(ref.watch(balancesProvider).value?[card.id] ?? 0) >= onCard));
     final cost = total == null || price == null || price <= 0 ? null : extraCostText(total - price, price, _currency);
+    final last = [for (final p in plan) ?p.due].fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
     return FormSheet(
+      outcome: Outcome(changes: [
+        if (d == null && total != null && total > 0 && (toMe || !_installment))
+          balanceChange(ref, accounts.where((a) => a.id == _account).firstOrNull, toMe ? -total : total, _currency),
+      ], lines: [
+        if (_installment && total != null && total > 0 && plan.isNotEmpty) ...[
+          last == null
+              ? trCount(plan.length, '{n} payment.', '{n} payments.')
+              : trCount(plan.length, '{n} payment, on {date}.', '{n} payments, the last on {date}.', {'date': shortDate(last)}),
+          (toMe ? 'You get back {amount} in all.' : 'You pay back {amount} in all.').tr({'amount': formatMoney(total, _currency)}),
+          if (!toMe) ?cost,
+        ],
+      ]),
       title: d == null ? 'New debt or installment plan'.tr() : 'Edit {name}'.tr({'name': d!.title}),
       onSave: () async {
         final count = !_installment ? 1 : _kind == PlanKind.different ? plan.length : _months;
@@ -369,6 +414,12 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         else
           Text('Payments you recorded stay as they are.'.tr(), style: Theme.of(context).textTheme.bodySmall),
         TextInput(_title, toMe ? 'Who owes you'.tr() : 'Who or what for'.tr(), hint: toMe ? null : 'Laptop, Ahmed, bank loan'.tr()),
+        if (d == null && _installment && !toMe) ...[
+          _picks('What did you buy?'.tr(), {for (final (emoji, name) in _things) name.tr(): Text(emoji, textScaler: TextScaler.noScaling)}, _thing,
+              (v) => _thing = v),
+          _picks('Who do you pay?'.tr(), {for (final n in _lenders) n: Mark(accountEmoji[AccountType.bank]!, name: n, size: 24)}, _lender,
+              (v) => _lender = v),
+        ],
         if (d == null)
           SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -384,7 +435,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
               items: {for (final f in Frequency.values) f: f.label},
               onChanged: (f) => setState(() => _every = f)),
           if (_kind != PlanKind.different)
-            TextInput(_count, 'Number of installments'.tr(), keyboard: TextInputType.number, onChanged: (_) => _workOut()),
+            CountField(_count, 'Number of installments'.tr(), max: 600, onChanged: _workOut),
           if (_kind == PlanKind.same)
             MoneyField(_monthly, _currency,
                 label: 'Every {unit}'.tr({'unit': _every.unit}), onChanged: (_) => _workOut(byMonth: true)),
@@ -453,7 +504,6 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         MoreOptions(open: d != null && (d!.note.isNotEmpty || d!.fees > 0), children: [
           if (_installment && !toMe) ...[
             MoneyField(_price, _currency, label: 'Cash price (optional)'.tr(), onChanged: (_) => setState(() {})),
-            if (cost != null) Semantics(liveRegion: true, child: Text(cost)),
           ],
           TextInput(_note, 'Note'.tr(), lines: 3),
         ]),
@@ -561,6 +611,20 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
     }
 
     return FormSheet(
+      outcome: d.isSettled
+          ? null
+          : Outcome(changes: [
+              if (parseMoney(_amount.text, debt.currency) case final amount? when amount > 0) ...[
+                balanceChange(ref, accounts.where((a) => a.id == _account).firstOrNull,
+                    debt.direction == DebtDirection.owedToMe ? amount : -amount, debt.currency),
+                if (!_payOff && amount <= d.remaining)
+                  (
+                    name: 'Left to pay'.tr(),
+                    before: formatMoney(d.remaining, debt.currency),
+                    after: formatMoney(d.remaining - amount, debt.currency),
+                  ),
+              ],
+            ]),
       title: debt.title,
       saveLabel: d.isSettled ? 'Close'.tr() : 'Record payment'.tr(),
       onDelete: delete,
@@ -599,7 +663,7 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
                   _payOff = v;
                   _suggest();
                 }),
-          MoneyField(_amount, debt.currency, label: 'Payment'.tr()),
+          MoneyField(_amount, debt.currency, label: 'Payment'.tr(), onChanged: (_) => setState(() {})),
           Picker<int?>(
               label: debt.direction == DebtDirection.owedToMe ? 'Received into'.tr() : 'Paid from'.tr(),
               value: _account,
@@ -762,7 +826,26 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
         label: Text(name),
         selected: chosen?.contains(id) ?? false,
         onSelected: chosen == null ? null : (on) => setState(() => on ? chosen.add(id) : chosen.remove(id)));
+    final today = ref.watch(todayProvider), target = parseMoney(_target.text, _currency) ?? 0;
+    final rates = ref.watch(ratesProvider);
+    // From what is chosen now, not what was saved.
+    final saved = [
+      for (final c in ref.watch(contributionsProvider).value ?? const <GoalContribution>[]) if (c.goalId == g?.id) c.amount,
+      for (final x in assets) if (_assets?.contains(x.id) ?? false) rates.convert(assetValue(x), x.currency, _currency) ?? 0,
+      for (final c in circles)
+        if (c.balance > 0 && (_circles?.contains(c.circle.id) ?? false)) rates.convert(c.balance, c.circle.currency, _currency) ?? 0,
+    ].fold(0, (s, v) => s + v);
+    final left = target - saved;
+    final months = switch (_deadline) {
+      final end? when end.isAfter(today) => max(1, (end.year - today.year) * 12 + end.month - today.month),
+      _ => 0,
+    };
     return FormSheet(
+      outcome: Outcome(lines: [
+        if (left > 0 && months > 0)
+          'Set aside {amount} a month to have it by {date}.'
+              .tr({'amount': formatMoney((left / months).ceil(), _currency), 'date': shortDate(_deadline!)}),
+      ]),
       title: g == null ? 'New goal'.tr() : 'Edit goal'.tr(),
       onSave: () async {
         await ref.read(planningProvider).saveGoal(GoalsCompanion(
@@ -787,7 +870,7 @@ class _GoalSheetState extends ConsumerState<GoalSheet> {
         ]),
         TextInput(_name, 'Name'.tr(), hint: 'New car'.tr()),
         Row(children: [
-          Expanded(child: MoneyField(_target, _currency, label: 'Target'.tr())),
+          Expanded(child: MoneyField(_target, _currency, label: 'Target'.tr(), onChanged: (_) => setState(() {}))),
           const SizedBox(width: 8),
           SizedBox(
               width: currencyWidth(context),
@@ -836,6 +919,10 @@ class _GoalDetailSheetState extends ConsumerState<GoalDetailSheet> {
     final total = goalTotals(ref)[g.id]!;
     final history = (ref.watch(contributionsProvider).value ?? const []).where((c) => c.goalId == g.id);
     return FormSheet(
+      outcome: Outcome(changes: [
+        if (parseMoney(_amount.text, g.currency) case final amount? when amount != 0)
+          (name: 'Set aside'.tr(), before: formatMoney(total, g.currency), after: formatMoney(total + amount, g.currency)),
+      ]),
       title: g.name,
       saveLabel: 'Add to goal'.tr(),
       onSave: () async {
@@ -857,7 +944,7 @@ class _GoalDetailSheetState extends ConsumerState<GoalDetailSheet> {
       children: [
         Text('{saved} of {target}'
             .tr({'saved': formatMoney(total, g.currency), 'target': formatMoney(g.target, g.currency)})),
-        MoneyField(_amount, g.currency),
+        MoneyField(_amount, g.currency, onChanged: (_) => setState(() {})),
         Text('This marks money as set aside. It stays in its account.'.tr(), style: Theme.of(context).textTheme.bodySmall),
         for (final c in history)
           Row(children: [

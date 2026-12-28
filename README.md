@@ -26,12 +26,20 @@ Everything stays on your phone. No account, no ads, no tracking, and it works wi
 ## Get started in 3 minutes
 
 1. **Download** the file that ends in `.apk` from the [download page](https://github.com/MAMF-96/Mint/releases/latest) on your Android phone, and open it. If Android asks, allow your browser to install apps.
-2. **Add your money.** Open **Wealth**, tap **Add**, and choose your bank account, card or wallet with the balance it has now. Cash is already there.
+2. **Add your money.** On **Home**, tap **Add** next to **Accounts**. Choose a bank account, a card or a wallet, pick yours by its logo, and type the balance it has now. Cash is already there.
 3. **Set a monthly budget.** Open **Insights**, tap **Budgets**, and choose how much you want to spend in a month.
 
 Now tap the big **+** whenever you spend something.
 
-To add anything else, such as a subscription, a gam'eya, a debt, gold or your car, tap the big **+**, then **An account, subscription or something else**. The **Add** button in **Plan** and **Wealth** shows the same list.
+To add anything else, tap the big **+**, then **An account, subscription or something else**. The list has three parts: **Accounts**, **What you own** (gold, certificates, your home or car) and **Plan** (subscriptions, bills, salary, installments, gam'eya, goals). The **Add** button in **Home**, **Plan** and **Wealth** shows the same list.
+
+<p align="center">
+<img src="docs/images/en-menu.png" width="210" alt="The list of everything you can add">
+<img src="docs/images/en-banks.png" width="210" alt="Choosing a bank by its logo">
+<img src="docs/images/en-gameya.png" width="210" alt="A new gam'eya, and what happens after you save it">
+</p>
+
+**You see the result before you save.** As you fill in a form, the box **After you save** shows what will change: your balance before and after, how much you pay back in all, when your gam'eya pays you, or what a subscription costs in a year.
 
 ## What Mint does
 
@@ -39,7 +47,7 @@ To add anything else, such as a subscription, a gam'eya, a debt, gold or your ca
 
 The leaf gauge shows how much you can spend today and still pay this month's bills. Below it are the money you can use, what you owe on cards, your accounts and your latest transactions. Your home, car and savings are never mixed in. If your money may run out before the month ends, Mint tells you early.
 
-- **One account at a time:** tap an account, and Home shows only its balance, income, spending and transactions.
+- **One account at a time:** tap an account, and Home shows only its balance, income, spending and transactions. To add one, tap the **+** at the end of the row.
 - **Your own Home:** tap **Edit Home** at the bottom to add, hide or move cards, such as budgets, goals, subscriptions, your next income and what you own.
 
 Do not want others to see? Tap the eye to hide every amount.
@@ -62,7 +70,6 @@ Do not want others to see? Tap the eye to hide every amount.
 <br clear="right">
 
 <p align="center">
-<img src="docs/images/en-menu.png" width="210" alt="The list of everything you can add">
 <img src="docs/images/en-refund.png" width="210" alt="Choosing what a refund paid back">
 </p>
 
@@ -87,8 +94,8 @@ Four buttons at the top split the page: **Coming up**, **Repeats**, **Debts** an
 - **Bills and subscriptions** with reminders. Choose Netflix, Spotify and others by their logo. Mint also notices payments that repeat and offers to track them.
 - **Calendar:** what is left to pay this month, and what will come in.
 - **Your income:** what you expect this month, what has arrived, and what you have left to spend.
-- **Debts and installments:** what you owe, what others owe you, and what is left. Pay every week, month, 3 months or year, in equal payments, payments that get smaller, or different amounts such as for a flat. Installments on a credit card go on it by themselves.
-- **Gam'eya:** the shares you paid, the months you chose, and the day you take the pot.
+- **Debts and installments:** what you owe, what others owe you, and what is left. Pay every week, month, 3 months or year, in equal payments, payments that get smaller, or different amounts such as for a flat. Installments on a credit card go on it by themselves. Tap what you bought and who you pay, such as a phone from valU, and Mint writes the name for you.
+- **Gam'eya:** tap your month on a calendar. Mint shows what you pay, what you take and when, and keeps the shares you paid.
 - **Goals:** save for a car, a trip, Ramadan, Eid or school, and watch the branch grow leaves. Your gold, certificates and gam'eyas can count toward a goal.
 - **Warranties:** keep the receipt photo and get a reminder before the warranty ends.
 
@@ -205,4 +212,4 @@ Open **Wealth**, tap that account, then the pencil, and choose **This is somethi
 
 ---
 
-<sub>This page describes Mint 1.6.1. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>
+<sub>This page describes Mint 1.7.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>

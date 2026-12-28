@@ -11,6 +11,7 @@ import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/outcome.dart';
 import 'plan_sheets.dart';
 
 String circleDetail(CircleStatus c, DateTime today) => c.isDone
@@ -56,7 +57,21 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
     // Turns past the last share come back if the number was only being retyped.
     final turns = [for (final t in _chosen) if (t <= members) t]..sort();
     final several = turns.length > 1;
+    final share = parseMoney(_share.text, _currency) ?? 0;
     return FormSheet(
+      outcome: Outcome(lines: [
+        if (valid && share > 0 && turns.isNotEmpty) ...[
+          'You pay {amount} a month for {n} months, until {month}.'.tr({
+            'amount': formatMoney(share * turns.length, _currency), 'n': members,
+            'month': dateFormat('yMMMM').format(addMonths(_start, members - 1)), //
+          }),
+          for (final t in turns.take(3))
+            'You take {amount} in {month}.'.tr({
+              'amount': formatMoney(share * members, _currency), 'month': dateFormat('yMMMM').format(addMonths(_start, t - 1)), //
+            }),
+          if (turns.length > 3) 'And {n} more.'.tr({'n': turns.length - 3}),
+        ],
+      ]),
       title: c == null ? "New gam'eya".tr() : 'Edit {name}'.tr({'name': c!.name}),
       onSave: () async {
         if (!valid) throw RuleException('Enter how many shares there are, from 2 to 120.'.tr());
@@ -89,29 +104,25 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
       children: [
         TextInput(_name, 'Name'.tr(), hint: "Work gam'eya".tr()),
         Row(children: [
-          Expanded(child: MoneyField(_share, _currency, label: 'Monthly share'.tr())),
+          Expanded(child: MoneyField(_share, _currency, label: 'Monthly share'.tr(), onChanged: (_) => setState(() {}))),
           const SizedBox(width: 8),
           SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, c == null ? (v) => setState(() => _currency = v) : null)),
         ]),
-        TextInput(_members, 'Number of shares'.tr(), keyboard: TextInputType.number, onChanged: (_) => setState(() {})),
+        CountField(_members, 'Number of shares'.tr(), min: 2, max: 120, onChanged: () => setState(() {})),
         DateField(_start, (d) => setState(() => _start = dayOf(d)), label: 'First payment'.tr()),
         if (valid) ...[
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('When do you take the pot?'.tr(), style: Theme.of(context).textTheme.titleSmall),
             Text('Choose more than one month if you hold more shares.'.tr(), style: Theme.of(context).textTheme.bodySmall),
           ]),
-          Wrap(spacing: 8, children: [
-            for (var n = 1; n <= members; n++)
-              if (dateFormat('MMM yyyy').format(addMonths(_start, n - 1)) case final month)
-                ChoiceChip(
-                    showCheckmark: false,
-                    label: Text('$n · $month', semanticsLabel: 'Turn {n}, {month}'.tr({'n': n, 'month': month})),
-                    selected: turns.contains(n),
-                    onSelected: (on) => setState(() {
-                          _chosen.removeWhere((t) => t > members);
-                          on ? _chosen.add(n) : _chosen.remove(n);
-                        })),
-          ]),
+          _TurnGrid(
+              start: _start,
+              members: members,
+              turns: turns,
+              onTap: (n) => setState(() {
+                    _chosen.removeWhere((t) => t > members);
+                    if (!_chosen.remove(n)) _chosen.add(n);
+                  })),
         ],
         if (several)
           Text('The share above is for one. You pay it once for each turn.'.tr(),
@@ -131,6 +142,67 @@ class _CircleSheetState extends ConsumerState<CircleSheet> {
         ],
       ],
     );
+  }
+}
+
+/// The months of the gam'eya as a calendar, a heading for each year.
+class _TurnGrid extends StatelessWidget {
+  const _TurnGrid({required this.start, required this.members, required this.turns, required this.onTap});
+  final DateTime start;
+  final int members;
+  final List<int> turns;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme, text = Theme.of(context).textTheme;
+    final years = <int, List<int>>{};
+    for (var n = 1; n <= members; n++) {
+      (years[addMonths(start, n - 1).year] ??= []).add(n);
+    }
+    Widget cell(int n, double width) {
+      final month = addMonths(start, n - 1), on = turns.contains(n);
+      final ink = on ? scheme.onPrimary : scheme.onSurface;
+      return SizedBox(
+        width: width,
+        child: Semantics(
+          button: true,
+          selected: on,
+          label: 'Turn {n}, {month}'.tr({'n': n, 'month': dateFormat('yMMMM').format(month)}),
+          excludeSemantics: true,
+          onTap: () => onTap(n),
+          child: Material(
+            color: on ? scheme.primary : scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: ValueKey('turn $n'),
+              onTap: () => onTap(n),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                child: Column(children: [
+                  Text(dateFormat('MMM').format(month),
+                      maxLines: 1, overflow: TextOverflow.fade, softWrap: false,
+                      style: text.titleSmall!.copyWith(color: ink)),
+                  Text('$n', style: text.bodySmall!.copyWith(color: ink)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(builder: (context, box) {
+      final across = (box.maxWidth ~/ MediaQuery.textScalerOf(context).scale(72)).clamp(2, 6);
+      final width = ((box.maxWidth - 8 * (across - 1)) / across).floorToDouble();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [
+        for (final MapEntry(key: year, value: months) in years.entries) ...[
+          Text('$year', style: text.labelLarge),
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final n in months) cell(n, width)]),
+        ],
+      ]);
+    });
   }
 }
 
@@ -182,6 +254,13 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final today = ref.watch(todayProvider);
     return FormSheet(
+      outcome: c.isDone
+          ? null
+          : Outcome(changes: [
+              if (parseMoney(_amount.text, circle.currency) case final amount? when amount > 0)
+                balanceChange(ref, accounts.where((a) => a.id == _account).firstOrNull,
+                    _type == TxType.circleIn ? amount : -amount, circle.currency),
+            ]),
       title: circle.name,
       saveLabel: c.isDone ? 'Close'.tr() : 'Save'.tr(),
       onDelete: () async {
@@ -231,7 +310,7 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
               _amount.text = _suggested();
             }),
           ),
-          MoneyField(_amount, circle.currency),
+          MoneyField(_amount, circle.currency, onChanged: (_) => setState(() {})),
           Picker<int?>(
               label: _type == TxType.circleIn ? 'Received into'.tr() : 'Paid from'.tr(),
               value: _account,

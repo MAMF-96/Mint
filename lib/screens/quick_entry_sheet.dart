@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/dates.dart';
 import '../models/money.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
@@ -14,6 +15,7 @@ import '../services/capture.dart';
 import '../services/text_parser.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/outcome.dart';
 import '../widgets/photo_field.dart';
 import '../widgets/theme.dart';
 import 'add_menu.dart';
@@ -378,6 +380,23 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     ]);
   }
 
+  /// When something that repeats comes, and what it adds up to in a year.
+  List<String> _schedule(int amount, Frequency every) {
+    final today = ref.watch(todayProvider), first = dayOf(_date);
+    var past = 0;
+    while (!occurrenceDate(first, every, past).isAfter(today)) {
+      past++;
+    }
+    return [
+      if (first == today)
+        'Added today.'.tr()
+      else if (past > 0)
+        trCount(past, 'Added {n} time now, from the date you chose until today.', 'Added {n} times now, from the date you chose until today.'),
+      'Next: {date}, then every {unit}.'.tr({'date': shortDate(occurrenceDate(first, every, past)), 'unit': every.unit}),
+      '{amount} a year.'.tr({'amount': formatMoney(perMonth(amount * 12, every), _currency)}),
+    ];
+  }
+
   /// The categories used most lately, so the usual one is a tap away.
   late final List<int> _often = () {
     final uses = <int, int>{};
@@ -411,7 +430,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                   _instapay = v;
                   _workOutFee();
                 })),
-        if (_instapay) MoneyField(_fee, 'EGP', label: 'Fee'.tr(), onChanged: (_) => _feeTouched = true),
+        if (_instapay) MoneyField(_fee, 'EGP', label: 'Fee'.tr(), onChanged: (_) => setState(() => _feeTouched = true)),
       ],
     ];
     final repeats = [
@@ -430,7 +449,18 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             onChanged: (v) => setState(() => _subscription = v)),
     ];
 
+    final to = _type == TxType.transfer ? _account(_toAccountId) : null;
+    final adds = parsed == null || parsed <= 0 || widget.edit != null ? null : parsed;
+    final sentFee = _instapay && _mayHaveFee ? parseMoney(_fee.text, 'EGP') ?? 0 : 0;
     return FormSheet(
+      outcome: adds == null || _repeat == null
+          ? Outcome(changes: [
+              if (adds != null) ...[
+                balanceChange(ref, account, _type == TxType.income ? adds : -adds - sentFee, _currency),
+                if (to?.id != account?.id) balanceChange(ref, to, adds, _currency),
+              ],
+            ])
+          : Outcome(lines: _schedule(adds, _repeat!)),
       title: widget.edit != null ? 'Edit transaction'.tr() : widget.sms != null ? 'Add from SMS'.tr() : widget.repeat != null ? 'Add something that repeats'.tr() : 'Add transaction'.tr(),
       onSave: _save,
       onDelete: widget.edit == null
