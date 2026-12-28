@@ -5,9 +5,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 image="system-images;android-34;google_apis;x86_64"
 out=build/emulator; mkdir -p "$out"
+# The two tools below look in different places without this.
+export ANDROID_AVD_HOME="$PWD/build/avd"; mkdir -p "$ANDROID_AVD_HOME"
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
-yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null || true
+yes 2> /dev/null | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null || true
 echo no | "$tools/avdmanager" create avd --force -n mint -k "$image" -d pixel_6 > /dev/null
 "$ANDROID_HOME/emulator/emulator" -avd mint -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$out/emulator.log" 2>&1 &
 trap '"$adb" emu kill > /dev/null 2>&1 || true' EXIT
@@ -17,8 +19,9 @@ fail=0
 flutter test integration_test -d emulator-5554 || fail=1
 
 # Random taps on the app as people get it, apart from the kind of processor.
-flutter build apk --debug --target-platform android-x64
-"$adb" install -r build/app/outputs/flutter-apk/app-debug.apk
+MINT_EMULATOR=1 flutter build apk --release --target-platform android-x64
+"$adb" uninstall com.mamf.mint > /dev/null || true
+"$adb" install build/app/outputs/flutter-apk/app-release.apk
 "$adb" logcat -c
 "$adb" shell am start -n com.mamf.mint/.MainActivity
 sleep 15

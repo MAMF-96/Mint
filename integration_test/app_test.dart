@@ -3,6 +3,7 @@
 library;
 
 import 'dart:io';
+import 'dart:ui' show ImageByteFormat, PictureRecorder;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,7 @@ import 'package:mint/services/backup/backup_service.dart';
 import 'package:mint/services/backup/sealed.dart';
 import 'package:mint/widgets/common.dart';
 import 'package:mint/screens/home_shell.dart';
+import 'package:mint/services/receipt_reader.dart';
 
 import '../test/screens_test.dart' show seedSample;
 
@@ -79,6 +81,24 @@ void main() {
     final s = AppSettings(await container.read(dbProvider).settingsDao.readSettings());
     expect(s.prices!.rate('USD', 'EGP'), inInclusiveRange(10, 1000));
     expect(s.goldPrice, inInclusiveRange(100000, 100000000));
+  });
+
+  testWidgets('a receipt photo is read on the phone', (tester) async {
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder)..drawColor(const Color(0xFFFFFFFF), BlendMode.src);
+    final painter = TextPainter(
+        textDirection: TextDirection.ltr,
+        text: const TextSpan(
+            text: 'CARREFOUR\nMilk        84.00\nBread       36.50\nTOTAL      120.50\nCash       200.00\nChange      79.50',
+            style: TextStyle(color: Color(0xFF000000), fontSize: 44, height: 1.6, fontFamily: 'monospace')))
+      ..layout()
+      ..paint(canvas, const Offset(60, 60));
+    final image = await recorder.endRecording().toImage(painter.width.ceil() + 120, painter.height.ceil() + 120);
+    final png = await image.toByteData(format: ImageByteFormat.png);
+    final watch = Stopwatch()..start();
+    final receipt = await readReceipt(png!.buffer.asUint8List(), 'EGP');
+    debugPrint('The receipt took ${watch.elapsedMilliseconds} ms: $receipt');
+    expect(receipt.amount, 12050);
   });
 
   testWidgets('a backup file with a password comes back as it was', (tester) async {

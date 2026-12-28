@@ -25,11 +25,12 @@ String readText(TextEditingController c, String name) =>
     c.text.trim().isEmpty ? throw RuleException(_sentence('Enter a $name.')) : c.text.trim();
 
 class MoneyField extends StatelessWidget {
-  const MoneyField(this.controller, this.currency, {super.key, this.label = 'Amount', this.onChanged, this.autofocus = false, this.large = false, this.showCurrency = true});
+  const MoneyField(this.controller, this.currency, {super.key, this.label = 'Amount', this.onChanged, this.autofocus = false, this.large = false, this.showCurrency = true, this.suffix});
   final TextEditingController controller;
 
   /// False next to a [CurrencyPicker], which shows it already.
   final bool showCurrency;
+  final Widget? suffix;
   final String currency, label;
   final ValueChanged<String>? onChanged;
   final bool autofocus, large;
@@ -45,7 +46,7 @@ class MoneyField extends StatelessWidget {
         textDirection: TextDirection.ltr,
         textAlign: useArabic ? TextAlign.right : TextAlign.left,
         inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[-0-9٠-٩۰-۹.,٫٬]'))],
-        decoration: InputDecoration(labelText: label.tr(), prefixText: showCurrency ? '${currencySign(currency)} ' : null),
+        decoration: InputDecoration(labelText: label.tr(), prefixText: showCurrency ? '${currencySign(currency)} ' : null, suffixIcon: suffix),
       );
 }
 

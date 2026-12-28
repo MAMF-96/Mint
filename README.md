@@ -58,6 +58,7 @@ Do not want others to see? Tap the eye to hide every amount.
 
 - Type the amount, tap **Category** and choose from the pictures. The ones you use most come first.
 - Or type it the way you say it, under **More options**: "coffee 85" or "قهوة ٨٥".
+- **Photo of a receipt:** tap the camera next to the amount. Mint reads the total, the date and the shop on your phone, without internet, and you check them before you save. It reads receipts with numbers like 123, not ١٢٣.
 - **Shortcuts:** turn on **Save as a shortcut** for something you often buy. After that one tap adds it again.
 - **Split it:** one supermarket bill can be part food and part cleaning. Tap **Split between categories**.
 - **Share the cost:** you paid for everyone? Tap **Share the cost with others**. Only your share counts as spending, and Mint remembers who owes you.

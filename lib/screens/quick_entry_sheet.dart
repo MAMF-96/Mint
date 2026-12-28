@@ -12,6 +12,7 @@ import '../models/money.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../services/capture.dart';
+import '../services/receipt_reader.dart';
 import '../services/text_parser.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
@@ -77,6 +78,92 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
   Uint8List? _photo;
   bool _photoChanged = false;
+
+  /// The photo before it was shrunk, which is easier to read.
+  Uint8List? _original;
+  bool _reading = false, _dateTouched = false;
+
+  /// What the receipt said, and what of it was filled in: only that may be replaced by a later photo.
+  Receipt? _receipt;
+  String _readAmount = '', _readTitle = '';
+  final _receiptKey = GlobalKey();
+
+  late final _receiptPhoto = PhotoField(null, (p) {
+    _setPhoto(p);
+    _readPhoto();
+  }, onOriginal: (o) => _original = o);
+
+  void _setPhoto(Uint8List? p) => setState(() {
+        _photo = p;
+        _photoChanged = true;
+        _receipt = null;
+        if (p == null) _original = null;
+      });
+
+  /// Fills in what the user has not. Saving stays theirs.
+  Future<void> _readPhoto() async {
+    final photo = _photo;
+    if (photo == null || _reading) return;
+    setState(() => (_reading = true, _receipt = null));
+    // The button may be far below the place where the answer shows.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_receiptKey.currentContext case final c?) Scrollable.ensureVisible(c, alignment: .1);
+    });
+    await guarded(context, () async {
+      try {
+        final currency = _currency;
+        final r = await readReceipt(_original ?? photo, currency);
+        if (!mounted || !identical(photo, _photo)) return;
+        setState(() {
+          _receipt = r;
+          if (r.amount case final amount? when _amount.text == _readAmount && _currency == currency) {
+            _amount.text = _readAmount = moneyToInput(amount, currency);
+            _workOutFee();
+          }
+          if (r.shop.isNotEmpty && _title.text == _readTitle) _title.text = _readTitle = r.shop;
+          if (r.date case final d? when widget.edit == null && widget.capture == null && !_dateTouched) {
+            _date = DateTime(d.year, d.month, d.day, _date.hour, _date.minute);
+          }
+        });
+        _suggest();
+      } finally {
+        if (mounted) setState(() => _reading = false);
+      }
+    });
+  }
+
+  Widget _receiptAnswer(BuildContext context) {
+    final r = _receipt;
+    final found = [
+      if (r?.amount case final a?) formatMoney(a, _currency),
+      if (r?.date case final d?) shortDate(d),
+      // Kept in one piece, whichever way it is written.
+      if (r != null && r.shop.isNotEmpty) '\u2068${r.shop}\u2069',
+    ];
+    return Semantics(
+      key: _receiptKey,
+      liveRegion: true,
+      container: true,
+      child: Row(spacing: 12, children: [
+        if (_reading)
+          const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+        else
+          const ExcludeSemantics(child: Icon(Icons.receipt_long_outlined, size: 20)),
+        Expanded(
+          child: Text([
+            if (_reading)
+              'Reading the receipt on your phone…'.tr()
+            else if (found.isEmpty)
+              'Nothing could be read from this photo. It is kept, so type the amount yourself.'.tr()
+            else ...[
+              'The receipt says: {found}'.tr({'found': found.join(' · ')}),
+              (r!.amount == null ? 'The total could not be read. Type it yourself.' : 'Check the amount before you save.').tr(),
+            ],
+          ].join('\n')),
+        ),
+      ]),
+    );
+  }
 
   Future<void> _loadPhoto(int id) async {
     final jpeg = await ref.read(dbProvider).ledgerDao.photo(id);
@@ -579,11 +666,19 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                   if (widget.capture != null) _moveSides(t);
                   _setType(t);
                 })),
+        if (_reading || _receipt != null) _receiptAnswer(context),
         if (widget.sms != null) Text(hideDigits(widget.sms!.body), style: Theme.of(context).textTheme.bodySmall),
         if (widget.capture?.other case final other? when _type == TxType.transfer)
           Text(hideDigits(other.sms.body), style: Theme.of(context).textTheme.bodySmall),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(_amountChanged), large: true, autofocus: isNew, showCurrency: false)),
+          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(_amountChanged), large: true, autofocus: isNew, showCurrency: false,
+              // A repeat keeps no photo.
+              suffix: isNew && _type == TxType.expense && _repeat == null
+                  ? IconButton(
+                      tooltip: 'Fill in from a receipt photo'.tr(),
+                      onPressed: _reading ? null : () => _receiptPhoto.choose(context, ref),
+                      icon: const Icon(Icons.photo_camera_outlined))
+                  : null)),
           const SizedBox(width: 8),
           SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
@@ -629,7 +724,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               accounts: accounts,
               onChanged: (v) => setState(() => _toAccountId = v)),
         TextInput(_title, _type == TxType.transfer ? 'Title (optional)'.tr() : 'Title or merchant'.tr(), onChanged: (_) => _suggest()),
-        DateField(_date, (d) => setState(() => _date = d)),
+        DateField(_date, (d) => setState(() => (_date = d, _dateTouched = true))),
         if (widget.edit case final e? when e.type.isExpense || e.type.isIncome) _refund(e),
         if (widget.edit case final e? when _mayAddAgain)
           OutlinedButton.icon(onPressed: () => _addAgain(e), icon: const Icon(Icons.replay), label: Text('Add again'.tr())),
@@ -669,10 +764,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             TextInput(_note, 'Note'.tr(), lines: 3),
             if (!sent) ...fee,
             if (_repeat == null)
-              PhotoField(_photo, (p) => setState(() {
-                    _photo = p;
-                    _photoChanged = true;
-                  })),
+              PhotoField(_photo, _setPhoto,
+                  onOriginal: (o) => _original = o, onRead: _type == TxType.expense && !_reading ? _readPhoto : null),
             if (_repeat == null && _type != TxType.transfer)
               SwitchListTile(
                   contentPadding: EdgeInsets.zero,
