@@ -166,7 +166,7 @@ void main() {
       await tester.runAsync(showExtras);
       await start(tester);
       expect(find.byType(ExtraCard), findsNWidgets(6));
-      expect(find.byType(EmptyHint), findsNWidgets(6));
+      expect(find.byType(EmptyHint), findsNWidgets(7)); // The shortcuts too.
       await tap(tester, inSection('What you own', find.text('Wealth')));
       expect(find.byType(AccountsScreen), findsOneWidget);
       await end(tester);
@@ -178,6 +178,7 @@ void main() {
         await add(100000, type: TxType.income);
         await add(40000, category: 'food');
         await db.planningDao.setBudget(ws, cats['food'], 50000, 80);
+        await db.into(db.templates).insert(TemplatesCompanion.insert(workspaceId: ws, title: 'Coffee', type: TxType.expense, amount: 100, currency: 'EGP'));
         await db.into(db.goals).insert(GoalsCompanion.insert(workspaceId: ws, name: 'Trip', target: 1000, currency: 'EGP'));
         for (final (title, type, amount, frequency, sub, start) in [
           ('Netflix', TxType.expense, 10000, Frequency.yearly, true, DateTime(2027, 9)),
@@ -452,6 +453,7 @@ void main() {
         await db.settingsDao.put('homeCards', HomeCard.values.map((c) => c.name).join(','));
         await bank(excluded: true, opening: 123456789);
         await add(98765432, type: TxType.income);
+        await db.into(db.templates).insert(TemplatesCompanion.insert(workspaceId: ws, title: '', type: TxType.expense, amount: 98765432, currency: 'EGP'));
         await add(12345678, category: 'food');
         await db.planningDao.setBudget(ws, null, 10000000, 80);
         await db.planningDao.setBudget(ws, cats['food'], 12000000, 80, month: DateTime(2027, 3));

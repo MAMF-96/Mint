@@ -11,7 +11,8 @@ enum HomeCard {
   subscriptions('Subscriptions'),
   month('This month at a glance'),
   income('Next income'),
-  owned('What you own');
+  owned('What you own'),
+  shortcuts('Shortcuts');
 
   const HomeCard(this._label);
   final String _label;

@@ -25,6 +25,7 @@ import 'budgets_screen.dart';
 import 'home_cards.dart';
 import 'home_shell.dart';
 import 'settings_screen.dart';
+import 'shortcuts.dart';
 import 'update_dialog.dart';
 import 'transactions_screen.dart';
 
@@ -157,6 +158,7 @@ class DashboardScreen extends ConsumerWidget {
                 CategoryBreakdown(
                     summary: shown.summary, categories: categories, groups: categoryGroupMap(ref), currency: shown.currency),
               ]),
+            HomeCard.shortcuts => const ShortcutsCard(),
             _ => ExtraCard(card),
           },
         Padding(

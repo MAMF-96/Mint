@@ -472,9 +472,13 @@ Future<bool> confirm(BuildContext context, String title, String body, {String ac
     ) ??
     false;
 
-void toast(BuildContext context, String text) => ScaffoldMessenger.of(context)
+void toast(BuildContext context, String text, {VoidCallback? onUndo}) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+  ..showSnackBar(SnackBar(
+      content: Text(text),
+      behavior: SnackBarBehavior.floating,
+      persist: false,
+      action: onUndo == null ? null : SnackBarAction(label: 'Undo'.tr(), onPressed: onUndo)));
 
 /// Runs an action outside a form and reports a failure in a dialog.
 Future<void> guarded(BuildContext context, Future<void> Function() action) async {

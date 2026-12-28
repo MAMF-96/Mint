@@ -22,10 +22,11 @@ import 'add_menu.dart';
 import 'plan_sheets.dart';
 import 'refund_sheets.dart';
 import 'settings_screen.dart';
+import 'shortcuts.dart';
 
 /// Adds or edits a transaction. [capture] pre-fills from a bank message.
 class QuickEntrySheet extends ConsumerStatefulWidget {
-  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat, this.title = '', this.subscription = false});
+  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat, this.title = '', this.subscription = false, this.template});
   final Txn? edit;
   final Capture? capture;
 
@@ -38,6 +39,9 @@ class QuickEntrySheet extends ConsumerStatefulWidget {
   /// Filled in for a new one.
   final String title;
   final bool subscription;
+
+  /// A shortcut that needs something chosen before it is added.
+  final Template? template;
 
   @override
   ConsumerState<QuickEntrySheet> createState() => _QuickEntrySheetState();
@@ -53,7 +57,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   bool _categoryTouched = false;
   late Frequency? _repeat = widget.repeat;
   late bool _subscription = widget.subscription;
-  bool _remember = false;
+  bool _remember = false, _shortcut = false, _adding = false;
   late bool _uncounted = widget.edit?.uncounted ?? false;
 
   /// Whether the transfer app's fee is added too. It follows the amount until typed over.
@@ -93,6 +97,17 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _categoryId = e.categoryId;
       _categoryTouched = true;
       _loadPhoto(e.id);
+    }
+    if (widget.template case final t?) {
+      Account? open(int? id) => _accounts.where((a) => a.id == id && !a.archived).firstOrNull;
+      _type = t.type;
+      _accountId = open(t.accountId)?.id ?? (_type == TxType.transfer ? null : _accountId);
+      _toAccountId = open(t.toAccountId)?.id;
+      _categoryId = t.categoryId;
+      _categoryTouched = true;
+      _currency = t.currency;
+      _amount.text = moneyToInput(t.amount, t.currency);
+      _title.text = t.title;
     }
     if (widget.title.isNotEmpty) _suggest();
     if (widget.capture case final capture?) {
@@ -272,6 +287,27 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _fee.text = amount <= 0 ? '' : moneyToInput(instapayFee(amount), 'EGP');
   }
 
+  /// A shortcut keeps none of what sets these apart.
+  // shortcut: its fee, note, tags and other categories are left out too, give Templates those columns if asked for.
+  bool get _mayBeShortcut => widget.capture == null && _repeat == null && !(_uncounted && _type != TxType.transfer);
+
+  /// Nothing more goes into a closed account.
+  bool get _mayAddAgain => ![_account(widget.edit?.accountId), _account(widget.edit?.toAccountId)].any((a) => a?.archived ?? false);
+
+  /// Adds what was saved, not what is changed in this form.
+  Future<void> _addAgain(Txn e) async {
+    if (_adding) return;
+    _adding = true;
+    await guarded(context, () async {
+      final id = await ref.read(ledgerProvider).addAgain(e, ref.read(ratesProvider));
+      if (!mounted) return;
+      toastAdded(context, ref, id,
+          txnName(e.title, _categories.where((c) => c.id == e.categoryId).firstOrNull?.name, e.type), e.amount, e.currency);
+      if (ModalRoute.of(context)?.isCurrent ?? false) return Navigator.pop(context);
+    });
+    _adding = false;
+  }
+
   Future<void> _save() async {
     final amount = readMoney(_amount, _currency);
     final account = _account(_accountId);
@@ -345,6 +381,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               categoryId: _categories.where((c) => c.icon == 'bills' && !c.isIncome).firstOrNull?.id,
               title: 'InstaPay fee'.tr(), rates: rates);
         }
+      }
+      if (_shortcut && _mayBeShortcut) {
+        final transfer = _type == TxType.transfer;
+        await ledger.saveTemplate(TemplatesCompanion.insert(
+            workspaceId: ws, title: _title.text.trim(), type: _type, amount: amount, currency: _currency,
+            accountId: Value(account?.id),
+            toAccountId: Value(transfer ? _toAccountId : null),
+            categoryId: Value(transfer ? null : _categoryId)));
       }
       if (_photoChanged) await db.ledgerDao.setPhoto(id, _photo == null ? null : base64Encode(_photo!));
     });
@@ -471,7 +515,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               return true;
             },
       children: [
-        if (isNew && widget.type == null && widget.repeat == null && widget.title.isEmpty)
+        if (isNew && widget.repeat == null && widget.title.isEmpty && widget.template == null &&
+            (ref.watch(templatesProvider).value?.isNotEmpty ?? false))
+          const ShortcutStrip(closing: true),
+        if (isNew && widget.type == null && widget.repeat == null && widget.title.isEmpty && widget.template == null)
           OutlinedButton.icon(
               onPressed: () => showAddMenu(context, closing: true),
               icon: const Icon(Icons.add),
@@ -541,6 +588,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         TextInput(_title, _type == TxType.transfer ? 'Title (optional)'.tr() : 'Title or merchant'.tr(), onChanged: (_) => _suggest()),
         DateField(_date, (d) => setState(() => _date = d)),
         if (widget.edit case final e? when e.type.isExpense || e.type.isIncome) _refund(e),
+        if (widget.edit case final e? when _mayAddAgain)
+          OutlinedButton.icon(onPressed: () => _addAgain(e), icon: const Icon(Icons.replay), label: Text('Add again'.tr())),
         if (sent) ...fee,
         if (widget.repeat != null || picture == 'subscription') ...repeats,
         if (_learned() != null)
@@ -568,6 +617,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                   subtitle: Text('Not in spending, income or budgets. The balance still changes'.tr()),
                   value: _uncounted,
                   onChanged: (v) => setState(() => _uncounted = v)),
+            if (_mayBeShortcut)
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Save as a shortcut'.tr()),
+                  subtitle: Text('Adds it again with one tap'.tr()),
+                  value: _shortcut,
+                  onChanged: (v) => setState(() => _shortcut = v)),
             if (widget.repeat == null && picture != 'subscription') ...repeats,
           ],
         ),
