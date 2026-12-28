@@ -16,6 +16,9 @@ class CsvImport {
   final List<TransactionsCompanion> rows = [];
   final List<String> problems = [];
   int duplicates = 0;
+
+  /// Other categories and tags of some [rows], by their place there.
+  final Map<int, ({List<({int? categoryId, int amount})> parts, List<String> tags})> extras = {};
 }
 
 /// A backup file that passed every check that does not need the database.
@@ -166,7 +169,7 @@ class BackupService {
   }
 
   static const csvHeader = [
-    'date', 'type', 'title', 'amount', 'currency', 'account', 'to_account', 'to_amount', 'category', 'note', 'counted', //
+    'date', 'type', 'title', 'amount', 'currency', 'account', 'to_account', 'to_amount', 'category', 'note', 'counted', 'split', 'tags', //
   ];
 
   /// The transaction log. The BOM makes Excel read Arabic correctly.
@@ -175,6 +178,8 @@ class BackupService {
     final accounts = {for (final a in await db.select(db.accounts).get()) a.id: a};
     final categories = {for (final c in await db.select(db.categories).get()) c.id: c.name};
     final txns = await db.ledgerDao.watchTransactions(ws, TxFilter(from: from, to: to)).first;
+    final parts = await db.ledgerDao.watchParts().first, tagged = await db.ledgerDao.watchTxnTags().first;
+    final tags = {for (final t in await db.ledgerDao.watchTags(ws).first) t.id: t.name};
     return '\uFEFF${toCsv([
           csvHeader,
           for (final t in txns)
@@ -190,6 +195,8 @@ class BackupService {
               categories[t.categoryId] ?? '',
               t.note,
               t.uncounted ? 'no' : 'yes',
+              [for (final p in parts) if (p.txnId == t.id) '${categories[p.categoryId] ?? ''}=${moneyToInput(p.amount, t.currency)}'].join('; '),
+              [for (final id in tagged[t.id] ?? const <int>{}) tags[id]].join('; '),
             ],
         ])}';
   }
@@ -277,6 +284,22 @@ class BackupService {
         result.duplicates++;
         continue;
       }
+      List<String> list(String name) => [for (final x in cell(row, name).split(';')) if (x.trim().isNotEmpty) x.trim()];
+      int? categoryNamed(String name) => categories
+          .where((c) => c.isIncome == type.isIncome && c.name.toLowerCase() == name.trim().toLowerCase())
+          .firstOrNull
+          ?.id;
+      final parts = [
+        if (type != TxType.transfer)
+          for (final p in list('split'))
+            if (parseMoney(p.substring(p.lastIndexOf('=') + 1), currency) case final v? when v > 0 && p.contains('='))
+              (categoryId: categoryNamed(p.substring(0, p.lastIndexOf('='))), amount: v),
+      ];
+      final tags = list('tags');
+      final fits = parts.fold(0, (s, p) => s + p.amount) < amount;
+      if (tags.isNotEmpty || parts.isNotEmpty && fits) {
+        result.extras[result.rows.length] = (parts: fits ? parts : const [], tags: tags);
+      }
       result.rows.add(TransactionsCompanion.insert(
         workspaceId: ws,
         type: type,
@@ -288,11 +311,7 @@ class BackupService {
         toAmount: Value(toAmount),
         categoryId: Value(type == TxType.transfer
             ? null
-            : categories
-                .where((c) =>
-                    c.isIncome == type.isIncome && c.name.toLowerCase() == cell(row, 'category').toLowerCase())
-                .firstOrNull
-                ?.id),
+            : categoryNamed(cell(row, 'category'))),
         date: date,
         title: Value(title),
         note: Value(cell(row, 'note')),
@@ -309,7 +328,21 @@ class BackupService {
         readsFrom: {db.txnPhotos, db.warrantyPhotos},
       ).watchSingle().map((r) => (count: r.read<int>('n'), bytes: r.read<int>('size')));
 
-  Future<void> saveCsv(CsvImport import) => db.batch((b) => b.insertAll(db.transactions, import.rows));
+  Future<void> saveCsv(CsvImport import) => db.transaction(() async {
+        await db.batch((b) => b.insertAll(db.transactions, [
+              for (final (i, r) in import.rows.indexed) if (!import.extras.containsKey(i)) r,
+            ]));
+        final ledger = LedgerRepository(db);
+        for (final MapEntry(key: i, value: x) in import.extras.entries) {
+          final id = await db.into(db.transactions).insert(import.rows[i]);
+          for (final p in x.parts) {
+            await db.into(db.txnParts).insert(TxnPartsCompanion.insert(txnId: id, categoryId: Value(p.categoryId), amount: p.amount));
+          }
+          for (final tag in {for (final name in x.tags) await ledger.tag(import.rows[i].workspaceId.value, name)}) {
+            await db.into(db.txnTags).insert(TxnTagsCompanion.insert(txnId: id, tagId: tag));
+          }
+        }
+      });
 
   static DateTime? _parseDate(String s) {
     final iso = RegExp(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?').firstMatch(s);

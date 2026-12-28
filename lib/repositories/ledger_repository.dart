@@ -125,6 +125,17 @@ class LedgerRepository {
         await db.into(db.tags).insert(TagsCompanion.insert(workspaceId: ws, name: text));
   }
 
+  Future<int> renameTag(Tag tag, String name) async {
+    final all = await db.ledgerDao.watchTags(tag.workspaceId).first;
+    if (all.any((t) => t.id != tag.id && t.name.toLowerCase() == name.trim().toLowerCase())) {
+      throw RuleException('There is a tag with this name.'.tr());
+    }
+    await (db.update(db.tags)..where((t) => t.id.equals(tag.id))).write(TagsCompanion(name: Value(name.trim())));
+    return tag.id;
+  }
+
+  Future<void> deleteTag(Tag tag) => (db.delete(db.tags)..where((t) => t.id.equals(tag.id))).go();
+
   Future<List<Refund>> _refundsOf(int txn) =>
       (db.select(db.refunds)..where((r) => r.refundId.equals(txn) | r.expenseId.equals(txn))).get();
 

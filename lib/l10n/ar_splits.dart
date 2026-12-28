@@ -1,4 +1,22 @@
 /// Splitting a transaction, tags, and sharing with others.
 const arSplits = <String, String>{
   'The other categories must add up to less than the whole amount.': 'مجموع التصنيفات الأخرى يجب أن يكون أقل من المبلغ كله.',
+  'Split between categories': 'تقسيم على أكثر من تصنيف',
+  'Another category': 'تصنيف آخر',
+  '{amount} stays in the first category.': 'يتبقى {amount} للتصنيف الأول.',
+  'Share the cost with others': 'تقسيم الحساب مع آخرين',
+  'Another person': 'شخص آخر',
+  'You paid all of it. Each share goes to Plan, under Debts, as money owed to you.': 'أنت دفعت المبلغ كله. نصيب كل شخص يظهر في الخطة، تحت الديون، كمبلغ لك عنده.',
+  'The shares must add up to less than the whole amount.': 'مجموع الأنصبة يجب أن يكون أقل من المبلغ كله.',
+  'Your share: {share}. Owed to you: {owed}.': 'نصيبك: {share}. لك عند الآخرين: {owed}.',
+  'Tags': 'الوسوم',
+  'Tag': 'الوسم',
+  'New tag': 'وسم جديد',
+  'Edit tag': 'تعديل الوسم',
+  'All tags': 'كل الوسوم',
+  'Summer trip 2027': 'مصيف 2027',
+  'Its transactions stay, without this tag. A budget for it is deleted.': 'تبقى معاملاته من دون هذا الوسم، وتُحذف ميزانيته إن وُجدت.',
+  'There is a tag with this name.': 'يوجد وسم بهذا الاسم.',
+  'Categories & tags': 'التصنيفات والوسوم',
+  'A tag brings together spending from different categories, such as a trip or a wedding.': 'الوسم يجمع مصروفات من تصنيفات مختلفة، مثل رحلة أو فرح.',
 };

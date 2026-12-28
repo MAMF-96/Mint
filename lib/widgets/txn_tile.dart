@@ -38,6 +38,11 @@ class TxnTile extends ConsumerWidget {
     };
     final signed = t.type == TxType.transfer ? t.amount : (t.type.isOut ? -t.amount : t.amount);
     final colors = context.series;
+    final parts = ref.watch(partsProvider.select((s) => (s.value ?? const <TxnPart>[]).where((p) => p.txnId == t.id).length));
+    final tagged = ref.watch(txnTagsProvider.select((s) => s.value?[t.id]?.join(','))) ?? '';
+    final tags = tagged.isEmpty
+        ? const <String>[]
+        : [for (final tag in ref.watch(tagsProvider).value ?? const <Tag>[]) if (tagged.split(',').contains('${tag.id}')) '#${tag.name}'];
     final receipt = ref.watch(photoIdsProvider.select((s) => s.value?.contains(t.id) ?? false));
     // Few tiles have one, so the names are only looked up for those.
     final links = [
@@ -78,7 +83,11 @@ class TxnTile extends ConsumerWidget {
                   Icon(Icons.attach_file, size: 16, semanticLabel: 'Has a receipt'.tr(),
                       color: Theme.of(context).colorScheme.onSurfaceVariant),
               ]),
-              Text([category?.name.tr() ?? t.type.label, if (links.isEmpty) ?linked].join(' · '), maxLines: linked == null ? 1 : 2,
+              Text([
+                '${category?.name.tr() ?? t.type.label}${parts == 0 ? '' : ltr(' +$parts')}',
+                if (links.isEmpty) ?linked,
+                ...tags,
+              ].join(' · '), maxLines: linked == null && tags.isEmpty ? 1 : 2,
                   overflow: TextOverflow.ellipsis, style: text.bodySmall),
               Row(children: [
                 Container(

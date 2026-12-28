@@ -17,6 +17,7 @@ import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/outcome.dart';
 import '../widgets/photo_field.dart';
+import '../widgets/split_fields.dart';
 import '../widgets/theme.dart';
 import 'add_menu.dart';
 import 'plan_sheets.dart';
@@ -61,6 +62,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   final _fee = TextEditingController();
 
   /// Saved only when changed here, so saving can never drop one that is not shown yet.
+  /// Until these load, saving leaves them as they are.
+  late final _knowsParts = ref.read(partsProvider).hasValue, _knowsTags = ref.read(txnTagsProvider).hasValue;
+  late final _parts = [
+    for (final p in ref.read(partsProvider).value ?? const <TxnPart>[])
+      if (p.txnId == widget.edit?.id) PartInput(categoryId: p.categoryId, amount: moneyToInput(p.amount, widget.edit!.currency)),
+  ];
+  late final _tags = {...?ref.read(txnTagsProvider).value?[widget.edit?.id]};
+  final _people = <PersonInput>[];
+
   Uint8List? _photo;
   bool _photoChanged = false;
 
@@ -81,6 +91,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     super.initState();
     final e = widget.edit;
     final first = _accounts.where((a) => !a.archived).firstOrNull;
+    (_knowsParts, _knowsTags, _parts, _tags);
     _type = e?.type ?? widget.type ?? TxType.expense;
     _date = e?.date ?? DateTime.now();
     _accountId = e == null ? first?.id : e.accountId;
@@ -115,7 +126,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
   @override
   void dispose() {
-    for (final c in [_amount, _title, _note, _fee]) {
+    for (final c in [
+      _amount, _title, _note, _fee, //
+      for (final p in _parts) p.amount,
+      for (final p in _people) ...[p.name, p.amount],
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -135,7 +150,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     if (q == null) return;
     setState(() {
       _amount.text = moneyToInput(q.amount, q.currency);
-      _workOutFee();
+      _amountChanged();
       _title.text = q.title;
       _currency = q.currency;
       if (_type == TxType.expense || _type == TxType.income) _setType(q.isIncome ? TxType.income : TxType.expense);
@@ -156,6 +171,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   void _setType(TxType t) {
     if (t.isIncome != _type.isIncome) {
       _categoryId = null;
+      _parts.clear();
       _categoryTouched = false;
     }
     _type = t;
@@ -266,6 +282,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         account != null && account.type != AccountType.cash && account.creditLimit == null;
   }
 
+  void _amountChanged() {
+    _workOutFee();
+    shareEqually(_people, parseMoney(_amount.text, _currency) ?? 0, _currency);
+  }
+
   void _workOutFee() {
     if (_feeTouched) return;
     final amount = parseMoney(_amount.text, _currency) ?? 0;
@@ -309,6 +330,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final sameTransfer = e != null &&
         e.amount == amount && e.currency == _currency && e.toAccountId == _toAccountId && e.accountId == _accountId;
     final db = ref.read(dbProvider), ledger = ref.read(ledgerProvider), ws = ref.workspaceId;
+    final owed = [for (final p in _canShare ? _people : const <PersonInput>[]) (readText(p.name, 'name'), readMoney(p.amount, _currency))];
+    final mine = owed.fold(amount, (s, p) => s - p.$2);
+    if (mine <= 0) throw RuleException('The shares must add up to less than the whole amount.'.tr());
+    final parts = [
+      if (_type != TxType.transfer)
+        for (final p in _parts) (categoryId: p.categoryId, amount: readMoney(p.amount, _currency)),
+    ];
     late final int id;
     await db.transaction(() async {
       if (widget.sms case final sms? when !await db.settingsDao.setSmsStatus(sms.key, SmsStatus.imported)) {
@@ -324,7 +352,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           id: e?.id,
           workspaceId: ws,
           type: _type,
-          amount: amount,
+          amount: mine,
           currency: _currency,
           account: account,
           accountAmount: sameTransfer ? e.accountAmount : null,
@@ -335,8 +363,17 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           title: _title.text,
           note: _note.text,
           uncounted: _uncounted && _type != TxType.transfer,
+          parts: e == null || _knowsParts ? parts : null,
+          tags: e == null || _knowsTags ? _tags : null,
           rates: rates,
         );
+      for (final (name, share) in owed) {
+        await ref.read(planningProvider).addDebt(
+            DebtsCompanion.insert(
+                workspaceId: ws, title: name, direction: DebtDirection.owedToMe, principal: share, currency: _currency,
+                note: Value(_title.text.trim())),
+            account: account, date: _date, rates: rates);
+      }
       if (_instapay && _mayHaveFee) {
         final fee = readMoney(_fee, 'EGP', allowZero: true);
         if (fee > 0) {
@@ -359,6 +396,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
     if (account != null) widget.onCaptured?.call(account, _type == TxType.transfer ? _account(_toAccountId) : null);
   }
+
+  /// What was paid before is changed as it is; what others owe for it is in Plan.
+  bool get _canShare => widget.edit == null && _type == TxType.expense && _repeat == null;
 
   /// Bank messages are followed by a question of their own.
   bool get _asksPaidBack =>
@@ -452,6 +492,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final to = _type == TxType.transfer ? _account(_toAccountId) : null;
     final adds = parsed == null || parsed <= 0 || widget.edit != null ? null : parsed;
     final sentFee = _instapay && _mayHaveFee ? parseMoney(_fee.text, 'EGP') ?? 0 : 0;
+    final owed = !_canShare || adds == null ? 0 : _people.fold(0, (s, p) => s + (parseMoney(p.amount.text, _currency) ?? 0));
     return FormSheet(
       outcome: adds == null || _repeat == null
           ? Outcome(changes: [
@@ -459,6 +500,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 balanceChange(ref, account, _type == TxType.income ? adds : -adds - sentFee, _currency),
                 if (to?.id != account?.id) balanceChange(ref, to, adds, _currency),
               ],
+            ], lines: [
+              if (owed > 0 && owed < adds!)
+                'Your share: {share}. Owed to you: {owed}.'
+                    .tr({'share': formatMoney(adds - owed, _currency), 'owed': formatMoney(owed, _currency)}),
             ])
           : Outcome(lines: _schedule(adds, _repeat!)),
       title: widget.edit != null ? 'Edit transaction'.tr() : widget.sms != null ? 'Add from SMS'.tr() : widget.repeat != null ? 'Add something that repeats'.tr() : 'Add transaction'.tr(),
@@ -493,7 +538,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (widget.capture?.other case final other? when _type == TxType.transfer)
           Text(hideDigits(other.sms.body), style: Theme.of(context).textTheme.bodySmall),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(_workOutFee), large: true, autofocus: isNew)),
+          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(_amountChanged), large: true, autofocus: isNew)),
           const SizedBox(width: 8),
           SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
@@ -551,11 +596,25 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               value: _remember,
               onChanged: (v) => setState(() => _remember = v)),
         MoreOptions(
-          open: widget.edit != null && (widget.edit!.note.isNotEmpty || widget.edit!.uncounted || _photo != null),
+          open: widget.edit != null && (widget.edit!.note.isNotEmpty || widget.edit!.uncounted || _photo != null || _parts.isNotEmpty || _tags.isNotEmpty),
           children: [
+            // A repeat posts many transactions, and these belong to one.
+            if (_repeat == null) ...[
+              if (_type != TxType.transfer)
+                PartsField(_parts,
+                    currency: _currency,
+                    total: parsed == null ? null : parsed - owed,
+                    categories: [
+                      for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
+                        if (c.isIncome == _type.isIncome) c,
+                    ],
+                    often: _often,
+                    onChanged: () => setState(() {})),
+              if (_canShare) PeopleField(_people, currency: _currency, total: parsed, onChanged: () => setState(() {})),
+              TagsField(_tags, onChanged: () => setState(() {})),
+            ],
             TextInput(_note, 'Note'.tr(), lines: 3),
             if (!sent) ...fee,
-            // A repeat posts many transactions, a receipt belongs to one.
             if (_repeat == null)
               PhotoField(_photo, (p) => setState(() {
                     _photo = p;

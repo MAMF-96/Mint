@@ -6,6 +6,7 @@ import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/money.dart';
@@ -20,6 +21,7 @@ import '../services/native.dart';
 import '../services/update_service.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/split_fields.dart';
 import '../widgets/theme.dart';
 import 'alerts_screen.dart';
 import 'backup_screens.dart';
@@ -28,6 +30,7 @@ import 'export_sheet.dart';
 import 'import_screen.dart';
 import 'capture_rules_screen.dart';
 import 'lock_screen.dart';
+import 'transactions_screen.dart';
 import 'update_dialog.dart';
 
 void openRates(BuildContext context) =>
@@ -155,7 +158,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         ListTile(
             leading: const Icon(Icons.category_outlined),
-            title: Text('Categories'.tr()),
+            title: Text('Categories & tags'.tr()),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => go(const CategoriesScreen())),
       ],
@@ -619,9 +622,22 @@ class CategoriesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(categoriesProvider).value ?? const [];
+    final tags = ref.watch(tagsProvider).value ?? const <Tag>[];
     return Scaffold(
-      appBar: AppBar(title: Text('Categories'.tr())),
+      appBar: AppBar(title: Text('Categories & tags'.tr())),
       body: ListView(padding: pagePadding, children: [
+        Section('Tags'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const TagSheet()), children: [
+          if (tags.isEmpty) EmptyHint('A tag brings together spending from different categories, such as a trip or a wedding.'.tr()),
+          for (final t in tags)
+            ListTile(
+                leading: const Icon(Icons.tag),
+                title: Text(t.name),
+                trailing: IconButton(
+                    tooltip: 'Edit {name}'.tr({'name': t.name}),
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => showSheet(context, TagSheet(edit: t))),
+                onTap: () => openTxns(context, t.name, TxFilter(tagId: t.id))),
+        ]),
         for (final income in [false, true])
           Section((income ? 'Income' : 'Spending').tr(),
               action: 'Add'.tr(),

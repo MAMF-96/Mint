@@ -82,7 +82,11 @@ class WeekScreen extends ConsumerWidget {
               ),
           ]),
         if (w.payments.isNotEmpty)
-          Section('Biggest payments'.tr(), children: [for (final t in w.payments) TxnTile(t, showDate: true)]),
+          Section('Biggest payments'.tr(), children: [
+            // As recorded: the tile takes off what came back itself.
+            for (final p in w.payments)
+              for (final t in ref.watch(historyProvider).value ?? const <Txn>[]) if (t.id == p.id) TxnTile(t, showDate: true),
+          ]),
         Section('Due in the next 7 days'.tr(), children: [
           if (due.isEmpty) EmptyHint('Nothing is due.'.tr()),
           for (final u in due) UpcomingTile(u),

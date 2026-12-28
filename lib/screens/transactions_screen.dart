@@ -112,7 +112,11 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       if (rows.isEmpty || dayOf((rows.last as Txn).date) != day) rows.add(day);
       rows.add(t);
     }
-    final total = Summary(countedTxns(txns ?? const [], ref.watch(refundsProvider).value ?? const [], ref.watch(partsProvider).value ?? const []), ref.watch(ratesProvider));
+    final counted = countedTxns(txns ?? const [], ref.watch(refundsProvider).value ?? const [], ref.watch(partsProvider).value ?? const []);
+    // Only the part in the category asked for.
+    final total = Summary(
+        _filter.categoryId == null && !_filter.uncategorised ? counted : counted.where((t) => t.categoryId == _filter.categoryId),
+        ref.watch(ratesProvider));
     // What a search or filter hides is not touched.
     final chosen = [for (final t in txns ?? const <Txn>[]) if (_chosen?.contains(t.id) ?? false) t];
 
@@ -280,7 +284,7 @@ class _FilterSheet extends ConsumerStatefulWidget {
 
 class _FilterSheetState extends ConsumerState<_FilterSheet> {
   late final _types = {...widget.initial.types};
-  late int? _account = widget.initial.accountId, _category = widget.initial.categoryId;
+  late int? _account = widget.initial.accountId, _category = widget.initial.categoryId, _tag = widget.initial.tagId;
   late DateTime? _from = widget.initial.from;
   late DateTime? _lastDay = widget.initial.to?.subtract(const Duration(hours: 12));
   late bool _receipt = widget.initial.withReceipt;
@@ -316,6 +320,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
               types: _types,
               accountId: _account,
               categoryId: _category,
+              tagId: _tag,
               uncategorised: widget.base.uncategorised && _category == null,
               title: widget.base.title,
               withReceipt: _receipt,
@@ -332,6 +337,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsProvider).value ?? const [];
     final categories = ref.watch(categoriesProvider).value ?? const [];
+    final tags = ref.watch(tagsProvider).value ?? const <Tag>[];
     final period = ref.watch(currentPeriodProvider);
     void range(Period p) => setState(() {
           _from = p.start;
@@ -359,6 +365,12 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
               value: _category,
               items: {null: 'All categories'.tr(), for (final Category c in categories) c.id: c.name.tr()},
               onChanged: (v) => setState(() => _category = v)),
+          if (tags.isNotEmpty)
+            Picker<int?>(
+                label: 'Tag'.tr(),
+                value: _tag,
+                items: {null: 'All tags'.tr(), for (final t in tags) t.id: t.name},
+                onChanged: (v) => setState(() => _tag = v)),
           Wrap(spacing: 8, children: [
             ActionChip(label: Text('This month'.tr()), onPressed: () => range(period)),
             ActionChip(label: Text('Last month'.tr()), onPressed: () => range(period.shift(-1))),

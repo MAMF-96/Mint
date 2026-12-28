@@ -69,13 +69,14 @@ class _YearScreenState extends ConsumerState<YearScreen> {
                   }),
               base,
               categories,
-              text),
+              text,
+              txns),
       ]),
     );
   }
 
   List<Widget> _review(BuildContext context, YearReview y, String base,
-      Map<int, ({String name, String icon})> categories, TextTheme text) {
+      Map<int, ({String name, String icon})> categories, TextTheme text, List<Txn> recorded) {
     TxFilter spending({int? category, bool uncategorised = false, String? title, DateTime? from, DateTime? to}) => TxFilter(
         types: const {TxType.expense}, categoryId: category, uncategorised: uncategorised, title: title,
         from: from ?? _filter.from, to: to ?? _filter.to);
@@ -127,7 +128,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
               onTap: () => openTxns(context, shownTitle(s.label), spending(title: s.key)),
             ),
         ]),
-      if (big != null) Section('Biggest purchase'.tr(), children: [TxnTile(big, showDate: true)]),
+      if (big != null) Section('Biggest purchase'.tr(), children: [TxnTile(recorded.firstWhere((t) => t.id == big.id), showDate: true)]),
       Section('Highlights'.tr(), children: [
         if (day != null)
           ListTile(

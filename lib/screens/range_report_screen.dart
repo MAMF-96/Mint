@@ -18,7 +18,7 @@ import 'budgets_screen.dart';
 import 'settings_screen.dart';
 import 'transactions_screen.dart';
 
-enum _By { category, account, title }
+enum _By { category, account, title, tag }
 
 class RangeReportScreen extends ConsumerStatefulWidget {
   const RangeReportScreen({super.key});
@@ -56,10 +56,19 @@ class _RangeReportScreenState extends ConsumerState<RangeReportScreen> {
     Object? keyOf(Txn t) => switch (_by) {
           _By.category => t.categoryId,
           _By.account => t.accountId,
-          _By.title => titleKey(t.title),
+          _By.title || _By.tag => titleKey(t.title),
         };
-    final rows = slices(report.current, rates, keyOf, type: _type);
-    final before = {for (final s in slices(report.earlier, rates, keyOf, type: _type)) s.key: s};
+    final tags = {for (final t in ref.watch(tagsProvider).value ?? const <Tag>[]) t.id: t.name};
+    final tagged = ref.watch(txnTagsProvider).value ?? const <int, Set<int>>{};
+    // What has two tags is in both, so they can add up to more than the total.
+    List<Slice<Object?>> grouped(List<Txn> txns) => _by != _By.tag
+        ? slices(txns, rates, keyOf, type: _type)
+        : ([
+            for (final tag in tags.keys)
+              ...slices(txns.where((t) => tagged[t.id]?.contains(tag) ?? false), rates, (_) => tag, type: _type),
+          ]..sort((a, b) => b.total.compareTo(a.total)));
+    final rows = grouped(report.current);
+    final before = {for (final s in grouped(report.earlier)) s.key: s};
     // What stopped is a change too.
     final shown = {for (final r in rows) r.key};
     rows.addAll([for (final s in before.values) if (!shown.contains(s.key)) Slice(s.key, s.label, 0, 0)]);
@@ -68,6 +77,7 @@ class _RangeReportScreenState extends ConsumerState<RangeReportScreen> {
     String nameOf(Slice<Object?> s) => switch (_by) {
           _By.category => categories[s.key]?.name ?? 'No category'.tr(),
           _By.account => accounts[s.key]?.name.tr() ?? 'No account'.tr(),
+          _By.tag => '#${tags[s.key]}',
           _By.title => s.label.isEmpty ? 'No title'.tr() : shownTitle(s.label),
         };
     void open(Slice<Object?> s) => openTxns(
@@ -77,6 +87,7 @@ class _RangeReportScreenState extends ConsumerState<RangeReportScreen> {
             types: {_type}, from: report.from, to: report.end,
             categoryId: _by == _By.category ? s.key as int? : null,
             uncategorised: _by == _By.category && s.key == null,
+            tagId: _by == _By.tag ? s.key as int? : null,
             accountId: _by == _By.account ? s.key as int? : null,
             title: _by == _By.title ? s.key as String : null));
 
@@ -126,7 +137,7 @@ class _RangeReportScreenState extends ConsumerState<RangeReportScreen> {
             value: _type,
             onChanged: (t) => setState(() => _type = t)),
         PillTabs(
-            items: {_By.category: 'Category'.tr(), _By.account: 'Account'.tr(), _By.title: 'Title'.tr()},
+            items: {_By.category: 'Category'.tr(), _By.account: 'Account'.tr(), _By.title: 'Title'.tr(), if (tags.isNotEmpty) _By.tag: 'Tag'.tr()},
             value: _by,
             onChanged: (b) => setState(() => _by = b)),
         if (rows.isEmpty) EmptyHint('Nothing in these dates.'.tr()) else const SizedBox.shrink(),
@@ -148,6 +159,7 @@ class _RangeReportScreenState extends ConsumerState<RangeReportScreen> {
               leading: switch (_by) {
                 _By.category => Mark.category(categories[s.key]?.icon, size: 36),
                 _By.account => Mark(accountEmoji[accounts[s.key]?.type] ?? categoryEmoji['other']!, size: 36, name: accounts[s.key]?.name ?? ''),
+                _By.tag => const Mark(('🏷️', Color(0xFF6366F1)), size: 36),
                 _By.title => Mark(const ('🏪', Color(0xFFEC4899)), size: 36, name: s.label),
               },
               label: nameOf(s),
