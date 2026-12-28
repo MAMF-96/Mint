@@ -110,7 +110,8 @@ Turn reminders on in **Settings**, **Alerts**, **Due date reminders**.
 Tap **Calendar** next to **Coming up**, in **Home** or **Plan**.
 
 - **One number at the top:** what is left to pay this month. Tap **How it adds up** to see how much of it is bills, installments, gam'eya and cards.
-- **A calendar** with the logo of each bill on its day. Tap a day to see only that day.
+- **A calendar** with the logo of each bill inside its day: Netflix shows on the day it renews. Tap a day to see only that day.
+- **Nothing counts twice:** what you pay with a credit card is counted once, in the month its card bill is due.
 - **A list of the month:** what is late, what is due in the next 7 days, what comes later, and what you already paid. Installments show which one you are at, such as 4 of 12.
 - Use the arrows at the bottom to see the months ahead.
 
@@ -225,4 +226,4 @@ Open **Wealth**, tap that account, then the pencil, and choose **This is somethi
 
 ---
 
-<sub>This page describes Mint 1.8.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>
+<sub>This page describes Mint 1.8.1. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>

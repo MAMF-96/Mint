@@ -66,8 +66,9 @@ const arPlans = <String, String>{
   '{n} of {m}': '{n} من {m}',
   'To come in': 'سيدخل لك',
   '{amount} from earlier months is not paid yet.': 'لم يُدفع بعد {amount} من شهور سابقة.',
-  'What you pay by card can be in a card bill too, so it can count twice here.':
-      'ما تدفعه بالبطاقة قد يكون في فاتورتها أيضًا، فقد يُحسب هنا مرتين.',
+  '{amount} will be charged to your cards. It counts once, in the card bill.':
+      'سيُخصم {amount} من بطاقاتك، ويُحسب مرة واحدة ضمن فاتورة البطاقة.',
+  'On {card}': 'على {card}',
 
   // Income
   'Your income': 'دخلك',

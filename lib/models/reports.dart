@@ -335,10 +335,17 @@ class CardStatus {
     }
     if (card.dueDay case final due?) {
       // Due in the month the statement closes, or in the next if that day came first.
-      DateTime dueFor(DateTime close) => dayInMonth(close.year, close.month + (due > day ? 0 : 1), due);
-      dueDate = dueFor(closed!);
-      nextDueDate = dueFor(nextClose);
+      dueDate = dayInMonth(closed!.year, closed!.month + (due > day ? 0 : 1), due);
+      nextDueDate = dueAfter(today);
     }
+  }
+
+  /// When something bought on [date] has to be paid. The card must have a due day.
+  DateTime dueAfter(DateTime date) {
+    final due = card.dueDay!, day = card.statementDay;
+    if (day == null) return nextDayOfMonth(due, DateTime(date.year, date.month, date.day + 1));
+    final close = nextDayOfMonth(day, date);
+    return dayInMonth(close.year, close.month + (due > day ? 0 : 1), due);
   }
 
   final Account card;
@@ -477,7 +484,8 @@ String shownTitle(String title) => title == zakatTitle ? title.tr() : title;
   required DateTime today,
   required DateTime until,
 }) {
-  final liquid = {for (final a in accounts) if (a.creditLimit == null && isCounted(a)) a.id: a.currency};
+  // A debit card has neither. A credit card's bill is in [upcoming].
+  final liquid = {for (final a in accounts) if (a.creditLimit == null && a.dueDay == null && isCounted(a)) a.id: a.currency};
   final outside = {for (final a in accounts) if (a.excluded) a.id};
   final start = DateTime(today.year, today.month, today.day - 60);
   final recent = txns.where((t) => liquid.containsKey(t.accountId) && !t.date.isBefore(start) && t.date.isBefore(today));
@@ -498,9 +506,8 @@ String shownTitle(String title) => title == zakatTitle ? title.tr() : title;
   for (final u in upcoming) {
     final late = u.date.isBefore(today);
     // Late income may never come. A repeating transfer stays in the accounts.
-    // shortcut: a subscription paid by card is taken out on its own date, not
-    // with the card's bill; carry the account in Upcoming if that matters.
-    if (late && u.incoming) continue;
+    // What a card pays for leaves with the card's bill.
+    if (late && u.incoming || u.card != null) continue;
     var incoming = u.incoming;
     if (u.kind == UpcomingKind.recurring) {
       final rule = rules.where((r) => r.id == u.id).firstOrNull;
@@ -530,7 +537,7 @@ enum UpcomingKind { recurring, debt, card, maturity, circle, zakat, warranty }
 
 class Upcoming {
   Upcoming(this.kind, this.id, this._name, this.date, this.amount, this.currency,
-      {this.incoming = false, this.isSpending = false, this.step, this._title = '{name}'});
+      {this.incoming = false, this.isSpending = false, this.step, this.card, this.categoryId, this._title = '{name}'});
   final UpcomingKind kind;
   final int id;
   final String _name, _title;
@@ -543,6 +550,15 @@ class Upcoming {
   final int amount;
   final String currency;
   final bool incoming;
+
+  /// The credit card it will be charged to, by name, when that card's bill here
+  /// has it too. Null for what is paid with money.
+  final String? card;
+  final int? categoryId;
+
+  /// Whether the user's money goes down by [amount] on [date]. It does not when
+  /// a card is charged or money moves between own accounts.
+  bool get isPaid => !incoming && card == null && !(kind == UpcomingKind.recurring && !isSpending);
 
   /// Which payment of a plan this is.
   final ({int n, int of})? step;
@@ -569,8 +585,25 @@ List<Upcoming> upcomingItems({
   List<CircleStatus> circles = const [],
   List<Warranty> warranties = const [],
   ({DateTime date, int amount, String currency})? zakat,
+
+  /// For what is charged to a card in another currency. Without it that is
+  /// listed as paid with money.
+  Rates? rates,
 }) {
   final out = <Upcoming>[];
+  final cards = {for (final a in accounts) if (!a.archived && a.dueDay != null) a.id: a};
+  final charges = <int, List<(DateTime, int)>>{};
+  // Puts a payment on its card's bill, and returns the card's name.
+  String? charge(int? id, DateTime date, int amount, String currency) {
+    final card = cards[id];
+    if (card == null) return null;
+    final v = currency == card.currency ? amount : rates?.convert(amount, currency, card.currency);
+    if (v == null) return null;
+    // A late one can only be charged from today on.
+    (charges[card.id] ??= []).add((date.isBefore(now) ? dayOf(now) : date, v));
+    return card.name;
+  }
+
   for (final c in circles) {
     final Circle(:id, :name, :members, :startDate, :currency) = c.circle;
     for (var n = c.sharesPaid; n < members; n++) {
@@ -599,7 +632,10 @@ List<Upcoming> upcomingItems({
       final date = occurrenceDate(r.startDate, r.frequency, n);
       if (!date.isBefore(until)) break;
       out.add(Upcoming(UpcomingKind.recurring, r.id, r.title, date, r.amount, r.currency,
-          incoming: r.type == TxType.income, isSpending: r.type.isExpense));
+          incoming: r.type == TxType.income,
+          isSpending: r.type.isExpense,
+          categoryId: r.categoryId,
+          card: r.type.isOut ? charge(r.accountId, date, r.amount, r.currency) : null));
     }
   }
   for (final d in debts) {
@@ -611,16 +647,26 @@ List<Upcoming> upcomingItems({
       out.add(Upcoming(UpcomingKind.debt, d.debt.id, d.debt.title, due, amount, d.debt.currency,
           incoming: d.debt.direction == DebtDirection.owedToMe,
           isSpending: d.debt.isInstallment,
+          card: charge(d.debt.cardId, due, amount, d.debt.currency),
           step: d.plan.length > 1 ? (n: n + 1, of: d.plan.length) : null));
     }
   }
-  for (final a in accounts.where((a) => !a.archived)) {
+  for (final a in cards.values) {
     final balance = balances[a.id] ?? 0;
-    if (a.dueDay == null || balance >= 0 && a.billAmount == null) continue;
     final card = CardStatus(a, balance, txns, now);
-    for (final (due, amount) in card.closed == null
-        ? [(nextDayOfMonth(a.dueDay!, now), -balance)]
-        : [(card.dueDate!, card.statementLeft), (card.nextDueDate!, card.nextStatement)]) {
+    final bills = <DateTime, int>{
+      if (balance < 0 || a.billAmount != null)
+        if (card.closed == null)
+          nextDayOfMonth(a.dueDay!, now): -balance
+        else ...{card.dueDate!: card.statementLeft, card.nextDueDate!: card.nextStatement},
+    };
+    var credit = max(0, balance);
+    for (final (date, amount) in (charges[a.id] ?? const <(DateTime, int)>[]).toList()..sort((a, b) => a.$1.compareTo(b.$1))) {
+      final left = max(0, amount - credit);
+      credit -= amount - left;
+      bills.update(card.dueAfter(date), (v) => v + left, ifAbsent: () => left);
+    }
+    for (final MapEntry(key: due, value: amount) in bills.entries) {
       if (amount > 0 && due.isBefore(until)) {
         out.add(Upcoming(UpcomingKind.card, a.id, a.name, due, amount, a.currency, title: '{name} bill'));
       }

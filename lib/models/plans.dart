@@ -78,6 +78,10 @@ enum BillFilter {
   /// Whether [u] moves money between the user's own accounts.
   static bool isMove(Upcoming u) => u.kind == UpcomingKind.recurring && !u.incoming && !u.isSpending;
 
+  /// Whether [u] is in the total to pay. A card's charges count in its bill, in
+  /// the month that is due. A filter leaves that bill out, so there they count.
+  bool counts(Upcoming u) => u.isPaid || this != all && u.card != null && !isMove(u);
+
   bool shows(Upcoming u) => this == all || this == of(u);
   static BillFilter of(Upcoming u) => switch (u.kind) {
         UpcomingKind.debt => debts,
@@ -132,8 +136,8 @@ List<IncomeSource> incomeSources(Iterable<RecurringRule> rules, Iterable<Asset> 
     ]..sort((a, b) => a.next.compareTo(b.next));
 
 /// What is due in the calendar month of [day] and not paid. What is late from
-/// earlier months is not in it, nor moves between the user's own accounts.
+/// earlier months is not in it.
 ({int total, Set<String> missing}) leftToPay(Iterable<Upcoming> items, DateTime day, Rates rates) => sumInBase([
       for (final u in items)
-        if (!u.incoming && !BillFilter.isMove(u) && u.date.year == day.year && u.date.month == day.month) (u.amount, u.currency),
+        if (u.isPaid && u.date.year == day.year && u.date.month == day.month) (u.amount, u.currency),
     ], rates);

@@ -171,6 +171,7 @@ final upcomingUntilProvider = Provider.autoDispose.family<List<Upcoming>, DateTi
     assets: ref.watch(assetsProvider).value ?? const [],
     circles: ref.watch(circlesProvider),
     warranties: ref.watch(warrantiesProvider).value ?? const [],
+    rates: ref.watch(ratesProvider),
     zakat: switch (ref.watch(settingsProvider.select((s) => (s.zakatDue, s.baseCurrency)))) {
       (final due?, final base) => (date: due, amount: ref.watch(zakatProvider).due, currency: base),
       _ => null,

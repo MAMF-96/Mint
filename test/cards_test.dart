@@ -222,6 +222,26 @@ void main() {
     expect(await last(TxType.transfer, bank, cash), 57000);
   });
 
+  test('the forecast takes the bill of a card without a limit out once, with what it pays for', () async {
+    for (var d = 1; d <= 30; d++) {
+      await add(TxType.expense, 100, account: cash, date: DateTime(2026, 5, 30 + d, 12));
+    }
+    final today = DateTime(2026, 6, 30);
+    final visa = await db.into(db.accounts).insert(AccountsCompanion.insert(
+        workspaceId: ws, name: 'Visa', type: AccountType.card, currency: 'EGP', statementDay: const Value(5), dueDay: const Value(20)));
+    await db.into(db.recurringRules).insert(RecurringRulesCompanion.insert(
+        workspaceId: ws, title: 'Netflix', type: TxType.expense, amount: 240, currency: 'EGP', accountId: visa,
+        frequency: Frequency.monthly, startDate: DateTime(2026, 7, 2)));
+    final accounts = await db.ledgerDao.watchAccounts(ws).first, rules = await db.select(db.recurringRules).get();
+    final balances = {cash.id: 50000, visa: -1000}, until = DateTime(2026, 7, 21);
+    final f = forecast(
+        accounts: accounts, balances: balances, txns: await txns(), rates: egp, today: today, until: until, rules: rules,
+        upcoming: upcomingItems(
+            now: today, until: until, rules: rules, debts: [], accounts: accounts, balances: balances, txns: [], assets: []))!;
+    // The 1,000 was due on 20 June, so it leaves today. Netflix leaves with the bill of 20 July.
+    expect((f.line.first.$2, f.line.last.$2), (49000, 50000 - 20 * f.daily - 1240));
+  });
+
   test('a schedule that cannot be read falls back to equal payments', () {
     expect([for (final t in ['', '2027-01-15', 'x:1', '2027-01-15:1,']) readSchedule(t)], everyElement(isEmpty));
   });

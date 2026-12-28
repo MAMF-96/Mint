@@ -131,6 +131,48 @@ void main() {
     });
   });
 
+  group('what a card pays for', () {
+    final at = DateTime(2027, 1, 10);
+    Future<List<Upcoming>> ahead(int balance, {String currency = 'EGP', Rates? rates}) async {
+      final card = await addCard(balance);
+      await planning.saveRule(RecurringRulesCompanion.insert(
+          workspaceId: ws, title: 'Netflix', type: TxType.expense, amount: 24000, currency: currency, accountId: card.id,
+          frequency: Frequency.monthly, startDate: DateTime(2027, 1, 20), isSubscription: const Value(true)));
+      return upcomingItems(
+          now: at, until: DateTime(2027, 4), rules: await db.planningDao.watchRules(ws).first, debts: [], assets: [], txns: [],
+          accounts: await db.ledgerDao.watchAccounts(ws).first, balances: {card.id: balance}, rates: rates);
+    }
+
+    List<int> months(List<Upcoming> items, [Rates? rates]) =>
+        [for (final m in [1, 2, 3]) leftToPay(items, DateTime(2027, m), rates ?? egp).total];
+    List<(int, int, int)> bills(List<Upcoming> items) =>
+        [for (final u in items) if (u.kind == UpcomingKind.card) (u.date.month, u.date.day, u.amount)];
+
+    test('counts once, in the bill it falls in', () async {
+      final items = await ahead(-100000);
+      expect([for (final u in items) if (u.kind == UpcomingKind.recurring) (u.date.month, u.card)], [(1, 'Visa'), (2, 'Visa'), (3, 'Visa')]);
+      // Bought on 20 January, closed on the 25th, due on 15 February.
+      expect(bills(items), [(1, 15, 100000), (2, 15, 24000), (3, 15, 24000)]);
+      expect(months(items), [100000, 24000, 24000]);
+      final netflix = items.firstWhere((u) => u.kind == UpcomingKind.recurring);
+      expect((BillFilter.all.counts(netflix), BillFilter.bills.counts(netflix)), (false, true));
+    });
+
+    test('uses up money the bank owes the card first', () async {
+      expect(bills(await ahead(30000)), [(3, 15, 18000)]);
+    });
+
+    test('in another currency is turned into the money of the card, or counts by itself', () async {
+      final rates = Rates('EGP', const {'USD': 50});
+      expect(months(await ahead(0, currency: 'USD', rates: rates), rates), [0, 1200000, 1200000]);
+      await db.delete(db.recurringRules).go();
+      final alone = await ahead(0, currency: 'USD');
+      expect(bills(alone), isEmpty);
+      expect(alone.first.card, isNull);
+      expect(months(alone, rates), [1200000, 1200000, 1200000]);
+    });
+  });
+
   test("a gam'eya's turns can change, but not what is already settled", () async {
     await addCircle(DateTime(2027), paid: 2, pots: 1);
     final c = (await circle()).circle;

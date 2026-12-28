@@ -8,6 +8,7 @@ import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../screens/accounts_screen.dart';
 import '../screens/asset_sheets.dart';
+import '../screens/budgets_screen.dart';
 import '../screens/circle_sheets.dart';
 import '../screens/plan_sheets.dart';
 import '../screens/warranty_sheet.dart';
@@ -16,9 +17,11 @@ import 'common.dart';
 import 'theme.dart';
 
 /// The logo of a company Mint knows, or a picture of what kind of thing it is.
-Mark upcomingMark(Upcoming u, {double size = 44}) => Mark(
+/// [icon] is its category's.
+Mark upcomingMark(Upcoming u, {double size = 44, String? icon}) => Mark(
     switch (u.kind) {
-      UpcomingKind.recurring => u.incoming ? ('💰', const Color(0xFF10B981)) : ('🔁', const Color(0xFF06B6D4)),
+      UpcomingKind.recurring =>
+        categoryEmoji[icon] ?? (u.incoming ? categoryEmoji['salary']! : categoryEmoji['subscription']!),
       UpcomingKind.debt => ('📅', const Color(0xFF6366F1)),
       UpcomingKind.card => ('💳', const Color(0xFF0A7EA4)),
       UpcomingKind.maturity => ('📜', const Color(0xFF10B981)),
@@ -39,7 +42,7 @@ class UpcomingTile extends ConsumerWidget {
     final late = daysBetween(today, item.date) < 0;
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: upcomingMark(item),
+      leading: upcomingMark(item, icon: categoryMap(ref)[item.categoryId]?.icon),
       title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Container(
@@ -53,10 +56,11 @@ class UpcomingTile extends ConsumerWidget {
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   fontSize: 12, color: late ? scheme.onErrorContainer : scheme.onSecondaryContainer))),
         ),
-        if (item.step case final s?)
-          Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text('{n} of {m}'.tr({'n': s.n, 'm': s.of}), style: Theme.of(context).textTheme.bodySmall)),
+        for (final note in [
+          if (item.step case final s?) '{n} of {m}'.tr({'n': s.n, 'm': s.of}),
+          if (item.card case final card?) 'On {card}'.tr({'card': card}),
+        ])
+          Padding(padding: const EdgeInsets.only(top: 4), child: Text(note, style: Theme.of(context).textTheme.bodySmall)),
       ]),
       trailing: item.amount == 0
           ? null

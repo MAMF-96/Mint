@@ -41,7 +41,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final rates = ref.watch(ratesProvider);
     final today = ref.watch(todayProvider);
     final upcoming = ref.watch(upcomingProvider);
-    final due = sumInBase([for (final u in upcoming) if (!u.incoming) (u.amount, u.currency)], rates);
+    final due = sumInBase([for (final u in upcoming) if (u.isPaid) (u.amount, u.currency)], rates);
     final rules = ref.watch(rulesProvider).value ?? const [];
     final monthly = sumInBase([
       for (final r in rules)

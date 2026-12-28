@@ -16,6 +16,7 @@ import '../widgets/theme.dart';
 import '../widgets/txn_tile.dart';
 import '../widgets/upcoming_tile.dart';
 import 'add_menu.dart';
+import 'budgets_screen.dart';
 import 'settings_screen.dart';
 
 /// Everything to pay and to come in a month: the total, a calendar with the logo
@@ -45,7 +46,8 @@ class _BillsCalendarPageState extends ConsumerState<BillsCalendarPage> {
     final rates = ref.watch(ratesProvider);
     final base = ref.watch(settingsProvider).baseCurrency;
     String money(int v) => formatMoney(v, base);
-    bool toPay(Upcoming u) => !u.incoming && !BillFilter.isMove(u);
+    final categories = categoryMap(ref);
+    final toPay = _filter.counts;
     ({int total, Set<String> missing}) sum(Iterable<Upcoming> list) => sumInBase([for (final u in list) (u.amount, u.currency)], rates);
 
     // A month further, for what starts after this one.
@@ -70,7 +72,7 @@ class _BillsCalendarPageState extends ConsumerState<BillsCalendarPage> {
     final toCome = sum(month.where((u) => u.incoming));
     final late = sum(earlier.where(toPay)).total;
     final count = month.where((u) => toPay(u) && u.amount > 0).length;
-    final kinds = {for (final u in month) BillFilter.of(u)};
+    final onCards = _filter == BillFilter.all ? sum(month.where((u) => u.card != null)).total : 0;
     // Back to the oldest thing there is to show, and a year ahead.
     final oldest = [
       if (ahead.isNotEmpty) ahead.first.date,
@@ -151,8 +153,9 @@ class _BillsCalendarPageState extends ConsumerState<BillsCalendarPage> {
               ),
             if (late > 0)
               Text('{amount} from earlier months is not paid yet.'.tr({'amount': money(late)}), style: text.bodySmall),
-            if (kinds.contains(BillFilter.cards) && (kinds.contains(BillFilter.bills) || kinds.contains(BillFilter.debts)))
-              Text('What you pay by card can be in a card bill too, so it can count twice here.'.tr(), style: text.bodySmall),
+            if (onCards > 0)
+              Text('{amount} will be charged to your cards. It counts once, in the card bill.'.tr({'amount': money(onCards)}),
+                  style: text.bodySmall),
             MissingRates({...due.missing, ...toCome.missing}, onTap: () => openRates(context)),
           ]),
         ),
@@ -171,7 +174,7 @@ class _BillsCalendarPageState extends ConsumerState<BillsCalendarPage> {
         Padding(
           // Narrow edges keep each day 48 wide on a 360 screen.
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: _MonthGrid(_month, today, month, paid,
+          child: _MonthGrid(_month, today, month, paid, categories,
               selected: day, onTap: (d) => setState(() => _day = d == _day ? null : d)),
         ),
         Padding(
@@ -257,10 +260,11 @@ class _SumRow extends StatelessWidget {
 }
 
 class _MonthGrid extends StatelessWidget {
-  const _MonthGrid(this.month, this.today, this.items, this.paid, {required this.selected, required this.onTap});
+  const _MonthGrid(this.month, this.today, this.items, this.paid, this.categories, {required this.selected, required this.onTap});
   final DateTime month, today;
   final List<Upcoming> items;
   final List<Txn> paid;
+  final Map<int, ({String name, String icon})> categories;
   final DateTime? selected;
   final ValueChanged<DateTime> onTap;
 
@@ -289,8 +293,8 @@ class _MonthGrid extends StatelessWidget {
           for (var d = start; d < start + 7; d++)
             Expanded(
               child: d < 1 || d > days
-                  ? const SizedBox(height: 60)
-                  : _DayCell(DateTime(month.year, month.month, d), byDay[d] ?? const [],
+                  ? const SizedBox(height: 68)
+                  : _DayCell(DateTime(month.year, month.month, d), byDay[d] ?? const [], categories,
                       paid: done.contains(d),
                       selected: DateTime(month.year, month.month, d) == selected,
                       isToday: DateTime(month.year, month.month, d) == today,
@@ -302,9 +306,10 @@ class _MonthGrid extends StatelessWidget {
 }
 
 class _DayCell extends StatelessWidget {
-  const _DayCell(this.day, this.items, {required this.paid, required this.selected, required this.isToday, required this.onTap});
+  const _DayCell(this.day, this.items, this.categories, {required this.paid, required this.selected, required this.isToday, required this.onTap});
   final DateTime day;
   final List<Upcoming> items;
+  final Map<int, ({String name, String icon})> categories;
   final bool paid, selected, isToday;
   final VoidCallback onTap;
 
@@ -333,7 +338,7 @@ class _DayCell extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: Container(
-            height: 56,
+            height: 64,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
               color: selected || items.isNotEmpty ? scheme.secondaryContainer : scheme.surfaceContainerHighest.withValues(alpha: 0.4),
@@ -352,10 +357,12 @@ class _DayCell extends StatelessWidget {
                           fontWeight: isToday ? FontWeight.w700 : null)),
                 ),
                 SizedBox(
-                  height: 22,
+                  height: 30,
                   child: Row(mainAxisSize: MainAxisSize.min, spacing: 2, children: [
-                    if (items.isNotEmpty) upcomingMark(items.first, size: 22),
-                    if (items.length > 1)
+                    // One big logo, two side by side, or one and how many more.
+                    for (final u in items.take(items.length == 2 ? 2 : 1))
+                      upcomingMark(u, size: items.length == 1 ? 30 : 21, icon: categories[u.categoryId]?.icon),
+                    if (items.length > 2)
                       Text('+${items.length - 1}',
                           style: text.labelSmall?.copyWith(color: scheme.onSecondaryContainer)),
                     if (items.isEmpty && paid) Icon(Icons.check_circle, size: 16, color: context.gain),
