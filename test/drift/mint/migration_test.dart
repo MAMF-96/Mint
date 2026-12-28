@@ -80,8 +80,12 @@ void main() {
     final restored = await openTestDb();
     addTearDown(restored.close);
     await BackupService(restored).restoreJson(oldBackup);
-    // The new categories get the next free ids, which differ.
-    Object plain(Map t) => {...t, 'categories': [for (final c in t['categories'] as List) {...c as Map}..remove('id')]};
+    // The new categories get the next free ids, which differ, and so does the order of the settings.
+    Object plain(Map t) => {
+          ...t,
+          'categories': [for (final c in t['categories'] as List) {...c as Map}..remove('id')],
+          'settings': {for (final s in t['settings'] as List) s['key']: s['value']},
+        };
     expect(plain(jsonDecode(await BackupService(restored).exportJson())['tables'] as Map), plain(tables));
   });
 
