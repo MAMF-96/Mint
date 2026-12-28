@@ -601,11 +601,12 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
   late final _dueDay = TextEditingController(text: a?.dueDay?.toString());
   late final _statementDay = TextEditingController(text: a?.statementDay?.toString());
   late final _minPercent = TextEditingController(text: a?.minPercent?.toString());
+  late final _rate = TextEditingController(text: a?.rate == null ? '' : unitCount(a!.rate!));
   late final _digits = TextEditingController(text: a?.cardDigits ?? widget.digits);
 
   @override
   void dispose() {
-    for (final c in [_name, _balance, _bill, _limit, _dueDay, _statementDay, _minPercent, _digits]) {
+    for (final c in [_name, _balance, _bill, _limit, _dueDay, _statementDay, _minPercent, _rate, _digits]) {
       c.dispose();
     }
     super.dispose();
@@ -646,6 +647,10 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
 
     final statementDay = number(_statementDay, 31, 'The statement day is between 1 and 31.');
     final minPercent = number(_minPercent, 100, 'The minimum is between 1 and 100 percent.');
+    final rate = credit && _rate.text.trim().isNotEmpty ? double.tryParse(plainNumber(_rate.text)) ?? -1 : null;
+    if (rate != null && (rate < 0 || rate > 100)) {
+      throw RuleException('The interest is between 0 and 100 percent a year.'.tr());
+    }
     if (statementDay != null && day == null) throw RuleException('Enter the due day too.'.tr());
     final digits = RegExp(r'\d{4}').allMatches(asciiDigits(_digits.text)).map((m) => m[0]!).join(',');
     if (digits.isEmpty && _digits.text.trim().isNotEmpty) throw RuleException('Enter the last 4 digits of each card.'.tr());
@@ -665,6 +670,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
         dueDay: Value(credit ? day : null),
         statementDay: Value(statementDay),
         minPercent: Value(minPercent),
+        rate: Value(rate),
         cardDigits: Value(digits),
         archived: const Value(false),
         excluded: Value(_excluded),
@@ -743,6 +749,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                     child: TextInput(_statementDay, 'Statement day'.tr(), hint: '25', keyboard: TextInputType.number, onChanged: (_) => setState(() {}))),
                 Expanded(child: TextInput(_minPercent, 'Minimum %'.tr(), hint: '5', keyboard: TextInputType.number)),
               ]),
+              TextInput(_rate, 'Yearly interest %'.tr(), hint: '36', keyboard: const TextInputType.numberWithOptions(decimal: true)),
               Text('The statement day is when the bank closes the bill. Spending after it goes on the next bill.'.tr(),
                   style: Theme.of(context).textTheme.bodySmall),
               if (a == null && _statementDay.text.trim().isNotEmpty) ...[
