@@ -17,6 +17,7 @@ import 'add_menu.dart';
 import 'bills_calendar.dart';
 import 'circle_sheets.dart';
 import 'income_page.dart';
+import 'payoff_screen.dart';
 import 'plan_sheets.dart';
 import 'settings_screen.dart' show openRates;
 import 'quick_entry_sheet.dart';
@@ -168,6 +169,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               ),
           ]),
       ] else if (view == 2) ...[
+        if (ref.watch(payoffDebtsProvider) case final owe when owe.debts.isNotEmpty || owe.missing.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Card(
+              child: ListTile(
+                leading: const Mark(payoffLook),
+                title: Text('Pay debts sooner'.tr()),
+                subtitle: Text('See when you will be free of debt'.tr()),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PayoffScreen())),
+              ),
+            ),
+          ),
         Section('Debts & installments'.tr(),
             action: 'Add'.tr(),
             boxed: debts.isEmpty,

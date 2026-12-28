@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
@@ -9,6 +10,7 @@ import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/home_card.dart';
 import '../models/money.dart';
+import '../models/payoff.dart';
 import '../services/capture.dart';
 import '../services/native.dart';
 import '../services/text_parser.dart';
@@ -114,6 +116,10 @@ class AppSettings {
   /// One gram of 24 karat gold in the base currency.
   int? get goldPrice => int.tryParse(_v['goldPrice'] ?? '');
 
+  /// What the user can pay each month on top of what debts ask for, in the base currency.
+  int get payoffExtra => max(0, int.tryParse(_v['payoffExtra'] ?? '') ?? 0);
+  PayoffOrder get payoffOrder => PayoffOrder.values.asNameMap()[_v['payoffOrder']] ?? PayoffOrder.smallest;
+
   /// The karat of a gold asset, if it was chosen.
   int? karat(int asset) => int.tryParse(_v['karat.$asset'] ?? '');
 
@@ -147,8 +153,12 @@ class SettingsRepository {
         await (db.update(db.budgets)..where((x) => x.id.equals(b.id)))
             .write(BudgetsCompanion(amount: Value(old.convert(b.amount, old.base, base)!)));
       }
-      if (AppSettings(await db.settingsDao.readSettings()).goldPrice case final price?) {
+      final settings = AppSettings(await db.settingsDao.readSettings());
+      if (settings.goldPrice case final price?) {
         await db.settingsDao.put('goldPrice', '${old.convert(price, old.base, base)}');
+      }
+      if (settings.payoffExtra > 0) {
+        await db.settingsDao.put('payoffExtra', '${old.convert(settings.payoffExtra, old.base, base)}');
       }
       await db.delete(db.exchangeRates).go();
       for (final e in {...old.perUnit, old.base: 1.0}.entries) {
