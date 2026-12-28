@@ -106,7 +106,7 @@ int? _findTotal(List<String> lines, List<String> numbers, String currency) {
       if (!words.hasMatch(rows[i].text) || !counts(rows[i].text)) continue;
       named = true;
       final own = largest(rows[i].amounts);
-      if (own != null) return _withTax(own, rows.skip(i + 1).map((r) => largest(r.amounts)).nonNulls.toList());
+      if (own != null) return _withTax(own, rows.skip(i + 1).where((r) => !_not.hasMatch(r.text)).map((r) => largest(r.amounts)).nonNulls.toList());
     }
   }
   if (!exact) return null;

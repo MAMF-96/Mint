@@ -10,6 +10,7 @@ import com.googlecode.tesseract.android.TessBaseAPI.PageIteratorLevel
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * Reads the text of a receipt photo on the phone. "read" takes the picture's bytes and returns
@@ -25,7 +26,7 @@ class Receipts(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     private fun read(photo: ByteArray, result: MethodChannel.Result) {
-        Thread {
+        reader.execute {
             try {
                 val data = trainedData()
                 val picture = even(upright(photo))
@@ -34,7 +35,7 @@ class Receipts(private val activity: Activity, messenger: BinaryMessenger) {
             } catch (e: Throwable) { // OutOfMemoryError and UnsatisfiedLinkError are not Exceptions.
                 activity.runOnUiThread { result.error("not_read", e.message, null) }
             }
-        }.start()
+        }
     }
 
     /** Tesseract opens files only, so its data is copied out of the app once. */
@@ -155,6 +156,8 @@ class Receipts(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     companion object {
+        /** One at a time: a reading takes much memory, and the first one copies the data. */
+        private val reader = Executors.newSingleThreadExecutor()
         private const val MAX_SIDE = 2000
         private const val WHITE = 235
     }

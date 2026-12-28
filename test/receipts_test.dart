@@ -81,6 +81,10 @@ void main() {
       expect(_total('Total 1.250', currency: 'KWD'), 1250);
     });
 
+    test('cash and paid lines are no tax and total', () {
+      expect(_total('Total 50.00\nCash 50.00\nPaid 100.00'), 5000);
+    });
+
     test('without a readable total, only what adds up or stands alone', () {
       expect(_total('a 42.00\nb 157.50\nc 200.00\nd 42.50'), 15750);
       expect(_total('Coffee\nEGP 85.00'), 8500);
@@ -238,6 +242,12 @@ void main() {
       answer = ['Kazyon\nTotal 60.00', ''];
       await shoot(tester);
       expect(field(tester, 'Amount'), '60');
+      expect(field(tester, 'Title or merchant'), 'Vitamins');
+      // One without a readable total does not keep the amount of the one before.
+      await tester.runAsync(() => file.writeAsBytes([5]));
+      answer = ['Kazyon', ''];
+      await shoot(tester);
+      expect(field(tester, 'Amount'), '');
       expect(field(tester, 'Title or merchant'), 'Vitamins');
       await tester.pumpWidget(const SizedBox());
     });

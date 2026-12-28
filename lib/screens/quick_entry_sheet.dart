@@ -85,7 +85,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
   /// What the receipt said, and what of it was filled in: only that may be replaced by a later photo.
   Receipt? _receipt;
-  String _readAmount = '', _readTitle = '';
+  String _readAmount = '', _readTitle = '', _receiptCurrency = '';
   final _receiptKey = GlobalKey();
 
   late final _receiptPhoto = PhotoField(null, (p) {
@@ -104,7 +104,17 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   Future<void> _readPhoto() async {
     final photo = _photo;
     if (photo == null || _reading) return;
-    setState(() => (_reading = true, _receipt = null));
+    setState(() {
+      _reading = true;
+      _receipt = null;
+      // What an earlier photo said does not belong to this one.
+      if (_readAmount.isNotEmpty && _amount.text == _readAmount) {
+        _amount.clear();
+        _amountChanged();
+      }
+      if (_readTitle.isNotEmpty && _title.text == _readTitle) _title.clear();
+      _readAmount = _readTitle = '';
+    });
     // The button may be far below the place where the answer shows.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_receiptKey.currentContext case final c?) Scrollable.ensureVisible(c, alignment: .1);
@@ -116,9 +126,10 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (!mounted || !identical(photo, _photo)) return;
         setState(() {
           _receipt = r;
+          _receiptCurrency = currency;
           if (r.amount case final amount? when _amount.text == _readAmount && _currency == currency) {
             _amount.text = _readAmount = moneyToInput(amount, currency);
-            _workOutFee();
+            _amountChanged();
           }
           if (r.shop.isNotEmpty && _title.text == _readTitle) _title.text = _readTitle = r.shop;
           if (r.date case final d? when widget.edit == null && widget.capture == null && !_dateTouched) {
@@ -135,7 +146,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   Widget _receiptAnswer(BuildContext context) {
     final r = _receipt;
     final found = [
-      if (r?.amount case final a?) formatMoney(a, _currency),
+      if (r?.amount case final a?) formatMoney(a, _receiptCurrency),
       if (r?.date case final d?) shortDate(d),
       // Kept in one piece, whichever way it is written.
       if (r != null && r.shop.isNotEmpty) '\u2068${r.shop}\u2069',
