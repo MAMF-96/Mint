@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
@@ -201,6 +202,11 @@ class PlanningRepository {
   /// [today] were charged already, so they count as paid and move no balance.
   Future<void> _putOnCard(int debtId, Set<int> replaces, bool inBalance, DateTime today, Rates rates) async {
     final d = await (db.select(db.debts)..where((x) => x.id.equals(debtId))).getSingle();
+    if (replaces.isNotEmpty) {
+      final old = await (db.select(db.transactions)..where((t) => t.id.isIn(replaces))).get();
+      await (db.update(db.debts)..where((x) => x.id.equals(debtId)))
+          .write(DebtsCompanion(replaced: Value(jsonEncode([for (final t in old) t.toJson()]))));
+    }
     await ledger.deleteTxns(replaces);
     final category = await _categoryWith('installment', income: false);
     while (true) {
@@ -212,12 +218,39 @@ class PlanningRepository {
           final card = await db.ledgerDao.account(d.cardId!);
           final left = LedgerRepository.inCurrencyOf(card, status.remaining, d.currency, rates);
           await ledger.correctBalance(card, current: 0, target: left);
+          await (db.update(db.debts)..where((x) => x.id.equals(debtId))).write(DebtsCompanion(corrected: Value(left)));
         }
         return;
       }
       await payDebt(d, status.nextAmount, categoryId: category, date: due, rates: rates);
     }
   }
+
+  /// Takes back [amount] of what [d] took off its card's debt.
+  Future<void> _uncorrect(Debt d, int amount) async {
+    if (amount == 0 || d.cardId == null) return;
+    await ledger.correctBalance(await db.ledgerDao.account(d.cardId!), current: amount, target: 0);
+    await (db.update(db.debts)..where((x) => x.id.equals(d.id))).write(DebtsCompanion(corrected: Value(d.corrected - amount)));
+  }
+
+  /// Deletes a debt with its payments, and leaves its card as it was before.
+  Future<void> deleteDebt(int id) => db.transaction(() async {
+        final d = await (db.select(db.debts)..where((x) => x.id.equals(id))).getSingle();
+        await _uncorrect(d, d.corrected);
+        await (db.delete(db.debts)..where((x) => x.id.equals(id))).go();
+        if (d.replaced.isEmpty) return;
+        final accounts = {for (final a in await db.select(db.accounts).get()) a.id};
+        final categories = {for (final c in await db.select(db.categories).get()) c.id};
+        for (final row in jsonDecode(d.replaced) as List) {
+          final t = Txn.fromJson((row as Map).cast<String, dynamic>());
+          if (!accounts.contains(t.accountId)) continue;
+          await db.into(db.transactions).insert(t.toCompanion(false).copyWith(
+              id: const Value.absent(),
+              // What it was linked to may be gone.
+              categoryId: Value(categories.contains(t.categoryId) ? t.categoryId : null),
+              debtId: const Value(null), circleId: const Value(null), recurringId: const Value(null)));
+        }
+      });
 
   static void _checkSchedule(DebtsCompanion row) {
     if (!row.schedule.present || row.schedule.value.isEmpty) return;
@@ -265,6 +298,14 @@ class PlanningRepository {
         }
         if (principal != old.principal && linked.length > status.payments.length) {
           throw RuleException('This amount moved money in an account. Delete the debt and add it again to change it.'.tr());
+        }
+        if (old.corrected != 0) {
+          final moved = old.cardId != cardId;
+          // In proportion, because the card may be in another currency.
+          final part = old.corrected / old.principal;
+          await _uncorrect(old, ((moved ? status.remaining : old.principal - principal) * part).round());
+          // shortcut: deleting the plan later no longer mends the old card for what it already charged, revisit if asked.
+          if (moved) await (db.update(db.debts)..where((d) => d.id.equals(old.id))).write(const DebtsCompanion(corrected: Value(0)));
         }
         await (db.update(db.debts)..where((d) => d.id.equals(old.id))).write(row);
         if (cardId != null && old.cardId == null) {
@@ -624,9 +665,12 @@ class PlanningRepository {
   Future<void> payZakat(int ws, int amount, String currency, Account account,
           {required DateTime date, required bool yearDone, required DateTime? due, required Rates rates}) =>
       db.transaction(() async {
-        await ledger.saveTxn(
+        final id = await ledger.saveTxn(
             workspaceId: ws, type: TxType.expense, amount: amount, currency: currency, account: account,
             date: date, title: zakatTitle, rates: rates);
+        // Paid in parts: these are off what is still due this year.
+        final paid = AppSettings(await db.settingsDao.readSettings()).zakatPaid;
+        await db.settingsDao.put('zakatPaid', yearDone ? '' : {...paid, id}.join(','));
         if (yearDone) {
           final from = due ?? date;
           final next = DateTime(from.year, from.month, from.day + hijriYearDays);
@@ -648,13 +692,15 @@ class PlanningRepository {
     required Rates rates,
   }) async {
     if (amount <= 0) throw RuleException('Enter an amount above zero.'.tr());
+    final moved = account == null ? amount : LedgerRepository.inCurrencyOf(account, amount, currency, rates);
     await db.into(db.transactions).insert(TransactionsCompanion.insert(
           workspaceId: ws,
           type: type,
           amount: amount,
           currency: currency,
           accountId: Value(account?.id),
-          accountAmount: account == null ? amount : LedgerRepository.inCurrencyOf(account, amount, currency, rates),
+          accountAmount: moved,
+          baseRate: LedgerRepository.baseRate(account, amount, moved, currency, rates),
           categoryId: Value(categoryId),
           date: date,
           title: Value(title),

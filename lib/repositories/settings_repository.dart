@@ -111,6 +111,8 @@ class AppSettings {
         final s => [for (final n in {...s.split(',')}) for (final c in HomeCard.values) if (c.name == n) c],
       };
 
+  /// The payments of zakat for the year that is not closed yet.
+  Set<int> get zakatPaid => {for (final id in (_v['zakatPaid'] ?? '').split(',')) ?int.tryParse(id)};
   DateTime? get zakatDue => DateTime.tryParse(_v['zakatDue'] ?? '');
 
   /// One gram of 24 karat gold in the base currency.
@@ -160,6 +162,9 @@ class SettingsRepository {
       if (settings.payoffExtra > 0) {
         await db.settingsDao.put('payoffExtra', '${old.convert(settings.payoffExtra, old.base, base)}');
       }
+      // What was spent keeps its value of the time, in the new currency.
+      final minor = minorUnits(base) / minorUnits(old.base) / unit;
+      await db.customStatement('UPDATE transactions SET base_rate = CASE WHEN currency = ? THEN NULL ELSE base_rate * ? END', [base, minor]);
       await db.delete(db.exchangeRates).go();
       for (final e in {...old.perUnit, old.base: 1.0}.entries) {
         if (e.key != base) await db.settingsDao.setRate(e.key, e.value / unit);
@@ -216,6 +221,8 @@ class SettingsRepository {
     for (final c in captures) {
       if (c.parsed.shape != SmsShape.withdrawal || !c.isTransfer || !c.isCertain || c.isDuplicate) continue;
       // Any app can post a notification, so those are looked at.
+      // Anyone can send a message from a phone number. Banks have a name or a short code.
+      if (RegExp(r'^\+?[\d ]{7,}$').hasMatch(c.sms.sender.trim())) continue;
       if (c.other != null || c.sms.app != null || c.sms.date.isBefore(since) || c.to!.type != AccountType.cash) continue;
       try {
         if (await importSms(c.sms, c.parsed, c.account!, const [], rates, type: TxType.transfer, to: c.to)) added++;

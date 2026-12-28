@@ -120,8 +120,9 @@ List<Capture> readCaptures({
     same == null ? told.add(c) : c.sameAsMessage = same.sms;
   }
   final result = _pair(all, apart);
+  final paid = _withShares(txns);
   for (final c in result) {
-    c.sameAs = txns.where((t) => _isSame(c, t)).firstOrNull;
+    c.sameAs = paid.where((t) => _isSame(c, t)).firstOrNull;
   }
   return result;
 }
@@ -241,6 +242,20 @@ bool _samePayment(Capture a, Capture b) {
       daysBetween(a.sms.date, b.sms.date).abs() <= _duplicateDays &&
       (a.outOf == null) == (b.outOf == null) &&
       agree(a.matched, b.matched);
+}
+
+/// [txns] with a cost shared with others as the one payment it was. What they
+/// owe is a loan from the same account at the same moment.
+Iterable<Txn> _withShares(List<Txn> txns) sync* {
+  final lent = <(int?, DateTime), int>{};
+  for (final t in txns) {
+    if (t.type == TxType.debtOut) lent.update((t.accountId, t.date), (n) => n + t.amount, ifAbsent: () => t.amount);
+  }
+  for (final t in txns) {
+    final more = t.type.isExpense ? lent[(t.accountId, t.date)] ?? 0 : 0;
+    yield t;
+    if (more > 0) yield t.copyWith(amount: t.amount + more, accountAmount: t.accountAmount * (t.amount + more) ~/ t.amount);
+  }
 }
 
 bool _isSame(Capture c, Txn t) {

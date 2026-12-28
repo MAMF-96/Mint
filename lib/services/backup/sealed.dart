@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -49,11 +50,37 @@ class Sealed {
     }
   }
 
-  static Future<String> seal(String json, String passphrase) async {
+  /// [seal] for a file, in place and in parts.
+  static Future<void> sealFile(File file, String passphrase) async {
+    final (:header, :salt, :nonce) = _start();
+    await GlanceNative.cryptFile(file,
+        encrypt: true, passphrase: passphrase, header: utf8.encode(header), salt: salt, iterations: iterationsNow, nonce: nonce);
+    final text = File('${file.path}.text'), source = await file.open(), out = await text.open(mode: FileMode.write);
+    try {
+      await out.writeString('$header\n');
+      // Whole groups of three bytes, so the parts join into one text.
+      while (true) {
+        final part = await source.read(3 << 18);
+        if (part.isEmpty) break;
+        await out.writeString(base64.encode(part));
+      }
+      await out.writeString('\n');
+    } finally {
+      await source.close();
+      await out.close();
+    }
+    await text.rename(file.path);
+  }
+
+  static ({String header, Uint8List salt, Uint8List nonce}) _start() {
     final random = Random.secure();
     Uint8List bytes(int n) => Uint8List.fromList(List.generate(n, (_) => random.nextInt(256)));
     final salt = bytes(16), nonce = bytes(12);
-    final header = '$_magic 1 $iterationsNow ${base64.encode(salt)} ${base64.encode(nonce)}';
+    return (header: '$_magic 1 $iterationsNow ${base64.encode(salt)} ${base64.encode(nonce)}', salt: salt, nonce: nonce);
+  }
+
+  static Future<String> seal(String json, String passphrase) async {
+    final (:header, :salt, :nonce) = _start();
     final data = await GlanceNative.crypt(
         encrypt: true, passphrase: passphrase, header: utf8.encode(header), salt: salt, iterations: iterationsNow,
         nonce: nonce, data: utf8.encode(json));

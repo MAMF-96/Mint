@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/isolate.dart' show DriftRemoteException;
@@ -32,18 +33,41 @@ class BackupService {
   /// When this phone last made or tried a backup is not data: restore takes it from exportedAt.
   static const _ofThisPhone = {'lastBackupAt', 'autoBackupTriedAt'};
 
-  Future<String> exportJson() => db.transaction(() async {
-        final tables = <String, Object>{};
-        for (final t in db.allTables) {
-          final rows = await db.customSelect('SELECT * FROM "${t.actualTableName}"').get();
-          tables[t.actualTableName] = [for (final r in rows) if (!_ofThisPhone.contains(r.data['key'])) r.data];
+  Future<String> exportJson() async {
+    final text = StringBuffer();
+    await _export(text.write);
+    return '$text';
+  }
+
+  /// Writes a backup to [file] a few rows at a time: hundreds of photos do not fit in memory.
+  Future<void> exportTo(File file) async {
+    final out = await file.open(mode: FileMode.write);
+    try {
+      await _export((s) => out.writeStringSync(s));
+    } finally {
+      await out.close();
+    }
+  }
+
+  Future<void> _export(void Function(String) write) => db.transaction(() async {
+        final head = jsonEncode({'app': 'mint', 'schemaVersion': db.schemaVersion, 'exportedAt': DateTime.now().toIso8601String()});
+        write('${head.substring(0, head.length - 1)},"tables":{');
+        for (final (i, t) in db.allTables.indexed) {
+          write('${i == 0 ? '' : ','}${jsonEncode(t.actualTableName)}:[');
+          final step = t.actualTableName.endsWith('_photos') ? 4 : 500;
+          var first = true;
+          for (var from = 0;; from += step) {
+            final rows = await db.customSelect('SELECT * FROM "${t.actualTableName}" ORDER BY rowid LIMIT $step OFFSET $from').get();
+            for (final r in rows) {
+              if (_ofThisPhone.contains(r.data['key'])) continue;
+              write('${first ? '' : ','}${jsonEncode(r.data)}');
+              first = false;
+            }
+            if (rows.length < step) break;
+          }
+          write(']');
         }
-        return jsonEncode({
-          'app': 'mint',
-          'schemaVersion': db.schemaVersion,
-          'exportedAt': DateTime.now().toIso8601String(),
-          'tables': tables,
-        });
+        write('}}');
       });
 
   /// The version that added each table. Those not listed were there from the start.
@@ -123,6 +147,7 @@ class BackupService {
         }
         await db.select(db.workspaces).getSingle();
         await db.addNewCategories();
+        await db.keepOldRates(DateTime.now());
         for (final MapEntry(:key, :value) in before.entries) {
           // A new phone has no list of apps never to read, so there the file's stays.
           if (_ownedByPhone(key) || key == 'blockedApps') await db.settingsDao.put(key, value);
@@ -231,10 +256,12 @@ class BackupService {
     final names = {for (final a in accounts) a.id: a.name.toLowerCase()};
     Object identity(DateTime d, TxType t, int amount, String currency, int? from, int? to, String title) =>
         (dayOf(d), t, amount, currency, names[from], names[to], title);
-    final existing = {
-      for (final t in await db.ledgerDao.watchTransactions(ws).first)
-        identity(t.date, t.type, t.amount, t.currency, t.accountId, t.toAccountId, t.title),
-    };
+    // How many of each: two equal coffees in a day are two.
+    final existing = <Object, int>{};
+    for (final t in await db.ledgerDao.watchTransactions(ws).first) {
+      existing.update(identity(t.date, t.type, t.amount, t.currency, t.accountId, t.toAccountId, t.title), (n) => n + 1,
+          ifAbsent: () => 1);
+    }
 
     // Without a type column, a file with signed amounts uses minus for spending.
     final hasNegatives = rows.any((r) => cell(r.$2, 'amount').startsWith('-'));
@@ -280,7 +307,9 @@ class BackupService {
         continue;
       }
       final title = cell(row, 'title');
-      if (existing.contains(identity(date, type, amount, currency, account.id, to?.id, title))) {
+      final same = identity(date, type, amount, currency, account.id, to?.id, title);
+      if (existing[same] case final n? when n > 0) {
+        existing[same] = n - 1;
         result.duplicates++;
         continue;
       }

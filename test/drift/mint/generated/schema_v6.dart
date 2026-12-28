@@ -1406,6 +1406,24 @@ class Debts extends Table with TableInfo<Debts, DebtsData> {
     $customConstraints: 'NOT NULL DEFAULT \'\'',
     defaultValue: const CustomExpression('\'\''),
   );
+  late final GeneratedColumn<int> corrected = GeneratedColumn<int>(
+    'corrected',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
+  late final GeneratedColumn<String> replaced = GeneratedColumn<String>(
+    'replaced',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'\'',
+    defaultValue: const CustomExpression('\'\''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1422,6 +1440,8 @@ class Debts extends Table with TableInfo<Debts, DebtsData> {
     frequency,
     schedule,
     note,
+    corrected,
+    replaced,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1490,6 +1510,14 @@ class Debts extends Table with TableInfo<Debts, DebtsData> {
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       )!,
+      corrected: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}corrected'],
+      )!,
+      replaced: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}replaced'],
+      )!,
     );
   }
 
@@ -1517,6 +1545,8 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
   final String frequency;
   final String schedule;
   final String note;
+  final int corrected;
+  final String replaced;
   const DebtsData({
     required this.id,
     required this.workspaceId,
@@ -1532,6 +1562,8 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
     required this.frequency,
     required this.schedule,
     required this.note,
+    required this.corrected,
+    required this.replaced,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1554,6 +1586,8 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
     map['frequency'] = Variable<String>(frequency);
     map['schedule'] = Variable<String>(schedule);
     map['note'] = Variable<String>(note);
+    map['corrected'] = Variable<int>(corrected);
+    map['replaced'] = Variable<String>(replaced);
     return map;
   }
 
@@ -1577,6 +1611,8 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
       frequency: Value(frequency),
       schedule: Value(schedule),
       note: Value(note),
+      corrected: Value(corrected),
+      replaced: Value(replaced),
     );
   }
 
@@ -1600,6 +1636,8 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
       frequency: serializer.fromJson<String>(json['frequency']),
       schedule: serializer.fromJson<String>(json['schedule']),
       note: serializer.fromJson<String>(json['note']),
+      corrected: serializer.fromJson<int>(json['corrected']),
+      replaced: serializer.fromJson<String>(json['replaced']),
     );
   }
   @override
@@ -1620,6 +1658,8 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
       'frequency': serializer.toJson<String>(frequency),
       'schedule': serializer.toJson<String>(schedule),
       'note': serializer.toJson<String>(note),
+      'corrected': serializer.toJson<int>(corrected),
+      'replaced': serializer.toJson<String>(replaced),
     };
   }
 
@@ -1638,6 +1678,8 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
     String? frequency,
     String? schedule,
     String? note,
+    int? corrected,
+    String? replaced,
   }) => DebtsData(
     id: id ?? this.id,
     workspaceId: workspaceId ?? this.workspaceId,
@@ -1653,6 +1695,8 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
     frequency: frequency ?? this.frequency,
     schedule: schedule ?? this.schedule,
     note: note ?? this.note,
+    corrected: corrected ?? this.corrected,
+    replaced: replaced ?? this.replaced,
   );
   DebtsData copyWithCompanion(DebtsCompanion data) {
     return DebtsData(
@@ -1676,6 +1720,8 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
       frequency: data.frequency.present ? data.frequency.value : this.frequency,
       schedule: data.schedule.present ? data.schedule.value : this.schedule,
       note: data.note.present ? data.note.value : this.note,
+      corrected: data.corrected.present ? data.corrected.value : this.corrected,
+      replaced: data.replaced.present ? data.replaced.value : this.replaced,
     );
   }
 
@@ -1695,7 +1741,9 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
           ..write('cardId: $cardId, ')
           ..write('frequency: $frequency, ')
           ..write('schedule: $schedule, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('corrected: $corrected, ')
+          ..write('replaced: $replaced')
           ..write(')'))
         .toString();
   }
@@ -1716,6 +1764,8 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
     frequency,
     schedule,
     note,
+    corrected,
+    replaced,
   );
   @override
   bool operator ==(Object other) =>
@@ -1734,7 +1784,9 @@ class DebtsData extends DataClass implements Insertable<DebtsData> {
           other.cardId == this.cardId &&
           other.frequency == this.frequency &&
           other.schedule == this.schedule &&
-          other.note == this.note);
+          other.note == this.note &&
+          other.corrected == this.corrected &&
+          other.replaced == this.replaced);
 }
 
 class DebtsCompanion extends UpdateCompanion<DebtsData> {
@@ -1752,6 +1804,8 @@ class DebtsCompanion extends UpdateCompanion<DebtsData> {
   final Value<String> frequency;
   final Value<String> schedule;
   final Value<String> note;
+  final Value<int> corrected;
+  final Value<String> replaced;
   const DebtsCompanion({
     this.id = const Value.absent(),
     this.workspaceId = const Value.absent(),
@@ -1767,6 +1821,8 @@ class DebtsCompanion extends UpdateCompanion<DebtsData> {
     this.frequency = const Value.absent(),
     this.schedule = const Value.absent(),
     this.note = const Value.absent(),
+    this.corrected = const Value.absent(),
+    this.replaced = const Value.absent(),
   });
   DebtsCompanion.insert({
     this.id = const Value.absent(),
@@ -1783,6 +1839,8 @@ class DebtsCompanion extends UpdateCompanion<DebtsData> {
     this.frequency = const Value.absent(),
     this.schedule = const Value.absent(),
     this.note = const Value.absent(),
+    this.corrected = const Value.absent(),
+    this.replaced = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        title = Value(title),
        direction = Value(direction),
@@ -1803,6 +1861,8 @@ class DebtsCompanion extends UpdateCompanion<DebtsData> {
     Expression<String>? frequency,
     Expression<String>? schedule,
     Expression<String>? note,
+    Expression<int>? corrected,
+    Expression<String>? replaced,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1819,6 +1879,8 @@ class DebtsCompanion extends UpdateCompanion<DebtsData> {
       if (frequency != null) 'frequency': frequency,
       if (schedule != null) 'schedule': schedule,
       if (note != null) 'note': note,
+      if (corrected != null) 'corrected': corrected,
+      if (replaced != null) 'replaced': replaced,
     });
   }
 
@@ -1837,6 +1899,8 @@ class DebtsCompanion extends UpdateCompanion<DebtsData> {
     Value<String>? frequency,
     Value<String>? schedule,
     Value<String>? note,
+    Value<int>? corrected,
+    Value<String>? replaced,
   }) {
     return DebtsCompanion(
       id: id ?? this.id,
@@ -1853,6 +1917,8 @@ class DebtsCompanion extends UpdateCompanion<DebtsData> {
       frequency: frequency ?? this.frequency,
       schedule: schedule ?? this.schedule,
       note: note ?? this.note,
+      corrected: corrected ?? this.corrected,
+      replaced: replaced ?? this.replaced,
     );
   }
 
@@ -1901,6 +1967,12 @@ class DebtsCompanion extends UpdateCompanion<DebtsData> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (corrected.present) {
+      map['corrected'] = Variable<int>(corrected.value);
+    }
+    if (replaced.present) {
+      map['replaced'] = Variable<String>(replaced.value);
+    }
     return map;
   }
 
@@ -1920,7 +1992,9 @@ class DebtsCompanion extends UpdateCompanion<DebtsData> {
           ..write('cardId: $cardId, ')
           ..write('frequency: $frequency, ')
           ..write('schedule: $schedule, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('corrected: $corrected, ')
+          ..write('replaced: $replaced')
           ..write(')'))
         .toString();
   }
@@ -3248,6 +3322,14 @@ class Transactions extends Table
     $customConstraints: 'NOT NULL DEFAULT 0 CHECK (uncounted IN (0, 1))',
     defaultValue: const CustomExpression('0'),
   );
+  late final GeneratedColumn<double> baseRate = GeneratedColumn<double>(
+    'base_rate',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3267,6 +3349,7 @@ class Transactions extends Table
     circleId,
     recurringId,
     uncounted,
+    baseRate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3347,6 +3430,10 @@ class Transactions extends Table
         DriftSqlType.int,
         data['${effectivePrefix}uncounted'],
       )!,
+      baseRate: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}base_rate'],
+      ),
     );
   }
 
@@ -3378,6 +3465,7 @@ class TransactionsData extends DataClass
   final int? circleId;
   final int? recurringId;
   final int uncounted;
+  final double? baseRate;
   const TransactionsData({
     required this.id,
     required this.workspaceId,
@@ -3396,6 +3484,7 @@ class TransactionsData extends DataClass
     this.circleId,
     this.recurringId,
     required this.uncounted,
+    this.baseRate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3431,6 +3520,9 @@ class TransactionsData extends DataClass
       map['recurring_id'] = Variable<int>(recurringId);
     }
     map['uncounted'] = Variable<int>(uncounted);
+    if (!nullToAbsent || baseRate != null) {
+      map['base_rate'] = Variable<double>(baseRate);
+    }
     return map;
   }
 
@@ -3467,6 +3559,9 @@ class TransactionsData extends DataClass
           ? const Value.absent()
           : Value(recurringId),
       uncounted: Value(uncounted),
+      baseRate: baseRate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseRate),
     );
   }
 
@@ -3493,6 +3588,7 @@ class TransactionsData extends DataClass
       circleId: serializer.fromJson<int?>(json['circleId']),
       recurringId: serializer.fromJson<int?>(json['recurringId']),
       uncounted: serializer.fromJson<int>(json['uncounted']),
+      baseRate: serializer.fromJson<double?>(json['baseRate']),
     );
   }
   @override
@@ -3516,6 +3612,7 @@ class TransactionsData extends DataClass
       'circleId': serializer.toJson<int?>(circleId),
       'recurringId': serializer.toJson<int?>(recurringId),
       'uncounted': serializer.toJson<int>(uncounted),
+      'baseRate': serializer.toJson<double?>(baseRate),
     };
   }
 
@@ -3537,6 +3634,7 @@ class TransactionsData extends DataClass
     Value<int?> circleId = const Value.absent(),
     Value<int?> recurringId = const Value.absent(),
     int? uncounted,
+    Value<double?> baseRate = const Value.absent(),
   }) => TransactionsData(
     id: id ?? this.id,
     workspaceId: workspaceId ?? this.workspaceId,
@@ -3555,6 +3653,7 @@ class TransactionsData extends DataClass
     circleId: circleId.present ? circleId.value : this.circleId,
     recurringId: recurringId.present ? recurringId.value : this.recurringId,
     uncounted: uncounted ?? this.uncounted,
+    baseRate: baseRate.present ? baseRate.value : this.baseRate,
   );
   TransactionsData copyWithCompanion(TransactionsCompanion data) {
     return TransactionsData(
@@ -3585,6 +3684,7 @@ class TransactionsData extends DataClass
           ? data.recurringId.value
           : this.recurringId,
       uncounted: data.uncounted.present ? data.uncounted.value : this.uncounted,
+      baseRate: data.baseRate.present ? data.baseRate.value : this.baseRate,
     );
   }
 
@@ -3607,7 +3707,8 @@ class TransactionsData extends DataClass
           ..write('debtId: $debtId, ')
           ..write('circleId: $circleId, ')
           ..write('recurringId: $recurringId, ')
-          ..write('uncounted: $uncounted')
+          ..write('uncounted: $uncounted, ')
+          ..write('baseRate: $baseRate')
           ..write(')'))
         .toString();
   }
@@ -3631,6 +3732,7 @@ class TransactionsData extends DataClass
     circleId,
     recurringId,
     uncounted,
+    baseRate,
   );
   @override
   bool operator ==(Object other) =>
@@ -3652,7 +3754,8 @@ class TransactionsData extends DataClass
           other.debtId == this.debtId &&
           other.circleId == this.circleId &&
           other.recurringId == this.recurringId &&
-          other.uncounted == this.uncounted);
+          other.uncounted == this.uncounted &&
+          other.baseRate == this.baseRate);
 }
 
 class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
@@ -3673,6 +3776,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
   final Value<int?> circleId;
   final Value<int?> recurringId;
   final Value<int> uncounted;
+  final Value<double?> baseRate;
   const TransactionsCompanion({
     this.id = const Value.absent(),
     this.workspaceId = const Value.absent(),
@@ -3691,6 +3795,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
     this.circleId = const Value.absent(),
     this.recurringId = const Value.absent(),
     this.uncounted = const Value.absent(),
+    this.baseRate = const Value.absent(),
   });
   TransactionsCompanion.insert({
     this.id = const Value.absent(),
@@ -3710,6 +3815,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
     this.circleId = const Value.absent(),
     this.recurringId = const Value.absent(),
     this.uncounted = const Value.absent(),
+    this.baseRate = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        type = Value(type),
        amount = Value(amount),
@@ -3734,6 +3840,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
     Expression<int>? circleId,
     Expression<int>? recurringId,
     Expression<int>? uncounted,
+    Expression<double>? baseRate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3753,6 +3860,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
       if (circleId != null) 'circle_id': circleId,
       if (recurringId != null) 'recurring_id': recurringId,
       if (uncounted != null) 'uncounted': uncounted,
+      if (baseRate != null) 'base_rate': baseRate,
     });
   }
 
@@ -3774,6 +3882,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
     Value<int?>? circleId,
     Value<int?>? recurringId,
     Value<int>? uncounted,
+    Value<double?>? baseRate,
   }) {
     return TransactionsCompanion(
       id: id ?? this.id,
@@ -3793,6 +3902,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
       circleId: circleId ?? this.circleId,
       recurringId: recurringId ?? this.recurringId,
       uncounted: uncounted ?? this.uncounted,
+      baseRate: baseRate ?? this.baseRate,
     );
   }
 
@@ -3850,6 +3960,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
     if (uncounted.present) {
       map['uncounted'] = Variable<int>(uncounted.value);
     }
+    if (baseRate.present) {
+      map['base_rate'] = Variable<double>(baseRate.value);
+    }
     return map;
   }
 
@@ -3872,7 +3985,8 @@ class TransactionsCompanion extends UpdateCompanion<TransactionsData> {
           ..write('debtId: $debtId, ')
           ..write('circleId: $circleId, ')
           ..write('recurringId: $recurringId, ')
-          ..write('uncounted: $uncounted')
+          ..write('uncounted: $uncounted, ')
+          ..write('baseRate: $baseRate')
           ..write(')'))
         .toString();
   }

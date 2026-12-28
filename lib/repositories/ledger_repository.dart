@@ -28,6 +28,10 @@ class LedgerRepository {
   ///
   /// [parts] go to other categories than [categoryId], which gets what is left.
   /// Those and [tags] stay as they were when null.
+  /// The value for [Transactions.baseRate]: known when the account that paid is in the base currency.
+  static Value<double?> baseRate(Account? account, int amount, int moved, String currency, Rates rates) =>
+      currency != rates.base && account?.currency == rates.base ? Value(moved / amount) : const Value.absent();
+
   Future<int> saveTxn({
     int? id,
     required int workspaceId,
@@ -53,13 +57,15 @@ class LedgerRepository {
       if (toAccount == null) throw RuleException('Choose the account to transfer to.'.tr());
       if (toAccount.id == account?.id) throw RuleException('Choose two different accounts.'.tr());
     }
+    final moved = accountAmount ?? (account == null ? amount : inCurrencyOf(account, amount, currency, rates));
     final row = TransactionsCompanion(
       workspaceId: Value(workspaceId),
       type: Value(type),
       amount: Value(amount),
       currency: Value(currency),
       accountId: Value(account?.id),
-      accountAmount: Value(accountAmount ?? (account == null ? amount : inCurrencyOf(account, amount, currency, rates))),
+      accountAmount: Value(moved),
+      baseRate: baseRate(account, amount, moved, currency, rates),
       toAccountId: Value(type == TxType.transfer ? toAccount!.id : null),
       toAmount: Value(
           type == TxType.transfer ? toAmount ?? inCurrencyOf(toAccount!, amount, currency, rates) : null),
@@ -78,15 +84,17 @@ class LedgerRepository {
         return added;
       }
       final links = await _refundsOf(id);
+      final old = await (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
       if (links.isNotEmpty) {
-        final old = await (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
         final linked = links.fold(0, (s, r) => s + r.amount);
         if (type != old.type || currency != old.currency || amount < linked) {
           throw RuleException('{amount} of this is linked to a refund. Remove the link first.'
               .tr({'amount': formatMoney(linked, old.currency)}));
         }
       }
-      await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(row);
+      // Its old value stays, unless it is in another currency now.
+      final keeps = !row.baseRate.present && currency == old.currency;
+      await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(keeps ? row : row.copyWith(baseRate: Value(row.baseRate.present ? row.baseRate.value : null)));
       await _setParts(id, amount, !type.isExpense && !type.isIncome ? const [] : parts ?? await _partsOf(id));
       if (tags != null) await _setTags(id, tags);
       return id;

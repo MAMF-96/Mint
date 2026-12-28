@@ -6,7 +6,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Your own signing key. See "Release" in README.md.
+// Your own signing key. See "Release" in docs/DEVELOPING.md.
 val key = Properties().apply {
     rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
@@ -36,6 +36,9 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
+
+    // Only emulators and a few laptops use it, and it is a third of the download.
+    packaging { jniLibs.excludes += "lib/x86_64/**" }
 
     signingConfigs {
         if (key.isNotEmpty()) {

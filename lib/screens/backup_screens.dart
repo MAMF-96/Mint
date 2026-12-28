@@ -21,7 +21,7 @@ Future<({String? passphrase})?> askBackupKind(BuildContext context) async {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             for (final (icon, title, text, sealed) in [
               (Icons.lock_outline, 'With a passphrase', 'Only someone who knows it can read the file.', true),
-              (Icons.lock_open, 'Without a passphrase', 'Anyone who gets the file can read it.', false),
+              (Icons.lock_open, 'Without a passphrase', 'Anyone who gets the file can read it. Do not keep it in a folder that copies files online.', false),
             ])
               ListTile(
                   leading: Icon(icon),
@@ -186,7 +186,16 @@ class _AutoBackupScreenState extends ConsumerState<AutoBackupScreen> {
                   : 'Last one: {d}'.tr({'d': shortDate(s.autoBackupAt!)})),
               value: s.autoBackup,
               onChanged: (on) => guarded(context, () async {
-                if (on && await GlanceNative.folder() == null && !await _pick()) return;
+                if (on) {
+                  // The folder may belong to an app that copies files online, so plain files are a choice, not the default.
+                  if (!s.autoBackupSealed) {
+                    if (!context.mounted) return;
+                    final kind = await askBackupKind(context);
+                    if (kind == null) return;
+                    await ref.read(autoBackupProvider).setPassphrase(kind.passphrase);
+                  }
+                  if (await GlanceNative.folder() == null && !await _pick()) return;
+                }
                 await dao.put('autoBackup', '$on');
                 on ? await _backUpNow() : await dao.put('autoBackupError', '');
               }),

@@ -1,4 +1,4 @@
-# Publishes the version in pubspec.yaml, once. See "Release" in README.md.
+# Publishes the version in pubspec.yaml, once. See "Release" in docs/DEVELOPING.md.
 name: Release
 on:
   push:
@@ -25,13 +25,7 @@ jobs:
           elif gh release view "v$version" >/dev/null 2>&1; then echo "v$version is already published"
           else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
       - if: steps.plan.outputs.go
-        uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
-      - if: steps.plan.outputs.go
-        uses: subosito/flutter-action@v2
-        with: { flutter-version: 3.50.4, cache: true }
-      - if: steps.plan.outputs.go
-        run: flutter pub get && flutter analyze && flutter test
+        run: tool/ci_check.sh
       - if: steps.plan.outputs.go
         env:
           KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
@@ -40,7 +34,7 @@ jobs:
         run: |
           base64 -d <<<"$KEYSTORE" > "$RUNNER_TEMP/mint.jks"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=mint\n' "$RUNNER_TEMP/mint.jks" "$PASSWORD" > android/key.properties
-          flutter build apk --release
+          flutter build apk --release --target-platform android-arm,android-arm64
           tool/verify_offline.sh
           mv build/app/outputs/flutter-apk/app-release.apk "Mint-$VERSION.apk"
           gh release create "v$VERSION" "Mint-$VERSION.apk" --target "$GITHUB_SHA" --title "Mint $VERSION" --generate-notes

@@ -25,7 +25,7 @@ List<Slice<K>> slices<K>(Iterable<Txn> txns, Rates rates, K Function(Txn) keyOf,
   final seen = <(K, int)>{};
   for (final t in txns) {
     if (t.type != type) continue;
-    final amount = rates.toBase(t.amount, t.currency);
+    final amount = rates.valueOf(t);
     if (amount == null) continue;
     final key = keyOf(t), old = out[key];
     out[key] = Slice(key, old?.label ?? t.title.trim(), (old?.total ?? 0) + amount, (old?.count ?? 0) + (seen.add((key, t.id)) ? 1 : 0));
@@ -42,7 +42,7 @@ List<Txn> biggest(Iterable<Txn> txns, Rates rates, int count) => ([
         .map((x) => x.$1)
         .toList();
 
-(Txn, int)? _valued(Txn t, Rates rates) => switch (rates.toBase(t.amount, t.currency)) {
+(Txn, int)? _valued(Txn t, Rates rates) => switch (rates.valueOf(t)) {
       final v? => (t, v),
       null => null,
     };

@@ -137,12 +137,20 @@ final _merchant = RegExp(
     r"(?:\bat\b|@|\bfrom\b(?! your)|(?<![\u0621-\u064A])(?:عند|لدى|من)(?![\u0621-\u064A])(?! حساب| بطاق| رصيد| محفظ| كارت| رقم))(?!\s+(?:an? |the )?(?:account|acct|a/c|card)\b)\s*([A-Za-z\u0621-\u064A][A-Za-z0-9\u0621-\u064A &'*.\-_]{1,40}?)(?=\s+(?:on|using|with|via|in|dated|بتاريخ|في|يوم|باستخدام|بمبلغ|ببطاق\S*|(?:و?ال)?رصيد\S*|available|avl|balance)(?:[\s.:,]|$)|[,;:\n]|\.(?:\s|$)|\s+\d|$)",
     caseSensitive: false);
 
+/// "Debited from your balance": the amount after it is what moved.
+final _fromBalance = RegExp(
+    r'(?:balance (?:was |has been |is )?(?:debited|credited)|(?:خصم|سحب|[إا]ضافة|[إا]يداع) (?:من |[إا]لى |في |ل)?رصيد\S*)[^\d]{0,30}$',
+    caseSensitive: false);
+
 /// Reads a bank or wallet SMS. Null if it is not a completed money movement.
 BankSms? parseBankSms(String body) {
   final text = asciiDigits(body);
   if (_ignore.hasMatch(text) || _code.hasMatch(text) || (_numbered.hasMatch(text) && _ask.hasMatch(text))) return null;
   final amounts = _amounts(text);
-  final amount = amounts.where((a) => !_balance.hasMatch(text.substring(0, a.start))).firstOrNull;
+  final amount = amounts.where((a) {
+    final before = text.substring(0, a.start);
+    return !_balance.hasMatch(before) || _fromBalance.hasMatch(before);
+  }).firstOrNull;
   if (amount == null) return null;
   final debit = _debit.firstMatch(text), credit = _credit.firstMatch(text);
   if (debit == null && credit == null && !_transfer.hasMatch(text)) return null;

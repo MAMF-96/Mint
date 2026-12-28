@@ -605,8 +605,7 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
               'Its {n} payments are deleted too, and account balances change back.'))) {
         return false;
       }
-      final db = ref.read(dbProvider);
-      await (db.delete(db.debts)..where((x) => x.id.equals(debt.id))).go();
+      await ref.read(planningProvider).deleteDebt(debt.id);
       return true;
     }
 

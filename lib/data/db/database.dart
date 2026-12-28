@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../l10n/ar.dart';
 import '../../models/enums.dart';
+import '../../models/money.dart';
 import 'daos/ledger_dao.dart';
 import 'daos/planning_dao.dart';
 import 'daos/settings_dao.dart';
@@ -80,6 +81,9 @@ class MintDatabase extends _$MintDatabase {
               }
               final b = schema.budgets;
               await m.addColumn(schema.accounts, schema.accounts.rate);
+              await m.addColumn(schema.transactions, schema.transactions.baseRate);
+              await m.addColumn(schema.debts, schema.debts.corrected);
+              await m.addColumn(schema.debts, schema.debts.replaced);
               for (final c in [b.start, b.lastDay, b.every, b.tagId, b.rolloverFrom, b.carried]) {
                 await m.addColumn(b, c);
               }
@@ -88,8 +92,28 @@ class MintDatabase extends _$MintDatabase {
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');
           await addNewCategories();
+          await keepOldRates(DateTime.now());
         },
       );
+
+  /// Fixes the value of spending in other currencies: at what the account paid
+  /// for it, or else at the rate known when it is a month old. Until then a
+  /// rate typed wrong can still be corrected.
+  Future<void> keepOldRates(DateTime now) => transaction(() async {
+        final settings = await customSelect("SELECT value FROM settings WHERE key = 'baseCurrency'").get();
+        final base = settings.isEmpty ? 'EGP' : settings.single.read<String>('value');
+        const open = 'UPDATE transactions SET base_rate =';
+        const where = "WHERE base_rate IS NULL AND type IN ('expense', 'income') AND amount > 0 AND currency";
+        await customStatement(
+            '$open CAST(account_amount AS REAL) / amount $where <> ? AND account_id IN (SELECT id FROM accounts WHERE currency = ?)',
+            [base, base]);
+        for (final r in await select(exchangeRates).get()) {
+          await (customUpdate('$open ? $where = ? AND currency <> ? AND date < ?', variables: [
+            Variable(r.rate * minorUnits(base) / minorUnits(r.currency)), Variable(r.currency), Variable(base), //
+            Variable(DateTime(now.year, now.month, now.day - 31)),
+          ]));
+        }
+      });
 
   /// Adds the categories of 1.6 to data from before it, and gives imported ones
   /// a picture of their own. Once, so what the user changes or deletes stays so.

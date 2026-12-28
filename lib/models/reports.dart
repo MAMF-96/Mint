@@ -57,13 +57,21 @@ List<Txn> wholeTxns(Iterable<Txn> counted) {
   return out.values.toList();
 }
 
+extension TxnValue on Rates {
+  /// What [t] came to in the base currency at the time. Null when a rate is missing.
+  int? valueOf(Txn t) => switch (t.baseRate) {
+        final rate? when t.currency != base => (t.amount * rate).round(),
+        _ => toBase(t.amount, t.currency),
+      };
+}
+
 /// Income and spending over a set of transactions, in the base currency.
 /// [txns] come from [countedTxns].
 class Summary {
   Summary(Iterable<Txn> txns, Rates rates) {
     for (final t in txns) {
       if (!t.type.isExpense && !t.type.isIncome) continue;
-      final amount = rates.toBase(t.amount, t.currency);
+      final amount = rates.valueOf(t);
       if (amount == null) {
         missingRates.add(t.currency);
       } else if (t.type.isIncome) {
@@ -430,6 +438,7 @@ class Zakat {
     required Rates rates,
     required int? goldPrice,
     required Set<ZakatPart> skip,
+    this.paid = 0,
   }) : nisab = goldPrice == null ? null : goldPrice * 85 {
     void add(ZakatPart part, int amount, String currency) {
       if (amount <= 0) return;
@@ -472,8 +481,11 @@ class Zakat {
   final int? nisab;
   int total = 0;
 
-  bool get reached => nisab != null && total >= nisab!;
-  int get due => reached ? (total / 40).round() : 0;
+  /// Already paid for this year, which is no longer in [total].
+  final int paid;
+
+  bool get reached => nisab != null && total + paid >= nisab!;
+  int get due => reached ? max(0, ((total + paid) / 40).round() - paid) : 0;
 }
 
 /// Prices noted for one item, oldest first.
@@ -513,6 +525,7 @@ String shownTitle(String title) => title == zakatTitle ? title.tr() : title;
   required Iterable<Upcoming> upcoming,
   required Iterable<RecurringRule> rules,
   required Iterable<Txn> txns,
+  Iterable<Asset> assets = const [],
   required Rates rates,
   required DateTime today,
   required DateTime until,
@@ -528,11 +541,11 @@ String shownTitle(String title) => title == zakatTitle ? title.tr() : title;
   if (days < 14) return null;
   // Payments typed in by hand before their bill was tracked are in [upcoming] too.
   final tracked = {zakatTitle.toLowerCase(), for (final r in rules) if (r.active) r.title.trim().toLowerCase()};
-  final everyday = sumInBase([
+  final everyday = [
     for (final t in recent)
       if (t.type.isExpense && t.recurringId == null && t.debtId == null && !tracked.contains(t.title.trim().toLowerCase()))
-        (t.amount, t.currency),
-  ], rates).total;
+        rates.valueOf(t) ?? 0,
+  ].fold(0, (s, v) => s + v);
   final daily = everyday ~/ days;
 
   final change = <DateTime, int>{};
@@ -541,6 +554,7 @@ String shownTitle(String title) => title == zakatTitle ? title.tr() : title;
     // Late income may never come. A repeating transfer stays in the accounts.
     // What a card pays for leaves with the card's bill.
     if (late && u.incoming || u.card != null) continue;
+    if (u.kind == UpcomingKind.maturity && outside.contains(assets.where((a) => a.id == u.id).firstOrNull?.accountId)) continue;
     var incoming = u.incoming;
     if (u.kind == UpcomingKind.recurring) {
       final rule = rules.where((r) => r.id == u.id).firstOrNull;

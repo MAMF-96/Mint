@@ -196,6 +196,7 @@ final zakatProvider = Provider((ref) {
     rates: ref.watch(ratesProvider),
     goldPrice: s.goldPrice,
     skip: s.zakatSkip,
+    paid: [for (final t in ref.watch(historyProvider).value ?? const <Txn>[]) if (s.zakatPaid.contains(t.id)) ?ref.watch(ratesProvider).valueOf(t)].fold(0, (a, b) => a + b),
   );
 });
 
@@ -207,6 +208,7 @@ final forecastProvider = Provider((ref) {
     upcoming: ref.watch(upcomingProvider),
     rules: ref.watch(rulesProvider).value ?? const [],
     txns: ref.watch(countedProvider),
+    assets: ref.watch(assetsProvider).value ?? const [],
     rates: ref.watch(ratesProvider),
     today: today,
     until: today.add(upcomingWindow),

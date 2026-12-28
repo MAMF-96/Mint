@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../data/db/daos/settings_dao.dart';
@@ -59,18 +57,18 @@ class AutoBackup {
       if (await GlanceNative.folder() == null) {
         throw RuleException('Choose the folder again.');
       }
-      var text = await _backup.exportJson();
-      if (s.autoBackupSealed) {
-        // Never falls back to a plain file.
-        final passphrase = await _store.read(key: _key).catchError((_) => null);
-        if (passphrase == null) throw RuleException('Set the passphrase again.');
-        text = await Sealed.seal(text, passphrase);
-      }
+      // Never falls back to a plain file.
+      final passphrase = s.autoBackupSealed ? await _store.read(key: _key).catchError((_) => null) : null;
+      if (s.autoBackupSealed && passphrase == null) throw RuleException('Set the passphrase again.');
       final stamp = now.toIso8601String().substring(0, 16).replaceAll(RegExp('[T:]'), '-');
       // Android only knows how many files to keep, so several made on one day must not push out older days.
       final days = _kept([...?s.autoBackupDays?.split(',')], stamp.substring(0, 10));
-      await GlanceNative.writeBackup(
-          'mint-auto-$stamp.${s.autoBackupSealed ? 'mint' : 'json'}', utf8.encode(text), keep: days.length + _keepDays - days.toSet().length);
+      await GlanceNative.withFile((file) async {
+        await _backup.exportTo(file);
+        if (passphrase != null) await Sealed.sealFile(file, passphrase);
+        await GlanceNative.writeBackup('mint-auto-$stamp.${s.autoBackupSealed ? 'mint' : 'json'}', file,
+            keep: days.length + _keepDays - days.toSet().length);
+      });
       await _dao.put('autoBackupDays', days.join(','));
       await _dao.put('autoBackupAt', now.toIso8601String());
       await _dao.put('lastBackupAt', now.toIso8601String());

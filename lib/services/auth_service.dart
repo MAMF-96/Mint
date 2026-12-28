@@ -83,6 +83,8 @@ class AuthService {
     // Counted before checking, so killing the app mid-check gains nothing.
     final failures = await _failures() + 1;
     await _store.write(key: 'failures', value: '$failures');
+    final wait = lockoutFor(failures);
+    if (wait > Duration.zero) await _startWait(wait);
     final salt = base64.decode(stored[0]), expected = base64.decode(stored[1]);
     final hash = await _hash(pin, salt);
     var diff = 0;
@@ -93,8 +95,6 @@ class AuthService {
       await _clearFailures();
       return true;
     }
-    final wait = lockoutFor(failures);
-    if (wait > Duration.zero) await _startWait(wait);
     return false;
   }
 

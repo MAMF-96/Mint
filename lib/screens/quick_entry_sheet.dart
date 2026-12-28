@@ -511,7 +511,16 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       onDelete: widget.edit == null
           ? null
           : () async {
-              if (!await confirm(context, 'Delete this transaction?'.tr(), 'The account balance will be recalculated.'.tr())) return false;
+              final t = widget.edit!;
+              final shared = t.type.isExpense &&
+                  (ref.read(historyProvider).value ?? const <Txn>[])
+                      .any((o) => o.type == TxType.debtOut && o.accountId == t.accountId && o.date == t.date);
+              if (!await confirm(context, 'Delete this transaction?'.tr(), [
+                'The account balance will be recalculated.'.tr(),
+                if (shared) 'What others owe you for it stays in Plan, under Debts.'.tr(),
+              ].join(' '))) {
+                return false;
+              }
               await ref.read(ledgerProvider).deleteTxn(widget.edit!);
               return true;
             },

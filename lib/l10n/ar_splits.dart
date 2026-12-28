@@ -19,4 +19,9 @@ const arSplits = <String, String>{
   'There is a tag with this name.': 'يوجد وسم بهذا الاسم.',
   'Categories & tags': 'التصنيفات والوسوم',
   'A tag brings together spending from different categories, such as a trip or a wedding.': 'الوسم يجمع مصروفات من تصنيفات مختلفة، مثل رحلة أو فرح.',
+  'What others owe you for it stays in Plan, under Debts.': 'ما على الآخرين منها يبقى في الخطة، تحت الديون.',
+  'Turn on automatic backup?': 'تشغيل النسخ الاحتياطي التلقائي؟',
+  'Restoring does not turn it on, because this phone may need another folder.': 'الاستعادة لا تشغّله، لأن هذا الهاتف قد يحتاج إلى مجلد آخر.',
+  'Choose a folder': 'اختيار مجلد',
+  'Anyone who gets the file can read it. Do not keep it in a folder that copies files online.': 'أي شخص يصل إلى الملف يمكنه قراءته. لا تحفظه في مجلد يرفع الملفات إلى الإنترنت.',
 };

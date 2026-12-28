@@ -30,12 +30,25 @@ abstract final class GlanceNative {
     required Uint8List nonce,
     required Uint8List data,
   }) =>
-      _withFile(data, (file) async {
-        await _channel.invokeMethod<void>('crypt', {
-          'encrypt': encrypt, 'passphrase': passphrase, 'header': header, 'salt': salt, 'iterations': iterations, //
-          'nonce': nonce, 'path': file.path,
-        });
+      withFile((file) async {
+        await file.writeAsBytes(data);
+        await cryptFile(file,
+            encrypt: encrypt, passphrase: passphrase, header: header, salt: salt, iterations: iterations, nonce: nonce);
         return file.readAsBytes();
+      });
+
+  /// [crypt] for a file, in place.
+  static Future<void> cryptFile(File file, {
+    required bool encrypt,
+    required String passphrase,
+    required Uint8List header,
+    required Uint8List salt,
+    required int iterations,
+    required Uint8List nonce,
+  }) =>
+      _channel.invokeMethod<void>('crypt', {
+        'encrypt': encrypt, 'passphrase': passphrase, 'header': header, 'salt': salt, 'iterations': iterations, //
+        'nonce': nonce, 'path': file.path,
       });
 
   /// Lets the user choose the folder for automatic backups. Its name, or null if cancelled.
@@ -45,15 +58,15 @@ abstract final class GlanceNative {
   static Future<String?> folder() => _channel.invokeMethod<String>('folder');
 
   /// Saves a file there, then deletes all but the last [keep] files saved this way.
-  static Future<void> writeBackup(String name, Uint8List data, {required int keep}) =>
-      _withFile(data, (file) => _channel.invokeMethod('writeBackup', {'name': name, 'path': file.path, 'keep': keep}));
+  static Future<void> writeBackup(String name, File file, {required int keep}) =>
+      _channel.invokeMethod('writeBackup', {'name': name, 'path': file.path, 'keep': keep});
 
-  /// Hands [data] to Android in a private file. Android decodes a channel message on the main thread, where one
+  /// Lends a private file to hand something to Android in. Android decodes a channel message on the main thread, where one
   /// that does not fit in memory closes the app. MainActivity.kt deletes what is left if the app is killed.
-  static Future<T> _withFile<T>(Uint8List data, Future<T> Function(File file) action) async {
+  static Future<T> withFile<T>(Future<T> Function(File file) action, {String name = 'data'}) async {
     final folder = await Directory.systemTemp.createTemp('mint-work-');
     try {
-      return await action(await File('${folder.path}/data').writeAsBytes(data));
+      return await action(File('${folder.path}/$name'));
     } finally {
       await folder.delete(recursive: true);
     }

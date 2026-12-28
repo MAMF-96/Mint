@@ -84,6 +84,13 @@ class Debts extends Table with InWorkspace {
   /// all the same. Empty when they are.
   TextColumn get schedule => text().withDefault(const Constant(''))();
   TextColumn get note => text().withDefault(const Constant(''))();
+
+  /// What was taken off the debt of [cardId] because its balance had the whole
+  /// purchase in it, in the card's currency. Deleting the plan puts it back.
+  IntColumn get corrected => integer().withDefault(const Constant(0))();
+
+  /// The purchases the installments stand for, as JSON. They come back with it.
+  TextColumn get replaced => text().withDefault(const Constant(''))();
 }
 
 /// A gam'eya: everyone pays [share] each month and one member takes the pot.
@@ -153,6 +160,10 @@ class Transactions extends Table with InWorkspace {
 
   /// Moves the balance but stays out of spending, income and budgets.
   BoolColumn get uncounted => boolean().withDefault(const Constant(false))();
+
+  /// What one minor unit of [amount] was worth in minor units of the base
+  /// currency, so past months do not change with today's rate. Null follows it.
+  RealColumn get baseRate => real().nullable()();
 }
 
 /// Money that came in ([refundId]) for something paid before ([expenseId]).

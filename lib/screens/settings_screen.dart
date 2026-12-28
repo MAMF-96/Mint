@@ -20,6 +20,7 @@ import '../services/capture_native.dart';
 import '../services/native.dart';
 import '../services/update_service.dart';
 import '../widgets/common.dart';
+import '../repositories/settings_repository.dart';
 import '../widgets/fields.dart';
 import '../widgets/split_fields.dart';
 import '../widgets/theme.dart';
@@ -421,12 +422,14 @@ class _BackupSection extends ConsumerWidget {
     final lastBackup = ref.watch(settingsProvider.select((s) => s.lastBackupAt));
     final stamp = DateTime.now().toIso8601String().substring(0, 10);
 
-    Future<void> save(String name, String mime, Future<String> Function() build,
+    Future<void> save(String name, String mime, Future<void> Function(File file) build,
             {Future<void> Function()? onSaved}) =>
         guarded(context, () async {
-          final data = utf8.encode(await build());
-          final path = await lock.whileAway(() => FlutterFileDialog.saveFile(
-              params: SaveFileDialogParams(data: data, fileName: name, mimeTypesFilter: [mime])));
+          final path = await GlanceNative.withFile(name: name, (file) async {
+            await build(file);
+            return lock.whileAway(() => FlutterFileDialog.saveFile(
+                params: SaveFileDialogParams(sourceFilePath: file.path, fileName: name, mimeTypesFilter: [mime])));
+          });
           if (path == null) return;
           await onSaved?.call();
           if (context.mounted) toast(context, 'Saved {name}'.tr({'name': ltr(name)}));
@@ -490,7 +493,10 @@ class _BackupSection extends ConsumerWidget {
                 final sealed = kind.passphrase != null;
                 await save('mint-backup-$stamp.${sealed ? 'mint' : 'json'}',
                     sealed ? 'application/octet-stream' : 'application/json',
-                    () async => sealed ? await Sealed.seal(await backup.exportJson(), kind.passphrase!) : await backup.exportJson(),
+                    (file) async {
+                      await backup.exportTo(file);
+                      if (kind.passphrase case final passphrase?) await Sealed.sealFile(file, passphrase);
+                    },
                     onSaved: () => db.settingsDao.put('lastBackupAt', DateTime.now().toIso8601String()));
               }),
           ListTile(
@@ -527,7 +533,19 @@ class _BackupSection extends ConsumerWidget {
                 return;
               }
               await backup.restore(file);
-              if (context.mounted) toast(context, 'Backup restored'.tr());
+              // Another phone: the switches in the file are on, but Android has not been asked.
+              final s = AppSettings(await db.settingsDao.readSettings());
+              final reminders = ref.read(reminderProvider);
+              final wants = s.reminders || s.weeklyDay != null || s.budgetAlerts || s.runOutAlerts || s.cardAlerts || s.postedAlerts;
+              if (wants && !await reminders.hasPermission()) await lock.whileAway(reminders.requestPermission);
+              if (!context.mounted) return;
+              toast(context, 'Backup restored'.tr());
+              if (!s.autoBackup &&
+                  await confirm(context, 'Turn on automatic backup?'.tr(),
+                      'Restoring does not turn it on, because this phone may need another folder.'.tr(), action: 'Choose a folder') &&
+                  context.mounted) {
+                await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AutoBackupScreen()));
+              }
             }),
           ),
           ListTile(
@@ -539,9 +557,9 @@ class _BackupSection extends ConsumerWidget {
                 await showSheet<void>(context, ExportSheet((c) => choice = c));
                 if (choice case (:final from, :final to, :final report)?) {
                   await (report
-                      ? save('mint-report-$stamp.html', 'text/html', () => buildReport(ref, from, to))
+                      ? save('mint-report-$stamp.html', 'text/html', (file) async => file.writeAsString(await buildReport(ref, from, to)))
                       : save('mint-transactions-$stamp.csv', 'text/csv',
-                          () => backup.exportCsv(ref.workspaceId, from: from, to: to)));
+                          (file) async => file.writeAsString(await backup.exportCsv(ref.workspaceId, from: from, to: to))));
                 }
               }),
           ListTile(
