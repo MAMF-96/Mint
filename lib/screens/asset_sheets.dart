@@ -6,14 +6,20 @@ import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
+import '../models/prices.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../repositories/settings_repository.dart';
+import '../services/price_service.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/outcome.dart';
 import 'asset_page.dart';
+import 'online_prices.dart';
+
+export '../models/prices.dart' show goldKarats, goldPriceFor, karatIn;
+export '../services/price_service.dart' show karatOf;
 
 List<Account> _accounts(WidgetRef ref) => ref.watch(accountsProvider).value ?? const [];
 Account? _account(WidgetRef ref, int? id) =>
@@ -68,6 +74,23 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
   DateTime _paidOn = DateTime.now();
   late int? _karat = a == null ? null : karatOf(a!, ref.read(settingsProvider));
 
+  /// What the internet says one is worth, or null when it does not.
+  int? get _online => ref.read(settingsProvider).prices?.gram(_kind, _currency, karat: _karat ?? karatIn(_name.text), name: _name.text);
+
+  /// The price that was not typed, so it may change with the karat or the currency.
+  late String _filled = a != null && !ref.read(settingsProvider).typed('${a!.id}') ? _price.text : '';
+
+  void _fill() {
+    if (_price.text.isNotEmpty && _price.text != _filled) return;
+    if (_online case final p?) _price.text = _filled = moneyToInput(p, _currency);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (a == null) _fill();
+  }
+
   /// What the fields held before a kind with one value, to put back.
   ({String quantity, String price, String total})? _units;
 
@@ -99,6 +122,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
           if (_quantity.text.isEmpty) _quantity.text = '1';
         }
         _kind = k;
+        _fill();
       });
 
   Future<void> _save() async {
@@ -136,6 +160,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
     final planning = ref.read(planningProvider), rates = ref.read(ratesProvider);
     await planning.saveAsset(row,
         karat: _kind == AssetKind.gold ? _karat ?? karatIn(_name.text) : null,
+        automatic: price == _online,
         paidFrom: a == null ? _account(ref, _paidFrom) : null,
         paidOn: _isCertificate ? _start : _paidOn,
         rates: rates,
@@ -174,7 +199,8 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
           for (final k in AssetKind.values)
             ChoiceChip(showCheckmark: false, label: Text(k.label), selected: k == _kind, onSelected: (_) => _setKind(k)),
         ]),
-        TextInput(_name, 'Name'.tr(), hint: _kind == AssetKind.gold ? '21k bracelet'.tr() : _kind.label),
+        TextInput(_name, 'Name'.tr(), hint: _kind == AssetKind.gold ? '21k bracelet'.tr() : _kind.label,
+            onChanged: (_) => setState(_fill)),
         if (_kind == AssetKind.gold)
           Wrap(spacing: 8, children: [
             for (final k in goldKarats)
@@ -182,7 +208,10 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
                   showCheckmark: false,
                   label: Text('{n}k'.tr({'n': k})),
                   selected: k == _karat,
-                  onSelected: (on) => setState(() => _karat = on ? k : null)),
+                  onSelected: (on) => setState(() {
+                        _karat = on ? k : null;
+                        _fill();
+                      })),
           ]),
         if (!_kind.isSingle)
           TextInput(_quantity, 'Quantity ({unit})'.tr({'unit': _kind.unit}),
@@ -193,7 +222,10 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
                   label: (_isCertificate ? 'Amount' : _kind.isSingle ? 'Worth today' : 'Price today, each').tr(),
                   onChanged: (_) => setState(() {}))),
           const SizedBox(width: 8),
-          SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
+          SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() {
+                _currency = c;
+                _fill();
+              }))),
         ]),
         if (_isCertificate) ...[
           Row(spacing: 12, children: [
@@ -239,7 +271,16 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
             Text('This moves money like a transfer. It is not spending or income.'.tr(), style: small),
           ],
         ],
-        if (!_isCertificate) Text('Mint does not fetch prices, so update them yourself.'.tr(), style: small),
+        if (_online case final p?)
+          WorldPriceNote(ref.watch(settingsProvider).prices!,
+              onUse: amount == p ? null : () => setState(() => _price.text = _filled = moneyToInput(p, _currency)))
+        else if (!_isCertificate)
+          Text(
+              (_kind == AssetKind.gold && ref.watch(settingsProvider).prices != null
+                      ? 'Choose the karat, and Mint can get the price from the internet.'
+                      : 'Mint does not look up this price, so update it yourself.')
+                  .tr(),
+              style: small),
         if (a != null)
           if (tradeLabel(a!) case final label?)
             OutlinedButton(
@@ -342,19 +383,6 @@ class _TradeSheetState extends ConsumerState<TradeSheet> {
 
 String unitCount(double n) => n % 1 == 0 ? '${n.toInt()}' : '$n';
 
-const goldKarats = [24, 21, 18];
-
-/// The karat in a name like "21k bracelet" or "سلسلة عيار 21".
-int? karatIn(String name) {
-  final m = RegExp(r'عيار\s*(24|21|18)(?!\d)|(?<!\d)(24|21|18)\s*(?:k|ct|ق)').firstMatch(asciiDigits(name).toLowerCase());
-  return m == null ? null : int.parse(m[1] ?? m[2]!);
-}
-
-int? karatOf(Asset a, AppSettings s) => a.kind == AssetKind.gold ? s.karat(a.id) ?? karatIn(a.name) : null;
-
-/// What the price of 24 karat gold makes a gram of [karat] worth.
-int goldPriceFor(int karat, int price24) => (price24 * karat / 24).round();
-
 /// Assets whose price moves from day to day.
 bool hasMarketPrice(Asset a) =>
     a.quantity > 0 && const {AssetKind.gold, AssetKind.silver, AssetKind.investment}.contains(a.kind);
@@ -401,6 +429,7 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
         if (hasTypedValue(a) && hasMarketPrice(a) == market) a,
   ];
   late final _base = ref.read(settingsProvider).baseCurrency;
+  late final _online = ref.read(settingsProvider).prices;
   late final _gold = TextEditingController(text: switch (ref.read(settingsProvider).goldPrice) {
     final p? => moneyToInput(p, _base),
     null => '',
@@ -410,6 +439,7 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
 
   /// The gold price in the asset's currency, or null without an exchange rate.
   int? _goldIn(String currency) => switch (parseMoney(_gold.text, _base)) {
+        final p? when p == _online?.gold24(_base) => _online?.gold24(currency),
         final p? when p > 0 => ref.read(ratesProvider).convert(p, _base, currency),
         _ => null,
       };
@@ -421,6 +451,33 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
           }
         }
       });
+
+  int? _onlineOf(Asset a) => _online?.gram(a.kind, a.currency, karat: _karats[a.id], name: a.name);
+
+  void _useOnline() => setState(() {
+        if (_online!.gold24(_base) case final p?) _gold.text = moneyToInput(p, _base);
+        for (final a in _assets) {
+          if (_onlineOf(a) case final p?) _prices[a.id]!.text = moneyToInput(p, a.currency);
+        }
+      });
+
+  /// Whether a price in the fields is not the one from the internet.
+  bool get _differs =>
+      parseMoney(_gold.text, _base) != _online?.gold24(_base) ||
+      _assets.any((a) => switch (_onlineOf(a)) { final p? => parseMoney(_prices[a.id]!.text, a.currency) != p, null => false });
+
+  Future<void> _save() {
+    final prices = {for (final a in _assets) a.id: readMoney(_prices[a.id]!, a.currency, name: 'price')};
+    final gold = _gold.text.trim().isEmpty ? null : readMoney(_gold, _base, name: 'price');
+    return ref.read(planningProvider).updatePrices(prices,
+        karats: {for (final e in _karats.entries) e.key: ?e.value},
+        gold24: gold,
+        typed: {
+          if (gold != null) 'gold': isTyped(gold, ref.read(settingsProvider).goldPrice, _online?.gold24(_base)),
+          for (final a in _assets) '${a.id}': isTyped(prices[a.id]!, a.unitPrice, _onlineOf(a)),
+        },
+        now: DateTime.now());
+  }
 
   @override
   void dispose() {
@@ -436,15 +493,11 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
     final rates = ref.watch(ratesProvider);
     return FormSheet(
       title: 'Update prices'.tr(),
-      onSave: () async => ref.read(planningProvider).updatePrices(
-            {for (final a in _assets) a.id: readMoney(_prices[a.id]!, a.currency, name: 'price')},
-            karats: {for (final e in _karats.entries) e.key: ?e.value},
-            gold24: _gold.text.trim().isEmpty ? null : readMoney(_gold, _base, name: 'price'),
-            now: DateTime.now(),
-          ),
+      onSave: () async => _save(),
       children: [
         MoneyField(_gold, _base, label: 'Gold, one gram, 24k'.tr(), onChanged: (_) => _fill()),
         Text('It fills 21k and 18k below, and is the price zakat uses.'.tr(), style: text.bodySmall),
+        if (_online case final p? when p.gold24(_base) != null) WorldPriceNote(p, onUse: _differs ? _useOnline : null),
         for (final a in _assets) ...[
           Text(a.name, style: text.titleSmall),
           if (a.kind == AssetKind.gold && rates.convert(1, _base, a.currency) == null)
@@ -463,7 +516,7 @@ class _PricesSheetState extends ConsumerState<PricesSheet> {
               ),
             Expanded(
                 flex: 2,
-                child: MoneyField(_prices[a.id]!, a.currency,
+                child: MoneyField(_prices[a.id]!, a.currency, onChanged: (_) => setState(() {}),
                     label: (a.quantity == 1 && !hasMarketPrice(a) ? 'Worth today' : 'Price today, each').tr())),
           ]),
         ],

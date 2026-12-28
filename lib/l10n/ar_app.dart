@@ -137,7 +137,6 @@ const arApp = <String, String>{
   'Main currency': 'العملة الرئيسية',
   'Totals and budgets use it': 'تُحسب بها الإجماليات والميزانيات',
   'Exchange rates': 'أسعار الصرف',
-  'Entered by hand': 'تُكتب يدويًا',
   'Month starts on': 'بداية الشهر',
   'Set it to your payday': 'اجعلها يوم استلام الراتب',
   'Day {n}': 'يوم {n}',
@@ -164,8 +163,6 @@ const arApp = <String, String>{
   'From this project on GitHub': 'من صفحة المشروع على GitHub',
   'You have the newest version': 'لديك أحدث إصدار',
   'Check when Mint opens': 'البحث عن تحديث عند فتح Mint',
-  'This is the only time Mint goes online. It asks GitHub for the newest version and sends none of your data.':
-      'هذه المرة الوحيدة التي يتصل فيها Mint بالإنترنت. يسأل GitHub عن أحدث إصدار ولا يرسل أيًا من بياناتك.',
   'Mint {version} is ready to install': 'الإصدار {version} من Mint جاهز للتثبيت',
   'Update to Mint {version}?': 'التحديث إلى Mint {version}؟',
   'Download: {size} MB. Your data stays as it is.': 'حجم التنزيل: {size} ميجابايت. تبقى بياناتك كما هي.',
@@ -237,8 +234,6 @@ const arApp = <String, String>{
 
   // Exchange rates
   'Set the {currency} exchange rate first.': 'حدد سعر صرف {currency} أولًا.',
-  'How many {base} is one unit? Mint does not fetch rates, so update these when they change.':
-      'كم {base} تساوي وحدة واحدة؟ لا يجلب Mint الأسعار، فحدّثها عندما تتغير.',
   'Not set': 'غير محدد',
   '1 {from} in {to}': 'سعر \u20661 {from}\u2069 بعملة {to}',
   'Enter a rate above zero.': 'اكتب سعرًا أكبر من صفر.',

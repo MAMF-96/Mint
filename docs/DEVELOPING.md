@@ -48,7 +48,7 @@ Mint looks for a newer release each time it opens, and Android asks before it in
 | `lib/models` | Money, dates, enums, report calculations. No I/O |
 | `lib/repositories` | Rules that change data: ledger, planning, settings |
 | `lib/providers` | Riverpod state |
-| `lib/services` | PIN and biometrics, reminders, SMS and note parsing, bank message proposals (`capture.dart`), Kotlin channels |
+| `lib/services` | PIN and biometrics, reminders, prices from the internet (`price_service.dart`), SMS and note parsing, bank message proposals (`capture.dart`), Kotlin channels |
 | `lib/services/backup` | JSON snapshot, CSV import and export |
 | `lib/l10n` | Arabic for each English text, by feature. The English text is the key |
 | `lib/screens`, `lib/widgets` | UI. Colours, type and icons are in `widgets/theme.dart` |
@@ -60,7 +60,7 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 ## How money is counted
 
 - Amounts are whole numbers of the smallest unit (piastres), never decimals.
-- Each account has its own currency. Exchange rates are typed in by hand. A currency without a rate is left out of totals, and the app says so.
+- Each account has its own currency. Exchange rates come from the internet, unless the user typed one or turned that off. A currency without a rate is left out of totals, and the app says so.
 - Transfers, loans and gam'eyas move balances but are not income or spending.
 - Installment payments are spending. Loan repayments are not. A plan with `cardId` posts each due installment on that card, and what is left lowers its available limit.
 - Reports, budgets and safe-to-spend read `countedProvider` (`countedTxns`), never the raw list: a row in `Refunds` takes its amount off both the expense and the income, and `Transactions.uncounted` drops the transaction. Balances use the raw list.
@@ -69,24 +69,30 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 - An account with `excluded` stays out of `moneyIn` and net worth. Its spending and zakat still count.
 - A gam'eya that counts toward a goal is worth what was paid in until its money is received.
 - `AssetPoints` gets a row whenever an asset's price or quantity changes. Nothing is made up for the time before the first row.
+- `PriceService.apply` puts the downloaded prices in `ExchangeRates`, in `goldPrice` (24k gram) and in gold of a known karat and pure silver. It skips what the settings mark as `typed.<currency>`, `typed.gold` or `typed.<asset id>`. Past transactions keep the account amounts they were saved with. An asset gets one automatic point a day at most.
 - Money you can use (`moneyIn`) is open accounts only. What credit cards owe, assets, debts and archived accounts are never in it. Net worth adds the parts in `WorthPart` that are not turned off.
 - Buying or selling an asset is a transfer with one side empty. Certificate interest is income, and its money coming back is not. `postDue` records both, once.
 
 ## What goes online
 
-Only the update check in `Updater.kt`: it reads this repository's newest release from GitHub and, if you agree, downloads its APK. GitHub sees your IP address, as with any visit. None of your data is sent. Turn it off in Settings, About & updates.
+Two things, and both only download:
+
+- The update check in `Updater.kt`: it reads this repository's newest release from GitHub and, if you agree, downloads its APK. GitHub sees your IP address, as with any visit. None of your data is sent. Turn it off in Settings, About & updates.
+- Exchange rates and gold and silver prices in `Prices.kt`: when Mint opens, at most every 12 hours, it reads one public file (`usd.min.json` of the free [currency-api](https://github.com/fawazahmed0/exchange-api), from jsDelivr or else Cloudflare Pages). Turn it off in Settings, Money & categories, Exchange rates.
+
+**Transactions, accounts, balances, assets and investments never go online.** The price request is the same for every user. Keep it so: the file has every currency, and `PriceService` picks what is needed on the phone. Never put a currency, an amount or an id in the request.
 
 `tool/verify_offline.sh` checks the built APK and the code:
 
-- [ ] `INTERNET` is the only network permission, and only `Updater.kt` has network code, with GitHub addresses only.
+- [ ] `INTERNET` is the only network permission, and only `Updater.kt` (GitHub) and `Prices.kt` (the two price files) have network code.
 - [ ] `allowBackup` is false, so Android does not copy the database to Google Drive.
 - [ ] `lib/` has no HTTP, socket or URL code.
 - [ ] No network, ads or analytics package is a dependency.
-- [ ] By hand: turn on airplane mode, and use every screen.
+- [ ] By hand: turn on airplane mode, and use every screen. The last prices stay, and the refresh button under Exchange rates says why it failed.
 
 | Permission | Why |
 | --- | --- |
-| `INTERNET`, `REQUEST_INSTALL_PACKAGES` | New versions from GitHub |
+| `INTERNET`, `REQUEST_INSTALL_PACKAGES` | New versions from GitHub, and public prices |
 | `USE_BIOMETRIC` | Fingerprint or face unlock |
 | `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` | Due date reminders. Off until you turn them on |
 | `READ_SMS` | Bank SMS import. Off until you turn it on |

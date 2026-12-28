@@ -80,7 +80,7 @@ int? parseMoney(String input, String currency) {
 /// at most 20 pounds. The user can change it, because banks may charge differently.
 int instapayFee(int amount) => (amount / 1000).round().clamp(50, 2000);
 
-/// Hand-entered exchange rates: one unit of a currency in [base].
+/// Exchange rates, from the internet or typed in: one unit of a currency in [base].
 class Rates {
   const Rates(this.base, this.perUnit);
   final String base;

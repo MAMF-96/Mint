@@ -222,7 +222,6 @@ const arMoney = <String, String>{
   'Price today, each': 'سعر الوحدة اليوم',
   'Total paid for it (optional)': 'إجمالي ما دُفع فيه (اختياري)',
   'Maturity date': 'تاريخ الاستحقاق',
-  'Mint does not fetch prices, so update them yourself.': 'لا يجلب Mint الأسعار، فحدّثها بنفسك.',
 
   'New: {name}': 'إضافة: {name}',
   'Edit {name}': 'تعديل {name}',

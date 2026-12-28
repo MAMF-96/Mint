@@ -90,7 +90,7 @@ class BackupService {
   /// Settings that say what this phone may read or write. A file never changes
   /// them: it could turn on reading of messages, or make encrypted backups plain.
   static bool _ownedByPhone(String key) =>
-      key.startsWith('autoBackup') || const {'widgetAmounts', 'smsImport', 'autoCashSince', 'liveSms', 'notificationImport', 'checkUpdates'}.contains(key);
+      key.startsWith('autoBackup') || const {'widgetAmounts', 'smsImport', 'autoCashSince', 'liveSms', 'notificationImport', 'checkUpdates', 'onlinePrices'}.contains(key);
 
   /// Replaces everything with the backup, except what [_ownedByPhone] names. On
   /// any problem nothing changes.

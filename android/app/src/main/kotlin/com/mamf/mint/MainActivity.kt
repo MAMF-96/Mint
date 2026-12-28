@@ -48,6 +48,7 @@ class MainActivity : FlutterFragmentActivity() {
         Glance(this, flutterEngine.dartExecutor.binaryMessenger)
         Camera(this, flutterEngine.dartExecutor.binaryMessenger)
         Updater(this, flutterEngine.dartExecutor.binaryMessenger)
+        Prices(this, flutterEngine.dartExecutor.binaryMessenger)
         capture.attach(flutterEngine.dartExecutor.binaryMessenger, launchIntent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mint/native").setMethodCallHandler { call, result ->
             when (call.method) {

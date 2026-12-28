@@ -18,8 +18,8 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * The Android side of update_service.dart, and the only code in Mint that goes
- * online. It reads this project's releases on GitHub and sends nothing about the user.
+ * The Android side of update_service.dart. Only this and Prices.kt go online.
+ * It reads this project's releases on GitHub and sends nothing about the user.
  */
 class Updater(private val activity: Activity, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "mint/update")
