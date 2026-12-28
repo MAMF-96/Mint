@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
@@ -10,19 +8,48 @@ import '../widgets/fields.dart';
 import '../widgets/theme.dart';
 import 'quick_entry_sheet.dart';
 
-/// Services people pay for again and again. Each has a logo in brands.dart.
-const subscriptionNames = [
-  'Netflix', 'YouTube Premium', 'Spotify', 'Anghami', 'Shahid VIP', 'Watch It', 'OSN+', 'Disney+', 'Amazon Prime', //
-  'Apple TV+', 'TOD TV', 'Yango Play', 'STARZPLAY', 'Crunchyroll', 'ChatGPT', 'Claude', 'Gemini', 'Copilot', 'Perplexity',
-  'SuperGrok', 'Midjourney', 'Canva', 'Adobe', 'Notion', 'GitHub', 'Cursor', 'Microsoft 365', 'Google One', 'iCloud',
-  'Dropbox', 'LinkedIn', 'NordVPN', 'Telegram', 'Snapchat', 'X Premium', 'Discord', 'Twitch', 'PlayStation', 'Xbox',
-  'Nintendo', 'Roblox', 'Duolingo', 'Coursera', 'Udemy', "Gold's Gym",
-];
+/// Services people pay for again and again, by group. Each has a logo in brands.dart, or a picture in [_plain].
+const subscriptionGroups = {
+  'Popular': [
+    'Netflix', 'YouTube Premium', 'Spotify', 'Anghami', 'Shahid VIP', 'Watch It', 'OSN+', 'Disney+', 'Amazon Prime', //
+    'ChatGPT', 'Claude', 'iCloud',
+  ],
+  'Phone & internet': ['Vodafone', 'Orange', 'e&', 'WE'],
+  'Watch & listen': [
+    'Apple TV+', 'Apple Music', 'TOD TV', 'beIN Sports', 'Yango Play', 'STARZPLAY', 'Jawwy TV', 'Viu', 'Weyyak', 'Deezer', //
+    'HBO Max', 'Crunchyroll', 'Audible', 'Kindle Unlimited', 'Hulu', 'Paramount+', 'Peacock', 'Tidal', 'SoundCloud', 'Mubi',
+    'Letterboxd', 'Rumble', 'Twitch', 'IPTV',
+  ],
+  'Smart tools': ['Gemini', 'Copilot', 'Perplexity', 'SuperGrok', 'Midjourney', 'Cursor', 'GitHub', 'Grammarly'],
+  'Work & storage': [
+    'Google One', 'Microsoft 365', 'Dropbox', 'Canva', 'Adobe', 'Notion', 'Figma', 'Todoist', 'Evernote', 'Apple One', 'GoDaddy', //
+    'CamScanner', 'CapCut', 'Freepik', 'Notability', 'LinkedIn',
+  ],
+  'Chat & social': [
+    'Telegram', 'Snapchat', 'X Premium', 'Discord', 'Instagram', 'WhatsApp Business', 'Truecaller', 'Getcontact', 'Slack', //
+    'Zoom', 'Tinder', 'Bumble',
+  ],
+  'Privacy & security': ['NordVPN', 'ExpressVPN', 'Surfshark', '1Password'],
+  'Games': ['PlayStation', 'Xbox', 'Nintendo', 'Roblox'],
+  'Health & fitness': ['Gym', "Gold's Gym", 'Headspace', 'Calm', 'Strava', 'Peloton', 'MyFitnessPal'],
+  'Learning & news': [
+    'Duolingo', 'Coursera', 'Udemy', 'Skillshare', 'MasterClass', 'Blinkist', 'The New York Times', 'Medium', 'Substack', //
+    'The Economist',
+  ],
+  'Shopping & more': ['Talabat Pro', 'Uber One', 'Telda', 'Fawry', 'Thndr', 'Apple Developer', 'Costco', 'Radarbot'],
+};
+final subscriptionNames = [for (final group in subscriptionGroups.values) ...group];
+
+/// Those that are no company.
+const _plain = {'Gym': 'sport', 'IPTV': 'fun'};
 
 /// Those [query] finds, in English or by their Arabic name.
 List<String> findSubscriptions(String query) {
   final q = query.trim().toLowerCase(), brand = brandOf(query);
-  return [for (final n in subscriptionNames) if (n.toLowerCase().contains(q) || brand != null && brandOf(n) == brand) n];
+  return [
+    for (final n in subscriptionNames)
+      if (n.toLowerCase().contains(q) || n.tr().contains(q) || brand != null && brandOf(n) == brand) n,
+  ];
 }
 
 /// Picks the service, then asks for its price.
@@ -48,7 +75,7 @@ class _SubscriptionSheetState extends State<SubscriptionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final found = findSubscriptions(_query.text);
+    final found = findSubscriptions(_query.text).toSet();
     return FormSheet(
       title: 'Add subscription'.tr(),
       saveLabel: 'Close'.tr(),
@@ -63,29 +90,18 @@ class _SubscriptionSheetState extends State<SubscriptionSheet> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _choose(_query.text.trim()),
         ),
-        LayoutBuilder(builder: (context, box) {
-          final across = max(2, box.maxWidth ~/ MediaQuery.textScalerOf(context).scale(96));
-          return Wrap(children: [
-            for (final n in found)
-              SizedBox(
-                width: box.maxWidth / across,
-                child: Semantics(
-                  button: true,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => _choose(n),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-                      child: Column(spacing: 6, children: [
-                        Mark(categoryEmoji['subscription']!, size: 52, name: n),
-                        Text(n, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-                      ]),
-                    ),
+        for (final MapEntry(key: group, value: names) in subscriptionGroups.entries)
+          if (names.any(found.contains))
+            PictureCard(group, [
+              for (final n in names)
+                if (found.contains(n))
+                  (
+                    mark: Mark(categoryEmoji[_plain[n] ?? 'subscription']!, size: 48, name: n),
+                    label: n.tr(),
+                    selected: false,
+                    onTap: () => _choose(n.tr()),
                   ),
-                ),
-              ),
-          ]);
-        }),
+            ]),
       ],
     );
   }

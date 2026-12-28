@@ -230,10 +230,18 @@ void main() {
   });
 
   test('every listed service has a logo, and names chosen by an enum have Arabic', () {
-    for (final n in subscriptionNames) {
+    expect(subscriptionNames.toSet(), hasLength(subscriptionNames.length));
+    addTearDown(() => useArabic = false);
+    for (final n in subscriptionNames.where((n) => !const ['Gym', 'IPTV'].contains(n))) {
+      useArabic = false;
       expect(brandOf(n), isNotNull, reason: n);
+      useArabic = true;
+      expect(brandOf(n.tr()), brandOf(n), reason: n);
     }
-    expect({for (final n in subscriptionNames) brandOf(n)}, hasLength(subscriptionNames.length));
+    useArabic = false;
+    // Each has its own logo, but for what Apple sells under its own.
+    expect({for (final n in subscriptionNames) ?brandOf(n)}, hasLength(subscriptionNames.length - 3));
+    expect(findSubscriptions('فودافون'), ['Vodafone']);
     expect(findSubscriptions('نتفليكس'), ['Netflix']);
     expect(findSubscriptions('zzz'), isEmpty);
     useArabic = true;

@@ -19,6 +19,7 @@ import 'package:mint/screens/asset_sheets.dart';
 import 'package:mint/screens/home_shell.dart';
 import 'package:mint/screens/lock_screen.dart';
 import 'package:mint/screens/settings_screen.dart';
+import 'package:mint/screens/subscription_sheet.dart';
 import 'package:mint/widgets/common.dart';
 import 'package:mint/widgets/theme.dart';
 
@@ -347,6 +348,14 @@ void main() {
       await tester.tap(find.byTooltip('Search transactions'.tr()));
       await shot(tester, '$label-23-activity');
       await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      unawaited(showSheet<void>(tester.element(find.byType(Scaffold).first), const SubscriptionSheet()));
+      await shot(tester, '$label-27-subscriptions');
+      for (final (i, group) in ['Phone & internet', 'Work & storage', 'Health & fitness'].indexed) {
+        await Scrollable.ensureVisible(tester.element(find.text(group.tr(), skipOffstage: false).last));
+        await shot(tester, '$label-27-subscriptions-${i + 1}');
+      }
+      await tester.tap(find.byTooltip('Close'.tr()).last);
       await tester.pumpAndSettle();
       unawaited(showSheet<void>(tester.element(find.byType(Scaffold).first), const AssetSheet(kind: AssetKind.certificate)));
       await shot(tester, '$label-24-certificate');

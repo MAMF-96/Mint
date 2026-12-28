@@ -440,6 +440,8 @@ class PictureCard extends StatelessWidget {
                           i.mark,
                           Text(i.label,
                               textAlign: TextAlign.center,
+                              // Keeps the plus of "Disney+" at its end in Arabic.
+                              textDirection: RegExp('[\u0600-\u06FF]').hasMatch(i.label) ? null : TextDirection.ltr,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: text.bodySmall),

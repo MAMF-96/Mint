@@ -18,7 +18,7 @@ void main() {
   });
 
   test('everyday words are not companies', () {
-    for (final name in ['', 'Orange juice', 'We went out', 'Afternoon', 'Claudette', 'Cibo', 'كريم', 'خزنة', 'طلبات البيت', 'قسط ماك بوك', 'Al Ahly club', 'Metro ticket', 'Rent']) {
+    for (final name in ['', 'Orange juice', 'We went out', 'Afternoon', 'Claudette', 'Cibo', 'كريم', 'خزنة', 'طلبات البيت', 'قسط ماك بوك', 'Al Ahly club', 'Metro ticket', 'Rent', 'Medium pizza', 'Apple juice', 'Zoom lens', 'Calm tea', 'Max', 'جيم']) {
       expect(brandOf(name), isNull, reason: name);
     }
   });

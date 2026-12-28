@@ -263,4 +263,17 @@ const arApp = <String, String>{
       'هذا أكثر من الحد. إن كان خطأً فاضغط تعديل واكتب المبلغ المتاح.',
   'If this is a credit card, edit it after the import and turn on "Credit card". Until then what is left to spend counts as your money.':
       'إن كانت هذه بطاقة ائتمان فعدّلها بعد الاستيراد وشغّل "بطاقة ائتمان". وحتى ذلك الحين يُحسب المتاح فيها ضمن أموالك.',
+  'Watch & listen': 'مشاهدة واستماع',
+  'Smart tools': 'أدوات ذكية',
+  'Work & storage': 'العمل والتخزين',
+  'Chat & social': 'محادثة وتواصل',
+  'Privacy & security': 'الخصوصية والحماية',
+  'Games': 'ألعاب',
+  'Health & fitness': 'صحة ورياضة',
+  'Learning & news': 'تعليم وأخبار',
+  'Shopping & more': 'تسوق وغيره',
+  'Gym': 'الجيم',
+  'Vodafone': 'فودافون',
+  'Orange': 'أورنج',
+  'WE': 'وي',
 };

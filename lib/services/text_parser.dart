@@ -224,7 +224,7 @@ const _categoryKeywords = {
   'food': r'restaurant|talabat|elmenus|mcdonald|kfc|pizza|burger|lunch|dinner|breakfast|مطعم|اكل|أكل|غدا|عشا|فطار|طلبات',
   'fuel': r'\bfuel|petrol|gas station|بنزين|سولار',
   'transport': r'uber|careem|indrive|didi|taxi|metro|parking|اوبر|أوبر|تاكسي|مواصلات|مترو',
-  'phone': r'vodafone|orange|etisalat|e&|\bwe\b|internet|فودافون|اورنج|انترنت|شحن',
+  'phone': r'vodafone|orange|etisalat|e&|\bwe\b|internet|فودافون|اورنج|انترنت|شحن|^وي$',
   'bills': r'electric|water bill|\bgas\b|fawry|كهربا|مياه|غاز|فوري|فاتورة',
   'home': r'\brent\b|ikea|furniture|إيجار|ايجار',
   'pharmacy': r'pharmac|صيدل',
