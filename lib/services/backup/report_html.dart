@@ -13,6 +13,7 @@ String _iso(DateTime d) => d.toIso8601String().substring(0, 10);
 String reportHtml({
   required List<Txn> txns,
   List<Refund> refunds = const [],
+  List<TxnPart> parts = const [],
   required Map<int, String> categories,
   required Map<int, String> accounts,
   required Rates rates,
@@ -23,7 +24,7 @@ String reportHtml({
   required DateTime madeOn,
 }) {
   final base = rates.base;
-  final counted = countedTxns(txns, refunds);
+  final counted = countedTxns(txns, refunds, parts);
   final s = Summary(counted, rates);
   String e(String v) => const HtmlEscape().convert(v);
   // Amounts and dates read left to right inside Arabic too.

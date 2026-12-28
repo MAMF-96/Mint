@@ -47,7 +47,8 @@ class BackupService {
   static const _addedIn = {
     'circles': 2, 'price_items': 2, 'price_points': 2, 'warranties': 2, 'warranty_photos': 2, //
     'txn_photos': 3, 'budget_categories': 3, 'capture_rules': 3, //
-    'refunds': 5, 'asset_points': 5, 'goal_sources': 5,
+    'refunds': 5, 'asset_points': 5, 'goal_sources': 5, //
+    'txn_parts': 6, 'tags': 6, 'txn_tags': 6, 'templates': 6,
   };
   static RuleException _damaged() => RuleException('The backup is damaged. Your current data was not changed.'.tr());
 

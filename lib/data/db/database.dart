@@ -17,7 +17,7 @@ part 'database.g.dart';
   // Parents before children: restore inserts in this order.
   tables: [
     Workspaces, Accounts, Categories, Debts, Circles, //
-    RecurringRules, Transactions, Refunds, TxnPhotos, Budgets, BudgetCategories, CaptureRules, Assets, AssetPoints, Goals, GoalSources, GoalContributions, PriceItems, PricePoints, //
+    RecurringRules, Transactions, Refunds, TxnPhotos, TxnParts, Tags, TxnTags, Templates, Budgets, BudgetCategories, CaptureRules, Assets, AssetPoints, Goals, GoalSources, GoalContributions, PriceItems, PricePoints, //
     Warranties, WarrantyPhotos, ExchangeRates, Settings, SmsItems,
   ],
   daos: [LedgerDao, PlanningDao, SettingsDao],
@@ -26,7 +26,7 @@ class MintDatabase extends _$MintDatabase {
   MintDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'mint'));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   /// To change the schema: edit tables.dart, bump [schemaVersion], run
   /// `dart run drift_dev make-migrations`, then add the step below.
@@ -74,6 +74,16 @@ class MintDatabase extends _$MintDatabase {
                 await m.addColumn(table, column);
               }
               await customStatement('PRAGMA user_version = 5');
+            }), from5To6: (m, schema) => transaction(() async {
+              for (final t in [schema.txnParts, schema.tags, schema.txnTags, schema.templates]) {
+                await m.createTable(t);
+              }
+              final b = schema.budgets;
+              await m.addColumn(schema.accounts, schema.accounts.rate);
+              for (final c in [b.start, b.lastDay, b.every, b.tagId, b.rolloverFrom, b.carried]) {
+                await m.addColumn(b, c);
+              }
+              await customStatement('PRAGMA user_version = 6');
             })),
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');

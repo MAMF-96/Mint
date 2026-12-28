@@ -25,6 +25,9 @@ class LedgerRepository {
 
   /// Inserts when [id] is null, otherwise replaces the row. Amounts for the
   /// accounts are converted at today's rate unless given.
+  ///
+  /// [parts] go to other categories than [categoryId], which gets what is left.
+  /// Those and [tags] stay as they were when null.
   Future<int> saveTxn({
     int? id,
     required int workspaceId,
@@ -41,6 +44,8 @@ class LedgerRepository {
     String note = '',
     int? recurringId,
     bool? uncounted,
+    List<({int? categoryId, int amount})>? parts,
+    Set<int>? tags,
     required Rates rates,
   }) async {
     if (amount <= 0) throw RuleException('Enter an amount above zero.'.tr());
@@ -65,8 +70,13 @@ class LedgerRepository {
       recurringId: recurringId == null ? const Value.absent() : Value(recurringId),
       uncounted: uncounted == null ? const Value.absent() : Value(uncounted),
     );
-    if (id == null) return db.into(db.transactions).insert(row);
     return db.transaction(() async {
+      if (id == null) {
+        final added = await db.into(db.transactions).insert(row);
+        await _setParts(added, amount, parts ?? const []);
+        await _setTags(added, tags ?? const {});
+        return added;
+      }
       final links = await _refundsOf(id);
       if (links.isNotEmpty) {
         final old = await (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
@@ -77,8 +87,42 @@ class LedgerRepository {
         }
       }
       await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(row);
+      await _setParts(id, amount, !type.isExpense && !type.isIncome ? const [] : parts ?? await _partsOf(id));
+      if (tags != null) await _setTags(id, tags);
       return id;
     });
+  }
+
+  Future<List<({int? categoryId, int amount})>> _partsOf(int txn) async => [
+        for (final p in await (db.select(db.txnParts)..where((p) => p.txnId.equals(txn))).get())
+          (categoryId: p.categoryId, amount: p.amount),
+      ];
+
+  Future<void> _setParts(int txn, int amount, List<({int? categoryId, int amount})> parts) async {
+    if (parts.any((p) => p.amount <= 0)) throw RuleException('Enter an amount above zero.'.tr());
+    if (parts.fold(0, (s, p) => s + p.amount) >= amount && parts.isNotEmpty) {
+      throw RuleException('The other categories must add up to less than the whole amount.'.tr());
+    }
+    await (db.delete(db.txnParts)..where((p) => p.txnId.equals(txn))).go();
+    for (final p in parts) {
+      await db.into(db.txnParts).insert(TxnPartsCompanion.insert(txnId: txn, categoryId: Value(p.categoryId), amount: p.amount));
+    }
+  }
+
+  Future<void> _setTags(int txn, Set<int> tags) async {
+    await (db.delete(db.txnTags)..where((t) => t.txnId.equals(txn))).go();
+    for (final tag in tags) {
+      await db.into(db.txnTags).insert(TxnTagsCompanion.insert(txnId: txn, tagId: tag));
+    }
+  }
+
+  /// The id of the tag [name], which is added if there is none yet.
+  Future<int> tag(int ws, String name) async {
+    final text = name.trim();
+    if (text.isEmpty) throw RuleException('Enter a name.'.tr());
+    final all = await db.ledgerDao.watchTags(ws).first;
+    return all.where((t) => t.name.toLowerCase() == text.toLowerCase()).firstOrNull?.id ??
+        await db.into(db.tags).insert(TagsCompanion.insert(workspaceId: ws, name: text));
   }
 
   Future<List<Refund>> _refundsOf(int txn) =>
@@ -151,6 +195,7 @@ class LedgerRepository {
     }
     return db.batch((b) {
       for (final t in txns) {
+        b.deleteWhere(db.txnParts, (p) => p.txnId.equals(t.id));
         b.update(db.transactions, TransactionsCompanion(categoryId: Value(category.id)), where: (x) => x.id.equals(t.id));
       }
     });

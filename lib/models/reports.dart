@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:drift/drift.dart' show Value;
+
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import 'dates.dart';
@@ -8,7 +10,15 @@ import 'money.dart';
 /// [txns] as they count in reports: without those the user left out, and with
 /// each refund taken off what it paid back instead of being income. Balances
 /// need the transactions as they are.
-List<Txn> countedTxns(Iterable<Txn> txns, Iterable<Refund> refunds) {
+///
+/// With [parts], one split between categories comes back once for each, with the
+/// same id and its part of the amount. [wholeTxns] undoes that.
+List<Txn> countedTxns(Iterable<Txn> txns, Iterable<Refund> refunds, [Iterable<TxnPart> parts = const []]) {
+  final split = <int, List<TxnPart>>{};
+  for (final p in parts) {
+    (split[p.txnId] ??= []).add(p);
+  }
+
   final back = <int, int>{};
   for (final r in refunds) {
     for (final id in [r.refundId, r.expenseId]) {
@@ -19,9 +29,32 @@ List<Txn> countedTxns(Iterable<Txn> txns, Iterable<Refund> refunds) {
     for (final t in txns)
       if (!t.type.isExpense && !t.type.isIncome)
         t
-      else if (!t.uncounted)
-        if (back[t.id] case final b?) ...[if (t.amount > b) t.copyWith(amount: t.amount - b)] else t,
+      else if (!t.uncounted && t.amount > (back[t.id] ?? 0))
+        ..._split(t, t.amount - (back[t.id] ?? 0), split[t.id] ?? const []),
   ];
+}
+
+/// [t] with only [counted] of its amount left, shared between its categories in
+/// the same proportions.
+Iterable<Txn> _split(Txn t, int counted, List<TxnPart> parts) sync* {
+  var rest = counted;
+  for (final p in parts) {
+    final part = min(rest, (p.amount * counted / t.amount).round());
+    if (part <= 0) continue;
+    rest -= part;
+    yield t.copyWith(amount: part, categoryId: Value(p.categoryId));
+  }
+  if (rest > 0) yield rest == t.amount ? t : t.copyWith(amount: rest);
+}
+
+/// [counted] with the parts of each transaction added up again.
+List<Txn> wholeTxns(Iterable<Txn> counted) {
+  final out = <int, Txn>{};
+  for (final t in counted) {
+    // The last one has the transaction's own category.
+    out[t.id] = switch (out[t.id]) { final other? => t.copyWith(amount: t.amount + other.amount), _ => t };
+  }
+  return out.values.toList();
 }
 
 /// Income and spending over a set of transactions, in the base currency.

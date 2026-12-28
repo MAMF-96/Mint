@@ -22,19 +22,20 @@ class Slice<K> {
 /// [Summary.missingRates]. [txns] are newest first.
 List<Slice<K>> slices<K>(Iterable<Txn> txns, Rates rates, K Function(Txn) keyOf, {TxType type = TxType.expense}) {
   final out = <K, Slice<K>>{};
+  final seen = <(K, int)>{};
   for (final t in txns) {
     if (t.type != type) continue;
     final amount = rates.toBase(t.amount, t.currency);
     if (amount == null) continue;
     final key = keyOf(t), old = out[key];
-    out[key] = Slice(key, old?.label ?? t.title.trim(), (old?.total ?? 0) + amount, (old?.count ?? 0) + 1);
+    out[key] = Slice(key, old?.label ?? t.title.trim(), (old?.total ?? 0) + amount, (old?.count ?? 0) + (seen.add((key, t.id)) ? 1 : 0));
   }
   return out.values.toList()..sort((a, b) => b.total.compareTo(a.total));
 }
 
 /// The largest payments, by what they come to in the base currency.
 List<Txn> biggest(Iterable<Txn> txns, Rates rates, int count) => ([
-      for (final t in txns)
+      for (final t in wholeTxns(txns))
         if (t.type.isExpense) ?_valued(t, rates),
     ]..sort((a, b) => b.$2.compareTo(a.$2)))
         .take(count)
@@ -122,7 +123,7 @@ class YearReview {
     priciestDay = slices(txns, rates, (t) => dayOf(t.date)).firstOrNull;
     biggestPurchase = biggest(txns, rates, 1).firstOrNull;
     final perMonth = <int, int>{};
-    for (final t in txns.where((t) => t.type.isExpense)) {
+    for (final t in wholeTxns(txns).where((t) => t.type.isExpense)) {
       perMonth[t.date.month] = (perMonth[t.date.month] ?? 0) + 1;
     }
     busiestMonth = perMonth.entries.fold(null, (best, e) {

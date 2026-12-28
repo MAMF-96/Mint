@@ -74,7 +74,7 @@ final arabicProvider = Provider((ref) {
 final loadedProvider = Provider((ref) =>
     ref.watch(workspaceProvider) != null &&
     [
-      _settingsStream, _ratesStream, accountsProvider, balancesProvider, historyProvider, refundsProvider, budgetsProvider, rulesProvider, //
+      _settingsStream, _ratesStream, accountsProvider, balancesProvider, historyProvider, refundsProvider, partsProvider, txnTagsProvider, budgetsProvider, rulesProvider, //
       _debtsStream, _debtTxns, _circlesStream, _circleTxns, assetsProvider, warrantiesProvider, goalsProvider,
       contributionsProvider, goalSourcesProvider,
     ].every((p) => ref.watch(p.select((v) => v.hasValue && !v.isLoading))));
@@ -126,6 +126,12 @@ final contributionsProvider = StreamProvider((ref) => ref.watch(dbProvider).plan
 final assetPointsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchAssetPoints());
 final goalSourcesProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchGoalSources());
 final refundsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchRefunds());
+final partsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchParts());
+final tagsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchTags(ref.watch(_ws)));
+
+/// The tags of each transaction that has any.
+final txnTagsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchTxnTags());
+final templatesProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchTemplates(ref.watch(_ws)));
 
 /// Transactions with a receipt photo.
 final photoIdsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchPhotoIds());
@@ -146,8 +152,8 @@ final historyProvider = StreamProvider((ref) {
 });
 
 /// [historyProvider] as it counts in reports: see [countedTxns].
-final countedProvider = Provider(
-    (ref) => countedTxns(ref.watch(historyProvider).value ?? const [], ref.watch(refundsProvider).value ?? const []));
+final countedProvider = Provider((ref) => countedTxns(ref.watch(historyProvider).value ?? const [],
+    ref.watch(refundsProvider).value ?? const [], ref.watch(partsProvider).value ?? const []));
 
 final summaryProvider = Provider.family<Summary, Period>((ref, period) => Summary(
     ref.watch(countedProvider).where((t) => period.contains(t.date)), ref.watch(ratesProvider)));

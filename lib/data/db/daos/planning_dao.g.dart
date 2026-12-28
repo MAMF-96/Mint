@@ -6,6 +6,7 @@ part of 'planning_dao.dart';
 mixin _$PlanningDaoMixin on DatabaseAccessor<MintDatabase> {
   $WorkspacesTable get workspaces => attachedDatabase.workspaces;
   $CategoriesTable get categories => attachedDatabase.categories;
+  $TagsTable get tags => attachedDatabase.tags;
   $BudgetsTable get budgets => attachedDatabase.budgets;
   $AccountsTable get accounts => attachedDatabase.accounts;
   $RecurringRulesTable get recurringRules => attachedDatabase.recurringRules;
@@ -30,6 +31,8 @@ class PlanningDaoManager {
       $$WorkspacesTableTableManager(_db.attachedDatabase, _db.workspaces);
   $$CategoriesTableTableManager get categories =>
       $$CategoriesTableTableManager(_db.attachedDatabase, _db.categories);
+  $$TagsTableTableManager get tags =>
+      $$TagsTableTableManager(_db.attachedDatabase, _db.tags);
   $$BudgetsTableTableManager get budgets =>
       $$BudgetsTableTableManager(_db.attachedDatabase, _db.budgets);
   $$AccountsTableTableManager get accounts =>

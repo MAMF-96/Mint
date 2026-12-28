@@ -10,10 +10,10 @@ part 'ledger_dao.g.dart';
 
 class TxFilter {
   const TxFilter({this.query = '', this.types = const {}, this.accountId, this.categoryId, this.from, this.to,
-      this.minAmount, this.maxAmount, this.withReceipt = false, this.uncategorised = false, this.title});
+      this.minAmount, this.maxAmount, this.withReceipt = false, this.uncategorised = false, this.title, this.tagId});
   final String query;
   final Set<TxType> types;
-  final int? accountId, categoryId;
+  final int? accountId, categoryId, tagId;
 
   /// [from] inclusive, [to] exclusive.
   final DateTime? from, to;
@@ -27,11 +27,11 @@ class TxFilter {
   final String? title;
 
   bool get isActive => types.isNotEmpty || accountId != null || categoryId != null || from != null || to != null ||
-      minAmount != null || maxAmount != null || withReceipt || uncategorised || title != null;
+      minAmount != null || maxAmount != null || withReceipt || uncategorised || title != null || tagId != null;
 
   TxFilter withQuery(String text) => TxFilter(
       query: text, types: types, accountId: accountId, categoryId: categoryId, from: from, to: to,
-      minAmount: minAmount, maxAmount: maxAmount, withReceipt: withReceipt, uncategorised: uncategorised, title: title);
+      minAmount: minAmount, maxAmount: maxAmount, withReceipt: withReceipt, uncategorised: uncategorised, title: title, tagId: tagId);
 }
 
 /// Titles that differ only in case or outer spaces are the same shop.
@@ -75,10 +75,18 @@ class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
     final q = select(transactions)..where((t) => t.workspaceId.equals(ws));
     if (f.types.isNotEmpty) q.where((t) => t.type.isInValues(f.types));
     if (f.accountId case final id?) q.where((t) => t.accountId.equals(id) | t.toAccountId.equals(id));
-    if (f.categoryId case final id?) q.where((t) => t.categoryId.equals(id));
+    final parts = attachedDatabase.txnParts, tagged = attachedDatabase.txnTags;
+    Expression<bool> hasPart(IntColumn id, Expression<bool> where) =>
+        id.isInQuery(selectOnly(parts)..addColumns([parts.txnId])..where(where));
+    if (f.categoryId case final id?) {
+      q.where((t) => t.categoryId.equals(id) | hasPart(t.id, parts.categoryId.equals(id)));
+    }
+    if (f.tagId case final id?) {
+      q.where((t) => t.id.isInQuery(selectOnly(tagged)..addColumns([tagged.txnId])..where(tagged.tagId.equals(id))));
+    }
     if (f.from case final d?) q.where((t) => t.date.isBiggerOrEqualValue(d));
     if (f.to case final d?) q.where((t) => t.date.isSmallerThanValue(d));
-    if (f.uncategorised) q.where((t) => t.categoryId.isNull());
+    if (f.uncategorised) q.where((t) => t.categoryId.isNull() | hasPart(t.id, parts.categoryId.isNull()));
     if (f.withReceipt) {
       final photos = attachedDatabase.txnPhotos;
       q.where((t) => t.id.isInQuery(selectOnly(photos)..addColumns([photos.txnId])));
@@ -92,12 +100,19 @@ class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
       final inAccounts = selectOnly(accounts)
         ..addColumns([accounts.id])
         ..where(named(accounts.name));
+      final inCategories = selectOnly(categories)
+        ..addColumns([categories.id])
+        ..where(named(categories.name));
+      final tags = attachedDatabase.tags;
+      final inTags = selectOnly(tagged).join([innerJoin(tags, tags.id.equalsExp(tagged.tagId))])
+        ..addColumns([tagged.txnId])
+        ..where(named(tags.name));
       q.where((t) =>
           t.title.like(like, escapeChar: r'\') |
           t.note.like(like, escapeChar: r'\') |
-          t.categoryId.isInQuery(selectOnly(categories)
-            ..addColumns([categories.id])
-            ..where(named(categories.name))) |
+          t.categoryId.isInQuery(inCategories) |
+          hasPart(t.id, parts.categoryId.isInQuery(inCategories)) |
+          t.id.isInQuery(inTags) |
           t.accountId.isInQuery(inAccounts) |
           t.toAccountId.isInQuery(inAccounts));
     }
@@ -114,6 +129,27 @@ class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
   }
 
   Stream<List<Refund>> watchRefunds() => select(attachedDatabase.refunds).watch();
+  Stream<List<TxnPart>> watchParts() => select(attachedDatabase.txnParts).watch();
+
+  /// By name.
+  Stream<List<Tag>> watchTags(int ws) {
+    final tags = attachedDatabase.tags;
+    return (select(tags)..where((t) => t.workspaceId.equals(ws))..orderBy([(t) => OrderingTerm(expression: t.name)])).watch();
+  }
+
+  /// The tags of each transaction that has any.
+  Stream<Map<int, Set<int>>> watchTxnTags() => select(attachedDatabase.txnTags).watch().map((rows) {
+        final out = <int, Set<int>>{};
+        for (final r in rows) {
+          (out[r.txnId] ??= {}).add(r.tagId);
+        }
+        return out;
+      });
+
+  Stream<List<Template>> watchTemplates(int ws) {
+    final templates = attachedDatabase.templates;
+    return (select(templates)..where((t) => t.workspaceId.equals(ws))..orderBy([(t) => OrderingTerm(expression: t.id)])).watch();
+  }
 
   /// Which transactions have a receipt photo, without loading any.
   Stream<Set<int>> watchPhotoIds() {

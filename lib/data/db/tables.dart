@@ -44,6 +44,9 @@ class Accounts extends Table with InWorkspace {
   // Credit cards only: what the bank says the bill that closed on [billClosed] is.
   IntColumn get billAmount => integer().nullable()();
   DateTimeColumn get billClosed => dateTime().nullable()();
+
+  /// Credit cards only: the interest on what is not paid, in percent a year.
+  RealColumn get rate => real().nullable()();
 }
 
 @DataClassName('Category')
@@ -165,8 +168,50 @@ class Refunds extends Table {
   Set<Column> get primaryKey => {refundId, expenseId};
 }
 
-/// A monthly limit in the base currency. With no category it covers the whole
-/// month or, when it has a name, the categories in [BudgetCategories].
+/// The part of a transaction that belongs to another category than its own. What
+/// the parts leave stays with [Transactions.categoryId], so they add up to less
+/// than the transaction.
+class TxnParts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get txnId => integer().references(Transactions, #id, onDelete: KeyAction.cascade)();
+  IntColumn get categoryId => integer().nullable().references(Categories, #id, onDelete: KeyAction.setNull)();
+
+  /// In the transaction's currency.
+  IntColumn get amount => integer()();
+}
+
+/// A word that brings transactions of different categories together, such as a trip.
+class Tags extends Table with InWorkspace {
+  TextColumn get name => text()();
+}
+
+class TxnTags extends Table {
+  IntColumn get txnId => integer().references(Transactions, #id, onDelete: KeyAction.cascade)();
+  IntColumn get tagId => integer().references(Tags, #id, onDelete: KeyAction.cascade)();
+  @override
+  Set<Column> get primaryKey => {txnId, tagId};
+}
+
+/// A transaction that one tap adds again, dated now.
+class Templates extends Table with InWorkspace {
+  TextColumn get title => text()();
+  TextColumn get type => textEnum<TxType>()();
+  IntColumn get amount => integer()();
+  TextColumn get currency => text()();
+
+  /// Null uses the first account.
+  IntColumn get accountId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.setNull)();
+  @ReferenceName('templateTransfersIn')
+  IntColumn get toAccountId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.setNull)();
+  IntColumn get categoryId => integer().nullable().references(Categories, #id, onDelete: KeyAction.setNull)();
+}
+
+/// A limit in the base currency, for each month unless [start] is set. With no
+/// category it covers the whole month or, when it has a name, the categories in
+/// [BudgetCategories].
+///
+/// One for other dates always has a name. It covers all spending when it has
+/// neither categories nor a tag.
 class Budgets extends Table with InWorkspace {
   IntColumn get categoryId => integer().nullable().references(Categories, #id, onDelete: KeyAction.cascade)();
   IntColumn get amount => integer()();
@@ -176,6 +221,21 @@ class Budgets extends Table with InWorkspace {
   /// A day in the only budget month this is for. It replaces the usual limit
   /// then. Null is every month.
   DateTimeColumn get month => dateTime().nullable()();
+
+  /// Set when it is not for a month: the first day it covers.
+  DateTimeColumn get start => dateTime().nullable()();
+
+  /// The last day it covers, included. Null when it starts again [every] so often.
+  DateTimeColumn get lastDay => dateTime().nullable()();
+  TextColumn get every => textEnum<Frequency>().nullable()();
+
+  /// Counts only what has this tag.
+  IntColumn get tagId => integer().nullable().references(Tags, #id, onDelete: KeyAction.cascade)();
+
+  /// Set when what is left moves to the next month: a day in the first month it
+  /// counts from, and what had been left over before that month.
+  DateTimeColumn get rolloverFrom => dateTime().nullable()();
+  IntColumn get carried => integer().withDefault(const Constant(0))();
 }
 
 class BudgetCategories extends Table {

@@ -40,7 +40,7 @@ void main() {
   });
 
   test('safe to spend sets aside bills due this month', () {
-    const budget = Budget(id: 1, workspaceId: 1, amount: 1000000, alertPercent: 80);
+    const budget = Budget(id: 1, workspaceId: 1, amount: 1000000, alertPercent: 80, carried: 0);
     Upcoming bill(int amount, DateTime date, {bool spending = true}) =>
         Upcoming(UpcomingKind.recurring, 1, 'x', date, amount, 'EGP', isSpending: spending);
     int safe(int spent, List<Upcoming> bills) => safeToSpend(
