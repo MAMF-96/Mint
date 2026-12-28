@@ -213,17 +213,23 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'New PIN (4 to 12 digits)'), '2468');
     await tester.enterText(find.widgetWithText(TextField, 'New PIN again'), '2468');
     await tap(tester, find.text('Save PIN'));
+    // Scrambling the PIN is slow on purpose; the sheet closes once it is stored.
+    for (var i = 0; i < 300 && !container.read(lockProvider).hasPin; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await settle(tester);
+    expect(find.text('Save PIN'), findsNothing);
     await launch(tester);
     expect(find.text('Unlock'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'PIN'), '1111');
     await tap(tester, find.text('Unlock'));
-    for (var i = 0; i < 50 && find.text('Wrong PIN. Try again.').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 300 && find.text('Wrong PIN. Try again.').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Wrong PIN. Try again.'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'PIN'), '2468');
     await tap(tester, find.text('Unlock'));
-    for (var i = 0; i < 50 && find.text('Unlock').evaluate().isNotEmpty; i++) {
+    for (var i = 0; i < 300 && find.text('Unlock').evaluate().isNotEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('Unlock'), findsNothing);
