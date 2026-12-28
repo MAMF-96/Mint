@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 
+import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/home_card.dart';
@@ -28,6 +29,14 @@ class AppSettings {
   /// The phone's language until one is chosen in Settings.
   bool get arabic => (_v['language'] ?? WidgetsBinding.instance.platformDispatcher.locale.languageCode) == 'ar';
   bool get reminders => _v['reminders'] == 'true';
+  /// On until the user turns it off.
+  bool get autoCash => _v['autoCashSince'] != '';
+
+  /// Cash withdrawals told by SMS since then are added without asking. Null while that is off, or not started.
+  DateTime? get autoCashSince => switch (int.tryParse(_v['autoCashSince'] ?? '')) {
+        final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
+        null => null,
+      };
   bool get smsImport => _v['smsImport'] == 'true';
 
   /// Asks GitHub for a newer Mint when the app opens. The only thing that goes online.
@@ -175,6 +184,36 @@ class SettingsRepository {
     await db.settingsDao.addSms(rows);
     await db.settingsDao.put('smsScannedTo', '${now.millisecondsSinceEpoch}');
     return rows.length;
+  }
+
+  /// Moves money from the bank to cash for each new message about a withdrawal
+  /// that leaves no doubt. The rest wait for the user. Returns how many.
+  Future<int> addWithdrawals(AppSettings s, int ws, Rates rates) async {
+    if (!s.smsImport || !s.autoCash) return 0;
+    final since = s.autoCashSince;
+    if (since == null) {
+      // The user may have entered the earlier ones by hand, so those are left to look at.
+      await db.settingsDao.put('autoCashSince', '${DateTime.now().millisecondsSinceEpoch}');
+      return 0;
+    }
+    final captures = readCaptures(
+      items: await db.settingsDao.watchPendingSms().first,
+      accounts: await db.ledgerDao.watchAccounts(ws).first,
+      rules: await db.select(db.captureRules).get(),
+      txns: await db.ledgerDao.watchTransactions(ws, TxFilter(from: since.subtract(const Duration(days: 7)))).first,
+    );
+    var added = 0;
+    for (final c in captures) {
+      if (c.parsed.shape != SmsShape.withdrawal || !c.isTransfer || !c.isCertain || c.isDuplicate) continue;
+      // Any app can post a notification, so those are looked at.
+      if (c.other != null || c.sms.app != null || c.sms.date.isBefore(since) || c.to!.type != AccountType.cash) continue;
+      try {
+        if (await importSms(c.sms, c.parsed, c.account!, const [], rates, type: TxType.transfer, to: c.to)) added++;
+      } on RuleException {
+        // Such as a missing exchange rate: it waits with the others.
+      }
+    }
+    return added;
   }
 
   /// Adds the transaction in a bank message, unless the message was already

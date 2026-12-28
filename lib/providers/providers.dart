@@ -294,3 +294,12 @@ final updateProvider = FutureProvider((ref) async {
     return null; // No connection. The next start asks again.
   }
 });
+
+/// Which part of a tab is shown, by the tab's name. Kept until Mint closes.
+final tabViewProvider = NotifierProvider.family<TabView, int, String>((_) => TabView());
+
+class TabView extends Notifier<int> {
+  @override
+  int build() => 0;
+  void show(int view) => state = view;
+}

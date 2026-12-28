@@ -74,7 +74,7 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 
 ## What goes online
 
-Only the update check in `Updater.kt`: it reads this repository's newest release from GitHub and, if you agree, downloads its APK. GitHub sees your IP address, as with any visit. None of your data is sent. Turn it off in Settings, About.
+Only the update check in `Updater.kt`: it reads this repository's newest release from GitHub and, if you agree, downloads its APK. GitHub sees your IP address, as with any visit. None of your data is sent. Turn it off in Settings, About & updates.
 
 `tool/verify_offline.sh` checks the built APK and the code:
 

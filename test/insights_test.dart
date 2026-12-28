@@ -592,6 +592,7 @@ void main() {
         await settle(tester);
       }
 
+      await tap(find.text('More options'));
       await tap(find.text('Take a photo'));
       expect(file.existsSync(), isFalse);
       expect(find.text('Change photo'), findsOneWidget);

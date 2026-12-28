@@ -74,6 +74,14 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
       if (settings.smsImport) {
         // Fails when the permission was revoked: Settings shows how to fix it.
         await _step('sms', () => ref.read(settingsRepoProvider).scanSms(settings, now));
+        await _step('cash', () async {
+          final ws = ref.read(workspaceProvider), context = navigatorKey.currentContext;
+          if (ws == null) return;
+          final n = await ref.read(settingsRepoProvider).addWithdrawals(settings, ws.id, ref.read(ratesProvider));
+          if (n > 0 && context != null && context.mounted) {
+            toast(context, trCount(n, 'Moved 1 cash withdrawal to your cash.', 'Moved {n} cash withdrawals to your cash.'));
+          }
+        });
       }
       await _step('capture', () async {
         final capture = ref.read(captureProvider);

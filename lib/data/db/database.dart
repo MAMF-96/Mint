@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../l10n/ar.dart';
 import '../../models/enums.dart';
 import 'daos/ledger_dao.dart';
 import 'daos/planning_dao.dart';
@@ -74,8 +75,31 @@ class MintDatabase extends _$MintDatabase {
               }
               await customStatement('PRAGMA user_version = 5');
             })),
-        beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
+        beforeOpen: (_) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+          await addNewCategories();
+        },
       );
+
+  /// Adds the categories of 1.6 to data from before it, and gives imported ones
+  /// a picture of their own. Once, so what the user changes or deletes stays so.
+  Future<void> addNewCategories() => transaction(() async {
+        const done = "SELECT 1 FROM settings WHERE key = 'categories16'";
+        if ((await customSelect(done).get()).isNotEmpty) return;
+        for (final MapEntry(key: name, value: picture) in pictureByName.entries) {
+          await customStatement(
+              "UPDATE categories SET icon = ? WHERE lower(name) = ? AND (icon IS NULL OR icon IN ('other', 'food', 'transport', 'shopping', 'health'))",
+              [picture, name]);
+        }
+        for (final (name, isIncome, picture) in newCategories) {
+          // Whoever typed it in Arabic has it already too.
+          await customStatement(
+              'INSERT INTO categories (workspace_id, name, icon, is_income) SELECT id, ?, ?, ? FROM workspaces w '
+              'WHERE NOT EXISTS (SELECT 1 FROM categories WHERE workspace_id = w.id AND is_income = ? AND lower(name) IN (?, ?))',
+              [name, picture, isIncome ? 1 : 0, isIncome ? 1 : 0, name.toLowerCase(), ar[name] ?? '']);
+        }
+        await customStatement("INSERT INTO settings (key, value) VALUES ('categories16', '1')");
+      });
 
   /// Version 1 had a second workspace for staff. It goes, with its accounts and
   /// transactions; the personal one stays as it is. Foreign keys are off during

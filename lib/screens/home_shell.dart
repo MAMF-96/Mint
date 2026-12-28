@@ -29,8 +29,11 @@ class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   /// Switches to the tab with [label] from inside another tab.
-  static void open(BuildContext context, String label) =>
-      context.findAncestorStateOfType<_HomeShellState>()?._go(_tabs.indexWhere((t) => t.label == label));
+  static void open(BuildContext context, String label, {int view = 0}) {
+    final shell = context.findAncestorStateOfType<_HomeShellState>();
+    shell?.ref.read(tabViewProvider(label).notifier).show(view);
+    shell?._go(_tabs.indexWhere((t) => t.label == label));
+  }
 
   @override
   ConsumerState<HomeShell> createState() => _HomeShellState();
@@ -55,6 +58,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   void _openRequested() {
     final i = _tabs.indexWhere((t) => t.label == tabRequest.value);
     if (i < 0 || !mounted) return;
+    ref.read(tabViewProvider(_tabs[i].label).notifier).show(0);
     tabRequest.value = null;
     // An open sheet stays: it may hold something half typed.
     Navigator.of(context).popUntil((r) => r.isFirst || r is PopupRoute);

@@ -68,8 +68,8 @@ void main() {
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     final tables = jsonDecode(await BackupService(db).exportJson())['tables'] as Map;
     expect({for (final e in tables.entries) e.key: (e.value as List).length}, {
-      'workspaces': 1, 'accounts': 2, 'categories': 1, 'debts': 1, 'recurring_rules': 1, 'transactions': 3, 'budgets': 1,
-      'assets': 1, 'goals': 1, 'goal_contributions': 1, 'exchange_rates': 1, 'settings': 1, 'sms_items': 0,
+      'workspaces': 1, 'accounts': 2, 'categories': 1 + newCategories.length, 'debts': 1, 'recurring_rules': 1, 'transactions': 3, 'budgets': 1,
+      'assets': 1, 'goals': 1, 'goal_contributions': 1, 'exchange_rates': 1, 'settings': 2, 'sms_items': 0,
       'circles': 0, 'price_items': 0, 'price_points': 0, 'warranties': 0, 'warranty_photos': 0,
       'txn_photos': 0, 'budget_categories': 0, 'capture_rules': 0, 'refunds': 0, 'asset_points': 0, 'goal_sources': 0, //
     });
@@ -80,7 +80,9 @@ void main() {
     final restored = await openTestDb();
     addTearDown(restored.close);
     await BackupService(restored).restoreJson(oldBackup);
-    expect(jsonDecode(await BackupService(restored).exportJson())['tables'], tables);
+    // The new categories get the next free ids, which differ.
+    Object plain(Map t) => {...t, 'categories': [for (final c in t['categories'] as List) {...c as Map}..remove('id')]};
+    expect(plain(jsonDecode(await BackupService(restored).exportJson())['tables'] as Map), plain(tables));
   });
 
   test('a version 2 database gains the new columns and keeps its rows', () async {

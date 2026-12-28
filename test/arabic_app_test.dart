@@ -201,10 +201,24 @@ void main() {
     await scrollThrough(tester);
     tester.state<ScrollableState>(find.byType(Scrollable).hitTestable().first).position.jumpTo(0);
     await tester.pumpAndSettle();
+    Future<void> back() async {
+      await tester.tap(find.byType(BackButton).hitTestable());
+      await tester.pumpAndSettle();
+    }
+
+    await openPage('Look & language');
+    await openPage('Bank messages');
+    await openPage('Alerts');
+    await openPage('About & updates');
+    await tapRow('Money & categories');
     await openPage('Exchange rates');
     await openPage('Categories', sheet: 'Add');
-    await openPage('Alerts');
+    await back();
+    await tapRow('Backup & restore');
+    await scrollThrough(tester);
     await openPage('Automatic backup');
+    await back();
+    await tapRow('Security');
     await tapRow('PIN lock');
     expect(find.text('حفظ الرقم السري'), findsOneWidget);
     expectArabic(tester);
@@ -236,12 +250,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('المظهر واللغة'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('اللغة'), 150, scrollable: find.byType(Scrollable).hitTestable().first);
     await tester.tap(find.text('اللغة'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
-    expect(find.text('Main currency'), findsOneWidget);
+    expect(find.text('Look & language'), findsOneWidget);
     expect(find.textContaining(RegExp('[ء-ي]')), findsNothing);
     expect(reminders.titles.toSet(), {'Your week is ready'});
     await tester.pumpWidget(const SizedBox());

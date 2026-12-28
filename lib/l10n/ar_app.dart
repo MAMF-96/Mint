@@ -39,6 +39,23 @@ const arApp = <String, String>{
   'business': 'عمل',
   'gift': 'هدية',
   'office': 'مكتب',
+  'restaurant': 'مطعم',
+  'delivery': 'توصيل',
+  'drinks': 'مشروبات',
+  'fuel': 'بنزين',
+  'car': 'صيانة السيارة',
+  'laundry': 'غسيل',
+  'clothes': 'ملابس',
+  'pharmacy': 'صيدلية',
+  'sport': 'رياضة',
+  'care': 'عناية شخصية',
+  'donation': 'تبرع',
+  'kids': 'أطفال',
+  'pet': 'حيوان أليف',
+  'device': 'أجهزة',
+  'transfer': 'تحويل',
+  'refund': 'مبلغ مسترد',
+  'investment': 'استثمار',
   'other': 'أخرى',
 
   // Charts
@@ -117,7 +134,6 @@ const arApp = <String, String>{
 
   // Settings
   'Settings': 'الإعدادات',
-  'General': 'عام',
   'Main currency': 'العملة الرئيسية',
   'Totals and budgets use it': 'تُحسب بها الإجماليات والميزانيات',
   'Exchange rates': 'أسعار الصرف',
@@ -137,14 +153,11 @@ const arApp = <String, String>{
   'Change PIN': 'تغيير الرقم السري',
   'Fingerprint or face': 'البصمة أو الوجه',
   'Add a fingerprint or face in your phone settings first.': 'أضف بصمة أو وجهًا من إعدادات الهاتف أولًا.',
-  'Automation': 'التشغيل التلقائي',
   'Read bank SMS': 'قراءة رسائل البنك',
   'Finds payments in your inbox for you to approve. Read on this phone only.':
       'يجد المدفوعات في رسائلك لتوافق عليها. تُقرأ على هذا الهاتف فقط.',
   'Allow SMS for Mint in your phone settings.': 'اسمح لـ Mint بقراءة الرسائل من إعدادات الهاتف.',
   'No bank messages found': 'لا توجد رسائل بنكية',
-  '{n} messages to review on Home':
-      'رسالة واحدة للمراجعة في الرئيسية|رسالتان للمراجعة في الرئيسية|{n} رسائل للمراجعة في الرئيسية|{n} رسالة للمراجعة في الرئيسية',
   'Permission is off. Turn this off and on again to allow it.': 'الإذن متوقف. أوقف هذا الخيار ثم شغّله للسماح به.',
   'About': 'عن التطبيق',
   'Check for updates': 'البحث عن تحديث',
@@ -199,6 +212,7 @@ const arApp = <String, String>{
   'Row {n}: type "{value}" is not known': 'الصف {n}: النوع "{value}" غير معروف',
   'Row {n}: this transfer names no account': 'الصف {n}: هذا التحويل بلا حساب',
   // Categories that come with an import
+  'Drinks': 'مشروبات', 'Laundry': 'غسيل ومكوى', 'Electronics': 'أجهزة إلكترونية', 'Kids': 'أطفال', 'Pets': 'حيوانات أليفة', 'Donations': 'تبرعات',
   'Restaurants': 'مطاعم', 'Delivery': 'توصيل', 'Fuel': 'وقود', 'Car Care': 'صيانة السيارة', 'Clothes': 'ملابس',
   'Pharmacy': 'صيدلية', 'Gym & Sports': 'رياضة', 'Personal Care': 'عناية شخصية', 'Charity': 'صدقات', 'Work': 'عمل',
   'Investment': 'استثمار', 'Refund': 'استرداد', 'Bonus': 'مكافأة', 'Cashback': 'كاش باك', 'Freelance': 'عمل حر',

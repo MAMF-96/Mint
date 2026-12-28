@@ -17,10 +17,32 @@ enum AccountType {
 const _groups = {
   'groceries': 'Food & drinks', 'food': 'Food & drinks', 'coffee': 'Food & drinks', //
   'home': 'Home & bills', 'bills': 'Home & bills', 'phone': 'Home & bills', 'installment': 'Home & bills',
-  'transport': 'Getting around', 'travel': 'Getting around',
+  'laundry': 'Home & bills', 'restaurant': 'Food & drinks', 'delivery': 'Food & drinks', 'drinks': 'Food & drinks',
+  'transport': 'Getting around', 'travel': 'Getting around', 'fuel': 'Getting around', 'car': 'Getting around',
+  'clothes': 'Shopping & fun', 'pharmacy': 'Health & learning', 'sport': 'Health & learning', 'care': 'Health & learning',
   'shopping': 'Shopping & fun', 'fun': 'Shopping & fun', 'subscription': 'Shopping & fun',
   'health': 'Health & learning', 'education': 'Health & learning', 'family': 'Family & gifts',
+  'kids': 'Family & gifts', 'pet': 'Family & gifts', 'gift': 'Family & gifts', 'donation': 'Family & gifts', 'device': 'Shopping & fun',
 };
+
+/// The picture of a category that came from a file, by its name there.
+const pictureByName = {
+  'restaurants': 'restaurant', 'delivery': 'delivery', 'drinks': 'drinks', 'fuel': 'fuel', 'car care': 'car', 'car service': 'car', //
+  'clothes': 'clothes', 'laundry': 'laundry', 'pharmacy': 'pharmacy', 'gym & sports': 'sport', 'personal care': 'care',
+  'work': 'business', 'freelance': 'business', 'salary': 'salary', 'bonus': 'gift', 'donations': 'donation',
+  'transfer': 'transfer', 'refund': 'refund', 'cashback': 'refund', 'investment': 'investment', 'certificates interests': 'investment',
+};
+
+/// The categories that came with 1.6: name, whether it is income, picture.
+const newCategories = [
+  ('Restaurants', false, 'restaurant'), ('Delivery', false, 'delivery'), ('Drinks', false, 'drinks'), ('Fuel', false, 'fuel'),
+  ('Car Care', false, 'car'), ('Laundry', false, 'laundry'), ('Clothes', false, 'clothes'), ('Electronics', false, 'device'),
+  ('Pharmacy', false, 'pharmacy'), ('Gym & Sports', false, 'sport'), ('Personal Care', false, 'care'), ('Kids', false, 'kids'),
+  ('Pets', false, 'pet'), ('Transfer', false, 'transfer'), ('Gifts', false, 'gift'), ('Donations', false, 'donation'), ('Work', false, 'business'),
+  ('Freelance', true, 'business'), ('Bonus', true, 'gift'), ('Cashback', true, 'refund'), ('Refund', true, 'refund'),
+  ('Investment', true, 'investment'),
+];
+
 final categoryGroups = {..._groups.values, 'Other'}.toList();
 
 /// The name of the group a category is in, in English when it is one of [categoryGroups].
@@ -133,6 +155,18 @@ enum AssetKind {
 }
 
 enum SmsStatus { pending, imported, ignored }
+
+/// What looks like spending but is not: chosen among the categories, it turns
+/// the form into the right one.
+enum MoneyMove {
+  withdrawal('ATM withdrawal'),
+  cardPayment('Credit card payment'),
+  loan('Loan');
+
+  const MoneyMove(this._label);
+  final String _label;
+  String get label => _label.tr();
+}
 
 /// What a bank message is about.
 enum CaptureKind {

@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mint/data/db/daos/ledger_dao.dart';
 import 'package:mint/data/db/database.dart';
@@ -369,7 +371,7 @@ void main() {
       await put(own);
       await backup.restoreJson(file);
       final now = await db.settingsDao.readSettings();
-      expect(now..remove('lastBackupAt')..remove('baseCurrency'), {...own, 'themeMode': 'dark'});
+      expect(now..remove('lastBackupAt')..remove('baseCurrency')..remove('categories16'), {...own, 'themeMode': 'dark'});
     });
 
     test('rejects bad files and keeps current data', () async {
@@ -412,5 +414,37 @@ void main() {
       expect(sold.problems.single, contains('only one account'));
       await expectLater(backup.previewCsv('a,b\n1,2', ws, cash, egp), breaksRule('date'));
     });
+  });
+
+  test('older data gets the new categories and pictures, once', () async {
+    final file = File('${Directory.systemTemp.createTempSync('mint').path}/m.sqlite');
+    addTearDown(() => file.parent.deleteSync(recursive: true));
+    Future<T> using<T>(Future<T> Function(MintDatabase) f) async {
+      final db = MintDatabase(NativeDatabase(file));
+      try {
+        return await f(db);
+      } finally {
+        await db.close();
+      }
+    }
+
+    Future<String?> picture(String name) => using(
+        (db) async => (await (db.select(db.categories)..where((c) => c.name.equals(name))).getSingle()).icon);
+    await using((db) async {
+      final ws = await db.ws();
+      expect(await db.select(db.categories).get(), hasLength(20 + newCategories.length));
+      await db.customStatement("DELETE FROM categories WHERE icon <> 'coffee'");
+      for (final (name, icon) in [('Fuel', 'transport'), ('Laundry', 'other'), ('Drinks', 'gift')]) {
+        await db.into(db.categories).insert(CategoriesCompanion.insert(workspaceId: ws, name: name, icon: Value(icon)));
+      }
+      await db.customStatement("DELETE FROM settings WHERE key = 'categories16'"); // As before 1.6.
+    });
+    // Coffee, and the three above are not added twice.
+    expect(await using((db) => db.select(db.categories).get()), hasLength(1 + newCategories.length));
+    expect((await picture('Fuel'), await picture('Laundry'), await picture('Drinks')), ('fuel', 'laundry', 'gift'));
+    await using((db) => db.customStatement("DELETE FROM categories WHERE name = 'Pets'"));
+    await using((db) => db.customStatement("UPDATE categories SET icon = 'transport' WHERE name = 'Fuel'"));
+    expect(await picture('Fuel'), 'transport', reason: 'chosen since');
+    expect(await using((db) => db.select(db.categories).get()), hasLength(newCategories.length));
   });
 }

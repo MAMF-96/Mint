@@ -304,6 +304,7 @@ void main() {
     await open(tester, const QuickEntrySheet());
     await tester.enterText(find.widgetWithText(TextField, 'Amount'), '5000');
     await tester.pumpAndSettle();
+    await tap(tester, find.text('More options'));
     expect(find.text('Sent with InstaPay'), findsNothing); // Cash.
     await tap(tester, find.text('Cash (EGP)'));
     await tap(tester, find.text('CIB (EGP)').last);
@@ -315,6 +316,40 @@ void main() {
       expect([for (final t in await txns()) (t.title, t.amount, t.uncounted)], containsAll([('InstaPay fee', 500, false), ('', 500000, true)]));
       expect(await db.balance(bank), 1000000 - 500500);
     });
+    await close(tester);
+  });
+
+  testWidgets('a withdrawal chosen among the categories moves money to cash', (tester) async {
+    await open(tester, const QuickEntrySheet());
+    await tester.enterText(find.widgetWithText(TextField, 'Amount'), '300');
+    await tap(tester, find.text('Category'));
+    await tap(tester, find.text('ATM withdrawal'));
+    await tap(tester, find.text('Save'));
+    await tester.runAsync(() async {
+      final t = (await txns()).single;
+      expect((t.type, t.accountId, t.toAccountId, t.title), (TxType.transfer, bank.id, cash.id, 'ATM withdrawal'));
+    });
+    await close(tester);
+  });
+
+  testWidgets('a transfer asks where the money went', (tester) async {
+    await open(tester, const QuickEntrySheet());
+    Future<void> transfer(String answer) async {
+      await tap(tester, find.text('Category'));
+      await tester.enterText(find.widgetWithText(TextField, 'Search categories'), 'transfer');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Transfer').last);
+      await tap(tester, find.text(answer));
+    }
+
+    await tap(tester, find.text('Cash (EGP)'));
+    await tap(tester, find.text('CIB (EGP)').last);
+    await transfer('To someone else');
+    expect(find.text('Sent with InstaPay'), findsOneWidget, reason: 'without opening More options');
+    expect(find.text('To account'), findsNothing);
+    await tap(tester, find.byTooltip('Clear'));
+    await transfer('Between my accounts');
+    expect(find.text('To account'), findsOneWidget);
     await close(tester);
   });
 

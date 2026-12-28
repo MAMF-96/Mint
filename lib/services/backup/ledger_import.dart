@@ -99,11 +99,6 @@ class LedgerImport {
     ('family', false): 'family & gifts', ('gifts', false): 'family & gifts', ('other', true): 'other income', //
   };
 
-  static const _icons = {
-    'restaurants': 'food', 'delivery': 'food', 'fuel': 'transport', 'car care': 'transport', 'clothes': 'shopping',
-    'pharmacy': 'health', 'gym & sports': 'health', 'personal care': 'health', 'work': 'business', //
-  };
-
   /// Checks the file without saving anything.
   static Future<LedgerImport> read(MintDatabase db, int ws, CsvTable table, String baseCurrency) async {
     final result = LedgerImport._(db, ws);
@@ -344,7 +339,7 @@ class LedgerImport {
           }
         }
         for (final (name, income) in _categories) {
-          final icon = _icons[name.toLowerCase()];
+          final icon = pictureByName[name.toLowerCase()];
           await db.into(db.categories).insert(CategoriesCompanion.insert(
               workspaceId: ws, name: name, isIncome: Value(income), icon: icon == null ? const Value.absent() : Value(icon)));
         }

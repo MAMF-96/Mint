@@ -23,7 +23,6 @@ import 'home_cards.dart';
 import 'home_shell.dart';
 import 'settings_screen.dart';
 import 'update_dialog.dart';
-import 'sms_review_screen.dart';
 import 'transactions_screen.dart';
 
 void push(BuildContext context, Widget page) =>
@@ -72,7 +71,6 @@ class DashboardScreen extends ConsumerWidget {
     final budgets = ref.watch(budgetStatusProvider(period));
     final overall = budgets.where((b) => b.isOverall).firstOrNull;
     final alerts = budgets.where((b) => b.state != BudgetState.ok);
-    final sms = ref.watch(pendingSmsProvider).value?.length ?? 0;
     final upcoming = ref.watch(upcomingProvider);
     final categories = categoryMap(ref);
     final forecast = ref.watch(forecastProvider);
@@ -119,11 +117,6 @@ class DashboardScreen extends ConsumerWidget {
             Notice(
                 icon: Icons.trending_down, warning: true, text: 'At this pace your money runs out on {date}'.tr({'date': shortDate(day)}),
                 onTap: () => HomeShell.open(context, 'Insights')),
-        if (sms > 0)
-          Notice(
-              icon: Icons.sms_outlined,
-              text: trCount(sms, '{n} bank message to review', '{n} bank messages to review'),
-              onTap: () => push(context, const SmsReviewScreen())),
         if (alerts.isNotEmpty)
           Notice(
             icon: Icons.warning_amber_rounded,
@@ -134,7 +127,7 @@ class DashboardScreen extends ConsumerWidget {
                   '${b.isOverall ? 'whole month'.tr() : b.budget.name ?? (categories[b.budget.categoryId]?.name ?? 'other').tr()} ${(b.ratio * 100).round()}%',
               ].join(useArabic ? '، ' : ', '),
             }),
-            onTap: () => HomeShell.open(context, 'Insights'),
+            onTap: () => HomeShell.open(context, 'Insights', view: 1),
           ),
         if (history != null && history.isEmpty && worth.money == 0 && worth.owed == 0 && accounts.isNotEmpty)
           Notice(
@@ -190,11 +183,15 @@ class WalletHeader extends StatelessWidget {
               () => ref.read(dbProvider).settingsDao.put('hideAmounts', '${!hidden}'));
         }),
         HeroButton(Icons.search, 'Search transactions'.tr(), () => push(context, const ActivityPage())),
-        // The dot leads to what Settings says about the backup.
+        // The dot leads to bank messages to review, or to what Settings says about the backup.
         Consumer(builder: (context, ref, _) {
-          final warning = backupWarning(ref);
-          return HeroButton(Icons.settings_outlined, ['Settings'.tr(), ?warning?.text].join('. '),
-              () => push(context, const SettingsScreen()), dot: warning != null);
+          final waits = [
+            if (ref.watch(pendingSmsProvider).value?.length case final n? when n > 0)
+              trCount(n, '{n} bank message to review', '{n} bank messages to review'),
+            ?backupWarning(ref)?.text,
+          ];
+          return HeroButton(Icons.settings_outlined, ['Settings'.tr(), ...waits].join('. '),
+              () => push(context, const SettingsScreen()), dot: waits.isNotEmpty);
         }),
       ]),
       const SizedBox(height: 20),

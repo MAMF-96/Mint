@@ -34,6 +34,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
+    final view = ref.watch(tabViewProvider('Wealth'));
     final base = settings.baseCurrency;
     final zakat = ref.watch(zakatProvider);
     final rates = ref.watch(ratesProvider);
@@ -126,95 +127,104 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           ),
           MissingRates(worth.missing, onTap: () => openRates(context)),
           const StaleValues(),
-          if (line.length > 1) ...[
-            const SizedBox(height: 16),
-            Text('MONEY IN ACCOUNTS'.tr(), semanticsLabel: 'Money in accounts'.tr(), style: text.labelMedium),
-            const SizedBox(height: 8),
-            BalanceLine(line, base),
-            gap,
-            PillTabs<int>(
-                items: {1: '1M'.tr(), 3: '3M'.tr(), 12: '1Y'.tr()}, value: _months, onChanged: (m) => setState(() => _months = m)),
-          ],
-          Section("What it's made of".tr(), children: [
-            for (final MapEntry(key: part, value: amount) in worth.parts.entries)
-              if (part == WorthPart.money || amount != 0)
-                SwitchListTile(
-                  secondary: Container(
-                      width: 12, height: 12, decoration: BoxDecoration(color: look[part]!.$1, shape: BoxShape.circle)),
-                  title: Text(part.label),
-                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(formatMoney(amount, base), style: text.titleSmall),
-                    Text(look[part]!.$2.tr()),
-                  ]),
-                  value: !skip.contains(part),
-                  onChanged: (on) => ref.read(dbProvider).settingsDao.put(
-                      'worthSkip', (on ? skip.difference({part}) : {...skip, part}).map((p) => p.name).join(',')),
-                ),
-          ]),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-            child: Text('Turn a part off to leave it out of the total.'.tr(), style: text.bodySmall),
-          ),
-          for (final type in AccountType.values)
-            if (accounts.where((a) => a.type == type && !a.archived).toList() case final group when group.isNotEmpty)
-              Section(
-                  switch (type) {
-                    AccountType.cash => 'Cash',
-                    AccountType.card => 'Cards',
-                    AccountType.wallet => 'E-wallets',
-                    AccountType.bank => 'Bank accounts',
-                  }
-                      .tr(),
-                  total: formatMoney(sumOf([for (final a in group) if (isCounted(a)) (balances[a.id] ?? 0, a.currency)]), base),
-                  children: [for (final a in group) tile(a)]),
-          if (accounts.where((a) => !a.archived).length > 1) ...[
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-                onPressed: () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)),
-                icon: const Icon(Icons.swap_horiz),
-                label: Text('Transfer between accounts'.tr())),
-          ],
-          for (final part in const [WorthPart.savings, WorthPart.property])
-            Section(part.label,
-                action: 'Add'.tr(),
-                total: worth.parts[part] == 0 ? null : formatMoney(worth.parts[part]!, base),
-                onAction: () => showSheet(context,
-                    AssetSheet(kind: part == WorthPart.savings ? AssetKind.certificate : AssetKind.property)),
-                children: [
-                  if (!assets.any((a) => a.kind.part == part))
-                    EmptyHint((part == WorthPart.savings
-                            ? 'Bank certificates, gold, silver and investments.'
-                            : 'Your home, land, car, business and other things you own.')
-                        .tr()),
-                  // What was sold or ended goes last.
-                  for (final gone in const [false, true])
-                    for (final a in assets)
-                      if (a.kind.part == part && (a.quantity == 0) == gone) _AssetTile(a),
-                ]),
-          if (assets.any(hasTypedValue)) ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-                onPressed: () => showSheet(context, const PricesSheet()),
-                icon: const Icon(Icons.price_change_outlined),
-                label: Text('Update prices'.tr())),
-          ],
-          Section('Zakat'.tr(), children: [
-            ListTile(
-              leading: const Mark(zakatLook),
-              title: Text(zakat.nisab == null
-                  ? 'Work out your zakat'.tr()
-                  : !zakat.reached
-                      ? 'Below nisab, nothing due'.tr()
-                      : settings.zakatDue?.isAfter(today) ?? false
-                          ? 'Zakat so far'.tr()
-                          : 'Zakat due'.tr()),
-              subtitle: settings.zakatDue == null ? null : Text(relativeDay(settings.zakatDue!, today)),
-              trailing: zakat.reached ? RowMoney(formatMoney(zakat.due, base)) : const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ZakatPage())),
+          gap,
+          PillTabs<int>(
+              items: {0: 'Overview'.tr(), 1: 'Accounts'.tr(), 2: 'What you own'.tr()},
+              value: view,
+              onChanged: (v) => ref.read(tabViewProvider('Wealth').notifier).show(v)),
+          if (view == 0) ...[
+            if (line.length > 1) ...[
+              const SizedBox(height: 16),
+              Text('MONEY IN ACCOUNTS'.tr(), semanticsLabel: 'Money in accounts'.tr(), style: text.labelMedium),
+              const SizedBox(height: 8),
+              BalanceLine(line, base),
+              gap,
+              PillTabs<int>(
+                  items: {1: '1M'.tr(), 3: '3M'.tr(), 12: '1Y'.tr()}, value: _months, onChanged: (m) => setState(() => _months = m)),
+            ],
+            Section("What it's made of".tr(), children: [
+              for (final MapEntry(key: part, value: amount) in worth.parts.entries)
+                if (part == WorthPart.money || amount != 0)
+                  SwitchListTile(
+                    secondary: Container(
+                        width: 12, height: 12, decoration: BoxDecoration(color: look[part]!.$1, shape: BoxShape.circle)),
+                    title: Text(part.label),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(formatMoney(amount, base), style: text.titleSmall),
+                      Text(look[part]!.$2.tr()),
+                    ]),
+                    value: !skip.contains(part),
+                    onChanged: (on) => ref.read(dbProvider).settingsDao.put(
+                        'worthSkip', (on ? skip.difference({part}) : {...skip, part}).map((p) => p.name).join(',')),
+                  ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+              child: Text('Turn a part off to leave it out of the total.'.tr(), style: text.bodySmall),
             ),
-          ]),
-          if (accounts.any((a) => a.archived))
-            Section('Archived'.tr(), children: [for (final a in accounts) if (a.archived) tile(a)]),
+          ] else if (view == 1) ...[
+            for (final type in AccountType.values)
+              if (accounts.where((a) => a.type == type && !a.archived).toList() case final group when group.isNotEmpty)
+                Section(
+                    switch (type) {
+                      AccountType.cash => 'Cash',
+                      AccountType.card => 'Cards',
+                      AccountType.wallet => 'E-wallets',
+                      AccountType.bank => 'Bank accounts',
+                    }
+                        .tr(),
+                    total: formatMoney(sumOf([for (final a in group) if (isCounted(a)) (balances[a.id] ?? 0, a.currency)]), base),
+                    children: [for (final a in group) tile(a)]),
+            if (accounts.where((a) => !a.archived).length > 1) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                  onPressed: () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: Text('Transfer between accounts'.tr())),
+            ],
+            if (accounts.any((a) => a.archived))
+              Section('Archived'.tr(), children: [for (final a in accounts) if (a.archived) tile(a)]),
+          ] else ...[
+            for (final part in const [WorthPart.savings, WorthPart.property])
+              Section(part.label,
+                  action: 'Add'.tr(),
+                  total: worth.parts[part] == 0 ? null : formatMoney(worth.parts[part]!, base),
+                  onAction: () => showSheet(context,
+                      AssetSheet(kind: part == WorthPart.savings ? AssetKind.certificate : AssetKind.property)),
+                  children: [
+                    if (!assets.any((a) => a.kind.part == part))
+                      EmptyHint((part == WorthPart.savings
+                              ? 'Bank certificates, gold, silver and investments.'
+                              : 'Your home, land, car, business and other things you own.')
+                          .tr()),
+                    // What was sold or ended goes last.
+                    for (final gone in const [false, true])
+                      for (final a in assets)
+                        if (a.kind.part == part && (a.quantity == 0) == gone) _AssetTile(a),
+                  ]),
+            if (assets.any(hasTypedValue)) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                  onPressed: () => showSheet(context, const PricesSheet()),
+                  icon: const Icon(Icons.price_change_outlined),
+                  label: Text('Update prices'.tr())),
+            ],
+            Section('Zakat'.tr(), children: [
+              ListTile(
+                leading: const Mark(zakatLook),
+                title: Text(zakat.nisab == null
+                    ? 'Work out your zakat'.tr()
+                    : !zakat.reached
+                        ? 'Below nisab, nothing due'.tr()
+                        : settings.zakatDue?.isAfter(today) ?? false
+                            ? 'Zakat so far'.tr()
+                            : 'Zakat due'.tr()),
+                subtitle: settings.zakatDue == null ? null : Text(relativeDay(settings.zakatDue!, today)),
+                trailing: zakat.reached ? RowMoney(formatMoney(zakat.due, base)) : const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ZakatPage())),
+              ),
+            ]),
+          ],
         ]);
   }
 }
@@ -731,28 +741,30 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                     style: Theme.of(context).textTheme.bodySmall),
               ],
           ],
-          if (_type != AccountType.cash)
-            TextInput(_digits, 'Card or account last 4 digits'.tr(), hint: '1234, 5678', keyboard: TextInputType.text),
-          SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Count it in my totals'.tr()),
-              subtitle: Text('Off: its balance stays out of your money and net worth. What you spend from it still counts, and so does zakat'.tr()),
-              value: !_excluded,
-              onChanged: (v) => setState(() => _excluded = !v)),
-          SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Main account'.tr()),
-              subtitle: Text('Chosen first when you add a transaction'.tr()),
-              value: _first,
-              onChanged: (v) => setState(() => _first = v)),
-          if (a != null)
-            OutlinedButton(
-                onPressed: () async {
-                  var moved = false;
-                  await showSheet<void>(context, _ToAssetSheet(a!, () => moved = true));
-                  if (moved && context.mounted) Navigator.pop(context, true);
-                },
-                child: Text('This is something I own, not an account'.tr())),
+          MoreOptions(open: a != null && _excluded || widget.digits.isNotEmpty, children: [
+            if (_type != AccountType.cash)
+              TextInput(_digits, 'Card or account last 4 digits'.tr(), hint: '1234, 5678', keyboard: TextInputType.text),
+            SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Count it in my totals'.tr()),
+                subtitle: Text('Off: its balance stays out of your money and net worth. What you spend from it still counts, and so does zakat'.tr()),
+                value: !_excluded,
+                onChanged: (v) => setState(() => _excluded = !v)),
+            SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Main account'.tr()),
+                subtitle: Text('Chosen first when you add a transaction'.tr()),
+                value: _first,
+                onChanged: (v) => setState(() => _first = v)),
+            if (a != null)
+              OutlinedButton(
+                  onPressed: () async {
+                    var moved = false;
+                    await showSheet<void>(context, _ToAssetSheet(a!, () => moved = true));
+                    if (moved && context.mounted) Navigator.pop(context, true);
+                  },
+                  child: Text('This is something I own, not an account'.tr())),
+          ]),
         ],
       );
 }

@@ -15,7 +15,10 @@ import '../services/text_parser.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/photo_field.dart';
+import '../widgets/theme.dart';
+import 'plan_sheets.dart';
 import 'refund_sheets.dart';
+import 'settings_screen.dart';
 
 /// Adds or edits a transaction. [capture] pre-fills from a bank message.
 class QuickEntrySheet extends ConsumerStatefulWidget {
@@ -155,6 +158,62 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _type = t;
   }
 
+  /// Fills in a move between the user's own accounts, from what is known of them.
+  Future<void> _move(MoneyMove move) async {
+    if (move == MoneyMove.loan) {
+      final navigator = Navigator.of(context);
+      navigator.pop();
+      return showSheet<void>(navigator.context, const DebtSheet());
+    }
+    final open = _accounts.where((a) => !a.archived);
+    final from = _account(_accountId);
+    final into = open.where((a) => move == MoneyMove.withdrawal ? a.type == AccountType.cash : a.creditLimit != null);
+    final to = into.where((a) => a.currency == _currency).firstOrNull ?? into.firstOrNull;
+    setState(() {
+      if (widget.capture != null) _moveSides(TxType.transfer);
+      _setType(TxType.transfer);
+      _toAccountId = to?.id;
+      if (from == null || from.type == AccountType.cash || from.id == to?.id) {
+        final bank = open.where((a) => a.type == AccountType.bank).firstOrNull;
+        if (bank != null && _currency == from?.currency) _currency = bank.currency;
+        _accountId = bank?.id;
+      }
+      if (_title.text.trim().isEmpty) _title.text = move.label;
+    });
+  }
+
+  /// A transfer is spending only when it goes to someone else.
+  Future<void> _askTransfer() async {
+    final mine = await showSheet<bool>(
+      context,
+      SafeArea(
+        child: Builder(
+          builder: (c) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text('Where did the money go?'.tr(), style: Theme.of(c).textTheme.headlineSmall)),
+            ListTile(
+                leading: const Mark(('🔄', Color(0xFF3B82F6))),
+                title: Text('Between my accounts'.tr()),
+                subtitle: Text('Not spending: the money is still yours'.tr()),
+                onTap: () => Navigator.pop(c, true)),
+            ListTile(
+                leading: const Mark(('📤', Color(0xFFF59E0B))),
+                title: Text('To someone else'.tr()),
+                subtitle: Text('Counts as spending'.tr()),
+                onTap: () => Navigator.pop(c, false)),
+            const SizedBox(height: 12),
+          ]),
+        ),
+      ),
+    );
+    if (mine != true || !mounted) return;
+    setState(() {
+      if (widget.capture != null) _moveSides(TxType.transfer);
+      _setType(TxType.transfer);
+    });
+  }
+
   /// What the user changed in the proposal made for a bank message, as a rule
   /// for later ones. Null when nothing worth keeping changed.
   CaptureRulesCompanion? _learned() {
@@ -185,6 +244,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   }
 
   /// Transfer apps move money out of bank accounts and wallets, in pounds.
+  String? get _picture => _categories.where((c) => c.id == _categoryId).firstOrNull?.icon;
+
   bool get _mayHaveFee {
     final account = _account(_accountId);
     return widget.edit == null && _repeat == null && _type != TxType.income && _currency == 'EGP' &&
@@ -290,6 +351,15 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     ]);
   }
 
+  /// The categories used most lately, so the usual one is a tap away.
+  late final List<int> _often = () {
+    final uses = <int, int>{};
+    for (final t in (ref.read(historyProvider).value ?? const <Txn>[]).take(200)) {
+      if (t.categoryId case final id?) uses[id] = (uses[id] ?? 0) + 1;
+    }
+    return uses.keys.toList()..sort((a, b) => uses[b]!.compareTo(uses[a]!));
+  }();
+
   @override
   Widget build(BuildContext context) {
     final isNew = widget.edit == null && widget.sms == null;
@@ -298,7 +368,40 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final converted = account == null || parsed == null || account.currency == _currency
         ? null
         : ref.watch(ratesProvider).convert(parsed, _currency, account.currency);
-    final accounts = accountItems(ref.watch(accountsProvider).value ?? const [], selected: _accountId);
+    final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
+
+    // What a category asks about stands in the form, the rest under "More options".
+    final picture = _picture;
+    final sent = picture == 'transfer' && _type == TxType.expense;
+    final fee = [
+      if (_mayHaveFee) ...[
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Sent with InstaPay'.tr()),
+            subtitle: Text('Adds its fee as separate spending'.tr()),
+            value: _instapay,
+            onChanged: (v) => setState(() {
+                  _instapay = v;
+                  _workOutFee();
+                })),
+        if (_instapay) MoneyField(_fee, 'EGP', label: 'Fee'.tr(), onChanged: (_) => _feeTouched = true),
+      ],
+    ];
+    final repeats = [
+      if (isNew)
+        Picker<Frequency?>(
+          label: 'Repeat'.tr(),
+          value: _repeat,
+          items: {null: 'Does not repeat'.tr(), for (final f in Frequency.values) f: f.label},
+          onChanged: (f) => setState(() => _repeat = f),
+        ),
+      if (_repeat != null && _type == TxType.expense)
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('This is a subscription'.tr()),
+            value: _subscription,
+            onChanged: (v) => setState(() => _subscription = v)),
+    ];
 
     return FormSheet(
       title: widget.edit != null ? 'Edit transaction'.tr() : widget.sms != null ? 'Add from SMS'.tr() : widget.repeat != null ? 'Add something that repeats'.tr() : 'Add transaction'.tr(),
@@ -311,17 +414,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               return true;
             },
       children: [
-        Wrap(spacing: 8, children: [
-          for (final t in const [TxType.expense, TxType.income, TxType.transfer])
-            ChoiceChip(
-                showCheckmark: false,
-                label: Text(t.label),
-                selected: t == _type,
-                onSelected: (_) => setState(() {
-                      if (widget.capture != null) _moveSides(t);
-                      _setType(t);
-                    })),
-        ]),
+        PillTabs<TxType>(
+            items: {for (final t in const [TxType.expense, TxType.income, TxType.transfer]) t: t.label},
+            value: _type,
+            onChanged: (t) => setState(() {
+                  if (widget.capture != null) _moveSides(t);
+                  _setType(t);
+                })),
         if (isNew && _type != TxType.transfer)
           TextField(
             onChanged: _quick,
@@ -340,21 +439,28 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           Text('{amount} in {account}'.tr({'amount': formatMoney(converted, account!.currency), 'account': account.name.tr()}),
               style: Theme.of(context).textTheme.bodySmall),
         if (_type != TxType.transfer)
-          CategoryChips(
+          CategoryField(
             categories: [
               for (final c in ref.watch(categoriesProvider).value ?? const <Category>[])
                 if (c.isIncome == _type.isIncome) c,
             ],
             selected: _categoryId,
-            onChanged: (id) => setState(() {
-              _categoryId = id;
-              _categoryTouched = true;
-            }),
+            often: _often,
+            onNew: () => newCategory(context, isIncome: _type.isIncome),
+            onMove: _type == TxType.expense && widget.repeat == null ? _move : null,
+            onChanged: (id) {
+              setState(() {
+                _categoryId = id;
+                _categoryTouched = true;
+              });
+              if (_type == TxType.expense && _picture == 'transfer') _askTransfer();
+            },
           ),
-        Picker<int?>(
+        AccountField(
           label: _type == TxType.transfer ? 'From account'.tr() : 'Account'.tr(),
-          value: _accountId,
-          items: {if (_mayHaveNone) null: 'No account'.tr(), ...accounts},
+          selected: _accountId,
+          accounts: accounts,
+          mayBeNone: _mayHaveNone,
           onChanged: (v) => setState(() {
             // Follow the account's currency unless another was chosen.
             if (_currency == account?.currency) _currency = _account(v)?.currency ?? _currency;
@@ -362,53 +468,16 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           }),
         ),
         if (_type == TxType.transfer)
-          Picker<int?>(
+          AccountField(
               label: 'To account'.tr(),
-              value: _toAccountId,
-              items: accounts,
+              selected: _toAccountId,
+              accounts: accounts,
               onChanged: (v) => setState(() => _toAccountId = v)),
         TextInput(_title, _type == TxType.transfer ? 'Title (optional)'.tr() : 'Title or merchant'.tr(), onChanged: (_) => _suggest()),
         DateField(_date, (d) => setState(() => _date = d)),
-        TextInput(_note, 'Note'.tr(), lines: 3),
-        if (_mayHaveFee) ...[
-          SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Sent with InstaPay'.tr()),
-              subtitle: Text('Adds its fee as separate spending'.tr()),
-              value: _instapay,
-              onChanged: (v) => setState(() {
-                    _instapay = v;
-                    _workOutFee();
-                  })),
-          if (_instapay) MoneyField(_fee, 'EGP', label: 'Fee'.tr(), onChanged: (_) => _feeTouched = true),
-        ],
-        // A repeat posts many transactions, a receipt belongs to one.
-        if (_repeat == null)
-          PhotoField(_photo, (p) => setState(() {
-                _photo = p;
-                _photoChanged = true;
-              })),
         if (widget.edit case final e? when e.type.isExpense || e.type.isIncome) _refund(e),
-        if (_repeat == null && _type != TxType.transfer)
-          SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Leave out of totals'.tr()),
-              subtitle: Text('Not in spending, income or budgets. The balance still changes'.tr()),
-              value: _uncounted,
-              onChanged: (v) => setState(() => _uncounted = v)),
-        if (isNew)
-          Picker<Frequency?>(
-            label: 'Repeat'.tr(),
-            value: _repeat,
-            items: {null: 'Does not repeat'.tr(), for (final f in Frequency.values) f: f.label},
-            onChanged: (f) => setState(() => _repeat = f),
-          ),
-        if (_repeat != null && _type == TxType.expense)
-          SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('This is a subscription'.tr()),
-              value: _subscription,
-              onChanged: (v) => setState(() => _subscription = v)),
+        if (sent) ...fee,
+        if (widget.repeat != null || picture == 'subscription') ...repeats,
         if (_learned() != null)
           SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -416,6 +485,27 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               subtitle: Text('Keeps the kind, account and category you changed'.tr()),
               value: _remember,
               onChanged: (v) => setState(() => _remember = v)),
+        MoreOptions(
+          open: widget.edit != null && (widget.edit!.note.isNotEmpty || widget.edit!.uncounted || _photo != null),
+          children: [
+            TextInput(_note, 'Note'.tr(), lines: 3),
+            if (!sent) ...fee,
+            // A repeat posts many transactions, a receipt belongs to one.
+            if (_repeat == null)
+              PhotoField(_photo, (p) => setState(() {
+                    _photo = p;
+                    _photoChanged = true;
+                  })),
+            if (_repeat == null && _type != TxType.transfer)
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Leave out of totals'.tr()),
+                  subtitle: Text('Not in spending, income or budgets. The balance still changes'.tr()),
+                  value: _uncounted,
+                  onChanged: (v) => setState(() => _uncounted = v)),
+            if (widget.repeat == null && picture != 'subscription') ...repeats,
+          ],
+        ),
       ],
     );
   }

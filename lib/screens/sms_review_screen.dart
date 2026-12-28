@@ -15,7 +15,7 @@ import 'accounts_screen.dart';
 import 'capture_rules_screen.dart';
 import 'quick_entry_sheet.dart';
 
-/// Bank messages waiting for approval. Nothing is added without a tap.
+/// Bank messages waiting for approval. Nothing here is added without a tap.
 class SmsReviewScreen extends ConsumerStatefulWidget {
   const SmsReviewScreen({super.key});
 

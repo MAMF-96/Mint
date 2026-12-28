@@ -16,6 +16,7 @@ import 'package:mint/screens/settings_screen.dart';
 import 'package:mint/screens/sms_review_screen.dart';
 import 'package:mint/services/capture.dart';
 import 'package:mint/services/text_parser.dart';
+import 'package:mint/widgets/fields.dart';
 import 'package:mint/widgets/theme.dart';
 
 import 'helpers.dart';
@@ -213,6 +214,26 @@ void main() {
       expect(await db.balance(bank), -100000);
       expect(await db.balance(cash), 100000);
       expect((await db.ledgerDao.watchTransactions(ws).first).single.type, TxType.transfer);
+    });
+
+    test('a clear withdrawal is added by itself only when that is on, and from then', () async {
+      final repo = SettingsRepository(db);
+      Future<int> run() async => repo.addWithdrawals(AppSettings(await db.settingsDao.readSettings()), ws, egp);
+      const body = 'ATM withdrawal of EGP 1000 from card 1122';
+      await message(body, at: _day.subtract(const Duration(days: 3)));
+      await message(body);
+      await message('EGP 700 withdrawn from your account 1122'); // Not clear.
+      await message(body.replaceAll('1000', '300'), app: 'com.bank'); // Any app can post one.
+      await message('EGP 250 purchase at KFC with card 1122');
+      await db.settingsDao.put('smsImport', 'true');
+      expect(await run(), 0, reason: 'only from the first time on');
+      await db.settingsDao.put('autoCashSince', '');
+      expect(await run(), 0, reason: 'turned off');
+      await db.settingsDao.put('autoCashSince', '${_day.subtract(const Duration(hours: 1)).millisecondsSinceEpoch}');
+      expect(await run(), 1);
+      expect(await run(), 0);
+      expect((await db.balance(bank), await db.balance(cash)), (-100000, 100000));
+      expect(await db.settingsDao.watchPendingSms().first, hasLength(4));
     });
 
     test('a withdrawal is not certain with two cash accounts or loose wording', () async {
@@ -562,9 +583,9 @@ void main() {
       await tester.tap(find.text('Review'));
       await settle(tester);
       expect(find.textContaining('Remember for'), findsNothing);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Transfer'));
+      await tester.tap(find.text('Transfer'));
       await settle(tester);
-      await tester.tap(find.byType(DropdownButtonFormField<int?>).first);
+      await tester.tap(find.byType(AccountField).first);
       await settle(tester);
       await tester.tap(find.text('NBE (EGP)').last);
       await settle(tester);
@@ -611,7 +632,7 @@ void main() {
 
     testWidgets('settings explain notification access before Android opens', (tester) async {
       await tester.runAsync(open);
-      await start(tester, const SettingsScreen());
+      await start(tester, const SettingsScreen(part: SettingsPart.messages));
       expect(find.text('Tell me when a bank SMS arrives'), findsNothing);
       await tester.scrollUntilVisible(find.text('Read payment notifications'), 200, scrollable: find.byType(Scrollable).first);
       await tester.ensureVisible(find.text('Read payment notifications'));

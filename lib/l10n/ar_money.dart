@@ -27,7 +27,7 @@ const arMoney = <String, String>{
 
   // The categories and the account a new database starts with
   'Groceries': 'البقالة',
-  'Eating out': 'مطاعم',
+  'Eating out': 'أكل بالخارج',
   'Coffee': 'قهوة',
   'Transport': 'مواصلات',
   'Rent & home': 'الإيجار والمنزل',

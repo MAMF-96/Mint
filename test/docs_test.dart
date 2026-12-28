@@ -16,6 +16,7 @@ import 'package:mint/repositories/ledger_repository.dart';
 import 'package:mint/repositories/planning_repository.dart';
 import 'package:mint/screens/home_shell.dart';
 import 'package:mint/screens/lock_screen.dart';
+import 'package:mint/widgets/common.dart';
 import 'package:mint/services/update_service.dart';
 import 'package:mint/widgets/theme.dart';
 
@@ -234,6 +235,11 @@ void main() {
           await tester.pumpAndSettle();
         }
 
+        Future<void> view(String name) async {
+          await tester.tap(find.descendant(of: find.byType(PillTabs<int>).first, matching: find.text(name.tr())));
+          await tester.pumpAndSettle();
+        }
+
         await start(const HomeShell(), const AppLock(LockStatus.unlocked));
         if (dark) {
           await shot('dark');
@@ -243,14 +249,15 @@ void main() {
         await shot('home');
         await tab('Plan');
         await shot('plan');
-        await scrollTo("Gam'eya".tr());
+        await view('Goals');
         await shot('goals');
         await tab('Insights');
         await shot('insights');
-        await scrollTo('Budgets'.tr());
+        await view('Budgets');
         await shot('budgets');
         await tab('Wealth');
         await shot('wealth');
+        await view('What you own');
         await scrollTo(useArabic ? 'شهادة ادخار' : 'Savings certificate', alignment: 0.4);
         await tester.tap(find.text(useArabic ? 'شهادة ادخار' : 'Savings certificate').last);
         await shot('certificate');
@@ -268,6 +275,10 @@ void main() {
         await tab('Home');
         await tester.tap(find.byTooltip('Search transactions'.tr()));
         await shot('transactions');
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.settings_outlined));
+        await shot('settings');
         await tester.pumpWidget(const SizedBox());
         await start(const LockScreen(), const AppLock(LockStatus.locked, hasPin: true));
         await shot('lock');

@@ -27,12 +27,15 @@ class ExtraCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final base = ref.watch(settingsProvider).baseCurrency;
-    final tab = switch (card) {
-      HomeCard.goals || HomeCard.subscriptions || HomeCard.income => 'Plan',
-      HomeCard.owned => 'Wealth',
-      _ => 'Insights',
+    final (tab, view) = switch (card) {
+      HomeCard.income => ('Plan', 0),
+      HomeCard.subscriptions => ('Plan', 1),
+      HomeCard.goals => ('Plan', 3),
+      HomeCard.owned => ('Wealth', 2),
+      HomeCard.budgets => ('Insights', 1),
+      _ => ('Insights', 0),
     };
-    void open() => HomeShell.open(context, tab);
+    void open() => HomeShell.open(context, tab, view: view);
     Widget stats(List<(String, int)> stats, {String? note}) => InkWell(
           onTap: open,
           child: Padding(

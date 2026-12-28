@@ -33,8 +33,26 @@ import 'update_dialog.dart';
 void openRates(BuildContext context) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const RatesScreen()));
 
+/// The pages of Settings.
+enum SettingsPart {
+  look('Look & language', Icons.palette_outlined),
+  money('Money & categories', Icons.payments_outlined),
+  security('Security', Icons.lock_outline),
+  messages('Bank messages', Icons.sms_outlined),
+  backup('Backup & restore', Icons.save_alt),
+  about('About & updates', Icons.info_outline);
+
+  const SettingsPart(this._label, this.icon);
+  final String _label;
+  final IconData icon;
+  String get label => _label.tr();
+}
+
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.part});
+
+  /// Null for the list of all of them.
+  final SettingsPart? part;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,184 +76,241 @@ class SettingsScreen extends ConsumerWidget {
 
     final themes = {'system': 'System'.tr(), 'light': 'Light'.tr(), 'dark': 'Dark'.tr()};
     final messages = ref.watch(pendingSmsProvider).value?.length ?? 0;
-    return Scaffold(
-      appBar: AppBar(title: Text('Settings'.tr()), actions: [
-        IconButton(
-            tooltip: [
-              'Bank messages'.tr(),
-              if (messages > 0) trCount(messages, '{n} bank message to review', '{n} bank messages to review'),
-            ].join('. '),
-            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SmsReviewScreen())),
-            icon: Badge(isLabelVisible: messages > 0, label: Text('$messages'), child: const Icon(Icons.sms_outlined))),
-      ]),
-      body: ListView(padding: pagePadding, children: [
-        if (backupWarning(ref) case final warning?)
-          Notice(
-              icon: warning.failed ? Icons.sync_problem : Icons.save_alt,
-              warning: warning.failed,
-              text: warning.text,
-              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AutoBackupScreen()))),
-        Section('General'.tr(), children: [
-          ListTile(
-            title: Text('Main currency'.tr()),
-            subtitle: Text('Totals and budgets use it'.tr()),
-            trailing: Text(s.baseCurrency),
-            onTap: () => pick('Main currency'.tr(), s.baseCurrency, {for (final c in currencies) c: c},
-                (c) => ref.read(settingsRepoProvider).changeBaseCurrency(ref.read(ratesProvider), c)),
+    void go(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+
+    if (part == null) {
+      final warning = backupWarning(ref);
+      Widget row(SettingsPart p) => ListTile(
+          leading: Icon(p.icon),
+          title: Text(p.label),
+          subtitle: switch (p) {
+            SettingsPart.messages when messages > 0 =>
+              Text(trCount(messages, '{n} bank message to review', '{n} bank messages to review')),
+            SettingsPart.backup when warning != null => Text(warning.text),
+            _ => null,
+          },
+          trailing: Badge(
+              isLabelVisible: p == SettingsPart.messages && messages > 0 || p == SettingsPart.backup && warning != null,
+              child: const Icon(Icons.chevron_right)),
+          onTap: () => go(SettingsScreen(part: p)));
+      return Scaffold(
+        appBar: AppBar(title: Text('Settings'.tr())),
+        body: ListView(padding: pagePadding, children: [
+          Card(child: Column(children: divided([row(SettingsPart.look), row(SettingsPart.money), row(SettingsPart.security)]))),
+          gap,
+          Card(
+            child: Column(children: divided([
+              row(SettingsPart.messages),
+              ListTile(
+                  leading: const Icon(Icons.notifications_none),
+                  title: Text('Alerts'.tr()),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => go(const AlertsScreen())),
+              row(SettingsPart.backup),
+            ])),
           ),
-          ListTile(
-              title: Text('Exchange rates'.tr()),
-              subtitle: Text('Entered by hand'.tr()),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => openRates(context)),
-          ListTile(
-            title: Text('Month starts on'.tr()),
-            subtitle: Text('Set it to your payday'.tr()),
-            trailing: Text('Day {n}'.tr({'n': s.monthStartDay})),
-            onTap: () => pick('Month starts on day'.tr(), s.monthStartDay, {for (var d = 1; d <= 28; d++) d: '$d'},
-                (d) => dao.put('monthStartDay', '$d')),
-          ),
-          ListTile(
-              title: Text('Categories'.tr()),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                  context, MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()))),
-          ListTile(
-            title: Text('Theme'.tr()),
-            trailing: Text(themes[s.themeMode]!),
-            onTap: () => pick('Theme'.tr(), s.themeMode, themes, (t) => dao.put('themeMode', t)),
-          ),
-          ListTile(
-            title: Text('Language'.tr()),
-            trailing: Text(s.arabic ? 'العربية' : 'English'),
-            onTap: () => pick('Language'.tr(), s.arabic ? 'ar' : 'en', const {'en': 'English', 'ar': 'العربية'},
-                (l) => dao.put('language', l)),
-          ),
+          gap,
+          Card(child: row(SettingsPart.about)),
         ]),
-        Section('Security'.tr(), children: [
+      );
+    }
+    final rows = switch (part!) {
+      SettingsPart.look => [
+        ListTile(
+          leading: const Icon(Icons.dark_mode_outlined),
+          title: Text('Theme'.tr()),
+          trailing: Text(themes[s.themeMode]!),
+          onTap: () => pick('Theme'.tr(), s.themeMode, themes, (t) => dao.put('themeMode', t)),
+        ),
+        ListTile(
+          leading: const Icon(Icons.language),
+          title: Text('Language'.tr()),
+          trailing: Text(s.arabic ? 'العربية' : 'English'),
+          onTap: () => pick('Language'.tr(), s.arabic ? 'ar' : 'en', const {'en': 'English', 'ar': 'العربية'},
+              (l) => dao.put('language', l)),
+        ),
+      ],
+      SettingsPart.money => [
+        ListTile(
+          leading: const Icon(Icons.payments_outlined),
+          title: Text('Main currency'.tr()),
+          subtitle: Text('Totals and budgets use it'.tr()),
+          trailing: Text(s.baseCurrency),
+          onTap: () => pick('Main currency'.tr(), s.baseCurrency, {for (final c in currencies) c: c},
+              (c) => ref.read(settingsRepoProvider).changeBaseCurrency(ref.read(ratesProvider), c)),
+        ),
+        ListTile(
+            leading: const Icon(Icons.currency_exchange),
+            title: Text('Exchange rates'.tr()),
+            subtitle: Text('Entered by hand'.tr()),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openRates(context)),
+        ListTile(
+          leading: const Icon(Icons.event_outlined),
+          title: Text('Month starts on'.tr()),
+          subtitle: Text('Set it to your payday'.tr()),
+          trailing: Text('Day {n}'.tr({'n': s.monthStartDay})),
+          onTap: () => pick('Month starts on day'.tr(), s.monthStartDay, {for (var d = 1; d <= 28; d++) d: '$d'},
+              (d) => dao.put('monthStartDay', '$d')),
+        ),
+        ListTile(
+            leading: const Icon(Icons.category_outlined),
+            title: Text('Categories'.tr()),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => go(const CategoriesScreen())),
+      ],
+      SettingsPart.security => [
+        SwitchListTile(
+            secondary: const Icon(Icons.pin_outlined),
+            title: Text('PIN lock'.tr()),
+            subtitle: Text('Locks when you leave the app and hides it from screenshots'.tr()),
+            value: lock.hasPin,
+            onChanged: (on) => showSheet(context, PinSheet(remove: !on))),
+        if (lock.hasPin) ...[
+          ListTile(leading: const Icon(Icons.password), title: Text('Change PIN'.tr()), onTap: () => showSheet(context, const PinSheet())),
           SwitchListTile(
-              title: Text('PIN lock'.tr()),
-              subtitle: Text('Locks when you leave the app and hides it from screenshots'.tr()),
-              value: lock.hasPin,
-              onChanged: (on) => showSheet(context, PinSheet(remove: !on))),
-          if (lock.hasPin) ...[
-            ListTile(title: Text('Change PIN'.tr()), onTap: () => showSheet(context, const PinSheet())),
-            SwitchListTile(
-              title: Text('Fingerprint or face'.tr()),
-              value: lock.biometrics,
-              onChanged: (on) => guarded(context, () async {
-                final auth = ref.read(authProvider);
-                final notifier = ref.read(lockProvider.notifier);
-                if (on) {
-                  if (!await auth.biometricsAvailable()) {
-                    throw RuleException('Add a fingerprint or face in your phone settings first.'.tr());
-                  }
-                  if (!await notifier.whileAway(auth.authenticate)) return;
-                }
-                await notifier.setBiometrics(on);
-              }),
-            ),
-            SwitchListTile(
-                title: Text('Show amounts on widgets'.tr()),
-                subtitle: Text('Anyone holding this phone can see them on the home screen without the PIN.'.tr()),
-                value: s.widgetAmounts,
-                onChanged: (on) => guarded(context, () => dao.put('widgetAmounts', '$on'))),
-          ],
-          SwitchListTile(
-              title: Text('Hide amounts when face down'.tr()),
-              subtitle: Text('Lay the phone on its face while Mint is open. The eye on Home shows them again.'.tr()),
-              value: s.flipToHide,
-              onChanged: (on) => guarded(context, () async {
-                    if (on && !await GlanceNative.watchFlip(null)) {
-                      throw RuleException('This phone has no motion sensor.'.tr());
-                    }
-                    await dao.put('flipToHide', '$on');
-                  })),
-        ]),
-        Section('Automation'.tr(), children: [
-          ListTile(
-              title: Text('Alerts'.tr()),
-              subtitle: Text('Due dates, budgets, cards and your week'.tr()),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AlertsScreen()))),
-          SwitchListTile(
-            title: Text('Read bank SMS'.tr()),
-            subtitle: _SwitchNote('Finds payments in your inbox for you to approve. Read on this phone only.'.tr(),
-                on: s.smsImport, allowed: Native.hasSmsPermission),
-            value: s.smsImport,
+            secondary: const Icon(Icons.fingerprint),
+            title: Text('Fingerprint or face'.tr()),
+            value: lock.biometrics,
             onChanged: (on) => guarded(context, () async {
-              if (on && !await ref.read(lockProvider.notifier).whileAway(Native.requestSmsPermission)) {
-                throw RuleException('Allow SMS for Mint in your phone settings.'.tr());
-              }
-              await ref.read(captureProvider).setSmsImport(on);
+              final auth = ref.read(authProvider);
+              final notifier = ref.read(lockProvider.notifier);
               if (on) {
-                final n = await ref.read(settingsRepoProvider).scanSms(ref.read(settingsProvider), DateTime.now());
-                if (!context.mounted) return;
-                toast(context,
-                    n == 0 ? 'No bank messages found'.tr() : trCount(n, '{n} messages to review on Home', '{n} messages to review on Home'));
+                if (!await auth.biometricsAvailable()) {
+                  throw RuleException('Add a fingerprint or face in your phone settings first.'.tr());
+                }
+                if (!await notifier.whileAway(auth.authenticate)) return;
               }
+              await notifier.setBiometrics(on);
             }),
           ),
-          if (s.smsImport)
-            SwitchListTile(
-              title: Text('Tell me when a bank SMS arrives'.tr()),
-              subtitle: _SwitchNote('A notification to tap, without the amount or any name. The message is read when you open Mint.'.tr(),
-                  on: s.liveSms,
-                  allowed: () async =>
-                      await CaptureNative.hasLiveSms() && await ref.read(reminderProvider).hasPermission()),
-              value: s.liveSms,
-              onChanged: (on) => guarded(context, () async {
-                if (on) {
-                  final lock = ref.read(lockProvider.notifier);
-                  if (!await lock.whileAway(CaptureNative.requestLiveSms)) {
-                    throw RuleException('Allow SMS for Mint in your phone settings.'.tr());
+          SwitchListTile(
+              secondary: const Icon(Icons.widgets_outlined),
+              title: Text('Show amounts on widgets'.tr()),
+              subtitle: Text('Anyone holding this phone can see them on the home screen without the PIN.'.tr()),
+              value: s.widgetAmounts,
+              onChanged: (on) => guarded(context, () => dao.put('widgetAmounts', '$on'))),
+        ],
+        SwitchListTile(
+            secondary: const Icon(Icons.visibility_off_outlined),
+            title: Text('Hide amounts when face down'.tr()),
+            subtitle: Text('Lay the phone on its face while Mint is open. The eye on Home shows them again.'.tr()),
+            value: s.flipToHide,
+            onChanged: (on) => guarded(context, () async {
+                  if (on && !await GlanceNative.watchFlip(null)) {
+                    throw RuleException('This phone has no motion sensor.'.tr());
                   }
-                  if (!await lock.whileAway(ref.read(reminderProvider).requestPermission)) {
-                    throw RuleException('Android does not let Mint show notifications, so it cannot tell you. Allow notifications for Mint in your phone settings.'.tr());
-                  }
+                  await dao.put('flipToHide', '$on');
+                })),
+      ],
+      SettingsPart.messages => [
+        ListTile(
+            leading: const Icon(Icons.rate_review_outlined),
+            title: Text('Messages to review'.tr()),
+            trailing: Badge(
+                isLabelVisible: messages > 0, label: Text('$messages'), child: const Icon(Icons.chevron_right)),
+            onTap: () => go(const SmsReviewScreen())),
+        SwitchListTile(
+          secondary: const Icon(Icons.sms_outlined),
+          title: Text('Read bank SMS'.tr()),
+          subtitle: _SwitchNote('Finds payments in your inbox for you to approve. Read on this phone only.'.tr(),
+              on: s.smsImport, allowed: Native.hasSmsPermission),
+          value: s.smsImport,
+          onChanged: (on) => guarded(context, () async {
+            if (on && !await ref.read(lockProvider.notifier).whileAway(Native.requestSmsPermission)) {
+              throw RuleException('Allow SMS for Mint in your phone settings.'.tr());
+            }
+            await ref.read(captureProvider).setSmsImport(on);
+            if (on) {
+              final n = await ref.read(settingsRepoProvider).scanSms(ref.read(settingsProvider), DateTime.now());
+              if (!context.mounted) return;
+              toast(context,
+                  n == 0 ? 'No bank messages found'.tr() : trCount(n, '{n} message to review', '{n} messages to review'));
+            }
+          }),
+        ),
+        if (s.smsImport)
+          SwitchListTile(
+              secondary: const Icon(Icons.local_atm),
+              title: Text('Add ATM withdrawals by itself'.tr()),
+              subtitle: Text('New cash withdrawals move from your bank to your cash when Mint opens. Unclear messages still wait for you.'.tr()),
+              value: s.autoCash,
+              onChanged: (on) => guarded(
+                  context, () => dao.put('autoCashSince', on ? '${DateTime.now().millisecondsSinceEpoch}' : ''))),
+        if (s.smsImport)
+          SwitchListTile(
+            secondary: const Icon(Icons.mark_chat_unread_outlined),
+            title: Text('Tell me when a bank SMS arrives'.tr()),
+            subtitle: _SwitchNote('A notification to tap, without the amount or any name. The message is read when you open Mint.'.tr(),
+                on: s.liveSms,
+                allowed: () async =>
+                    await CaptureNative.hasLiveSms() && await ref.read(reminderProvider).hasPermission()),
+            value: s.liveSms,
+            onChanged: (on) => guarded(context, () async {
+              if (on) {
+                final lock = ref.read(lockProvider.notifier);
+                if (!await lock.whileAway(CaptureNative.requestLiveSms)) {
+                  throw RuleException('Allow SMS for Mint in your phone settings.'.tr());
                 }
-                await dao.put('liveSms', '$on');
-                await ref.read(captureProvider).applySettings();
-              }),
-            ),
-          SwitchListTile(
-            title: Text('Read payment notifications'.tr()),
-            subtitle: _SwitchNote('For banks and wallets that tell you in their app instead of by SMS. Kept on this phone only.'.tr(),
-                on: s.notificationImport, allowed: CaptureNative.hasNotificationAccess),
-            value: s.notificationImport,
-            onChanged: (on) => guarded(context, () => _setNotifications(context, ref, on)),
+                if (!await lock.whileAway(ref.read(reminderProvider).requestPermission)) {
+                  throw RuleException('Android does not let Mint show notifications, so it cannot tell you. Allow notifications for Mint in your phone settings.'.tr());
+                }
+              }
+              await dao.put('liveSms', '$on');
+              await ref.read(captureProvider).applySettings();
+            }),
           ),
-          if (s.notificationImport)
-            ListTile(
-              title: Text('Notification access in Android'.tr()),
-              trailing: const Icon(Icons.open_in_new),
-              onTap: () => guarded(
-                  context, () => ref.read(lockProvider.notifier).whileAway(CaptureNative.openNotificationAccess)),
-            ),
+        SwitchListTile(
+          secondary: const Icon(Icons.notifications_active_outlined),
+          title: Text('Read payment notifications'.tr()),
+          subtitle: _SwitchNote('For banks and wallets that tell you in their app instead of by SMS. Kept on this phone only.'.tr(),
+              on: s.notificationImport, allowed: CaptureNative.hasNotificationAccess),
+          value: s.notificationImport,
+          onChanged: (on) => guarded(context, () => _setNotifications(context, ref, on)),
+        ),
+        if (s.notificationImport)
           ListTile(
-              title: Text('Message rules'.tr()),
-              subtitle: Text('What Mint has learned about your bank messages'.tr()),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => openCaptureRules(context)),
-        ]),
-        const _BackupSection(),
-        Section('About'.tr(), children: [
-          const ListTile(title: Text('Mint ${UpdateService.version}')),
-          ListTile(
-              title: Text('Check for updates'.tr()),
-              subtitle: Text('From this project on GitHub'.tr()),
-              onTap: () => guarded(context, () async {
-                    final update = await UpdateService.newer();
-                    if (!context.mounted) return;
-                    if (update == null) return toast(context, 'You have the newest version'.tr());
-                    await offerUpdate(context, ref, update);
-                  })),
-          SwitchListTile(
-              title: Text('Check when Mint opens'.tr()),
-              subtitle: Text('This is the only time Mint goes online. It asks GitHub for the newest version and sends none of your data.'.tr()),
-              value: s.checkUpdates,
-              onChanged: (on) => guarded(context, () => dao.put('checkUpdates', '$on'))),
-        ]),
+            leading: const Icon(Icons.admin_panel_settings_outlined),
+            title: Text('Notification access in Android'.tr()),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => guarded(
+                context, () => ref.read(lockProvider.notifier).whileAway(CaptureNative.openNotificationAccess)),
+          ),
+        ListTile(
+            leading: const Icon(Icons.rule),
+            title: Text('Message rules'.tr()),
+            subtitle: Text('What Mint has learned about your bank messages'.tr()),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openCaptureRules(context)),
+      ],
+      SettingsPart.about => [
+        const ListTile(leading: Icon(Icons.info_outline), title: Text('Mint ${UpdateService.version}')),
+        ListTile(
+            leading: const Icon(Icons.system_update_outlined),
+            title: Text('Check for updates'.tr()),
+            subtitle: Text('From this project on GitHub'.tr()),
+            onTap: () => guarded(context, () async {
+                  final update = await UpdateService.newer();
+                  if (!context.mounted) return;
+                  if (update == null) return toast(context, 'You have the newest version'.tr());
+                  await offerUpdate(context, ref, update);
+                })),
+        SwitchListTile(
+            secondary: const Icon(Icons.autorenew),
+            title: Text('Check when Mint opens'.tr()),
+            subtitle: Text('This is the only time Mint goes online. It asks GitHub for the newest version and sends none of your data.'.tr()),
+            value: s.checkUpdates,
+            onChanged: (on) => guarded(context, () => dao.put('checkUpdates', '$on'))),
+      ],
+      SettingsPart.backup => const <Widget>[],
+    };
+    return Scaffold(
+      appBar: AppBar(title: Text(part!.label)),
+      body: ListView(padding: pagePadding, children: [
+        if (part == SettingsPart.backup)
+          const _BackupSection()
+        else
+          Card(child: Column(children: divided(rows))),
       ]),
     );
   }
@@ -390,77 +465,89 @@ class _BackupSection extends ConsumerWidget {
           if (context.mounted) await confirmImport(context, backup, result, account);
         });
 
-    return Section('Backup & restore'.tr(), children: [
-      ListTile(
-          leading: const Icon(Icons.save_alt),
-          title: Text('Export full backup'.tr()),
-          subtitle: Text('${'Last backup: {date}'.tr({'date': lastBackup == null ? 'Never'.tr() : shortDate(lastBackup)})}'
-              '${photosNote(ref.watch(photoSizeProvider).value)}'),
-          onTap: () async {
-            final kind = await askBackupKind(context);
-            if (kind == null || !context.mounted) return;
-            final sealed = kind.passphrase != null;
-            await save('mint-backup-$stamp.${sealed ? 'mint' : 'json'}',
-                sealed ? 'application/octet-stream' : 'application/json',
-                () async => sealed ? await Sealed.seal(await backup.exportJson(), kind.passphrase!) : await backup.exportJson(),
-                onSaved: () => db.settingsDao.put('lastBackupAt', DateTime.now().toIso8601String()));
-          }),
-      ListTile(
-          leading: const Icon(Icons.event_repeat),
-          title: Text('Automatic backup'.tr()),
-          subtitle: Text((ref.watch(settingsProvider.select((s) => s.autoBackup)) ? 'Every week' : 'Off').tr()),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AutoBackupScreen()))),
-      ListTile(
-        leading: const Icon(Icons.restore),
-        title: Text('Restore backup'.tr()),
-        subtitle: Text('Replaces everything in the app'.tr()),
-        onTap: () => guarded(context, () async {
-          var text = await open(['json', 'mint']);
-          if (text == null || !context.mounted) return;
-          if (Sealed.isSealed(text)) {
-            final file = Sealed.parse(text);
-            text = null;
-            await showSheet<void>(context, UnsealSheet(file, (t) => text = t));
-            if (text == null) return;
-          }
-          final file = backup.readBackup(text!);
-          final now = await db.transactions.count().getSingle();
-          if (!context.mounted) return;
-          if (!await confirm(context, 'Replace all data?'.tr(),
-              'Backup made: {date}\n'
-              'Transactions in the backup: {backup}\n'
-              'Transactions in Mint now: {now}\n\n'
-              'Everything now in Mint is deleted and replaced by the backup. This cannot be undone.'.tr({
-                'date': file.exportedAt == null ? 'date unknown'.tr() : shortDate(file.exportedAt!), //
-                'backup': file.transactions, 'now': now,
+    final warning = backupWarning(ref);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (warning != null)
+        Notice(
+            icon: warning.failed ? Icons.sync_problem : Icons.save_alt,
+            warning: warning.failed,
+            text: warning.text,
+            onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AutoBackupScreen()))),
+      gap,
+      Card(
+        child: Column(children: divided([
+          ListTile(
+              leading: const Icon(Icons.save_alt),
+              title: Text('Export full backup'.tr()),
+              subtitle: Text('${'Last backup: {date}'.tr({'date': lastBackup == null ? 'Never'.tr() : shortDate(lastBackup)})}'
+                  '${photosNote(ref.watch(photoSizeProvider).value)}'),
+              onTap: () async {
+                final kind = await askBackupKind(context);
+                if (kind == null || !context.mounted) return;
+                final sealed = kind.passphrase != null;
+                await save('mint-backup-$stamp.${sealed ? 'mint' : 'json'}',
+                    sealed ? 'application/octet-stream' : 'application/json',
+                    () async => sealed ? await Sealed.seal(await backup.exportJson(), kind.passphrase!) : await backup.exportJson(),
+                    onSaved: () => db.settingsDao.put('lastBackupAt', DateTime.now().toIso8601String()));
               }),
-              action: 'Replace'.tr())) {
-            return;
-          }
-          await backup.restore(file);
-          if (context.mounted) toast(context, 'Backup restored'.tr());
-        }),
-      ),
-      ListTile(
-          leading: const Icon(Icons.table_chart_outlined),
-          title: Text('Export transactions'.tr()),
-          subtitle: Text('CSV for Excel, or a report to print'.tr()),
-          onTap: () async {
-            ExportChoice? choice;
-            await showSheet<void>(context, ExportSheet((c) => choice = c));
-            if (choice case (:final from, :final to, :final report)?) {
-              await (report
-                  ? save('mint-report-$stamp.html', 'text/html', () => buildReport(ref, from, to))
-                  : save('mint-transactions-$stamp.csv', 'text/csv',
-                      () => backup.exportCsv(ref.workspaceId, from: from, to: to)));
-            }
-          }),
-      ListTile(
-        leading: const Icon(Icons.upload_file_outlined),
-        title: Text('Import transactions'.tr()),
-        subtitle: Text('A CSV file from your bank or another app'.tr()),
-        onTap: importCsv,
+          ListTile(
+              leading: const Icon(Icons.event_repeat),
+              title: Text('Automatic backup'.tr()),
+              subtitle: Text((ref.watch(settingsProvider.select((s) => s.autoBackup)) ? 'Every week' : 'Off').tr()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AutoBackupScreen()))),
+          ListTile(
+            leading: const Icon(Icons.restore),
+            title: Text('Restore backup'.tr()),
+            subtitle: Text('Replaces everything in the app'.tr()),
+            onTap: () => guarded(context, () async {
+              var text = await open(['json', 'mint']);
+              if (text == null || !context.mounted) return;
+              if (Sealed.isSealed(text)) {
+                final file = Sealed.parse(text);
+                text = null;
+                await showSheet<void>(context, UnsealSheet(file, (t) => text = t));
+                if (text == null) return;
+              }
+              final file = backup.readBackup(text!);
+              final now = await db.transactions.count().getSingle();
+              if (!context.mounted) return;
+              if (!await confirm(context, 'Replace all data?'.tr(),
+                  'Backup made: {date}\n'
+                  'Transactions in the backup: {backup}\n'
+                  'Transactions in Mint now: {now}\n\n'
+                  'Everything now in Mint is deleted and replaced by the backup. This cannot be undone.'.tr({
+                    'date': file.exportedAt == null ? 'date unknown'.tr() : shortDate(file.exportedAt!), //
+                    'backup': file.transactions, 'now': now,
+                  }),
+                  action: 'Replace'.tr())) {
+                return;
+              }
+              await backup.restore(file);
+              if (context.mounted) toast(context, 'Backup restored'.tr());
+            }),
+          ),
+          ListTile(
+              leading: const Icon(Icons.table_chart_outlined),
+              title: Text('Export transactions'.tr()),
+              subtitle: Text('CSV for Excel, or a report to print'.tr()),
+              onTap: () async {
+                ExportChoice? choice;
+                await showSheet<void>(context, ExportSheet((c) => choice = c));
+                if (choice case (:final from, :final to, :final report)?) {
+                  await (report
+                      ? save('mint-report-$stamp.html', 'text/html', () => buildReport(ref, from, to))
+                      : save('mint-transactions-$stamp.csv', 'text/csv',
+                          () => backup.exportCsv(ref.workspaceId, from: from, to: to)));
+                }
+              }),
+          ListTile(
+            leading: const Icon(Icons.upload_file_outlined),
+            title: Text('Import transactions'.tr()),
+            subtitle: Text('A CSV file from your bank or another app'.tr()),
+            onTap: importCsv,
+          ),
+        ])),
       ),
     ]);
   }
@@ -552,8 +639,16 @@ class CategoriesScreen extends ConsumerWidget {
   }
 }
 
+/// Asks for a new category and returns its id, or null when it was not saved.
+Future<int?> newCategory(BuildContext context, {required bool isIncome}) async {
+  int? id;
+  await showSheet<void>(context, _CategorySheet(isIncome: isIncome, onAdded: (added) => id = added));
+  return id;
+}
+
 class _CategorySheet extends ConsumerStatefulWidget {
-  const _CategorySheet({this.edit, required this.isIncome});
+  const _CategorySheet({this.edit, required this.isIncome, this.onAdded});
+  final ValueChanged<int>? onAdded;
   final Category? edit;
   final bool isIncome;
   @override
@@ -596,9 +691,11 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
             groupName: Value(typed == null
                 ? _group
                 : groups.where((g) => g.tr().toLowerCase() == typed.toLowerCase()).firstOrNull ?? typed));
-        c == null
-            ? await db.into(db.categories).insert(row)
-            : await (db.update(db.categories)..where((x) => x.id.equals(c.id))).write(row);
+        if (c == null) {
+          final id = await db.into(db.categories).insert(row);
+          return widget.onAdded?.call(id);
+        }
+        await (db.update(db.categories)..where((x) => x.id.equals(c.id))).write(row);
       },
       onDelete: c == null
           ? null

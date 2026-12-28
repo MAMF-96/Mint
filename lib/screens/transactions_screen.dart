@@ -247,7 +247,7 @@ class _BulkCategorySheetState extends ConsumerState<_BulkCategorySheet> {
         widget.onDone();
       },
       children: [
-        CategoryChips(categories: categories, selected: _category, onChanged: (id) => setState(() => _category = id)),
+        CategoryField(categories: categories, selected: _category, onChanged: (id) => setState(() => _category = id)),
       ],
     );
   }

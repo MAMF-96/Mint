@@ -178,13 +178,23 @@ extension MintColors on BuildContext {
 const categoryEmoji = <String, (String, Color)>{
   'groceries': ('🛒', Color(0xFF10B981)),
   'food': ('🍔', Color(0xFFF97316)),
+  'restaurant': ('🍽️', Color(0xFFEF4444)),
+  'delivery': ('🛵', Color(0xFFF59E0B)),
   'coffee': ('☕', Color(0xFFA16207)),
+  'drinks': ('🥤', Color(0xFFEC4899)),
   'transport': ('🚗', Color(0xFF3B82F6)),
+  'fuel': ('⛽', Color(0xFFEF4444)),
+  'car': ('🔧', Color(0xFF64748B)),
   'home': ('🏠', Color(0xFF0A7EA4)),
   'bills': ('💡', Color(0xFFF59E0B)),
   'phone': ('📶', Color(0xFF3B82F6)),
+  'laundry': ('🧺', Color(0xFF06B6D4)),
   'shopping': ('🛍️', Color(0xFFEC4899)),
-  'health': ('💊', Color(0xFFEF4444)),
+  'clothes': ('👕', Color(0xFF3B82F6)),
+  'health': ('🩺', Color(0xFFEF4444)),
+  'pharmacy': ('💊', Color(0xFF10B981)),
+  'sport': ('🏋️', Color(0xFFF59E0B)),
+  'care': ('🧴', Color(0xFF8B5CF6)),
   'education': ('🎓', Color(0xFF6366F1)),
   'fun': ('🎬', Color(0xFF8B5CF6)),
   'subscription': ('🔁', Color(0xFF06B6D4)),
@@ -194,6 +204,13 @@ const categoryEmoji = <String, (String, Color)>{
   'salary': ('💰', Color(0xFF10B981)),
   'business': ('💼', Color(0xFFA16207)),
   'gift': ('🎁', Color(0xFFEC4899)),
+  'kids': ('🧸', Color(0xFFF97316)),
+  'pet': ('🐾', Color(0xFFA16207)),
+  'device': ('💻', Color(0xFF6366F1)),
+  'donation': ('🤲', Color(0xFF10B981)),
+  'transfer': ('🔄', Color(0xFF3B82F6)),
+  'refund': ('💸', Color(0xFF10B981)),
+  'investment': ('📈', Color(0xFF10B981)),
   'office': ('🏢', Color(0xFF0A7EA4)),
   'other': ('🧾', Color(0xFF64748B)),
 };
@@ -214,6 +231,12 @@ const assetEmoji = <AssetKind, (String, Color)>{
   AssetKind.vehicle: ('🚗', Color(0xFF3B82F6)),
   AssetKind.business: ('💼', Color(0xFFA16207)),
   AssetKind.item: ('🔑', Color(0xFFEC4899)),
+};
+
+const moveLook = <MoneyMove, (String, Color)>{
+  MoneyMove.withdrawal: ('🏧', Color(0xFF3B82F6)),
+  MoneyMove.cardPayment: ('💳', Color(0xFF6366F1)),
+  MoneyMove.loan: ('🤝', Color(0xFF10B981)),
 };
 
 const circleLook = ('🔗', Color(0xFFF59E0B));

@@ -226,6 +226,41 @@ class HeroButton extends StatelessWidget {
       icon: Badge(isLabelVisible: dot, child: Icon(icon)));
 }
 
+/// The rare fields of a form, out of the way until asked for.
+class MoreOptions extends StatefulWidget {
+  const MoreOptions({super.key, this.open = false, required this.children});
+
+  /// Whether it starts open, as when one of them is already used.
+  final bool open;
+  final List<Widget> children;
+  @override
+  State<MoreOptions> createState() => _MoreOptionsState();
+}
+
+class _MoreOptionsState extends State<MoreOptions> {
+  late bool _open = widget.open;
+
+  @override
+  void didUpdateWidget(MoreOptions old) {
+    super.didUpdateWidget(old);
+    // A photo loads after the form is shown.
+    if (widget.open && !old.open) _open = true;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+        Semantics(
+          expanded: _open,
+          child: TextButton.icon(
+              style: TextButton.styleFrom(alignment: AlignmentDirectional.centerStart, minimumSize: const Size(48, 48)),
+              onPressed: () => setState(() => _open = !_open),
+              icon: Icon(_open ? Icons.expand_less : Icons.expand_more),
+              label: Text('More options'.tr())),
+        ),
+        if (_open) ...widget.children,
+      ]);
+}
+
 class EmptyHint extends StatelessWidget {
   const EmptyHint(this.text, {super.key});
   final String text;

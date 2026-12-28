@@ -89,7 +89,7 @@ class BackupService {
   /// Settings that say what this phone may read or write. A file never changes
   /// them: it could turn on reading of messages, or make encrypted backups plain.
   static bool _ownedByPhone(String key) =>
-      key.startsWith('autoBackup') || const {'widgetAmounts', 'smsImport', 'liveSms', 'notificationImport', 'checkUpdates'}.contains(key);
+      key.startsWith('autoBackup') || const {'widgetAmounts', 'smsImport', 'autoCashSince', 'liveSms', 'notificationImport', 'checkUpdates'}.contains(key);
 
   /// Replaces everything with the backup, except what [_ownedByPhone] names. On
   /// any problem nothing changes.
@@ -118,6 +118,7 @@ class BackupService {
           await db.select(t).get();
         }
         await db.select(db.workspaces).getSingle();
+        await db.addNewCategories();
         for (final MapEntry(:key, :value) in before.entries) {
           // A new phone has no list of apps never to read, so there the file's stays.
           if (_ownedByPhone(key) || key == 'blockedApps') await db.settingsDao.put(key, value);

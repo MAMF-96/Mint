@@ -209,7 +209,7 @@ void main() {
       has('Next income', ['Pay', '25 Mar 2027 · 15 days left', 'EGP 900']);
       has('What you own', ['EGP 0', 'EGP 70,000']);
       await tap(tester, inSection('Next income', find.text('Pay')));
-      expect(find.text('Recurring & subscriptions'), findsOneWidget);
+      expect(find.text('Your income'), findsOneWidget);
       await end(tester);
     });
   });
@@ -283,6 +283,7 @@ void main() {
         await db.planningDao.setBudget(ws, null, 100000, 80);
       });
       await start(tester, home: const Scaffold(body: BudgetsScreen()));
+      await tap(tester, find.text('Budgets'));
       Future<void> save(String amount, {String? scope}) async {
         await tap(tester, find.text('Whole month').first);
         await tester.enterText(find.widgetWithText(TextField, 'Monthly limit'), amount);
@@ -328,6 +329,7 @@ void main() {
         await add(1200, category: 'transport');
       });
       await start(tester, home: const Scaffold(body: BudgetsScreen()));
+      await tap(tester, find.text('Budgets'));
       expect(find.text('The other budgets add up to EGP 200 more than the whole month allows.'), findsOneWidget);
       final row = find.text('Show categories without a budget');
       final semantics = tester.ensureSemantics();
@@ -405,9 +407,30 @@ void main() {
       await end(tester);
 
       await start(tester, home: const Scaffold(body: SingleChildScrollView(child: QuickEntrySheet())));
-      double y(String text) => tester.getTopLeft(find.text(text)).dy;
+      await tap(tester, find.text('Category'));
+      double y(String text) => tester.getTopLeft(find.text(text).last).dy;
       expect(y('Small things'), greaterThan(y('Shopping & fun')));
       expect(y('Coffee'), greaterThan(y('Small things')));
+      await tap(tester, find.text('Coffee').last);
+      expect(find.byType(CategorySheet), findsNothing);
+      expect(find.text('Coffee'), findsOneWidget);
+      await tap(tester, find.byTooltip('Clear'));
+      expect(find.text('Coffee'), findsNothing);
+      await end(tester);
+    });
+
+    testWidgets('are searched, and a new one is made and chosen at once', (tester) async {
+      await start(tester, home: const Scaffold(body: SingleChildScrollView(child: QuickEntrySheet())));
+      await tap(tester, find.text('Category'));
+      await tester.enterText(find.widgetWithText(TextField, 'Search categories'), 'coff');
+      await tester.pumpAndSettle();
+      expect(find.text('Coffee'), findsOneWidget);
+      expect(find.text('Transport'), findsNothing);
+      await tap(tester, find.text('New category'));
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Padel');
+      await tap(tester, find.text('Save').last);
+      expect(find.byType(CategorySheet), findsNothing);
+      expect(find.text('Padel'), findsOneWidget);
       await end(tester);
     });
 
@@ -415,9 +438,8 @@ void main() {
       late List<Category> all;
       await tester.runAsync(() async => all = await db.ledgerDao.watchCategories(ws).first);
       await start(tester,
-          home: Scaffold(body: CategoryChips(categories: all.reversed.take(9).toList(), selected: null, onChanged: (_) {})));
-      expect(find.byType(ChoiceChip), findsNWidgets(9));
-      expect(find.byType(Text), findsNWidgets(18)); // A picture and a name each.
+          home: Scaffold(body: CategorySheet(all.reversed.take(9).toList())));
+      expect(find.byType(Text), findsNWidgets(19)); // The title, then a picture and a name each.
       await end(tester);
     });
   });
@@ -466,6 +488,7 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       await tab(tester, 'Insights');
+      await tap(tester, find.text('Budgets'.tr()).hitTestable().last);
       await tester.scrollUntilVisible(find.text('Show categories without a budget'.tr()), 200, scrollable: find.byType(Scrollable).first);
       await tap(tester, find.text('Show categories without a budget'.tr()));
       await scrollThrough();

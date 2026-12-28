@@ -23,11 +23,19 @@ import 'subscription_sheet.dart';
 import 'warranty_sheet.dart';
 
 /// Bills, subscriptions, debts, gam'eyas, goals and warranties.
-class PlanScreen extends ConsumerWidget {
+class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({super.key});
+  @override
+  ConsumerState<PlanScreen> createState() => _PlanScreenState();
+}
+
+class _PlanScreenState extends ConsumerState<PlanScreen> {
+  static const _few = 6;
+  bool _all = false;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final view = ref.watch(tabViewProvider('Plan'));
     final base = ref.watch(settingsProvider).baseCurrency;
     final rates = ref.watch(ratesProvider);
     final today = ref.watch(todayProvider);
@@ -85,134 +93,148 @@ class PlanScreen extends ConsumerWidget {
         ),
       ]),
       children: [
-      Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: Card(
-          child: ListTile(
-            leading: Mark(categoryEmoji['salary']!),
-            title: Text('Your income'.tr()),
-            subtitle: Text('{amount} still to come this month'.tr({'amount': formatMoney(ref.watch(incomeToComeProvider).total, base)})),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const IncomePage())),
+      const SizedBox(height: 16),
+      PillTabs<int>(
+          items: {0: 'Coming up'.tr(), 1: 'Repeats'.tr(), 2: 'Debts'.tr(), 3: 'Goals'.tr()},
+          value: view,
+          onChanged: (v) => ref.read(tabViewProvider('Plan').notifier).show(v)),
+      if (view == 0) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Card(
+            child: ListTile(
+              leading: Mark(categoryEmoji['salary']!),
+              title: Text('Your income'.tr()),
+              subtitle: Text('{amount} still to come this month'.tr({'amount': formatMoney(ref.watch(incomeToComeProvider).total, base)})),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const IncomePage())),
+            ),
           ),
         ),
-      ),
-      Section('Coming up'.tr(),
-          action: 'Calendar'.tr(),
-          onAction: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BillsCalendarPage())),
-          children: [
-        if (upcoming.isEmpty) EmptyHint('Bills, installments and card payments will show here.'.tr()),
-        for (final u in upcoming) UpcomingTile(u),
-      ]),
-      if (suggestions.isNotEmpty)
-        Section('Looks recurring'.tr(), children: [
-          for (final s in suggestions)
-            ListTile(
-              leading: Mark(const ('🔁', Color(0xFF06B6D4)), name: s.last.title),
-              title: Text(s.last.title),
-              subtitle: Text('{amount} every {unit}'
-                  .tr({'amount': formatMoney(s.last.amount, s.last.currency), 'unit': s.frequency.unit})),
-              trailing: TextButton(
-                  onPressed: () => guarded(context, () => ref.read(planningProvider).trackSuggestion(s)),
-                  child: Text('Track'.tr())),
-            ),
+        Section('Coming up'.tr(),
+            action: 'Calendar'.tr(),
+            onAction: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BillsCalendarPage())),
+            children: [
+          if (upcoming.isEmpty) EmptyHint('Bills, installments and card payments will show here.'.tr()),
+          for (final u in upcoming.take(_all ? upcoming.length : _few)) UpcomingTile(u),
+          if (upcoming.length > _few)
+            TextButton(
+                onPressed: () => setState(() => _all = !_all),
+                child: Text(_all ? 'Show fewer'.tr() : 'Show all {n}'.tr({'n': upcoming.length}))),
         ]),
-      Section(
-        'Recurring & subscriptions'.tr(),
-        action: 'Add'.tr(),
-        onAction: () => showSheet(context, const QuickEntrySheet(repeat: Frequency.monthly)),
-        children: [
-          if (rules.isEmpty) EmptyHint('Rent, salary, subscriptions and anything that repeats.'.tr()),
-          for (final r in rules)
-            ListTile(
-              leading: Mark((r.active ? '🔁' : '⏸️', const Color(0xFF06B6D4)), name: r.active ? r.title : ''),
-              title: Text(r.title),
-              subtitle: Text(r.active
-                  ? (r.autoPost ? '{frequency}, next {date}' : '{frequency}, next {date}, confirm by hand').tr({
-                      'frequency': r.frequency.label,
-                      'date': shortDate(occurrenceDate(r.startDate, r.frequency, r.occurrence)),
-                    })
-                  : 'Paused'.tr()),
-              trailing: RowMoney(formatMoney(r.amount, r.currency)),
-              onTap: () => showSheet(context, RuleSheet(r)),
-            ),
-          ListTile(
-            leading: const SizedBox(width: 44, child: Icon(Icons.add)),
-            title: Text('Add subscription'.tr()),
-            onTap: () => showSheet(context, const SubscriptionSheet()),
-          ),
-        ],
-      ),
-      Section('Debts & installments'.tr(),
+      ] else if (view == 1) ...[
+        Section(
+          'Recurring & subscriptions'.tr(),
           action: 'Add'.tr(),
-          boxed: debts.isEmpty,
-          onAction: () => showSheet(context, const DebtSheet()),
+          onAction: () => showSheet(context, const QuickEntrySheet(repeat: Frequency.monthly)),
           children: [
-            if (debts.isEmpty) EmptyHint('Track money you lent, money you owe, and installment plans.'.tr()),
-            for (final (i, d) in debts.indexed)
-              Card(
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(border: BorderDirectional(start: BorderSide(color: edges[i % edges.length], width: 4))),
-                  child: ShareRow(
-                    leading: Mark(d.debt.direction == DebtDirection.owedToMe
-                        ? ('🤝', const Color(0xFF10B981))
-                        : ('📅', const Color(0xFF6366F1)), name: d.debt.title),
-                    label: d.debt.title,
-                    value: d.isSettled ? 'Settled'.tr() : formatMoney(d.remaining, d.debt.currency),
-                    fraction: d.paid / d.debt.principal,
-                    detail: [
-                      d.debt.direction.label,
-                      if (d.debt.installments > 1) '{n} of {m} paid'.tr({'n': d.paidInstallments, 'm': d.debt.installments}),
-                      if (d.nextDue case final n?) nextDay(n, today),
-                    ].join(' · '),
-                    onTap: () => showSheet(context, DebtDetailSheet(d.debt.id)),
-                  ),
-                ),
+            if (rules.isEmpty) EmptyHint('Rent, salary, subscriptions and anything that repeats.'.tr()),
+            for (final r in rules)
+              ListTile(
+                leading: Mark((r.active ? '🔁' : '⏸️', const Color(0xFF06B6D4)), name: r.active ? r.title : ''),
+                title: Text(r.title),
+                subtitle: Text(r.active
+                    ? (r.autoPost ? '{frequency}, next {date}' : '{frequency}, next {date}, confirm by hand').tr({
+                        'frequency': r.frequency.label,
+                        'date': shortDate(occurrenceDate(r.startDate, r.frequency, r.occurrence)),
+                      })
+                    : 'Paused'.tr()),
+                trailing: RowMoney(formatMoney(r.amount, r.currency)),
+                onTap: () => showSheet(context, RuleSheet(r)),
+              ),
+            ListTile(
+              leading: const SizedBox(width: 44, child: Icon(Icons.add)),
+              title: Text('Add subscription'.tr()),
+              onTap: () => showSheet(context, const SubscriptionSheet()),
+            ),
+          ],
+        ),
+        if (suggestions.isNotEmpty)
+          Section('Looks recurring'.tr(), children: [
+            for (final s in suggestions)
+              ListTile(
+                leading: Mark(const ('🔁', Color(0xFF06B6D4)), name: s.last.title),
+                title: Text(s.last.title),
+                subtitle: Text('{amount} every {unit}'
+                    .tr({'amount': formatMoney(s.last.amount, s.last.currency), 'unit': s.frequency.unit})),
+                trailing: TextButton(
+                    onPressed: () => guarded(context, () => ref.read(planningProvider).trackSuggestion(s)),
+                    child: Text('Track'.tr())),
               ),
           ]),
-      Section("Gam'eya".tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const CircleSheet()), children: [
-        if (circles.isEmpty) EmptyHint('Track the shares you pay and the month you take the pot.'.tr()),
-        for (final c in circles)
-          ShareRow(
-            leading: const Mark(circleLook),
-            label: c.circle.name,
-            value: formatMoney(c.monthly, c.circle.currency),
-            fraction: c.paid / c.total,
-            detail: circleDetail(c, today),
-            onTap: () => showSheet(context, CircleDetailSheet(c.circle.id)),
-          ),
-      ]),
-      Section('Goals'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const GoalSheet()), children: [
-        if (goals.isEmpty) EmptyHint('Save toward something, or for Ramadan, Eid and school before they come.'.tr()),
-        MissingRates(goalsMissing(ref), onTap: () => openRates(context)),
-        for (final g in goals)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            leading: Mark((g.season?.emoji ?? '🎯', const Color(0xFF10B981))),
-            title: Text(g.name),
-            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${'{saved} of {target}'.tr({
-                    'saved': formatMoney(saved[g.id]!, g.currency),
-                    'target': formatMoney(g.target, g.currency),
-                  })}\n${_goalDetail(g, saved[g.id]!, today)}'),
-              Sprig(saved[g.id]! / g.target),
+      ] else if (view == 2) ...[
+        Section('Debts & installments'.tr(),
+            action: 'Add'.tr(),
+            boxed: debts.isEmpty,
+            onAction: () => showSheet(context, const DebtSheet()),
+            children: [
+              if (debts.isEmpty) EmptyHint('Track money you lent, money you owe, and installment plans.'.tr()),
+              for (final (i, d) in debts.indexed)
+                Card(
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(border: BorderDirectional(start: BorderSide(color: edges[i % edges.length], width: 4))),
+                    child: ShareRow(
+                      leading: Mark(d.debt.direction == DebtDirection.owedToMe
+                          ? ('🤝', const Color(0xFF10B981))
+                          : ('📅', const Color(0xFF6366F1)), name: d.debt.title),
+                      label: d.debt.title,
+                      value: d.isSettled ? 'Settled'.tr() : formatMoney(d.remaining, d.debt.currency),
+                      fraction: d.paid / d.debt.principal,
+                      detail: [
+                        d.debt.direction.label,
+                        if (d.debt.installments > 1) '{n} of {m} paid'.tr({'n': d.paidInstallments, 'm': d.debt.installments}),
+                        if (d.nextDue case final n?) nextDay(n, today),
+                      ].join(' · '),
+                      onTap: () => showSheet(context, DebtDetailSheet(d.debt.id)),
+                    ),
+                  ),
+                ),
             ]),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showSheet(context, GoalDetailSheet(g.id)),
-          ),
-      ]),
-      Section('Warranties'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const WarrantySheet()), children: [
-        if (warranties.isEmpty) EmptyHint('Keep the receipt photo here and know before the warranty ends.'.tr()),
-        for (final w in warranties)
-          ListTile(
-            leading: const Mark(warrantyLook),
-            title: Text(w.name),
-            subtitle: Text((w.expires.isBefore(today) ? 'Ended {date}' : 'Until {date}').tr({'date': shortDate(w.expires)})),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => openWarranty(context, ref, w),
-          ),
-      ]),
+        Section("Gam'eya".tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const CircleSheet()), children: [
+          if (circles.isEmpty) EmptyHint('Track the shares you pay and the month you take the pot.'.tr()),
+          for (final c in circles)
+            ShareRow(
+              leading: const Mark(circleLook),
+              label: c.circle.name,
+              value: formatMoney(c.monthly, c.circle.currency),
+              fraction: c.paid / c.total,
+              detail: circleDetail(c, today),
+              onTap: () => showSheet(context, CircleDetailSheet(c.circle.id)),
+            ),
+        ]),
+      ] else ...[
+        Section('Goals'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const GoalSheet()), children: [
+          if (goals.isEmpty) EmptyHint('Save toward something, or for Ramadan, Eid and school before they come.'.tr()),
+          MissingRates(goalsMissing(ref), onTap: () => openRates(context)),
+          for (final g in goals)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              leading: Mark((g.season?.emoji ?? '🎯', const Color(0xFF10B981))),
+              title: Text(g.name),
+              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${'{saved} of {target}'.tr({
+                      'saved': formatMoney(saved[g.id]!, g.currency),
+                      'target': formatMoney(g.target, g.currency),
+                    })}\n${_goalDetail(g, saved[g.id]!, today)}'),
+                Sprig(saved[g.id]! / g.target),
+              ]),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showSheet(context, GoalDetailSheet(g.id)),
+            ),
+        ]),
+        Section('Warranties'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const WarrantySheet()), children: [
+          if (warranties.isEmpty) EmptyHint('Keep the receipt photo here and know before the warranty ends.'.tr()),
+          for (final w in warranties)
+            ListTile(
+              leading: const Mark(warrantyLook),
+              title: Text(w.name),
+              subtitle: Text((w.expires.isBefore(today) ? 'Ended {date}' : 'Until {date}').tr({'date': shortDate(w.expires)})),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openWarranty(context, ref, w),
+            ),
+        ]),
+      ],
       ],
     );
   }

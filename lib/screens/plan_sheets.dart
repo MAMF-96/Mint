@@ -411,10 +411,6 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
               width: currencyWidth(context),
               child: CurrencyPicker(_currency, d == null ? (c) => setState(() => _currency = c) : null)),
         ]),
-        if (_installment && !toMe) ...[
-          MoneyField(_price, _currency, label: 'Cash price (optional)'.tr(), onChanged: (_) => setState(() {})),
-          if (cost != null) Semantics(liveRegion: true, child: Text(cost)),
-        ],
         if (sameEach || _kind == PlanKind.smaller)
           DateField(_due, (d) => setState(() => _due = dayOf(d)),
             label: _installment ? 'First due date'.tr() : 'Due date (optional)'.tr(), onClear: () => setState(() => _due = null)),
@@ -454,7 +450,13 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
               onChanged: (v) => setState(() => _account = v)),
           if (_account != null) DateField(_date, (d) => setState(() => _date = d)),
         ],
-        TextInput(_note, 'Note'.tr(), lines: 3),
+        MoreOptions(open: d != null && (d!.note.isNotEmpty || d!.fees > 0), children: [
+          if (_installment && !toMe) ...[
+            MoneyField(_price, _currency, label: 'Cash price (optional)'.tr(), onChanged: (_) => setState(() {})),
+            if (cost != null) Semantics(liveRegion: true, child: Text(cost)),
+          ],
+          TextInput(_note, 'Note'.tr(), lines: 3),
+        ]),
       ],
     );
   }

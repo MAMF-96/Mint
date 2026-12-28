@@ -464,6 +464,7 @@ void main() {
       await tap(tester, find.text('Paid in installments'));
       await tester.enterText(find.widgetWithText(TextField, 'Every month'), '1000');
       await tester.enterText(find.widgetWithText(TextField, 'Number of installments'), '10');
+      await tap(tester, find.text('More options'));
       await tester.enterText(find.widgetWithText(TextField, 'Cash price (optional)'), '8000');
       await tester.pumpAndSettle();
       expect(find.text('10000'), findsOneWidget);
@@ -582,6 +583,7 @@ void main() {
 
       await open(tester, AccountPage(flat.id), page: true);
       await tap(tester, find.byTooltip('Edit account'));
+      await tap(tester, find.text('More options'));
       await tap(tester, find.text('This is something I own, not an account'));
       await tap(tester, find.text('Move'));
       expect(find.byType(AccountPage), findsNothing);

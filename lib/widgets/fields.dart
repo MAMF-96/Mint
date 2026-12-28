@@ -146,42 +146,241 @@ class DateField extends StatelessWidget {
 List<String> groupsIn(List<Category> categories) =>
     {...categoryGroups, for (final c in categories) ?c.groupName}.toList();
 
-/// Spending categories by group, with the groups' names once there are many.
-class CategoryChips extends StatelessWidget {
-  const CategoryChips({super.key, required this.categories, required this.selected, required this.onChanged});
+/// The category, chosen on a sheet of its own.
+class CategoryField extends StatelessWidget {
+  const CategoryField(
+      {super.key, required this.categories, required this.selected, required this.onChanged, this.often = const [], this.onNew, this.onMove});
   final List<Category> categories;
   final int? selected;
   final ValueChanged<int?> onChanged;
 
-  static const _many = 12;
+  /// Offers [MoneyMove]s next to the categories.
+  final ValueChanged<MoneyMove>? onMove;
+
+  /// The ids used most, first.
+  final List<int> often;
+
+  /// Makes a new category and returns its id.
+  final Future<int?> Function()? onNew;
 
   @override
   Widget build(BuildContext context) {
-    final byGroup = [
+    final category = categories.where((c) => c.id == selected).firstOrNull;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        // Or the keyboard comes back over the form once the sheet closes.
+        FocusScope.of(context).unfocus();
+        final choice = await showSheet<Object>(
+            context, CategorySheet(categories, selected: selected, often: often, onNew: onNew, moves: onMove != null));
+        if (choice is MoneyMove) onMove!(choice);
+        if (choice is int) onChanged(choice);
+      },
+      child: InputDecorator(
+        isEmpty: category == null,
+        decoration: InputDecoration(
+          labelText: 'Category'.tr(),
+          suffixIcon: category == null
+              ? const Icon(Icons.chevron_right)
+              : IconButton(tooltip: 'Clear'.tr(), onPressed: () => onChanged(null), icon: const Icon(Icons.close)),
+        ),
+        child: Row(spacing: 8, children: [
+          if (category != null) ...[
+            Mark.category(category.icon, size: 28),
+            Expanded(child: Text(category.name.tr(), overflow: TextOverflow.ellipsis)),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Every category by group, those used most first. Closes with the id tapped,
+/// or with a [MoneyMove].
+class CategorySheet extends StatefulWidget {
+  const CategorySheet(this.categories, {super.key, this.selected, this.often = const [], this.onNew, this.moves = false});
+  final List<Category> categories;
+  final int? selected;
+  final bool moves;
+  final List<int> often;
+  final Future<int?> Function()? onNew;
+  @override
+  State<CategorySheet> createState() => _CategorySheetState();
+}
+
+class _CategorySheetState extends State<CategorySheet> {
+  static const _many = 12, _few = 4;
+  String _search = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final CategorySheet(:selected, :often, :onNew) = widget;
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final many = widget.categories.length > _many;
+    final categories = [
+      for (final c in widget.categories)
+        if (c.name.tr().toLowerCase().contains(_search) || c.name.toLowerCase().contains(_search)) c,
+    ];
+    final moves = [
+      if (widget.moves)
+        for (final m in MoneyMove.values) if (m.label.toLowerCase().contains(_search)) m,
+    ];
+    final groups = [
+      if (many && _search.isEmpty) ('Most used', [for (final id in often) ...categories.where((c) => c.id == id)].take(_few).toList()),
       for (final g in groupsIn(categories))
         (g, [for (final c in categories) if (!c.isIncome && groupOf(c.groupName, c.icon) == g) c]),
       (null, [for (final c in categories) if (c.isIncome) c]),
     ]..removeWhere((g) => g.$2.isEmpty);
-    Widget chips(Iterable<Category> all) => Wrap(spacing: 8, runSpacing: 4, children: [
-          for (final c in all)
-            ChoiceChip(
-              avatar: ExcludeSemantics(
-                  child: Text((categoryEmoji[c.icon] ?? categoryEmoji['other']!).$1, textScaler: TextScaler.noScaling)),
-              showCheckmark: false,
-              label: Text(c.name.tr()),
-              selected: c.id == selected,
-              onSelected: (on) => onChanged(on ? c.id : null),
+    Widget tile(Object value, String label, Widget mark) => Semantics(
+          button: true,
+          selected: value == selected,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => Navigator.pop(context, value),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: value == selected
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: scheme.primaryContainer,
+                      border: Border.all(color: scheme.primary, width: 1.5))
+                  : null,
+              child: Column(spacing: 6, children: [
+                mark,
+                Text(label,
+                    textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.bodySmall),
+              ]),
             ),
-        ]);
-    if (categories.length <= _many) return chips(byGroup.expand((g) => g.$2));
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (i, (name, all)) in byGroup.indexed) ...[
-        if (name != null)
-          Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : 8, bottom: 2),
-              child: Semantics(header: true, child: Text(name.tr(), style: Theme.of(context).textTheme.bodySmall))),
-        chips(all),
-      ],
-    ]);
+          ),
+        );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const SizedBox(width: 4),
+          Expanded(child: Text('Choose a category'.tr(), style: text.headlineSmall)),
+          IconButton.filledTonal(
+              tooltip: 'Close'.tr(), onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 20)),
+        ]),
+        gap,
+        if (many) ...[
+          TextField(
+              onChanged: (v) => setState(() => _search = v.trim().toLowerCase()),
+              decoration: InputDecoration(labelText: 'Search categories'.tr(), prefixIcon: const Icon(Icons.search))),
+          gap,
+        ],
+        Flexible(
+          child: SingleChildScrollView(
+            child: LayoutBuilder(builder: (context, box) {
+              // Wide enough for the longest single word.
+              final columns = ((box.maxWidth - 16) / MediaQuery.textScalerOf(context).scale(84)).floor().clamp(1, 8);
+              Widget card(String? name, List<Widget> tiles) => Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (name != null)
+                          Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                              child: Semantics(header: true, child: Text(name.tr(), style: text.titleSmall))),
+                        Wrap(children: [
+                          for (final t in tiles) SizedBox(width: ((box.maxWidth - 16) / columns).floorToDouble(), child: t),
+                        ]),
+                      ]),
+                    ),
+                  );
+              final cards = [
+                for (final (name, all) in groups)
+                  card(many ? name : null, [for (final c in all) tile(c.id, c.name.tr(), Mark.category(c.icon))]),
+              ];
+              if (moves.isNotEmpty) {
+                cards.insert(groups.firstOrNull?.$1 == 'Most used' ? 1 : 0,
+                    card('Not spending', [for (final m in moves) tile(m, m.label, Mark(moveLook[m]!))]));
+              }
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+                ...cards,
+                if (groups.isEmpty && moves.isEmpty) EmptyHint('No category has this name.'.tr()),
+                if (onNew != null)
+                  OutlinedButton.icon(
+                      onPressed: () async {
+                        final id = await onNew();
+                        if (id != null && context.mounted) Navigator.pop(context, id);
+                      },
+                      icon: const Icon(Icons.add),
+                      label: Text('New category'.tr())),
+              ]);
+            }),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// An account, chosen on a sheet that shows its bank's logo.
+class AccountField extends StatelessWidget {
+  const AccountField(
+      {super.key, required this.label, required this.accounts, required this.selected, required this.onChanged, this.mayBeNone = false});
+  final String label;
+  final List<Account> accounts;
+  final int? selected;
+  final ValueChanged<int?> onChanged;
+
+  /// Whether "No account" can be chosen.
+  final bool mayBeNone;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = accountItems(accounts, selected: selected);
+    final byId = {for (final a in accounts) a.id: a};
+    Widget mark(int id, double size) => Mark(accountEmoji[byId[id]!.type]!, name: byId[id]!.name, size: size);
+    final name = names[selected] ?? (mayBeNone ? 'No account'.tr() : null);
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        FocusScope.of(context).unfocus();
+        // In a record: null is an answer too.
+        final choice = await showSheet<(int?,)>(
+          context,
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                    child: Text(label, style: Theme.of(context).textTheme.headlineSmall)),
+                Card(
+                  child: Column(children: divided([
+                    if (mayBeNone)
+                      Builder(
+                          builder: (c) => ListTile(
+                              title: Text('No account'.tr()),
+                              trailing: selected == null ? const Icon(Icons.check) : null,
+                              onTap: () => Navigator.pop(c, (null,)))),
+                    for (final MapEntry(key: id, value: name) in names.entries)
+                      Builder(
+                          builder: (c) => ListTile(
+                              leading: mark(id, 40),
+                              title: Text(name),
+                              selected: id == selected,
+                              trailing: id == selected ? const Icon(Icons.check) : null,
+                              onTap: () => Navigator.pop(c, (id,)))),
+                  ])),
+                ),
+              ]),
+            ),
+          ),
+        );
+        if (choice != null) onChanged(choice.$1);
+      },
+      child: InputDecorator(
+        isEmpty: name == null,
+        decoration: InputDecoration(labelText: label, suffixIcon: const Icon(Icons.chevron_right)),
+        child: Row(spacing: 10, children: [
+          if (names.containsKey(selected)) mark(selected!, 28),
+          if (name != null) Expanded(child: Text(name, overflow: TextOverflow.ellipsis)),
+        ]),
+      ),
+    );
   }
 }

@@ -27,7 +27,7 @@ Everything stays on your phone. No account, no ads, no tracking, and it works wi
 
 1. **Download** the file that ends in `.apk` from the [download page](https://github.com/MAMF-96/Mint/releases/latest) on your Android phone, and open it. If Android asks, allow your browser to install apps.
 2. **Add your money.** Open **Wealth**, tap **+**, and add your bank account, card or wallet with the balance it has now. Cash is already there.
-3. **Set a monthly budget.** Open **Insights**, find **Budgets**, and choose how much you want to spend in a month.
+3. **Set a monthly budget.** Open **Insights**, tap **Budgets**, and choose how much you want to spend in a month.
 
 Now tap the big **+** whenever you spend something.
 
@@ -47,11 +47,13 @@ Do not want others to see? Tap the eye to hide every amount.
 <img align="right" src="docs/images/en-add.png" width="210" alt="Add transaction">
 
 - Type it the way you say it: "coffee 85" or "قهوة ٨٥". Or speak it with your keyboard's microphone.
-- Choose a category, an account and a date, and add a photo of the receipt.
+- Tap **Category** and choose from the pictures. The ones you use most come first.
+- Mint knows what is not spending. Choose **ATM withdrawal** and the money moves from your bank to your cash. Choose **Transfer** and Mint asks if it went to another account of yours or to someone else.
+- The form is short. A note, a photo of the receipt, repeating and other extras are under **More options**.
 - Move money between your own accounts without counting it as spending.
 - Make it repeat every week, month or year.
 - **Money that came back:** you paid 700 for dinner and a friend gave you 500? Open the expense and tap **Money came back**. Only your share, 200, counts as spending. It works for shop refunds too.
-- **InstaPay:** turn on **Sent with InstaPay** and Mint adds the fee for you.
+- **InstaPay:** turn on **Sent with InstaPay** under **More options**, and Mint adds the fee for you.
 - **Leave out of totals:** for money that passes through your account but is not yours.
 - Search and filter everything later.
 
@@ -67,9 +69,11 @@ Write "Netflix", "Vodafone" or the name of your bank, in English or Arabic, and 
 
 ### 💬 Let bank messages do the work (optional)
 
-Mint can read the SMS your bank sends and prepare the transaction for you. You check it and tap to add it. It can do the same with payment notifications from bank and wallet apps. Both are off until you turn them on in **Settings**, and the messages are read only on your phone. To see what is waiting, open **Settings** and tap the message icon at the top. If a message has a card number Mint does not know, tell it once which account it is.
+Mint can read the SMS your bank sends and prepare the transaction for you. You check it and tap to add it. It can do the same with payment notifications from bank and wallet apps. Both are off until you turn them on in **Settings**, **Bank messages**, and the messages are read only on your phone. To see what is waiting, open **Settings**, **Bank messages**, **Messages to review**. A dot on the settings icon tells you when something is waiting. Cash you take out of an ATM moves from your bank to your cash by itself when the message is clear. You can turn this off with **Add ATM withdrawals by itself**. If a message has a card number Mint does not know, tell it once which account it is.
 
 ### 📅 Plan: nothing forgotten
+
+Four buttons at the top split the page: **Coming up**, **Repeats**, **Debts** and **Goals**.
 
 <img align="right" src="docs/images/en-goals.png" width="210" alt="Debts, gam'eya and goals">
 
@@ -87,6 +91,8 @@ Turn reminders on in **Settings**, **Alerts**, **Due date reminders**.
 
 ### 📊 Insights: where did it go?
 
+Choose **Month**, **Budgets** or **Reports** at the top.
+
 <img align="right" src="docs/images/en-budgets.png" width="210" alt="Budgets and spending by category">
 
 - Income and spending month by month, and your spending by category or by group, such as Food & drinks.
@@ -101,7 +107,7 @@ Turn reminders on in **Settings**, **Alerts**, **Due date reminders**.
 
 <img align="right" src="docs/images/en-certificate.png" width="210" alt="A bank certificate with its interest and dates">
 
-Your wealth is shown in four parts, each with its own total. Turn off any part you do not want counted.
+Your wealth is shown in four parts, each with its own total. Turn off any part you do not want counted. Your accounts are under **Accounts**. Savings, property and zakat are under **What you own**.
 
 - **Money you can use:** cash, bank accounts, cards and wallets, in any currency. You can leave an account out of the total.
 - **Savings and investments:** bank certificates, gold, silver and funds.
@@ -131,8 +137,8 @@ You type in gold prices and exchange rates yourself, because Mint does not fetch
 <img align="right" src="docs/images/en-lock.png" width="210" alt="Lock screen">
 
 - Lock Mint with a **PIN**, then add your **fingerprint** or **face** if you like.
-- Turn on **Hide amounts when face down** in **Settings**. Then lay the phone on its face while Mint is open, and the amounts are hidden.
-- **Backup:** save a copy of your data yourself, or let Mint save one every week. You can protect it with a password. A dot on the settings icon means it is time for a new backup.
+- Turn on **Hide amounts when face down** in **Settings**, **Security**. Then lay the phone on its face while Mint is open, and the amounts are hidden.
+- **Backup:** save a copy of your data yourself, or let Mint save one every week. You can protect it with a password. Mint reminds you in **Settings** when it is time for a new one.
 - **Export** your transactions for Excel or as a report to print, and **import** them from a CSV file.
 
 <br clear="right">
@@ -142,27 +148,28 @@ You type in gold prices and exchange rates yourself, because Mint does not fetch
 <p>
 <img src="docs/images/en-dark.png" width="210" alt="Home in dark mode">
 <img src="docs/images/ar-home.png" width="210" alt="Home in Arabic">
+<img src="docs/images/en-settings.png" width="210" alt="Settings">
 </p>
 
 Light and dark, English and Arabic. Mint follows your phone, or you choose in **Settings**. Widgets put your balance, your next bills and an add button on your home screen.
 
 ## Updates
 
-When there is a new version, Home shows a notice. Tap it, tap **Update**, and Android asks you to confirm. Your data stays as it is. You can also look yourself: **Settings**, **About**, **Check for updates**.
+When there is a new version, Home shows a notice. Tap it, tap **Update**, and Android asks you to confirm. Your data stays as it is. You can also look yourself: **Settings**, **About & updates**, **Check for updates**.
 
 ## Questions
 
 **Does Mint need internet?**
-No. It goes online only to ask GitHub, the site that hosts Mint, if there is a new version. None of your data is sent, and you can turn this off in **Settings**, **About**.
+No. It goes online only to ask GitHub, the site that hosts Mint, if there is a new version. None of your data is sent, and you can turn this off in **Settings**, **About & updates**.
 
 **Can anyone see my data?**
 Only someone who can open your phone and Mint. Turn on the PIN lock to be safer.
 
 **What if I lose my phone?**
-Your data is only on the phone, so without a backup it is gone. Turn on **Automatic backup** in **Settings**, and keep a copy somewhere else, such as your computer.
+Your data is only on the phone, so without a backup it is gone. Turn on **Automatic backup** in **Settings**, **Backup & restore**, and keep a copy somewhere else, such as your computer.
 
 **How do I move to a new phone?**
-On the old phone: **Settings**, **Export full backup**. Send the file to the new phone, install Mint there, and choose **Restore backup**.
+On the old phone: **Settings**, **Backup & restore**, **Export full backup**. Send the file to the new phone, install Mint there, and choose **Restore backup**.
 
 **I forgot my backup password.**
 Nobody can open that backup, not even us. Make a new one while you still have the phone.
@@ -174,7 +181,7 @@ This can happen with apps from outside the Play Store. Open your phone's setting
 No, only Android.
 
 **How do I bring my data from another app?**
-Export it there as a CSV file and choose all dates. In Mint, open **Settings**, **Import transactions**, and choose the file. If the file has accounts, Mint asks what each one is: a bank account, a flat, a car. Certificates, gold and budgets are usually not in such files, so add them yourself.
+Export it there as a CSV file and choose all dates. In Mint, open **Settings**, **Backup & restore**, **Import transactions**, and choose the file. If the file has accounts, Mint asks what each one is: a bank account, a flat, a car. Certificates, gold and budgets are usually not in such files, so add them yourself.
 
 **My home or car is counted as money. How do I fix it?**
 Open **Wealth**, tap that account, then the pencil, and choose **This is something I own, not an account**.
@@ -191,4 +198,4 @@ Open **Wealth**, tap that account, then the pencil, and choose **This is somethi
 
 ---
 
-<sub>This page describes Mint 1.5.1. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>
+<sub>This page describes Mint 1.6.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>

@@ -430,6 +430,7 @@ void main() {
 
     testWidgets('a subscription is chosen from the Plan screen', (tester) async {
       await open(tester, const Scaffold(body: PlanScreen()), page: true);
+      await tap(tester, find.text('Repeats'));
       await tester.scrollUntilVisible(find.text('Add subscription'), 200, scrollable: find.byType(Scrollable).hitTestable().first);
       await tap(tester, find.text('Add subscription'));
       await type(tester, 'Search for a service', 'spot');

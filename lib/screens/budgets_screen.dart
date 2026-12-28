@@ -92,6 +92,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final view = ref.watch(tabViewProvider('Insights'));
     final base = ref.watch(settingsProvider).baseCurrency;
     final now = ref.watch(currentPeriodProvider);
     final period = now.shift(_offset);
@@ -119,121 +120,132 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     final lastDay = DateTime(period.end.year, period.end.month, period.end.day - 1);
 
     return TitledPage('Insights'.tr(), children: [
-      Pager(
-          period.start.day == 1
-              ? monthYear(period.start)
-              : '${shortDate(period.start)} – ${shortDate(lastDay)}',
-          previous: 'Previous month'.tr(),
-          next: 'Next month'.tr(),
-          onPrevious: _offset <= -11 ? null : () => setState(() => _offset--),
-          onNext: _offset >= 0 ? null : () => setState(() => _offset++)),
-      gap,
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            MoneyStats([
-              ('Income'.tr(), month.income),
-              ('Spending'.tr(), month.expense),
-              ('Saved'.tr(), month.income - month.expense),
-            ], base),
-            if (previous.expense > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                    change == 0
-                        ? 'Same spending as the month before'.tr()
-                        : (change > 0 ? '{amount} more than the month before' : '{amount} less than the month before')
-                            .tr({'amount': formatMoney(change.abs(), base)}),
-                    style: Theme.of(context).textTheme.bodySmall),
+      PillTabs<int>(
+          items: {0: 'Month'.tr(), 1: 'Budgets'.tr(), 2: 'Reports'.tr()},
+          value: view,
+          onChanged: (v) => ref.read(tabViewProvider('Insights').notifier).show(v)),
+      if (view < 2) ...[
+        gap,
+        Pager(
+            period.start.day == 1
+                ? monthYear(period.start)
+                : '${shortDate(period.start)} – ${shortDate(lastDay)}',
+            previous: 'Previous month'.tr(),
+            next: 'Next month'.tr(),
+            onPrevious: _offset <= -11 ? null : () => setState(() => _offset--),
+            onNext: _offset >= 0 ? null : () => setState(() => _offset++)),
+        MissingRates(month.missingRates, onTap: () => openRates(context)),
+      ],
+      if (view == 0) ...[
+        gap,
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              MoneyStats([
+                ('Income'.tr(), month.income),
+                ('Spending'.tr(), month.expense),
+                ('Saved'.tr(), month.income - month.expense),
+              ], base),
+              if (previous.expense > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                      change == 0
+                          ? 'Same spending as the month before'.tr()
+                          : (change > 0 ? '{amount} more than the month before' : '{amount} less than the month before')
+                              .tr({'amount': formatMoney(change.abs(), base)}),
+                      style: Theme.of(context).textTheme.bodySmall),
+                ),
+              const SizedBox(height: 20),
+              MonthlyBars(
+                months: months,
+                currency: base,
+                selected: period,
+                onSelect: (p) => setState(() {
+                  for (var i = -11; i <= 0; i++) {
+                    if (now.shift(i) == p) _offset = i;
+                  }
+                }),
               ),
-            const SizedBox(height: 20),
-            MonthlyBars(
-              months: months,
-              currency: base,
-              selected: period,
-              onSelect: (p) => setState(() {
-                for (var i = -11; i <= 0; i++) {
-                  if (now.shift(i) == p) _offset = i;
-                }
-              }),
-            ),
-          ]),
-        ),
-      ),
-      MissingRates(month.missingRates, onTap: () => openRates(context)),
-      if (_offset == 0 && forecast != null)
-        Section('Next {n} days'.tr({'n': upcomingWindow.inDays}), children: [
-          Padding(padding: const EdgeInsets.all(16), child: _Forecast(forecast.line, forecast.daily, base, now.end)),
-        ]),
-      Section('Look back'.tr(), children: [
-        for (final (icon, title, page) in const <(IconData, String, Widget)>[
-          (Icons.view_week_outlined, 'Weekly review', WeekScreen()),
-          (Icons.emoji_events_outlined, 'Year in review', YearScreen()),
-          (Icons.date_range, 'Report for any dates', RangeReportScreen()),
-        ])
-          ListTile(
-              leading: Icon(icon),
-              title: Text(title.tr()),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page))),
-      ]),
-      Section('Budgets'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, BudgetSheet(period: period)), children: [
-        if (budgets.isEmpty) EmptyHint('Set a monthly limit, overall or per category, and Mint warns you before you pass it.'.tr()),
-        for (final b in budgets)
-          BudgetRow(b, categories, base, onTap: () => showSheet(context, BudgetSheet(edit: b.budget, period: period))),
-        if (over > 0)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-                'The other budgets add up to {amount} more than the whole month allows.'.tr({'amount': formatMoney(over, base)}),
-                style: Theme.of(context).textTheme.bodySmall),
-          ),
-        if (unlimited.isNotEmpty)
-          Semantics(
-            expanded: _showUnlimited,
-            child: ListTile(
-              title: Text((_showUnlimited ? 'Without a budget' : 'Show categories without a budget').tr()),
-              trailing: Icon(_showUnlimited ? Icons.expand_less : Icons.expand_more),
-              onTap: () => setState(() => _showUnlimited = !_showUnlimited),
-            ),
-          ),
-        if (_showUnlimited)
-          for (final (c, spent) in unlimited)
-            ListTile(
-              leading: Mark.category(c.icon, size: 36),
-              title: Text(c.name.tr()),
-              subtitle: Text('{amount} spent'.tr({'amount': formatMoney(spent, base)})),
-              trailing: TextButton(
-                  onPressed: () => showSheet(context, BudgetSheet(category: c.id, period: period)),
-                  child: Text('Set'.tr(), semanticsLabel: 'Set a budget for {name}'.tr({'name': c.name.tr()}))),
-            ),
-      ]),
-      Section('Prices'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const PriceSheet()), children: [
-        if (prices.isEmpty) EmptyHint('Note what you pay for oil, rice or fuel and see how much dearer it gets.'.tr()),
-        if (inflation != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Your own inflation'.tr(), style: Theme.of(context).textTheme.bodySmall),
-              Text(formatChange(inflation), style: Theme.of(context).textTheme.headlineSmall),
-              Text('Average change against the oldest price of the last 12 months'.tr(),
-                  style: Theme.of(context).textTheme.bodySmall),
             ]),
           ),
-        for (final p in prices) PriceTile(p),
-      ]),
-      Section('Where it went'.tr(), children: [
-        CategoryBreakdown(
-          summary: month,
-          categories: categories,
-          groups: categoryGroupMap(ref),
-          currency: base,
-          rows: true,
-          onTap: (id) => openTxns(context, categories[id]?.name ?? 'Category'.tr(),
-              TxFilter(categoryId: id, from: period.start, to: period.end)),
         ),
-      ]),
+        Section('Where it went'.tr(), children: [
+          CategoryBreakdown(
+            summary: month,
+            categories: categories,
+            groups: categoryGroupMap(ref),
+            currency: base,
+            rows: true,
+            onTap: (id) => openTxns(context, categories[id]?.name ?? 'Category'.tr(),
+                TxFilter(categoryId: id, from: period.start, to: period.end)),
+          ),
+        ]),
+        if (_offset == 0 && forecast != null)
+          Section('Next {n} days'.tr({'n': upcomingWindow.inDays}), children: [
+            Padding(padding: const EdgeInsets.all(16), child: _Forecast(forecast.line, forecast.daily, base, now.end)),
+          ]),
+      ] else if (view == 1) ...[
+        Section('Budgets'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, BudgetSheet(period: period)), children: [
+          if (budgets.isEmpty) EmptyHint('Set a monthly limit, overall or per category, and Mint warns you before you pass it.'.tr()),
+          for (final b in budgets)
+            BudgetRow(b, categories, base, onTap: () => showSheet(context, BudgetSheet(edit: b.budget, period: period))),
+          if (over > 0)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                  'The other budgets add up to {amount} more than the whole month allows.'.tr({'amount': formatMoney(over, base)}),
+                  style: Theme.of(context).textTheme.bodySmall),
+            ),
+          if (unlimited.isNotEmpty)
+            Semantics(
+              expanded: _showUnlimited,
+              child: ListTile(
+                title: Text((_showUnlimited ? 'Without a budget' : 'Show categories without a budget').tr()),
+                trailing: Icon(_showUnlimited ? Icons.expand_less : Icons.expand_more),
+                onTap: () => setState(() => _showUnlimited = !_showUnlimited),
+              ),
+            ),
+          if (_showUnlimited)
+            for (final (c, spent) in unlimited)
+              ListTile(
+                leading: Mark.category(c.icon, size: 36),
+                title: Text(c.name.tr()),
+                subtitle: Text('{amount} spent'.tr({'amount': formatMoney(spent, base)})),
+                trailing: TextButton(
+                    onPressed: () => showSheet(context, BudgetSheet(category: c.id, period: period)),
+                    child: Text('Set'.tr(), semanticsLabel: 'Set a budget for {name}'.tr({'name': c.name.tr()}))),
+              ),
+        ]),
+      ] else ...[
+        Section('Look back'.tr(), children: [
+          for (final (icon, title, page) in const <(IconData, String, Widget)>[
+            (Icons.view_week_outlined, 'Weekly review', WeekScreen()),
+            (Icons.emoji_events_outlined, 'Year in review', YearScreen()),
+            (Icons.date_range, 'Report for any dates', RangeReportScreen()),
+          ])
+            ListTile(
+                leading: Icon(icon),
+                title: Text(title.tr()),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page))),
+        ]),
+        Section('Prices'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const PriceSheet()), children: [
+          if (prices.isEmpty) EmptyHint('Note what you pay for oil, rice or fuel and see how much dearer it gets.'.tr()),
+          if (inflation != null)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Your own inflation'.tr(), style: Theme.of(context).textTheme.bodySmall),
+                Text(formatChange(inflation), style: Theme.of(context).textTheme.headlineSmall),
+                Text('Average change against the oldest price of the last 12 months'.tr(),
+                    style: Theme.of(context).textTheme.bodySmall),
+              ]),
+            ),
+          for (final p in prices) PriceTile(p),
+        ]),
+      ],
     ]);
   }
 }

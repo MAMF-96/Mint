@@ -16,6 +16,8 @@ import 'package:mint/repositories/ledger_repository.dart';
 import 'package:mint/repositories/planning_repository.dart';
 import 'package:mint/screens/home_shell.dart';
 import 'package:mint/screens/lock_screen.dart';
+import 'package:mint/screens/settings_screen.dart';
+import 'package:mint/widgets/common.dart';
 import 'package:mint/widgets/theme.dart';
 
 import 'helpers.dart';
@@ -214,6 +216,14 @@ void main() {
         await shot(tester, '$label-1$i-$t');
         await scrollDown(tester);
         await shot(tester, '$label-1$i-${t}2');
+        Future<void> view(String name) async {
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+          await tester.pumpAndSettle();
+          await tester.tap(find.descendant(of: find.byType(PillTabs<int>).first, matching: find.text(name.tr())));
+          await tester.pumpAndSettle();
+          await shot(tester, '$label-4$i-$name');
+        }
+
         // The rest of the page, sheets included.
         Future<void> open(String english, String name, {bool page = false}) async {
           // The other names are the user's own.
@@ -236,17 +246,31 @@ void main() {
 
         switch (t) {
           case 'Wealth':
+            await view('Accounts');
+            await view('What you own');
             await open('Zakat so far', 'zakat', page: true);
           case 'Plan':
+            await view('Repeats');
+            await view('Debts');
             await open("Work gam'eya", 'circle');
+            await view('Goals');
             await open('Ramadan', 'season');
             await open('Washing machine', 'warranty');
           case 'Insights':
+            await view('Budgets');
+            await view('Reports');
             await open('Cooking oil, 1 litre', 'price');
         }
       }
       await tester.tap(find.byTooltip('Add transaction'.tr()));
       await shot(tester, '$label-20-add');
+      await tester.tap(find.text('Category'.tr()));
+      await shot(tester, '$label-20-category');
+      await tester.tap(find.byTooltip('Close'.tr()).last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('More options'.tr()));
+      await tester.tap(find.text('More options'.tr()));
+      await shot(tester, '$label-20-more');
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       await tab(tester, 'Home'.tr());
@@ -260,8 +284,12 @@ void main() {
       await shot(tester, '$label-21-settings');
       expect(noBackup, findsOneWidget);
       expect(find.byIcon(Icons.sms_outlined), findsOneWidget);
-      await scrollDown(tester);
-      await shot(tester, '$label-22-settings2');
+      for (final p in SettingsPart.values) {
+        await tester.tap(find.text(p.label));
+        await shot(tester, '$label-22-settings-${p.name}');
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+      }
       await tester.pumpWidget(const SizedBox());
     });
   }
