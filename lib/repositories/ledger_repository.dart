@@ -2,9 +2,11 @@ import 'package:drift/drift.dart';
 
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/home_card.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
 import '../services/text_parser.dart';
+import 'settings_repository.dart';
 
 /// A rule was broken. [message] is shown to the user as is.
 class RuleException implements Exception {
@@ -143,6 +145,53 @@ class LedgerRepository {
   }
 
   Future<void> deleteTag(Tag tag) => (db.delete(db.tags)..where((t) => t.id.equals(tag.id))).go();
+
+  /// Adds [t] once more, dated now, with its parts and tags but not its refunds, photo or repeat.
+  Future<int> addAgain(Txn t, Rates rates) async => saveTxn(
+        workspaceId: t.workspaceId, type: t.type, amount: t.amount, currency: t.currency,
+        account: t.accountId == null ? null : await db.ledgerDao.account(t.accountId!),
+        toAccount: t.toAccountId == null ? null : await db.ledgerDao.account(t.toAccountId!),
+        categoryId: t.categoryId, date: DateTime.now(), title: t.title, note: t.note, uncounted: t.uncounted,
+        parts: await _partsOf(t.id),
+        tags: {for (final x in await (db.select(db.txnTags)..where((x) => x.txnId.equals(t.id))).get()) x.tagId},
+        rates: rates);
+
+  /// Adds the row, or changes the one with its id. The first one puts the shortcuts on Home.
+  Future<void> saveTemplate(TemplatesCompanion row) => db.transaction(() async {
+        if (row.id.present) {
+          await (db.update(db.templates)..where((t) => t.id.equals(row.id.value))).write(row);
+          return;
+        }
+        if ((await db.select(db.templates).get()).isEmpty) {
+          // Not readSettings(): waiting for its stream in here held up the save.
+          final cards = AppSettings({for (final s in await db.select(db.settings).get()) s.key: s.value}).homeCards;
+          if (!cards.contains(HomeCard.shortcuts)) {
+            await db.settingsDao.put('homeCards', [HomeCard.shortcuts, ...cards].map((c) => c.name).join(','));
+          }
+        }
+        await db.into(db.templates).insert(row);
+      });
+
+  Future<void> deleteTemplate(int id) => (db.delete(db.templates)..where((t) => t.id.equals(id))).go();
+
+  /// Adds the transaction of [t] dated now and returns its id. Null when an
+  /// account has to be chosen first: the side of a transfer that is closed or
+  /// gone is not guessed, while anything else goes to the first open account,
+  /// one in the same currency if there is any.
+  Future<int?> useTemplate(Template t, Rates rates) async {
+    final open = await (db.select(db.accounts)
+          ..where((a) => a.workspaceId.equals(t.workspaceId) & a.archived.equals(false))
+          ..orderBy([(a) => OrderingTerm.desc(a.isDefault), (a) => OrderingTerm(expression: a.id)]))
+        .get();
+    Account? find(int? id) => open.where((a) => a.id == id).firstOrNull;
+    final transfer = t.type == TxType.transfer, to = find(t.toAccountId);
+    final account = find(t.accountId) ??
+        (transfer ? null : open.where((a) => a.currency == t.currency).firstOrNull ?? open.firstOrNull);
+    if (account == null || (transfer && to == null)) return null;
+    return saveTxn(
+        workspaceId: t.workspaceId, type: t.type, amount: t.amount, currency: t.currency, account: account,
+        toAccount: to, categoryId: t.categoryId, date: DateTime.now(), title: t.title, rates: rates);
+  }
 
   Future<List<Refund>> _refundsOf(int txn) =>
       (db.select(db.refunds)..where((r) => r.refundId.equals(txn) | r.expenseId.equals(txn))).get();
