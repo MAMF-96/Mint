@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mint/data/db/database.dart';
 import 'package:mint/models/dates.dart';
@@ -147,5 +149,16 @@ void main() {
     expect(hash.map((b) => b.toRadixString(16).padLeft(2, '0')).join(),
         'c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a');
     expect([4, 5, 6, 40].map((n) => lockoutFor(n).inSeconds), [0, 30, 60, 3600]);
+  });
+
+  test('one English text has one Arabic text', () {
+    final entry = RegExp(r"""(?:^|,)\s*(['"])(.+?)\1:\s*(['"])(.*?)\3(?=,)""", multiLine: true);
+    final seen = <String, String>{};
+    for (final f in Directory('lib/l10n').listSync().whereType<File>()) {
+      for (final m in entry.allMatches(f.readAsStringSync())) {
+        expect(seen.putIfAbsent(m[2]!, () => m[4]!), m[4], reason: '${m[2]} is translated twice');
+      }
+    }
+    expect(seen.length, greaterThan(500));
   });
 }

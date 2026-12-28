@@ -6,7 +6,6 @@ const arApp = <String, String>{
   'In {n} days': 'غدًا|بعد يومين|بعد {n} أيام|بعد {n} يومًا',
   'next {day}': 'القادم {day}',
   '{currencies} not included in totals. Set the exchange rate.': '{currencies} غير محسوبة في الإجمالي. حدد سعر الصرف.',
-  'Could not save: {error}': 'تعذر الحفظ: {error}',
   'That did not work': 'لم تنجح العملية',
   'OK': 'حسنًا',
   'Close': 'إغلاق',
@@ -79,7 +78,6 @@ const arApp = <String, String>{
           'لا تحذف تطبيق Mint، لأن ذلك يحذف البيانات.\n\n{error}',
 
   // Home
-  'Total balance': 'إجمالي الرصيد',
   'Set a monthly budget to see what is safe to spend': 'حدد ميزانية شهرية لتعرف المتاح للصرف',
   'Spent': 'المصروفات',
   'Transfer between accounts': 'تحويل بين الحسابات',
@@ -90,7 +88,6 @@ const arApp = <String, String>{
       'رسالة بنكية واحدة للمراجعة|رسالتان بنكيتان للمراجعة|{n} رسائل بنكية للمراجعة|{n} رسالة بنكية للمراجعة',
   'Budget used: {list}': 'المستخدم من الميزانية: {list}',
   'whole month': 'الشهر كله',
-  'Start with the cash you have now': 'ابدأ بالنقدية المتاحة معك الآن',
   'You have no backup. If you lose this phone, your data is gone.': 'لا توجد نسخة احتياطية. إذا فقدت الهاتف ستفقد بياناتك.',
   'Last backup: {date}. Make a new one.': 'آخر نسخة احتياطية: {date}. أنشئ نسخة جديدة.',
   'Nothing here yet. Tap + to add your first transaction.': 'لا يوجد شيء هنا بعد. اضغط + لإضافة أول معاملة.',

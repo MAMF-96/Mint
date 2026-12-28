@@ -45,7 +45,6 @@ const arGlance = <String, String>{
 
   // Alerts page
   'Alerts': 'التنبيهات',
-  'Due dates, budgets, cards and your week': 'المواعيد والميزانيات والبطاقات وأسبوعك',
   'Alerts come from this phone only. They are hidden on the lock screen and never show an amount.':
       'التنبيهات تأتي من هذا الهاتف فقط. لا تظهر على شاشة القفل ولا تعرض أي مبلغ.',
   'Reminders': 'التذكيرات',

@@ -5,7 +5,7 @@
 
 Mint is a money app for your personal spending. Write down what you spend, and it shows what is safe to spend today, which bills are coming, and how your savings grow.
 
-Everything stays on your phone. No account, no ads, no tracking, and it works without internet.
+Everything stays on your phone. No account, no ads, no tracking, and it works without internet. If you are online, Mint can also bring today's currency and gold prices.
 
 <p align="center">
 <img src="docs/images/en-home.png" width="24%" alt="Home: safe to spend today, accounts and recent transactions">
@@ -18,7 +18,7 @@ Everything stays on your phone. No account, no ads, no tracking, and it works wi
 
 - 🌿 **One number to look at.** "Safe to spend today" takes your bills into account, so there are no surprises at the end of the month.
 - 🔒 **Private.** Your data never leaves your phone.
-- ✍️ **Quick.** Type "coffee 85", tap **Save**, done.
+- ✍️ **Quick.** One tap adds your usual coffee.
 - 🇪🇬 **Made for life in Egypt.** Gam'eya, installments, gold, zakat, Ramadan and Eid savings, and bank messages.
 - 🌍 **Arabic and English,** light and dark, and many currencies.
 - 💚 **Free.**
@@ -26,12 +26,12 @@ Everything stays on your phone. No account, no ads, no tracking, and it works wi
 ## Get started in 3 minutes
 
 1. **Download** the file that ends in `.apk` from the [download page](https://github.com/MAMF-96/Mint/releases/latest) on your Android phone, and open it. If Android asks, allow your browser to install apps.
-2. **Add your money.** On **Home**, tap **Add** next to **Accounts**. Choose a bank account, a card or a wallet, pick yours by its logo, and type the balance it has now. Cash is already there.
+2. **Add your money.** Mint asks how much cash you have now. For a bank account, a card or a wallet, tap the **+** card at the end of your accounts on **Home**, pick yours by its logo, and type the balance it has now.
 3. **Set a monthly budget.** Open **Insights**, tap **Budgets**, and choose how much you want to spend in a month.
 
 Now tap the big **+** whenever you spend something.
 
-To add anything else, tap the big **+**, then **An account, subscription or something else**. The list has three parts: **Accounts**, **What you own** (gold, certificates, your home or car) and **Plan** (subscriptions, bills, salary, installments, gam'eya, goals). The **Add** button in **Home**, **Plan** and **Wealth** shows the same list.
+To add anything else, tap the big **+**, then **An account, subscription or something else** at the bottom. The list has three parts: **Accounts**, **What you own** (gold, certificates, your home or car) and **Plan** (subscriptions, bills, salary, installments, gam'eya, goals). The **Add** button in **Plan** and **Wealth** shows the same list.
 
 <p align="center">
 <img src="docs/images/en-menu.png" width="210" alt="The list of everything you can add">
@@ -56,12 +56,16 @@ Do not want others to see? Tap the eye to hide every amount.
 
 <img align="right" src="docs/images/en-add.png" width="210" alt="Add transaction">
 
-- Type it the way you say it: "coffee 85" or "قهوة ٨٥". Or speak it with your keyboard's microphone.
-- Tap **Category** and choose from the pictures. The ones you use most come first.
+- Type the amount, tap **Category** and choose from the pictures. The ones you use most come first.
+- Or type it the way you say it, under **More options**: "coffee 85" or "قهوة ٨٥".
+- **Shortcuts:** turn on **Save as a shortcut** for something you often buy. After that one tap adds it again.
+- **Split it:** one supermarket bill can be part food and part cleaning. Tap **Split between categories**.
+- **Share the cost:** you paid for everyone? Tap **Share the cost with others**. Only your share counts as spending, and Mint remembers who owes you.
+- **Tags:** put a tag such as "Summer trip" on spending from any category, then see what the whole trip cost.
 - Mint knows what is not spending. Choose **ATM withdrawal** and the money moves from your bank to your cash. Choose **Transfer** and Mint asks if it went to another account of yours or to someone else.
 - The form is short. A note, a photo of the receipt, repeating and other extras are under **More options**.
 - Move money between your own accounts without counting it as spending.
-- Make it repeat every week, month or year.
+- Make it repeat every week, month or year. When a bill is due, tap it, check the amount and tap **Paid now**.
 - **Money that came back:** you paid 700 for dinner and a friend gave you 500? Add 500, choose the category **Refund**, save, and tick the dinner. The 500 is taken off the dinner, so only your share, 200, counts as spending, and nothing is added to your income. One refund can be shared between several purchases. You can also open the dinner itself and tap **Money came back**.
 - **InstaPay:** turn on **Sent with InstaPay** under **More options**, and Mint adds the fee for you.
 - **Leave out of totals:** for money that passes through your account but is not yours.
@@ -96,8 +100,8 @@ Four buttons at the top split the page: **Coming up**, **Repeats**, **Debts** an
 - **Your income:** what you expect this month, what has arrived, and what you have left to spend.
 - **Debts and installments:** what you owe, what others owe you, and what is left. Pay every week, month, 3 months or year, in equal payments, payments that get smaller, or different amounts such as for a flat. Installments on a credit card go on it by themselves. Tap what you bought and who you pay, such as a phone from valU, and Mint writes the name for you.
 - **Gam'eya:** tap your month on a calendar. Mint shows what you pay, what you take and when, and keeps the shares you paid.
+- **Pay debts sooner:** type an extra amount you can pay each month, and see when you will be free of debt and how much interest you save.
 - **Goals:** save for a car, a trip, Ramadan, Eid or school, and watch the branch grow leaves. Your gold, certificates and gam'eyas can count toward a goal.
-- **Warranties:** keep the receipt photo and get a reminder before the warranty ends.
 
 Turn reminders on in **Settings**, **Alerts**, **Due date reminders**.
 
@@ -124,9 +128,9 @@ Choose **Month**, **Budgets** or **Reports** at the top.
 <img align="right" src="docs/images/en-budgets.png" width="210" alt="Budgets and spending by category">
 
 - Income and spending month by month, and your spending by category or by group, such as Food & drinks.
-- **Budgets** for the whole month or for one category, every month or this month only, with a warning before you go over.
+- **Budgets** for the whole month or for one category, with a warning before you go over. What is left can move to the next month.
+- **Budgets for other dates:** set a limit for a trip or a wedding, or for every week.
 - **Next 45 days:** how much money you will probably have.
-- **Prices:** note what you pay for oil or rice and see how much dearer it gets.
 - A **weekly review** and a **year in review**.
 
 <br clear="right">
@@ -135,7 +139,7 @@ Choose **Month**, **Budgets** or **Reports** at the top.
 
 <img align="right" src="docs/images/en-certificate.png" width="210" alt="A bank certificate with its interest and dates">
 
-Your wealth is shown in four parts, each with its own total. Turn off any part you do not want counted. Your accounts are under **Accounts**. Savings, property and zakat are under **What you own**.
+Your wealth is shown in four parts, each with its own total. Turn off any part you do not want counted. Your accounts are under **Accounts**. Savings, property, warranties and zakat are under **What you own**.
 
 - **Money you can use:** cash, bank accounts, cards and wallets, in any currency. You can leave an account out of the total.
 - **Savings and investments:** bank certificates, gold, silver and funds.
@@ -155,8 +159,8 @@ Tap **Add** to add any of them.
 <img align="right" src="docs/images/en-zakat.png" width="210" alt="Zakat">
 
 - **Zakat:** Mint works it out from what you choose to count, and reminds you when it is due.
-
-You type in gold prices and exchange rates yourself, because Mint does not fetch them from the internet. It reminds you when they are old.
+- **Warranties:** keep the receipt photo and get a reminder before the warranty ends.
+- **Prices from the internet:** Mint brings the world prices of currencies, gold and silver by itself, up to twice a day. Shops and banks in Egypt may differ, so you can type your own price and Mint keeps it. You can turn this off in **Settings**.
 
 <br clear="right">
 
@@ -166,7 +170,7 @@ You type in gold prices and exchange rates yourself, because Mint does not fetch
 
 - Lock Mint with a **PIN**, then add your **fingerprint** or **face** if you like.
 - Turn on **Hide amounts when face down** in **Settings**, **Security**. Then lay the phone on its face while Mint is open, and the amounts are hidden.
-- **Backup:** save a copy of your data yourself, or let Mint save one every week. You can protect it with a password. Mint reminds you in **Settings** when it is time for a new one.
+- **Backup:** save a copy of your data yourself, or let Mint save one every week. Mint asks for a password to protect it. Mint reminds you in **Settings** when it is time for a new one.
 - **Export** your transactions for Excel or as a report to print, and **import** them from a CSV file.
 
 <br clear="right">
@@ -188,7 +192,7 @@ When there is a new version, Home shows a notice. Tap it, tap **Update**, and An
 ## Questions
 
 **Does Mint need internet?**
-No. It goes online only to ask GitHub, the site that hosts Mint, if there is a new version. None of your data is sent, and you can turn this off in **Settings**, **About & updates**.
+No. It goes online for two things only: to ask if there is a new version of Mint, and to bring the prices of currencies, gold and silver. Both only download. Your transactions, accounts, balances and everything you own never leave the phone. You can turn off each one in **Settings**.
 
 **Can anyone see my data?**
 Only someone who can open your phone and Mint. Turn on the PIN lock to be safer.
@@ -218,7 +222,7 @@ Open **Wealth**, tap that account, then the pencil, and choose **This is somethi
 
 | Permission | Why | When |
 | --- | --- | --- |
-| Internet, install apps | To get new versions | The update check, which you can turn off |
+| Internet, install apps | To get new versions and today's prices | You can turn off both |
 | Notifications | To remind you of bills | Only if you turn it on |
 | SMS | To read bank messages | Only if you turn it on |
 | Notification access | To see payments from bank and wallet apps | Only if you turn it on |

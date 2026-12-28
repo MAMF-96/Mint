@@ -115,7 +115,6 @@ const arMoney = <String, String>{
   '{n} {unit}': '{n} {unit}',
   'Enter a name.': 'اكتب الاسم.',
   'Enter a title.': 'اكتب الاسم.',
-  'Enter a valid amount.': 'اكتب مبلغًا صحيحًا.',
   'Enter a valid price.': 'اكتب سعرًا صحيحًا.',
   'Enter a valid cost.': 'اكتب تكلفة صحيحة.',
   'Enter a valid total.': 'اكتب إجماليًا صحيحًا.',
@@ -151,7 +150,6 @@ const arMoney = <String, String>{
       'احتفظ بصورة الإيصال هنا واعرف قبل انتهاء الضمان.',
   'Ended {date}': 'انتهى في {date}',
   'Until {date}': 'حتى {date}',
-  'Bill, subscription or salary': 'فاتورة أو اشتراك أو راتب',
   'Warranty': 'ضمان',
   'Reached': 'تحقق الهدف',
   '{percent}% saved': 'تم ادخار {percent}%',
@@ -182,7 +180,6 @@ const arMoney = <String, String>{
   'Who owes you': 'من عليه الدين',
   'Who or what for': 'لمن أو لماذا',
   'Laptop, Ahmed, bank loan': 'لابتوب، أحمد، قرض بنك',
-  'Paid in monthly installments': 'يُسدد على أقساط شهرية',
   'Each payment counts as spending': 'كل دفعة تُحسب من المصروفات',
   'Number of installments': 'عدد الأقساط',
   'Total amount': 'المبلغ الإجمالي',
@@ -203,7 +200,6 @@ const arMoney = <String, String>{
   'Target date (optional)': 'الموعد المستهدف (اختياري)',
   'Worked out from the Islamic calendar. The moon sighting can move it by a day or two.':
       'محسوب من التقويم الهجري. قد يتغير يومًا أو يومين حسب رؤية الهلال.',
-  'Backed by asset (optional)': 'مرتبط بأصل (اختياري)',
   'Add to goal': 'إضافة إلى الهدف',
   'Enter an amount. Use minus to take money out.': 'اكتب مبلغًا. استخدم علامة الناقص للسحب.',
   'Delete this goal?': 'حذف هذا الهدف؟',
@@ -262,7 +258,6 @@ const arMoney = <String, String>{
   "Work gam'eya": 'جمعية الشغل',
   'Monthly share': 'القسط الشهري',
   'Number of shares': 'عدد الأدوار',
-  'Your turn, from 1': 'دورك، بدءًا من 1',
   'First payment': 'أول دفعة',
   'Shares you already paid': 'الأقساط التي دفعتها',
   'I already took the pot': 'استلمت القبض بالفعل',
@@ -363,7 +358,6 @@ const arMoney = <String, String>{
       'يشمل الفواتير والدخل في خطتك، ومصروفًا معتادًا قدره {amount} في اليوم. بطاقات الائتمان غير محسوبة.',
 
   // Prices
-  'Prices': 'الأسعار',
   'Note what you pay for oil, rice or fuel and see how much dearer it gets.':
       'سجل ما تدفعه في الزيت أو الأرز أو البنزين واعرف كم يزيد سعره.',
   'Your own inflation': 'معدل التضخم الخاص بك',

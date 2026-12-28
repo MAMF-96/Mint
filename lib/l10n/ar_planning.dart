@@ -27,7 +27,6 @@ const arPlanning = <String, String>{
       'يُسجل كتحويل، لأن المشتريات محسوبة في المصروفات بالفعل.',
 
   // Installments and debts
-  'Each month': 'كل شهر',
   'Cash price (optional)': 'السعر النقدي (اختياري)',
   'Costs {amount} more than cash': 'أغلى من السعر النقدي بـ {amount}',
   'Costs {amount} more than cash ({percent}%)': 'أغلى من السعر النقدي بـ {amount} ({percent}%)',
@@ -69,7 +68,6 @@ const arPlanning = <String, String>{
   'Today': 'اليوم',
 
   // Gam'eya
-  'Your other turns, if you hold more shares': 'أدوارك الأخرى، إن كان لك أكثر من دور',
   'The share above is for one. You pay it once for each turn.': 'القسط أعلاه لدور واحد. تدفعه مرة لكل دور.',
   'Months you already paid': 'الشهور التي دفعتها',
   'Pots you already took': 'عدد المرات التي قبضت فيها',

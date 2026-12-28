@@ -18,7 +18,7 @@ Flutter 3.50 or later, Android SDK 37.
 flutter pub get
 dart run build_runner build      # only after changing lib/data/db
 flutter test
-flutter build apk --release
+flutter build apk --release --target-platform android-arm,android-arm64
 tool/verify_offline.sh           # needs ANDROID_HOME
 ```
 
@@ -36,7 +36,7 @@ storePassword=...
 keyAlias=mint
 ```
 
-To publish, raise `version` in `pubspec.yaml` and in `lib/services/update_service.dart`, and in both README files, then push to `main`. `.github/workflows/release.yml` tests, builds, and publishes `v<version>` under Releases. It needs two repository secrets (Settings, Secrets and variables, Actions): `KEYSTORE_BASE64`, from `base64 -w0 mint-release.jks`, and `KEYSTORE_PASSWORD`. Until they are set it does nothing.
+To publish, raise `version` in `pubspec.yaml` and in `lib/services/update_service.dart`, and in both README files, then push to `main`. `.github/workflows/check.yml` tests every push. `.github/workflows/release.yml` tests, builds, and publishes `v<version>` under Releases. It needs two repository secrets (Settings, Secrets and variables, Actions): `KEYSTORE_BASE64`, from `base64 -w0 mint-release.jks`, and `KEYSTORE_PASSWORD`. Until they are set it does nothing.
 
 Mint looks for a newer release each time it opens, and Android asks before it installs.
 
