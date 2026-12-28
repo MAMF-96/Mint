@@ -355,7 +355,7 @@ void main() {
       await db.planningDao.saveBudgetGroup(ws, 'A', {cats['food']!, cats['coffee']!}, 400, 80);
       await db.planningDao.saveBudgetGroup(ws, 'B', {cats['food']!}, 100, 80);
       final period = Period.containing(_day, 1);
-      expect(allocated(budgetsFor(await budgets(), period), await db.planningDao.watchBudgetGroups().first), 550);
+      expect(allocated(budgetStatuses(budgetsFor(await budgets(), period), Summary(const [], egp)), await db.planningDao.watchBudgetGroups().first), 550);
     });
   });
 

@@ -14,13 +14,16 @@ class PlanningDao extends DatabaseAccessor<MintDatabase> with _$PlanningDaoMixin
 
   /// Replaces the limit for this category (null = whole month), for every month
   /// or only for the one that starts on [month].
-  Future<void> setBudget(int ws, int? categoryId, int amount, int alertPercent, {DateTime? month}) => transaction(() async {
+  Future<void> setBudget(int ws, int? categoryId, int amount, int alertPercent,
+          {DateTime? month, DateTime? rolloverFrom, int carried = 0}) =>
+      transaction(() async {
         await (delete(budgets)
               ..where((b) => b.workspaceId.equals(ws) & b.categoryId.equalsNullable(categoryId) & b.name.isNull() & b.month.equalsNullable(month)))
             .go();
         if (amount > 0) {
           await into(budgets).insert(BudgetsCompanion.insert(
-              workspaceId: ws, categoryId: Value(categoryId), amount: amount, alertPercent: Value(alertPercent), month: Value(month)));
+              workspaceId: ws, categoryId: Value(categoryId), amount: amount, alertPercent: Value(alertPercent), month: Value(month),
+              rolloverFrom: Value(rolloverFrom), carried: Value(carried)));
         }
       });
 
@@ -33,11 +36,14 @@ class PlanningDao extends DatabaseAccessor<MintDatabase> with _$PlanningDaoMixin
         return out;
       });
 
-  /// Adds a budget over several categories, or replaces the group [id].
-  Future<void> saveBudgetGroup(int ws, String name, Set<int> categoryIds, int amount, int alertPercent, {int? id}) =>
+  /// Adds a budget over several categories, or replaces the group [id]. With a
+  /// [start] it is for other dates than a month, and may have no categories.
+  Future<void> saveBudgetGroup(int ws, String name, Set<int> categoryIds, int amount, int alertPercent,
+          {int? id, DateTime? start, DateTime? lastDay, Frequency? every, int? tagId, DateTime? rolloverFrom, int carried = 0}) =>
       transaction(() async {
         final row = BudgetsCompanion.insert(
-            workspaceId: ws, name: Value(name), amount: amount, alertPercent: Value(alertPercent));
+            workspaceId: ws, name: Value(name), amount: amount, alertPercent: Value(alertPercent), start: Value(start),
+            lastDay: Value(lastDay), every: Value(every), tagId: Value(tagId), rolloverFrom: Value(rolloverFrom), carried: Value(carried));
         final links = attachedDatabase.budgetCategories;
         final int group;
         if (id == null) {
@@ -53,6 +59,18 @@ class PlanningDao extends DatabaseAccessor<MintDatabase> with _$PlanningDaoMixin
       });
 
   Future<void> deleteBudget(int id) => (delete(budgets)..where((b) => b.id.equals(id))).go();
+
+  /// Deletes a category and the budgets about nothing else. One for other dates
+  /// would cover all spending without its last category.
+  Future<void> deleteCategory(int id) => transaction(() async {
+        final links = attachedDatabase.budgetCategories;
+        Expression<bool> covers(Budgets b, Expression<bool> which) =>
+            b.id.isInQuery(selectOnly(links)..addColumns([links.budgetId])..where(which));
+        await (delete(budgets)
+              ..where((b) => b.start.isNotNull() & covers(b, links.categoryId.equals(id)) & covers(b, links.categoryId.equals(id).not()).not()))
+            .go();
+        await (delete(attachedDatabase.categories)..where((c) => c.id.equals(id))).go();
+      });
 
   Stream<List<RecurringRule>> watchRules(int ws) =>
       (select(recurringRules)..where((r) => r.workspaceId.equals(ws))).watch();

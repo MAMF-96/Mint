@@ -275,7 +275,7 @@ class _SafeToSpend extends StatelessWidget {
     return Column(children: [
       MonthArc(
         spent: overall.ratio,
-        bills: bills / overall.budget.amount,
+        bills: bills / overall.limit,
         elapsed: elapsed,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(
