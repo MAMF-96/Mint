@@ -419,6 +419,9 @@ class _CardSummary extends ConsumerWidget {
                 ? 'Over the limit by {amount}'.tr({'amount': money(-c.available)})
                 : '{amount} available, {percent}% of the limit used'
                     .tr({'amount': money(c.available), 'percent': (c.used * 100).round()})),
+            if (c.available > (c.card.creditLimit ?? 0))
+              Text('This is more than the limit. If it is wrong, tap Edit and write what is left to spend.'.tr(),
+                  style: Theme.of(context).textTheme.bodySmall),
             if (c.held > 0) row('Installments still to come'.tr(), money(c.held), 'Held out of your limit'.tr()),
             if (c.closed != null)
               TextButton(
@@ -574,23 +577,29 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
 
   /// A credit card shows what is owed, or what is left to spend, instead of a balance below zero.
   bool get _owing => _credit && _type == AccountType.card;
-  bool _byAvailable = false;
+  late bool _byAvailable = _owing && _current > 0;
   late bool _excluded = a?.excluded ?? false, _first = a?.isDefault ?? false;
   late final int _held = a == null ? 0 : heldOn(a!, ref.read(debtsProvider), ref.read(ratesProvider));
   late final _balance =
-      TextEditingController(text: a == null ? '' : moneyToInput(a!.creditLimit == null ? _current : -_current, a!.currency));
+      TextEditingController(text: a == null ? '' : moneyToInput(!_owing ? _current : _byAvailable ? _current + a!.creditLimit! - _held : -_current, a!.currency));
   final _bill = TextEditingController();
 
   /// Changes what the balance field means and keeps its amount true.
   void _rephrase(VoidCallback change) => setState(() {
-        final target = _target();
+        final target = _target(), owing = _owing;
         change();
-        _write(target);
+        // Money on a credit card is what the bank still lends, not what it owes.
+        if (_owing && !owing && target != null && target > 0) {
+          _byAvailable = true;
+          _kept = null;
+        } else {
+          _write(target);
+        }
       });
 
   /// The balance that the field was filled in from, until it is typed over. A
   /// new limit then moves what is left to spend, not what is owed.
-  int? _kept;
+  late int? _kept = _byAvailable ? _current : null;
   void _write(int? target) {
         if (target == null || _balance.text.trim().isEmpty) return;
         _kept = target;
@@ -629,8 +638,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     final adds = ref.watch(ratesProvider).convert(target, _currency, base);
     String show(int v) => formatMoney(_owing ? -v : v, _currency);
     return Outcome(changes: [
-      // What a card owes is counted apart from the money.
-      if (a == null && !_excluded && adds != null && adds != 0 && !(_type == AccountType.card && target < 0))
+      // A credit card is counted apart from the money.
+      if (a == null && !_excluded && adds != null && adds != 0 && !_owing && !(_type == AccountType.card && target < 0))
         (name: 'All accounts'.tr(), before: formatMoney(money, base), after: formatMoney(money + adds, base)),
       if (a != null && target != _current)
         (name: _owing ? 'What you owe'.tr() : 'Balance'.tr(), before: show(_current), after: show(target)),

@@ -59,7 +59,7 @@ class _AddMenuState extends State<_AddMenu> {
         (AssetKind.business, 'Your share in a business'),
         (AssetKind.item, 'Anything else worth money'),
       ])
-        (assetEmoji[kind]!, kind.name, about, const [], AssetSheet(kind: kind)),
+        (assetEmoji[kind]!, kind.name, about, kind == AssetKind.certificate ? const ['NBE', 'Banque Misr', 'CIB'] : const [], AssetSheet(kind: kind)),
     ],
     AddTab.plan: [
       (const ('📺', Color(0xFF8B5CF6)), 'Subscription', 'Paid again and again until you stop it',

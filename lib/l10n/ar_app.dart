@@ -256,4 +256,11 @@ const arApp = <String, String>{
   'I understand': 'أفهم ذلك',
   'Without a backup, this cannot be undone.': 'لا يمكن التراجع عن هذا دون نسخة احتياطية.',
   'Turn on "I understand" first.': 'شغّل "أفهم ذلك" أولًا.',
+  'Bank': 'البنك',
+  'Choose the bank': 'اختر البنك',
+  '{bank} certificate': 'شهادة {bank}',
+  'This is more than the limit. If it is wrong, tap Edit and write what is left to spend.':
+      'هذا أكثر من الحد. إن كان خطأً فاضغط تعديل واكتب المبلغ المتاح.',
+  'If this is a credit card, edit it after the import and turn on "Credit card". Until then what is left to spend counts as your money.':
+      'إن كانت هذه بطاقة ائتمان فعدّلها بعد الاستيراد وشغّل "بطاقة ائتمان". وحتى ذلك الحين يُحسب المتاح فيها ضمن أموالك.',
 };

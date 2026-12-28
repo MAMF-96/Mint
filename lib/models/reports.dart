@@ -763,12 +763,20 @@ List<Upcoming> upcomingItems({
 
 /// Money to spend: what is in open accounts that count. A credit card that owes is a debt,
 /// so it is in [owed] and does not lower [money].
-({int money, int owed, Set<String> missing}) moneyIn(Iterable<Account> accounts, Map<int, int> balances, Rates rates) {
+({int money, int owed, int overpaid, Set<String> missing}) moneyIn(Iterable<Account> accounts, Map<int, int> balances, Rates rates) {
   final open = [for (final a in accounts) if (isCounted(a)) (a, balances[a.id] ?? 0)];
   bool owes((Account, int) x) => x.$1.type == AccountType.card && x.$2 < 0;
-  final money = sumInBase([for (final x in open) if (!owes(x)) (x.$2, x.$1.currency)], rates);
+  bool credit((Account, int) x) => x.$1.creditLimit != null;
+  final money = sumInBase([for (final x in open) if (!owes(x) && !credit(x)) (x.$2, x.$1.currency)], rates);
+  // What a bank owes back on a credit card is owned, but is no money to spend from an account.
+  final overpaid = sumInBase([for (final x in open) if (!owes(x) && credit(x)) (x.$2, x.$1.currency)], rates);
   final owed = sumInBase([for (final x in open) if (owes(x)) (-x.$2, x.$1.currency)], rates);
-  return (money: money.total, owed: owed.total, missing: {...money.missing, ...owed.missing});
+  return (
+    money: money.total,
+    owed: owed.total,
+    overpaid: overpaid.total,
+    missing: {...money.missing, ...owed.missing, ...overpaid.missing},
+  );
 }
 
 /// How often a certificate can pay interest, and how many times a year that is.

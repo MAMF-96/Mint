@@ -419,8 +419,42 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('what is left to spend on a credit card never counts as money', (tester) async {
+    late Account visa;
+    await tester.runAsync(() async => visa = await db.ledgerDao.account(await ledger.saveAccount(AccountsCompanion.insert(
+        workspaceId: ws, name: 'Visa', type: AccountType.card, currency: 'EGP', openingBalance: const Value(7000000)))));
+    await open(tester, AccountSheet(edit: visa));
+    await tap(tester, find.text('Credit card'));
+    await tester.enterText(find.widgetWithText(TextField, 'Credit limit'), '100000');
+    await tester.pumpAndSettle();
+    expect(find.text('EGP 70,000 left to spend of EGP 100,000.'), findsOneWidget);
+    await tap(tester, find.text('Save'));
+    await tester.runAsync(() async {
+      visa = await db.ledgerDao.account(visa.id);
+      expect((visa.creditLimit, await db.balance(visa)), (10000000, -3000000));
+      await ledger.correctBalance(visa, current: -3000000, target: 7000000);
+      visa = await db.ledgerDao.account(visa.id);
+    });
+    await close(tester);
+
+    // Saved wrong before: it opens on what is left to spend, and is put right there.
+    await open(tester, AccountSheet(edit: visa));
+    expect(find.widgetWithText(TextField, '170000'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Left to spend now'), '70000');
+    await tap(tester, find.text('Save'));
+    await tester.runAsync(() async => expect(await db.balance(await db.ledgerDao.account(visa.id)), -3000000));
+    await close(tester);
+  });
+
   test('every bank and wallet offered has its own logo in both languages', () {
     addTearDown(() => useArabic = false);
+    for (final arabic in [false, true]) {
+      useArabic = arabic;
+      for (final n in companiesFor(AccountType.card).values.expand((g) => g)) {
+        expect(brandOf('{bank} certificate'.tr({'bank': n.tr()})), brandOf(n), reason: n.tr());
+      }
+    }
+    useArabic = false;
     for (final type in AccountType.values) {
       final names = [for (final group in companiesFor(type).values) ...group];
       expect({for (final n in names) brandOf(n)}, hasLength(names.length));

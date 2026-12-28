@@ -26,8 +26,14 @@ Map<String, List<String>> companiesFor(AccountType type) => switch (type) {
 
 /// Picks the bank or app, then asks for the rest of the account.
 class CompanySheet extends StatefulWidget {
-  const CompanySheet(this.type, {super.key});
+  const CompanySheet(this.type, {super.key}) : pick = false;
+
+  /// Only gives back the name of the bank of a certificate.
+  const CompanySheet.pick({super.key})
+      : type = AccountType.card,
+        pick = true;
   final AccountType type;
+  final bool pick;
 
   @override
   State<CompanySheet> createState() => _CompanySheetState();
@@ -43,13 +49,14 @@ class _CompanySheetState extends State<CompanySheet> {
   }
 
   void _choose(String name) {
-    Navigator.pop(context);
+    Navigator.pop(context, widget.pick ? name : null);
+    if (widget.pick) return;
     showSheet<void>(context, AccountSheet(type: widget.type, name: name, credit: widget.type == AccountType.card));
   }
 
   @override
   Widget build(BuildContext context) {
-    final look = accountEmoji[widget.type]!;
+    final look = widget.pick ? assetEmoji[AssetKind.certificate]! : accountEmoji[widget.type]!;
     final q = _query.text.trim().toLowerCase(), brand = brandOf(_query.text);
     bool fits(String n) =>
         n.toLowerCase().contains(q) || n.tr().contains(q) || brand != null && brandOf(n) == brand;

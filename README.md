@@ -153,7 +153,7 @@ Tap **Add** to add any of them.
 
 **Gold, a flat, a car:** open it to see what you paid, what it is worth now, what you gained or lost, and how its value changed over time.
 
-**Bank certificates:** type in the amount, the interest and the dates, and choose an account. Mint adds the interest to it on each date. When the certificate ends, the money goes back to the account.
+**Bank certificates:** choose the bank, type in the amount, the interest and the dates, and choose an account. Mint adds the interest to it on each date. When the certificate ends, the money goes back to the account.
 
 <br clear="right">
 

@@ -99,6 +99,9 @@ class _LedgerImportSheetState extends ConsumerState<LedgerImportSheet> {
                   for (final k in _kinds) k: switch (k) { AccountType t => t.label, AssetKind k => k.label, _ => k.name },
                 },
                 onChanged: (k) => setState(() => r.setKind(a, k))),
+            if (a.asset == null && a.type == AccountType.card && a.balance > 0)
+              Text('If this is a credit card, edit it after the import and turn on "Credit card". Until then what is left to spend counts as your money.'.tr(),
+                  style: text.bodySmall),
           ],
         ],
         for (final a in fresh)

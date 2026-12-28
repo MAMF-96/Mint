@@ -574,7 +574,14 @@ void main() {
       await tap(tester, find.text('Add'));
       await tap(tester, find.text('What you own').last);
       await tap(tester, find.text('Bank certificate'));
-      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'NBE 3 years');
+      await tap(tester, find.text('Choose the bank'));
+      await tap(tester, find.text('CIB'));
+      expect(find.widgetWithText(TextField, 'CIB certificate'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'CIB 3 years');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Bank'));
+      await tap(tester, find.text('NBE'));
+      expect(find.widgetWithText(TextField, 'NBE 3 years'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, 'Amount'), '100000');
       await tester.enterText(find.widgetWithText(TextField, 'Interest % a year'), '18');
       await tester.pumpAndSettle();

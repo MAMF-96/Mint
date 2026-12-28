@@ -118,6 +118,9 @@ void main() {
       account(4, AccountType.card), //
     ], {1: 1000, 2: -300, 3: 5000, 4: 50}, egp);
     expect((m.money, m.owed), (1050, 300));
+    final credit = account(5, AccountType.card).copyWith(creditLimit: const Value(9000));
+    final over = moneyIn([account(1, AccountType.bank), credit], {1: 1000, 5: 700}, egp);
+    expect((over.money, over.owed, over.overpaid), (1000, 0, 700));
   });
 
   test('an account that is really a flat becomes something owned, and nothing else changes', () async {

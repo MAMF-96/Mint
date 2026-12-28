@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/brands.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/prices.dart';
@@ -15,7 +16,9 @@ import '../services/price_service.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/outcome.dart';
+import '../widgets/theme.dart';
 import 'asset_page.dart';
+import 'company_sheet.dart';
 import 'online_prices.dart';
 
 export '../models/prices.dart' show goldKarats, goldPriceFor, karatIn;
@@ -89,6 +92,30 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
   void initState() {
     super.initState();
     if (a == null) _fill();
+  }
+
+  /// The bank in the name, which is also what gives a certificate its logo.
+  String? _picked;
+  String? get _bank {
+    if (_picked case final p? when _name.text.contains(p)) return p;
+    final brand = brandOf(_name.text);
+    if (brand == null) return null;
+    final names = [for (final group in companiesFor(AccountType.card).values) ...group].where((n) => brandOf(n) == brand);
+    return names.firstOrNull?.tr();
+  }
+
+  Future<void> _pickBank() async {
+    final bank = await showSheet<String>(context, const CompanySheet.pick());
+    if (bank == null || bank.isEmpty || !mounted) return;
+    final name = _name.text.trim(), old = _bank;
+    setState(() {
+      _picked = bank;
+      _name.text = old != null && name.contains(old)
+          ? name.replaceFirst(old, bank)
+          : name.isEmpty || old != null || name == AssetKind.certificate.label
+              ? '{bank} certificate'.tr({'bank': bank})
+              : '$bank $name';
+    });
   }
 
   /// What the fields held before a kind with one value, to put back.
@@ -198,6 +225,17 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
           for (final k in AssetKind.values)
             ChoiceChip(showCheckmark: false, label: Text(k.label), selected: k == _kind, onSelected: (_) => _setKind(k)),
         ]),
+        if (_isCertificate)
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: Mark(assetEmoji[AssetKind.certificate]!, name: _name.text),
+              title: Text('Bank'.tr()),
+              subtitle: Text(_bank ?? 'Choose the bank'.tr()),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _pickBank,
+            ),
+          ),
         TextInput(_name, 'Name'.tr(), hint: _kind == AssetKind.gold ? '21k bracelet'.tr() : _kind.label,
             onChanged: (_) => setState(_fill)),
         if (_kind == AssetKind.gold)

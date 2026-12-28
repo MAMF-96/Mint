@@ -315,7 +315,7 @@ final netWorthProvider = Provider((ref) {
     for (final c in ref.watch(circlesProvider)) (c.balance, c.circle.currency),
   ], rates);
   final parts = {
-    WorthPart.money: cash.money - cash.owed,
+    WorthPart.money: cash.money + cash.overpaid - cash.owed,
     WorthPart.savings: savings.total,
     WorthPart.property: property.total,
     WorthPart.debts: debts.total,

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -14,6 +15,7 @@ import 'package:mint/providers/lock_provider.dart';
 import 'package:mint/providers/providers.dart';
 import 'package:mint/repositories/ledger_repository.dart';
 import 'package:mint/repositories/planning_repository.dart';
+import 'package:mint/screens/asset_sheets.dart';
 import 'package:mint/screens/home_shell.dart';
 import 'package:mint/screens/lock_screen.dart';
 import 'package:mint/screens/settings_screen.dart';
@@ -345,6 +347,14 @@ void main() {
       await tester.tap(find.byTooltip('Search transactions'.tr()));
       await shot(tester, '$label-23-activity');
       await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      unawaited(showSheet<void>(tester.element(find.byType(Scaffold).first), const AssetSheet(kind: AssetKind.certificate)));
+      await shot(tester, '$label-24-certificate');
+      await tester.tap(find.text('Choose the bank'.tr()));
+      await shot(tester, '$label-25-certificate-bank');
+      await tester.tap(find.text('CIB').last);
+      await shot(tester, '$label-26-certificate-chosen');
+      await tester.tap(find.byTooltip('Close'.tr()).last);
       await tester.pumpAndSettle();
       final noBackup = find.text('You have no backup. If you lose this phone, your data is gone.'.tr());
       expect(noBackup, findsNothing, reason: 'Home only has a dot');
