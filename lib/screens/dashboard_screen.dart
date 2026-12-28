@@ -304,7 +304,7 @@ class AccountStrip extends ConsumerWidget {
     if (accounts.isEmpty) return const SizedBox.shrink();
     void select(int? id) => ref.read(homeAccountIdProvider.notifier).select(id);
     final several = accounts.length > 1;
-    return Section('Accounts'.tr(), boxed: false, children: [
+    return Section('Accounts'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const AccountSheet()), boxed: false, children: [
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,

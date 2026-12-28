@@ -16,6 +16,7 @@ import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/photo_field.dart';
 import '../widgets/theme.dart';
+import 'add_menu.dart';
 import 'plan_sheets.dart';
 import 'refund_sheets.dart';
 import 'settings_screen.dart';
@@ -165,6 +166,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       navigator.pop();
       return showSheet<void>(navigator.context, const DebtSheet());
     }
+    if (move == MoneyMove.refund) {
+      return setState(() {
+        _setType(TxType.income);
+        _categoryId = _categories.where(_isRefund).firstOrNull?.id;
+        _categoryTouched = true;
+      });
+    }
     final open = _accounts.where((a) => !a.archived);
     final from = _account(_accountId);
     final into = open.where((a) => move == MoneyMove.withdrawal ? a.type == AccountType.cash : a.creditLimit != null);
@@ -243,9 +251,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     );
   }
 
-  /// Transfer apps move money out of bank accounts and wallets, in pounds.
+  /// Cashback has the same picture, but pays nothing back.
+  static bool _isRefund(Category c) => c.isIncome && c.icon == 'refund' && c.name != 'Cashback';
+
+  /// The picture of the chosen category, which says what else to ask.
   String? get _picture => _categories.where((c) => c.id == _categoryId).firstOrNull?.icon;
 
+  /// Transfer apps move money out of bank accounts and wallets, in pounds.
   bool get _mayHaveFee {
     final account = _account(_accountId);
     return widget.edit == null && _repeat == null && _type != TxType.income && _currency == 'EGP' &&
@@ -295,6 +307,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final sameTransfer = e != null &&
         e.amount == amount && e.currency == _currency && e.toAccountId == _toAccountId && e.accountId == _accountId;
     final db = ref.read(dbProvider), ledger = ref.read(ledgerProvider), ws = ref.workspaceId;
+    late final int id;
     await db.transaction(() async {
       if (widget.sms case final sms? when !await db.settingsDao.setSmsStatus(sms.key, SmsStatus.imported)) {
         throw RuleException('This message was already added or ignored.'.tr());
@@ -305,7 +318,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       if (_remember) {
         if (_learned() case final rule?) await ref.read(captureProvider).saveRule(rule);
       }
-      final id = await ledger.saveTxn(
+      id = await ledger.saveTxn(
           id: e?.id,
           workspaceId: ws,
           type: _type,
@@ -333,8 +346,22 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       }
       if (_photoChanged) await db.ledgerDao.setPhoto(id, _photo == null ? null : base64Encode(_photo!));
     });
+    if (_asksPaidBack && mounted) {
+      final saved = await (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      // Once this sheet has closed.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (navigator.mounted) showSheet<void>(navigator.context, RefundLinkSheet(saved));
+      });
+    }
     if (account != null) widget.onCaptured?.call(account, _type == TxType.transfer ? _account(_toAccountId) : null);
   }
+
+  /// Bank messages are followed by a question of their own.
+  bool get _asksPaidBack =>
+      widget.edit == null && widget.capture == null && _repeat == null && _type.isIncome &&
+      _categories.any((c) => c.id == _categoryId && _isRefund(c));
 
   Widget _refund(Txn e) {
     final all = ref.watch(refundsProvider).value ?? const <Refund>[];
@@ -414,6 +441,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               return true;
             },
       children: [
+        if (isNew && widget.type == null && widget.repeat == null && widget.title.isEmpty)
+          OutlinedButton.icon(
+              onPressed: () => showAddMenu(context, closing: true),
+              icon: const Icon(Icons.add),
+              label: Text('An account, subscription or something else'.tr())),
         PillTabs<TxType>(
             items: {for (final t in const [TxType.expense, TxType.income, TxType.transfer]) t: t.label},
             value: _type,
@@ -456,6 +488,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               if (_type == TxType.expense && _picture == 'transfer') _askTransfer();
             },
           ),
+        if (_asksPaidBack)
+          Text('Save, then choose what it paid back. It is taken off that spending and is not income.'.tr(),
+              style: Theme.of(context).textTheme.bodySmall),
         AccountField(
           label: _type == TxType.transfer ? 'From account'.tr() : 'Account'.tr(),
           selected: _accountId,

@@ -9,6 +9,7 @@ import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/theme.dart';
 
 /// What came back for the expense [id] so far, but for what the refund [except] gave.
 int cameBack(List<Refund> refunds, int id, {int? except}) =>
@@ -108,9 +109,15 @@ class _RefundLinkSheetState extends ConsumerState<RefundLinkSheet> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final categories = {for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: c.name.tr()};
-    String nameOf(Txn x) => x.title.isNotEmpty ? shownTitle(x.title) : categories[x.categoryId] ?? x.type.label;
-    final query = _query.text.trim().toLowerCase();
+    final scheme = Theme.of(context).colorScheme;
+    final categories = {for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: c};
+    String nameOf(Txn x) => x.title.isNotEmpty ? shownTitle(x.title) : categories[x.categoryId]?.name.tr() ?? x.type.label;
+    final query = asciiDigits(_query.text).trim().toLowerCase();
+    bool fits(Txn x) => nameOf(x).toLowerCase().contains(query) || moneyToInput(x.amount, x.currency).startsWith(query.replaceAll(',', ''));
+    Widget line(String label, int amount) => Row(spacing: 12, children: [
+          Expanded(child: Text(label, style: text.bodyMedium)),
+          RowMoney(formatMoney(amount, t.currency)),
+        ]);
     final left = t.amount - _assigned;
     final all = [
       for (final x in ref.watch(historyProvider).value ?? const <Txn>[])
@@ -121,31 +128,57 @@ class _RefundLinkSheetState extends ConsumerState<RefundLinkSheet> {
     // shortcut: the newest 30 of the last 12 months, page it if people link older ones.
     final shown = [
       for (final x in all) if (_chosen.containsKey(x.id)) x,
-      ...all.where((x) => !_chosen.containsKey(x.id) && nameOf(x).toLowerCase().contains(query)).take(30),
+      ...all.where((x) => !_chosen.containsKey(x.id) && fits(x)).take(30),
     ];
     return FormSheet(
       title: 'What did it pay back?'.tr(),
       onSave: () => ref.read(ledgerProvider).linkRefund(
           t, {for (final e in _chosen.entries) e.key: readMoney(e.value, t.currency)}),
       children: [
-        Text('{amount} came in'.tr({'amount': formatMoney(t.amount, t.currency)}), style: text.titleMedium),
-        Semantics(
-            liveRegion: true,
-            child: Text(left < 0
-                ? 'This is more than the {amount} that came back.'.tr({'amount': formatMoney(t.amount, t.currency)})
-                : 'Still counted as income: {amount}'.tr({'amount': formatMoney(left, t.currency)}))),
-        TextInput(_query, 'Search by title'.tr(), onChanged: (_) => setState(() {})),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 6, children: [
+            Text('You received'.tr(), style: text.bodySmall),
+            BigMoney(formatMoney(t.amount, t.currency), style: text.headlineSmall),
+            line('Taken off spending'.tr(), _assigned),
+            Semantics(
+                liveRegion: true,
+                child: left < 0
+                    ? Text('This is more than the {amount} that came back.'.tr({'amount': formatMoney(t.amount, t.currency)}),
+                        style: TextStyle(color: scheme.error))
+                    : line('Left as income'.tr(), left)),
+          ]),
+        ),
+        TextInput(_query, 'Search by name or amount'.tr(), onChanged: (_) => setState(() {})),
         if (shown.isEmpty) EmptyHint('Nothing in {currency} fits here.'.tr({'currency': t.currency})),
-        for (final x in shown) ...[
-          CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(nameOf(x), maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${shortDate(x.date)} · ${formatMoney(x.amount, x.currency)}'),
-              value: _chosen.containsKey(x.id),
-              onChanged: (_) => _toggle(x)),
-          if (_chosen[x.id] case final c?)
-            MoneyField(c, t.currency, label: 'Paid back'.tr(), onChanged: (_) => setState(() {})),
-        ],
+        for (final x in shown)
+          Card(
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(
+                    color: _chosen.containsKey(x.id) ? scheme.primary : scheme.outlineVariant,
+                    width: _chosen.containsKey(x.id) ? 1.5 : 1)),
+            child: Column(children: [
+              CheckboxListTile(
+                  controlAffinity: ListTileControlAffinity.leading,
+                  secondary: Mark.category(categories[x.categoryId]?.icon, name: x.title),
+                  title: Text(nameOf(x), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('${shortDate(x.date)} · ${formatMoney(x.amount, x.currency)}'),
+                  value: _chosen.containsKey(x.id),
+                  onChanged: (_) => _toggle(x)),
+              if (_chosen[x.id] case final c?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 6, children: [
+                    MoneyField(c, t.currency, label: 'Paid back'.tr(), onChanged: (_) => setState(() {})),
+                    if (x.amount - cameBack(_refunds, x.id, except: t.id) - (parseMoney(c.text, t.currency) ?? 0) case final share
+                        when share >= 0)
+                      Text('Your share: {amount}'.tr({'amount': formatMoney(share, t.currency)}), style: text.bodySmall),
+                  ]),
+                ),
+            ]),
+          ),
       ],
     );
   }

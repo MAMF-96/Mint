@@ -16,6 +16,7 @@ import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/theme.dart';
+import 'add_menu.dart';
 import 'asset_sheets.dart';
 import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
@@ -88,11 +89,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     }
 
     return TitledPage('Wealth'.tr(),
-        action: IconButton(
-            tooltip: 'Add'.tr(),
-            color: Theme.of(context).colorScheme.primary,
-            onPressed: () => showSheet(context, const _AddSheet()),
-            icon: const Icon(Icons.add, size: 28)),
+        action: FilledButton.tonalIcon(
+            onPressed: () => showAddMenu(context), icon: const Icon(Icons.add), label: Text('Add'.tr())),
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -175,8 +173,13 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                         .tr(),
                     total: formatMoney(sumOf([for (final a in group) if (isCounted(a)) (balances[a.id] ?? 0, a.currency)]), base),
                     children: [for (final a in group) tile(a)]),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+                onPressed: () => showSheet(context, const AccountSheet()),
+                icon: const Icon(Icons.add),
+                label: Text('Add an account or card'.tr())),
             if (accounts.where((a) => !a.archived).length > 1) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               OutlinedButton.icon(
                   onPressed: () => showSheet(context, const QuickEntrySheet(type: TxType.transfer)),
                   icon: const Icon(Icons.swap_horiz),
@@ -263,37 +266,6 @@ class _AssetTile extends ConsumerWidget {
       ].join(' · ')),
       trailing: RowMoney(formatMoney(assetValue(a), a.currency)),
       onTap: () => openAsset(context, ref, a),
-    );
-  }
-}
-
-/// Everything that can be added to Wealth, by its name.
-class _AddSheet extends StatelessWidget {
-  const _AddSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    void open(Widget sheet) {
-      Navigator.pop(context);
-      showSheet<void>(context, sheet);
-    }
-
-    return SafeArea(
-      child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-              leading: Mark(accountEmoji[AccountType.bank]!),
-              title: Text('Account or card'.tr()),
-              subtitle: Text('Bank, cash, e-wallet or credit card'.tr()),
-              onTap: () => open(const AccountSheet())),
-          for (final kind in const [
-            AssetKind.certificate, AssetKind.gold, AssetKind.silver, AssetKind.investment, AssetKind.property, //
-            AssetKind.vehicle, AssetKind.business, AssetKind.item,
-          ])
-            ListTile(leading: Mark(assetEmoji[kind]!), title: Text(kind.label), onTap: () => open(AssetSheet(kind: kind))),
-          const SizedBox(height: 12),
-        ]),
-      ),
     );
   }
 }
@@ -562,10 +534,11 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
 }
 
 class AccountSheet extends ConsumerStatefulWidget {
-  const AccountSheet({super.key, this.edit, this.digits = ''});
+  const AccountSheet({super.key, this.edit, this.digits = '', this.type = AccountType.bank});
 
   /// Filled in for a new account.
   final String digits;
+  final AccountType type;
   final Account? edit;
   @override
   ConsumerState<AccountSheet> createState() => _AccountSheetState();
@@ -574,7 +547,7 @@ class AccountSheet extends ConsumerStatefulWidget {
 class _AccountSheetState extends ConsumerState<AccountSheet> {
   late final a = widget.edit;
   late final int _current = a == null ? 0 : ref.read(balancesProvider).value?[a!.id] ?? a!.openingBalance;
-  late AccountType _type = a?.type ?? AccountType.bank;
+  late AccountType _type = a?.type ?? widget.type;
   late String _currency = a?.currency ?? ref.read(settingsProvider).baseCurrency;
   late bool _credit = a?.creditLimit != null;
   late final _name = TextEditingController(text: a?.name);

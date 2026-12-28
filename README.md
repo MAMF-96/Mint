@@ -26,10 +26,12 @@ Everything stays on your phone. No account, no ads, no tracking, and it works wi
 ## Get started in 3 minutes
 
 1. **Download** the file that ends in `.apk` from the [download page](https://github.com/MAMF-96/Mint/releases/latest) on your Android phone, and open it. If Android asks, allow your browser to install apps.
-2. **Add your money.** Open **Wealth**, tap **+**, and add your bank account, card or wallet with the balance it has now. Cash is already there.
+2. **Add your money.** Open **Wealth**, tap **Add**, and choose your bank account, card or wallet with the balance it has now. Cash is already there.
 3. **Set a monthly budget.** Open **Insights**, tap **Budgets**, and choose how much you want to spend in a month.
 
 Now tap the big **+** whenever you spend something.
+
+To add anything else, such as a subscription, a gam'eya, a debt, gold or your car, tap the big **+**, then **An account, subscription or something else**. The **Add** button in **Plan** and **Wealth** shows the same list.
 
 ## What Mint does
 
@@ -52,12 +54,17 @@ Do not want others to see? Tap the eye to hide every amount.
 - The form is short. A note, a photo of the receipt, repeating and other extras are under **More options**.
 - Move money between your own accounts without counting it as spending.
 - Make it repeat every week, month or year.
-- **Money that came back:** you paid 700 for dinner and a friend gave you 500? Open the expense and tap **Money came back**. Only your share, 200, counts as spending. It works for shop refunds too.
+- **Money that came back:** you paid 700 for dinner and a friend gave you 500? Add 500, choose the category **Refund**, save, and tick the dinner. The 500 is taken off the dinner, so only your share, 200, counts as spending, and nothing is added to your income. One refund can be shared between several purchases. You can also open the dinner itself and tap **Money came back**.
 - **InstaPay:** turn on **Sent with InstaPay** under **More options**, and Mint adds the fee for you.
 - **Leave out of totals:** for money that passes through your account but is not yours.
 - Search and filter everything later.
 
 <br clear="right">
+
+<p align="center">
+<img src="docs/images/en-menu.png" width="210" alt="The list of everything you can add">
+<img src="docs/images/en-refund.png" width="210" alt="Choosing what a refund paid back">
+</p>
 
 ### 🏷️ Logos you know
 
@@ -114,7 +121,7 @@ Your wealth is shown in four parts, each with its own total. Turn off any part y
 - **Property and belongings:** your home, land, car or business.
 - **Loans and debts:** what you owe, and what is owed to you.
 
-Tap **+** to add any of them.
+Tap **Add** to add any of them.
 
 **Credit cards:** type what you owe or what is left to spend, whichever your bank shows you. Mint tells you the last bill, what is left of it, and what goes on the next one.
 
@@ -198,4 +205,4 @@ Open **Wealth**, tap that account, then the pencil, and choose **This is somethi
 
 ---
 
-<sub>This page describes Mint 1.6.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>
+<sub>This page describes Mint 1.6.1. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>

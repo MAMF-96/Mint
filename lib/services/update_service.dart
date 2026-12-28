@@ -10,7 +10,7 @@ typedef Update = ({String version, String url, int size, String? sha256, String 
 /// New versions from GitHub Releases. The download and install are in Updater.kt.
 abstract final class UpdateService {
   /// The same as in pubspec.yaml.
-  static const version = '1.6.0';
+  static const version = '1.6.1';
   static const _channel = MethodChannel('mint/update');
 
   /// Null when this is the newest version.

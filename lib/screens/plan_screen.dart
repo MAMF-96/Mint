@@ -13,6 +13,7 @@ import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
+import 'add_menu.dart';
 import 'bills_calendar.dart';
 import 'circle_sheets.dart';
 import 'income_page.dart';
@@ -71,7 +72,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         Row(children: [
           Expanded(
               child: Semantics(header: true, child: Text('Plan'.tr(), style: text.headlineMedium?.copyWith(color: context.hero.ink)))),
-          HeroButton(Icons.add, 'Add to your plan'.tr(), () => _add(context, ref)),
+          FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: context.hero.button, foregroundColor: context.hero.ink),
+              onPressed: () => showAddMenu(context),
+              icon: const Icon(Icons.add),
+              label: Text('Add'.tr())),
         ]),
         const SizedBox(height: 16),
         Text('To pay in the next 45 days'.tr(), style: text.bodyMedium?.copyWith(color: context.hero.soft)),
@@ -243,27 +248,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         [for (final w in all) if (w.expires.isBefore(today)) w],
         [for (final w in all) if (!w.expires.isBefore(today)) w],
       );
-
-  static Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final sheet = await showSheet<Widget>(
-      context,
-      SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final (look, label, sheet) in const [
-            (('🔁', Color(0xFF06B6D4)), 'Bill or salary', QuickEntrySheet(repeat: Frequency.monthly)),
-            (('📺', Color(0xFF8B5CF6)), 'Subscription', SubscriptionSheet()),
-            (('📅', Color(0xFF6366F1)), 'Debt or installments', DebtSheet()),
-            (circleLook, "Gam'eya", CircleSheet()),
-            (('🎯', Color(0xFF10B981)), 'Goal', GoalSheet()),
-            (warrantyLook, 'Warranty', WarrantySheet()),
-          ])
-            ListTile(leading: Mark(look), title: Text(label.tr()), onTap: () => Navigator.pop(context, sheet)),
-          const SizedBox(height: 12),
-        ]),
-      ),
-    );
-    if (sheet != null && context.mounted) await showSheet(context, sheet);
-  }
 
   static String _goalDetail(Goal g, int saved, DateTime today) {
     if (saved >= g.target) return 'Reached'.tr();

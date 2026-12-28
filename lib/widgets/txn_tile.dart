@@ -28,6 +28,7 @@ class TxnTile extends ConsumerWidget {
     final category =
         (ref.watch(categoriesProvider).value ?? const []).where((c) => c.id == t.categoryId && (t.type.isExpense || t.type.isIncome)).firstOrNull;
     final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     final account = accounts[t.accountId] ?? 'No account'.tr();
     final mark = switch (t.type) {
       TxType.transfer => const Mark(('🔄', Color(0xFF0A7EA4))),
@@ -49,9 +50,10 @@ class TxnTile extends ConsumerWidget {
       linked = 'Your share: {amount}'.tr({'amount': formatMoney(t.amount - links.fold(0, (s, r) => s + r.amount), t.currency)});
     } else {
       final paid = (ref.watch(historyProvider).value ?? const <Txn>[]).where((x) => x.id == links.first.expenseId).firstOrNull;
-      linked = links.length > 1 || paid == null || paid.title.isEmpty
-          ? 'Refund'.tr()
-          : 'Refund for {name}'.tr({'name': shownTitle(paid.title)});
+      final name = paid == null || paid.title.isNotEmpty
+          ? shownTitle(paid?.title ?? '')
+          : (ref.watch(categoriesProvider).value ?? const <Category>[]).where((c) => c.id == paid.categoryId).firstOrNull?.name.tr() ?? '';
+      linked = links.length > 1 || name.isEmpty ? 'Refund'.tr() : 'Refund for {name}'.tr({'name': name});
     }
     return MergeSemantics(child: Semantics(
         checked: selected,
@@ -76,7 +78,7 @@ class TxnTile extends ConsumerWidget {
                   Icon(Icons.attach_file, size: 16, semanticLabel: 'Has a receipt'.tr(),
                       color: Theme.of(context).colorScheme.onSurfaceVariant),
               ]),
-              Text([category?.name.tr() ?? t.type.label, ?linked].join(' · '), maxLines: linked == null ? 1 : 2,
+              Text([category?.name.tr() ?? t.type.label, if (links.isEmpty) ?linked].join(' · '), maxLines: linked == null ? 1 : 2,
                   overflow: TextOverflow.ellipsis, style: text.bodySmall),
               Row(children: [
                 Container(
@@ -97,12 +99,27 @@ class TxnTile extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: text.bodySmall)),
               ]),
+              if (links.isNotEmpty && linked != null)
+                Container(
+                  margin: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: ShapeDecoration(color: scheme.primaryContainer, shape: const StadiumBorder()),
+                  child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+                    Icon(t.type.isExpense ? Icons.keyboard_return : Icons.link, size: 14, color: scheme.onPrimaryContainer),
+                    Flexible(
+                        child: Text(linked,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(color: scheme.onPrimaryContainer))),
+                  ]),
+                ),
             ]),
           ),
           const SizedBox(width: 12),
           Column(crossAxisAlignment: CrossAxisAlignment.end, spacing: 2, children: [
             RowMoney(formatMoney(signed, t.currency, sign: t.type != TxType.transfer),
-                color: t.type.isOut ? null : context.gain),
+                // Not what was spent or earned: the note below the name says that.
+                color: links.isNotEmpty ? scheme.onSurfaceVariant : t.type.isOut ? null : context.gain),
             if (showDate) Text(pastDay(t.date, ref.watch(todayProvider)), style: text.bodySmall),
           ]),
         ]),

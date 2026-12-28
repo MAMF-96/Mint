@@ -74,4 +74,13 @@ const arHome = <String, String>{
       'ينتقل ما تسحبه بعد الآن من البنك إلى نقديتك عند فتح Mint. وتبقى الرسائل غير الواضحة في انتظارك.',
   'Moved {n} cash withdrawals to your cash.':
       'نُقل سحب نقدي واحد إلى نقديتك.|نُقل سحبان نقديان إلى نقديتك.|نُقلت {n} سحوبات نقدية إلى نقديتك.|نُقل {n} سحبًا نقديًا إلى نقديتك.',
+  'What do you want to add?': 'ماذا تريد أن تضيف؟',
+  'Add an account or card': 'إضافة حساب أو بطاقة',
+  'An account, subscription or something else': 'حساب أو اشتراك أو جمعية أو شيء آخر',
+  'Save, then choose what it paid back. It is taken off that spending and is not income.':
+      'احفظ، ثم اختر المصروف الذي رجعت منه الفلوس. يُخصم المبلغ منه ولا يُحسب دخلًا.',
+  'You received': 'وصل لك',
+  'Taken off spending': 'يُخصم من مصروفك',
+  'Left as income': 'يبقى دخلًا',
+  'Search by name or amount': 'ابحث بالاسم أو المبلغ',
 };

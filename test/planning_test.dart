@@ -567,8 +567,8 @@ void main() {
       await tester.runAsync(() async => flat = await db.ledgerDao.account(await db.into(db.accounts).insert(AccountsCompanion.insert(
           workspaceId: ws, name: 'Flat', type: AccountType.bank, currency: 'EGP', openingBalance: const Value(500000000)))));
       await open(tester, const Scaffold(body: AccountsScreen()), page: true);
-      await tap(tester, find.byTooltip('Add'));
-      await tap(tester, find.widgetWithText(ListTile, 'Bank certificate'));
+      await tap(tester, find.text('Add'));
+      await tap(tester, find.text('Bank certificate'));
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'NBE 3 years');
       await tester.enterText(find.widgetWithText(TextField, 'Amount'), '100000');
       await tester.enterText(find.widgetWithText(TextField, 'Interest % a year'), '18');

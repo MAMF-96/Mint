@@ -216,7 +216,6 @@ class _CategorySheetState extends State<CategorySheet> {
   Widget build(BuildContext context) {
     final CategorySheet(:selected, :often, :onNew) = widget;
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     final many = widget.categories.length > _many;
     final categories = [
       for (final c in widget.categories)
@@ -232,28 +231,16 @@ class _CategorySheetState extends State<CategorySheet> {
         (g, [for (final c in categories) if (!c.isIncome && groupOf(c.groupName, c.icon) == g) c]),
       (null, [for (final c in categories) if (c.isIncome) c]),
     ]..removeWhere((g) => g.$2.isEmpty);
-    Widget tile(Object value, String label, Widget mark) => Semantics(
-          button: true,
-          selected: value == selected,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => Navigator.pop(context, value),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: value == selected
-                  ? BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      color: scheme.primaryContainer,
-                      border: Border.all(color: scheme.primary, width: 1.5))
-                  : null,
-              child: Column(spacing: 6, children: [
-                mark,
-                Text(label,
-                    textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.bodySmall),
-              ]),
-            ),
-          ),
-        );
+    PictureItem tile(Object value, String label, Widget mark) =>
+        (mark: mark, label: label, selected: value == selected, onTap: () => Navigator.pop(context, value));
+    final cards = [
+      for (final (name, all) in groups)
+        PictureCard(many ? name : null, [for (final c in all) tile(c.id, c.name.tr(), Mark.category(c.icon))]),
+    ];
+    if (moves.isNotEmpty) {
+      cards.insert(groups.firstOrNull?.$1 == 'Most used' ? 1 : 0,
+          PictureCard('Not spending', [for (final m in moves) tile(m, m.label, Mark(moveLook[m]!))]));
+    }
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -272,33 +259,8 @@ class _CategorySheetState extends State<CategorySheet> {
         ],
         Flexible(
           child: SingleChildScrollView(
-            child: LayoutBuilder(builder: (context, box) {
-              // Wide enough for the longest single word.
-              final columns = ((box.maxWidth - 16) / MediaQuery.textScalerOf(context).scale(84)).floor().clamp(1, 8);
-              Widget card(String? name, List<Widget> tiles) => Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        if (name != null)
-                          Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                              child: Semantics(header: true, child: Text(name.tr(), style: text.titleSmall))),
-                        Wrap(children: [
-                          for (final t in tiles) SizedBox(width: ((box.maxWidth - 16) / columns).floorToDouble(), child: t),
-                        ]),
-                      ]),
-                    ),
-                  );
-              final cards = [
-                for (final (name, all) in groups)
-                  card(many ? name : null, [for (final c in all) tile(c.id, c.name.tr(), Mark.category(c.icon))]),
-              ];
-              if (moves.isNotEmpty) {
-                cards.insert(groups.firstOrNull?.$1 == 'Most used' ? 1 : 0,
-                    card('Not spending', [for (final m in moves) tile(m, m.label, Mark(moveLook[m]!))]));
-              }
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
-                ...cards,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+              ...cards,
                 if (groups.isEmpty && moves.isEmpty) EmptyHint('No category has this name.'.tr()),
                 if (onNew != null)
                   OutlinedButton.icon(
@@ -308,8 +270,7 @@ class _CategorySheetState extends State<CategorySheet> {
                       },
                       icon: const Icon(Icons.add),
                       label: Text('New category'.tr())),
-              ]);
-            }),
+            ]),
           ),
         ),
       ]),
@@ -380,6 +341,67 @@ class AccountField extends StatelessWidget {
           if (names.containsKey(selected)) mark(selected!, 28),
           if (name != null) Expanded(child: Text(name, overflow: TextOverflow.ellipsis)),
         ]),
+      ),
+    );
+  }
+}
+
+typedef PictureItem = ({Widget mark, String label, bool selected, VoidCallback onTap});
+
+/// Pictures with a name to choose from, under one heading.
+class PictureCard extends StatelessWidget {
+  const PictureCard(this.title, this.items, {super.key});
+  final String? title;
+  final List<PictureItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: LayoutBuilder(builder: (context, box) {
+          // Wide enough for the longest single word.
+          final columns = (box.maxWidth / MediaQuery.textScalerOf(context).scale(84)).floor().clamp(1, 8);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (title case final title?)
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                  child: Semantics(header: true, child: Text(title.tr(), style: text.titleSmall))),
+            Wrap(children: [
+              for (final i in items)
+                SizedBox(
+                  width: (box.maxWidth / columns).floorToDouble(),
+                  child: Semantics(
+                    button: true,
+                    selected: i.selected,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: i.onTap,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: i.selected
+                            ? BoxDecoration(
+                                borderRadius: BorderRadius.circular(16),
+                                color: scheme.primaryContainer,
+                                border: Border.all(color: scheme.primary, width: 1.5))
+                            : null,
+                        child: Column(spacing: 6, children: [
+                          i.mark,
+                          Text(i.label,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ]);
+        }),
       ),
     );
   }

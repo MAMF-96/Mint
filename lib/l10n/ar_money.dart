@@ -125,7 +125,6 @@ const arMoney = <String, String>{
 
   // Plan
   'Plan': 'الخطة',
-  'Add to your plan': 'إضافة إلى خطتك',
   'To pay in the next 45 days': 'المستحق خلال 45 يومًا',
   'Subscriptions a month': 'الاشتراكات في الشهر',
   'Left to pay off': 'الباقي من الديون',
@@ -296,8 +295,6 @@ const arMoney = <String, String>{
   'You owe on cards': 'عليك على البطاقات',
   'Bank certificates, gold, silver and investments.': 'الشهادات البنكية والذهب والفضة والاستثمارات.',
   'Your home, land, car, business and other things you own.': 'بيتك وأرضك وسيارتك ومشروعك وكل ما تملكه.',
-  'Account or card': 'حساب أو بطاقة',
-  'Bank, cash, e-wallet or credit card': 'بنك أو نقدي أو محفظة إلكترونية أو بطاقة ائتمان',
   'This is something I own, not an account': 'هذا شيء أملكه وليس حسابًا',
   'What is {name}?': 'ما نوع {name}؟',
   'Move': 'نقل',

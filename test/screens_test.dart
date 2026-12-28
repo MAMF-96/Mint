@@ -264,6 +264,7 @@ void main() {
       }
       await tester.tap(find.byTooltip('Add transaction'.tr()));
       await shot(tester, '$label-20-add');
+      await tester.ensureVisible(find.text('Category'.tr()));
       await tester.tap(find.text('Category'.tr()));
       await shot(tester, '$label-20-category');
       await tester.tap(find.byTooltip('Close'.tr()).last);

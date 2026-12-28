@@ -161,6 +161,7 @@ enum SmsStatus { pending, imported, ignored }
 enum MoneyMove {
   withdrawal('ATM withdrawal'),
   cardPayment('Credit card payment'),
+  refund('Refund'),
   loan('Loan');
 
   const MoneyMove(this._label);

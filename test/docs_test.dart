@@ -16,6 +16,7 @@ import 'package:mint/repositories/ledger_repository.dart';
 import 'package:mint/repositories/planning_repository.dart';
 import 'package:mint/screens/home_shell.dart';
 import 'package:mint/screens/lock_screen.dart';
+import 'package:mint/screens/refund_sheets.dart';
 import 'package:mint/widgets/common.dart';
 import 'package:mint/services/update_service.dart';
 import 'package:mint/widgets/theme.dart';
@@ -270,7 +271,25 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Add transaction'.tr()));
         await shot('add');
+        await tester.tap(find.text('An account, subscription or something else'.tr()));
+        await shot('menu');
         await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+        // Half of a dinner paid back by a friend.
+        await tester.enterText(find.widgetWithText(TextField, 'Amount'.tr()), '460');
+        await tester.tap(find.text('Category'.tr()));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Refund'.tr()).first);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Save'.tr()));
+        await tester.tap(find.text('Save'.tr()));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pumpAndSettle();
+        await tester.tap(
+            find.descendant(of: find.byType(RefundLinkSheet), matching: find.text(useArabic ? 'طلبات' : 'Talabat')).first);
+        await shot('refund');
+        await tester.tap(find.text('Save'.tr()));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
         await tester.pumpAndSettle();
         await tab('Home');
         await tester.tap(find.byTooltip('Search transactions'.tr()));

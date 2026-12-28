@@ -11,10 +11,13 @@ import 'package:mint/providers/providers.dart';
 import 'package:mint/repositories/ledger_repository.dart';
 import 'package:mint/repositories/settings_repository.dart';
 import 'package:mint/screens/accounts_screen.dart';
+import 'package:mint/screens/asset_sheets.dart';
+import 'package:mint/screens/circle_sheets.dart';
 import 'package:mint/screens/quick_entry_sheet.dart';
 import 'package:mint/screens/refund_sheets.dart';
 import 'package:mint/screens/sms_review_screen.dart';
 import 'package:mint/services/backup/backup_service.dart';
+import 'package:mint/widgets/common.dart';
 import 'package:mint/widgets/theme.dart';
 import 'package:mint/widgets/txn_tile.dart';
 
@@ -289,9 +292,9 @@ void main() {
     await open(tester, RefundLinkSheet(back), scale: 2);
     await tap(tester, find.text('Clothes'));
     await tap(tester, find.text('Shirt'));
-    expect(find.text('Still counted as income: EGP 0'), findsOneWidget);
+    expect(find.text('EGP 0'), findsOneWidget, reason: 'nothing is left as income');
     await tap(tester, find.text('Shirt'));
-    expect(find.text('Still counted as income: EGP 50'), findsOneWidget);
+    expect(find.text('EGP 50'), findsOneWidget, reason: 'left as income');
     await tap(tester, find.text('Save'));
     await tester.runAsync(() async {
       final s = await summary();
@@ -316,6 +319,46 @@ void main() {
       expect([for (final t in await txns()) (t.title, t.amount, t.uncounted)], containsAll([('InstaPay fee', 500, false), ('', 500000, true)]));
       expect(await db.balance(bank), 1000000 - 500500);
     });
+    await close(tester);
+  });
+
+  testWidgets('a refund asks what it paid back, and is taken off that spending', (tester) async {
+    await tester.runAsync(() async {
+      await add(TxType.expense, 70000, title: 'Clothes');
+      await add(TxType.expense, 10000, title: 'Shirt');
+    });
+    await open(tester, Builder(builder: (context) => TextButton(
+        onPressed: () => showSheet<void>(context, const QuickEntrySheet()), child: const Text('go'))));
+    await tap(tester, find.text('go'));
+    await tester.enterText(find.widgetWithText(TextField, 'Amount'), '500');
+    await tap(tester, find.text('Category'));
+    await tap(tester, find.text('Refund'));
+    await tap(tester, find.text('Save'));
+    expect(find.text('What did it pay back?'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Search by name or amount'), '700');
+    await tester.pumpAndSettle();
+    expect(find.text('Shirt'), findsNothing);
+    await tap(tester, find.text('Clothes'));
+    expect(find.text('Your share: EGP 200'), findsOneWidget);
+    await tap(tester, find.text('Save'));
+    await tester.runAsync(() async {
+      final s = await summary();
+      expect((s.expense, s.income), (30000, 0));
+    });
+    await close(tester);
+  });
+
+  testWidgets('the add button reaches accounts, subscriptions and the rest', (tester) async {
+    await open(tester, Builder(builder: (context) => TextButton(
+        onPressed: () => showSheet<void>(context, const QuickEntrySheet()), child: const Text('go'))));
+    for (final (item, form) in [('Card', AccountSheet), ("Gam'eya", CircleSheet), ('Property', AssetSheet)]) {
+      await tap(tester, find.text('go'));
+      await tap(tester, find.text('An account, subscription or something else'));
+      await tap(tester, find.text(item).last);
+      expect(find.byType(form), findsOneWidget);
+      expect(find.byType(QuickEntrySheet), findsNothing);
+      await tap(tester, find.byTooltip('Close'));
+    }
     await close(tester);
   });
 

@@ -209,7 +209,7 @@ const categoryEmoji = <String, (String, Color)>{
   'device': ('💻', Color(0xFF6366F1)),
   'donation': ('🤲', Color(0xFF10B981)),
   'transfer': ('🔄', Color(0xFF3B82F6)),
-  'refund': ('💸', Color(0xFF10B981)),
+  'refund': ('↩️', Color(0xFFA855F7)),
   'investment': ('📈', Color(0xFF10B981)),
   'office': ('🏢', Color(0xFF0A7EA4)),
   'other': ('🧾', Color(0xFF64748B)),
@@ -236,6 +236,7 @@ const assetEmoji = <AssetKind, (String, Color)>{
 const moveLook = <MoneyMove, (String, Color)>{
   MoneyMove.withdrawal: ('🏧', Color(0xFF3B82F6)),
   MoneyMove.cardPayment: ('💳', Color(0xFF6366F1)),
+  MoneyMove.refund: ('↩️', Color(0xFFA855F7)),
   MoneyMove.loan: ('🤝', Color(0xFF10B981)),
 };
 

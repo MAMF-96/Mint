@@ -6,8 +6,6 @@ const arCards = <String, String>{
   'From a shop, or from someone who paid you their share. It lowers this spending and is not income.': 'من محل، أو من شخص دفع لك نصيبه. تقلل هذا المصروف ولا تُحسب دخلًا.',
   'Your share: {amount}': 'نصيبك: {amount}',
   'What did it pay back?': 'هذه الفلوس رجعت من أي مصروف؟',
-  '{amount} came in': 'دخل {amount}',
-  'Still counted as income: {amount}': 'ما زال يُحسب دخلًا: {amount}',
   'Paid back': 'المبلغ الراجع',
   'InstaPay fee': 'رسوم إنستاباي',
   'Sent with InstaPay': 'تم التحويل بإنستاباي',
