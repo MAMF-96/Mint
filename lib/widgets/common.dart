@@ -372,13 +372,14 @@ Future<T?> showSheet<T>(BuildContext context, Widget child) => showModalBottomSh
 /// A form in a bottom sheet. [onSave] closes it on success; a [RuleException]
 /// is shown above the button instead.
 class FormSheet extends StatefulWidget {
-  const FormSheet({super.key, required this.title, required this.children, required this.onSave, this.saveLabel = 'Save', this.onDelete, this.outcome});
+  const FormSheet({super.key, required this.title, required this.children, this.onSave, this.saveLabel = 'Save', this.onDelete, this.outcome});
   final String title, saveLabel;
 
   /// Stays in sight above the button while there is room for it.
   final Outcome? outcome;
   final List<Widget> children;
-  final Future<void> Function() onSave;
+  /// Null when tapping something in the form is all there is to do.
+  final Future<void> Function()? onSave;
 
   /// Returns false to keep the sheet open.
   final Future<bool> Function()? onDelete;
@@ -398,7 +399,7 @@ class _FormSheetState extends State<FormSheet> {
     } on RuleException catch (e) {
       _error = e.message;
     } catch (e) {
-      _error = 'Could not save: {error}'.tr({'error': e});
+      _error = 'It was not saved. Your data did not change. Try again.'.tr();
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -441,13 +442,13 @@ class _FormSheetState extends State<FormSheet> {
                   liveRegion: true,
                   child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
             ),
-          const SizedBox(height: 16),
-          FilledButton(
+          if (widget.onSave != null) const SizedBox(height: 16),
+          if (widget.onSave case final save?) FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
             onPressed: _busy
                 ? null
                 : () => _run(() async {
-                      await widget.onSave();
+                      await save();
                       return true;
                     }),
             child: Text(widget.saveLabel.tr()),
@@ -466,7 +467,13 @@ Future<bool> confirm(BuildContext context, String title, String body, {String ac
         content: Text(body),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text('Cancel'.tr())),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(action.tr())),
+          FilledButton(
+              // What cannot be undone does not look like Save.
+              style: const {'Delete', 'Remove', 'Replace'}.contains(action)
+                  ? FilledButton.styleFrom(backgroundColor: Theme.of(c).colorScheme.error, foregroundColor: Theme.of(c).colorScheme.onError)
+                  : null,
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(action.tr())),
         ],
       ),
     ) ??
@@ -490,7 +497,7 @@ Future<void> guarded(BuildContext context, Future<void> Function() action) async
       context: context,
       builder: (c) => AlertDialog(
         title: Text('That did not work'.tr()),
-        content: Text('$e'),
+        content: Text(e is RuleException ? e.message : 'Something went wrong. Try again.'.tr()),
         actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text('OK'.tr()))],
       ),
     );

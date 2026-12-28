@@ -13,6 +13,7 @@ import '../providers/providers.dart';
 import '../widgets/charts.dart';
 import '../widgets/brand.dart';
 import '../widgets/common.dart';
+import '../widgets/fields.dart';
 import '../widgets/theme.dart';
 import '../widgets/txn_tile.dart';
 import '../widgets/upcoming_tile.dart';
@@ -91,8 +92,10 @@ class DashboardScreen extends ConsumerWidget {
                 action: ('Open account'.tr(), () => push(context, AccountPage(account.id))))
             : overall == null
             ? _HeroNumber('Money you can use'.tr(), formatMoney(worth.money, base),
-                action: ('Set a monthly budget to see what is safe to spend'.tr(),
-                    () => showSheet(context, const BudgetSheet())))
+                // One question at a time: first the cash, then the first entry, then this.
+                action: history?.isEmpty ?? true
+                    ? null
+                    : ('Set a monthly budget to see what is safe to spend'.tr(), () => showSheet(context, const BudgetSheet())))
             : _SafeToSpend(
                 overall: overall,
                 safe: safeToSpend(
@@ -102,7 +105,6 @@ class DashboardScreen extends ConsumerWidget {
                 daysLeft: daysLeft,
                 currency: base),
         stats: [
-          if (overall != null && account == null) ('Balance'.tr(), formatMoney(worth.money, base)),
           ('Income'.tr(), formatMoney(shown.summary.income, shown.currency)),
           ('Spent'.tr(), formatMoney(shown.summary.expense, shown.currency)),
         ],
@@ -136,8 +138,8 @@ class DashboardScreen extends ConsumerWidget {
         if (history != null && history.isEmpty && worth.money == 0 && worth.owed == 0 && accounts.isNotEmpty)
           Notice(
               icon: Icons.account_balance_wallet_outlined,
-              text: 'Start with the cash you have now'.tr(),
-              onTap: () => showSheet(context, AccountSheet(edit: accounts.first))),
+              text: 'How much cash do you have now?'.tr(),
+              onTap: () => showSheet(context, StartSheet(accounts.first))),
         for (final card in ref.watch(settingsProvider).homeCards)
           switch (card) {
             HomeCard.accounts => const AccountStrip(),
@@ -306,6 +308,35 @@ class _SafeToSpend extends StatelessWidget {
 
 /// Accounts as cards that scroll sideways off the page edge. With two or more, a
 /// tap makes Home about that account and a second tap opens it.
+/// The one question Mint starts with.
+class StartSheet extends ConsumerStatefulWidget {
+  const StartSheet(this.cash, {super.key});
+  final Account cash;
+  @override
+  ConsumerState<StartSheet> createState() => _StartSheetState();
+}
+
+class _StartSheetState extends ConsumerState<StartSheet> {
+  final _amount = TextEditingController();
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FormSheet(
+        title: 'How much cash do you have now?'.tr(),
+        onSave: () => ref.read(ledgerProvider).correctBalance(widget.cash,
+            current: ref.read(balancesProvider).value?[widget.cash.id] ?? 0, target: readMoney(_amount, widget.cash.currency)),
+        children: [
+          MoneyField(_amount, widget.cash.currency, large: true, autofocus: true),
+          Text('In your pocket or at home. You can add your bank and cards after.'.tr(), style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
+}
+
 class AccountStrip extends ConsumerWidget {
   const AccountStrip({super.key});
 
@@ -317,7 +348,7 @@ class AccountStrip extends ConsumerWidget {
     if (accounts.isEmpty) return const SizedBox.shrink();
     void select(int? id) => ref.read(homeAccountIdProvider.notifier).select(id);
     final several = accounts.length > 1;
-    return Section('Accounts'.tr(), action: 'Add'.tr(), onAction: () => showAddMenu(context), boxed: false, children: [
+    return Section('Accounts'.tr(), boxed: false, children: [
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,

@@ -87,12 +87,6 @@ class PlanningDao extends DatabaseAccessor<MintDatabase> with _$PlanningDaoMixin
         ..orderBy([(t) => OrderingTerm.desc(t.date), (t) => OrderingTerm.desc(t.id)]))
       .watch();
 
-  Stream<List<PriceItem>> watchPriceItems(int ws) =>
-      (select(priceItems)..where((p) => p.workspaceId.equals(ws))).watch();
-
-  Stream<List<PricePoint>> watchPricePoints() =>
-      (select(pricePoints)..orderBy([(p) => OrderingTerm(expression: p.date), (p) => OrderingTerm(expression: p.id)])).watch();
-
   Stream<List<Warranty>> watchWarranties(int ws) => (select(warranties)
         ..where((w) => w.workspaceId.equals(ws))
         ..orderBy([(w) => OrderingTerm(expression: w.expires)]))

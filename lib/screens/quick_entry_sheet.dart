@@ -572,11 +572,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (isNew && widget.repeat == null && widget.title.isEmpty && widget.template == null &&
             (ref.watch(templatesProvider).value?.isNotEmpty ?? false))
           const ShortcutStrip(closing: true),
-        if (isNew && widget.type == null && widget.repeat == null && widget.title.isEmpty && widget.template == null)
-          OutlinedButton.icon(
-              onPressed: () => showAddMenu(context, closing: true),
-              icon: const Icon(Icons.add),
-              label: Text('An account, subscription or something else'.tr())),
         PillTabs<TxType>(
             items: {for (final t in const [TxType.expense, TxType.income, TxType.transfer]) t: t.label},
             value: _type,
@@ -584,17 +579,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                   if (widget.capture != null) _moveSides(t);
                   _setType(t);
                 })),
-        if (isNew && _type != TxType.transfer)
-          TextField(
-            onChanged: _quick,
-            decoration: InputDecoration(
-                labelText: 'Type it: coffee 85'.tr(), prefixIcon: const Icon(Icons.edit_note)),
-          ),
         if (widget.sms != null) Text(hideDigits(widget.sms!.body), style: Theme.of(context).textTheme.bodySmall),
         if (widget.capture?.other case final other? when _type == TxType.transfer)
           Text(hideDigits(other.sms.body), style: Theme.of(context).textTheme.bodySmall),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(_amountChanged), large: true, autofocus: isNew)),
+          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(_amountChanged), large: true, autofocus: isNew, showCurrency: false)),
           const SizedBox(width: 8),
           SizedBox(width: currencyWidth(context), child: CurrencyPicker(_currency, (c) => setState(() => _currency = c))),
         ]),
@@ -656,6 +645,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         MoreOptions(
           open: widget.edit != null && (widget.edit!.note.isNotEmpty || widget.edit!.uncounted || _photo != null || _parts.isNotEmpty || _tags.isNotEmpty),
           children: [
+            if (isNew && _type != TxType.transfer)
+              TextField(
+                onChanged: _quick,
+                decoration: InputDecoration(
+                    labelText: 'Type it: coffee 85'.tr(), prefixIcon: const Icon(Icons.edit_note)),
+              ),
             // A repeat posts many transactions, and these belong to one.
             if (_repeat == null) ...[
               if (_type != TxType.transfer)
@@ -695,6 +690,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             if (widget.repeat == null && picture != 'subscription') ...repeats,
           ],
         ),
+        if (isNew && widget.type == null && widget.repeat == null && widget.title.isEmpty && widget.template == null)
+          TextButton.icon(
+              onPressed: () => showAddMenu(context, closing: true),
+              icon: const Icon(Icons.add),
+              label: Text('An account, subscription or something else'.tr())),
       ],
     );
   }

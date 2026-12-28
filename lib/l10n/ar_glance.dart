@@ -13,7 +13,7 @@ const arGlance = <String, String>{
   'No bills coming up': 'لا توجد فواتير قادمة',
   'Late, {d}': 'متأخرة، {d}',
   'Balance': 'الرصيد',
-  'Spent this month': 'المصروف هذا الشهر',
+  'Spent this month': 'مصروفات هذا الشهر',
   'Accounts': 'الحسابات',
   'Goal': 'الهدف',
   'Set a goal with a date in Mint': 'حدد هدفًا له تاريخ في Mint',

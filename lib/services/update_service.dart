@@ -19,7 +19,7 @@ abstract final class UpdateService {
       final answer = await _channel.invokeMethod<String>('latest');
       return answer == null ? null : parse(answer);
     } on PlatformException {
-      throw RuleException('Could not reach GitHub. Check your connection and try again.'.tr());
+      throw RuleException('Could not go online. Check your connection and try again.'.tr());
     }
   }
 

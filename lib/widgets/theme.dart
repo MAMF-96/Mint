@@ -12,7 +12,7 @@ ThemeData mintTheme(Brightness brightness) {
   final muted = dark ? const Color(0xFFBAC5C1) : const Color(0xFF5A6861);
   final surface = dark ? const Color(0xFF232A28) : const Color(0xFFF5F6F0);
   final card = dark ? const Color(0xFF343C3A) : Colors.white;
-  final track = dark ? const Color(0xFF4A5451) : const Color(0xFFE9EBE4);
+  final track = dark ? const Color(0xFF55605D) : const Color(0xFFDDE0D6);
   final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF3C7D67), brightness: brightness).copyWith(
     primary: dark ? const Color(0xFF9AD6BE) : const Color(0xFF2F6F5A),
     onPrimary: dark ? const Color(0xFF16302A) : Colors.white,
@@ -82,6 +82,9 @@ ThemeData mintTheme(Brightness brightness) {
       filled: true,
       fillColor: dark ? const Color(0xFF3F4946) : const Color(0xFFEEF0EA),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+      // Or a field on the page looks turned off.
+      enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: dark ? const Color(0xFF6E7B77) : const Color(0xFFBCC3B8))),
       focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: scheme.primary, width: 1.5)),
     ),

@@ -53,28 +53,28 @@ class _CompanySheetState extends State<CompanySheet> {
     final q = _query.text.trim().toLowerCase(), brand = brandOf(_query.text);
     bool fits(String n) =>
         n.toLowerCase().contains(q) || n.tr().contains(q) || brand != null && brandOf(n) == brand;
+    final other = Card(
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: Mark(look),
+        title: Text(q.isEmpty ? 'Not in the list'.tr() : 'Use "{name}"'.tr({'name': _query.text.trim()})),
+        subtitle: q.isEmpty ? Text('Type its name yourself'.tr()) : null,
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _choose(_query.text.trim()),
+      ),
+    );
     return FormSheet(
       title: widget.type == AccountType.wallet ? 'Which wallet?'.tr() : 'Which bank?'.tr(),
-      saveLabel: 'Close'.tr(),
-      onSave: () async {},
       children: [
         TextInput(_query, 'Search or type a name'.tr(), onChanged: (_) => setState(() {})),
-        Card(
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            leading: Mark(look),
-            title: Text(q.isEmpty ? 'Not in the list'.tr() : 'Use "{name}"'.tr({'name': _query.text.trim()})),
-            subtitle: q.isEmpty ? Text('Type its name yourself'.tr()) : null,
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _choose(_query.text.trim()),
-          ),
-        ),
+        if (q.isNotEmpty) other,
         for (final MapEntry(key: group, value: names) in companiesFor(widget.type).entries)
           if (names.any(fits))
             PictureCard(group, [
               for (final n in names)
                 if (fits(n)) (mark: Mark(look, name: n, size: 48), label: n.tr(), selected: false, onTap: () => _choose(n.tr())),
             ]),
+        if (q.isEmpty) other,
       ],
     );
   }

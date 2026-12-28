@@ -292,7 +292,7 @@ class SettingsScreen extends ConsumerWidget {
         ListTile(
             leading: const Icon(Icons.system_update_outlined),
             title: Text('Check for updates'.tr()),
-            subtitle: Text('From this project on GitHub'.tr()),
+            subtitle: Text('From the internet'.tr()),
             onTap: () => guarded(context, () async {
                   final update = await UpdateService.newer();
                   if (!context.mounted) return;
@@ -302,7 +302,7 @@ class SettingsScreen extends ConsumerWidget {
         SwitchListTile(
             secondary: const Icon(Icons.autorenew),
             title: Text('Check when Mint opens'.tr()),
-            subtitle: Text('This is the only time Mint goes online. It asks GitHub for the newest version and sends none of your data.'.tr()),
+            subtitle: Text('This is the only time Mint goes online. It asks for the newest version and sends none of your data.'.tr()),
             value: s.checkUpdates,
             onChanged: (on) => guarded(context, () => dao.put('checkUpdates', '$on'))),
       ],

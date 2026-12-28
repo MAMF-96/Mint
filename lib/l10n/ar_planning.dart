@@ -13,7 +13,7 @@ const arPlanning = <String, String>{
   'Paid in full': 'مدفوع بالكامل',
   'Nothing to pay': 'لا يوجد مبلغ مطلوب',
   'Minimum left to pay': 'المتبقي من الحد الأدنى',
-  'Spent since then': 'المصروف بعد ذلك',
+  'Spent since then': 'المصروفات بعد ذلك',
   'Due {date}': 'يستحق {date}',
   '{day}, {date}': '{day}، {date}',
   'Over the limit by {amount}': 'تجاوزت الحد بمبلغ {amount}',
@@ -69,13 +69,13 @@ const arPlanning = <String, String>{
   'Today': 'اليوم',
 
   // Gam'eya
-  'Your other turns, if you hold more shares': 'أدوارك الأخرى، إن كان لك أكثر من سهم',
-  'The share above is for one. You pay it once for each turn.': 'القسط أعلاه لسهم واحد. تدفعه مرة لكل دور.',
+  'Your other turns, if you hold more shares': 'أدوارك الأخرى، إن كان لك أكثر من دور',
+  'The share above is for one. You pay it once for each turn.': 'القسط أعلاه لدور واحد. تدفعه مرة لكل دور.',
   'Months you already paid': 'الشهور التي دفعتها',
   'Pots you already took': 'عدد المرات التي قبضت فيها',
   'Your other turns must be different months between 1 and {n}.': 'يجب أن تكون أدوارك الأخرى شهورًا مختلفة بين 1 و{n}.',
   'Check how many pots you have taken.': 'راجع عدد المرات التي قبضت فيها.',
-  'You hold {n} shares, turns {turns}: {amount} a month': 'لك {n} أسهم، أدوار {turns}: {amount} في الشهر',
+  'You hold {n} shares, turns {turns}: {amount} a month': 'لك {n} أدوار، وهي {turns}: {amount} في الشهر',
   '{amount} already paid toward the next month': 'مدفوع {amount} من الشهر التالي',
   '{got} of the pot received, {left} still to come': 'استلمت {got} من القبض، وباقي {left}',
 

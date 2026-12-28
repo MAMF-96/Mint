@@ -58,10 +58,15 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<int> add(int amount, DateTime date, {TxType type = TxType.expense, String title = '', String? category, String currency = 'EGP'}) =>
+  Future<Account> euros() async =>
+      await (db.select(db.accounts)..where((a) => a.currency.equals('EUR'))).getSingleOrNull() ??
+      await db.into(db.accounts).insertReturning(
+          AccountsCompanion.insert(workspaceId: ws, name: 'Euros', type: AccountType.bank, currency: 'EUR'));
+  Future<int> add(int amount, DateTime date, {TxType type = TxType.expense, String title = '', String? category, String currency = 'EGP'}) async =>
       ledger.saveTxn(
-          workspaceId: ws, type: type, amount: amount, currency: currency, account: cash, title: title, date: date,
-          categoryId: cats[category], rates: const Rates('EGP', {'USD': 50, 'EUR': 60}));
+          // Only an account in the same currency leaves its worth unknown.
+          workspaceId: ws, type: type, amount: amount, currency: currency, account: currency == 'EUR' ? await euros() : cash, title: title, date: date,
+          categoryId: cats[category], rates: const Rates('EGP', {'USD': 50}));
   Future<List<Txn>> all([TxFilter f = const TxFilter()]) => db.ledgerDao.watchTransactions(ws, f).first;
   Future<List<BudgetStatus>> budgets() async => budgetStatuses(await db.planningDao.watchBudgets(ws).first,
       Summary(await all(), egp), await db.planningDao.watchBudgetGroups().first);

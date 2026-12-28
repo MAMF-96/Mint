@@ -23,6 +23,7 @@ import 'asset_sheets.dart';
 import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
 import 'transactions_screen.dart';
+import 'warranty_sheet.dart';
 import 'zakat_page.dart';
 
 class AccountsScreen extends ConsumerStatefulWidget {
@@ -61,6 +62,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final change = line.isEmpty ? 0 : line.last.$2 - line.first.$2;
     int sumOf(Iterable<(int, String)> amounts) => sumInBase(amounts, rates).total;
     final debts = ref.watch(debtsProvider);
+    // Ended ones go last.
+    final all = ref.watch(warrantiesProvider).value ?? const <Warranty>[];
+    final warranties = [...all.where((w) => !w.expires.isBefore(today)), ...all.where((w) => w.expires.isBefore(today))];
     final skip = settings.worthSkip;
     final counted = [for (final p in WorthPart.values) if (!skip.contains(p)) p.label];
     final look = {
@@ -176,11 +180,6 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                         .tr(),
                     total: formatMoney(sumOf([for (final a in group) if (isCounted(a)) (balances[a.id] ?? 0, a.currency)]), base),
                     children: [for (final a in group) tile(a)]),
-            const SizedBox(height: 16),
-            FilledButton.tonalIcon(
-                onPressed: () => showAddMenu(context),
-                icon: const Icon(Icons.add),
-                label: Text('Add an account or card'.tr())),
             if (accounts.where((a) => !a.archived).length > 1) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -215,6 +214,17 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                   icon: const Icon(Icons.price_change_outlined),
                   label: Text('Update prices'.tr())),
             ],
+            Section('Warranties'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const WarrantySheet()), children: [
+              if (warranties.isEmpty) EmptyHint('Keep the receipt photo here and know before the warranty ends.'.tr()),
+              for (final w in warranties)
+                ListTile(
+                  leading: const Mark(warrantyLook),
+                  title: Text(w.name),
+                  subtitle: Text((w.expires.isBefore(today) ? 'Ended {date}' : 'Until {date}').tr({'date': shortDate(w.expires)})),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => openWarranty(context, ref, w),
+                ),
+            ]),
             Section('Zakat'.tr(), children: [
               ListTile(
                 leading: const Mark(zakatLook),

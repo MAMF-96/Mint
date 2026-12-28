@@ -62,7 +62,7 @@ const arApp = <String, String>{
   '{month}: income {income}, spending {spending}': '{month}: الدخل {income}، المصروفات {spending}',
   'No spending in this month yet.': 'لا توجد مصروفات في هذا الشهر بعد.',
   '{n} more': 'تصنيف آخر|تصنيفان آخران|{n} تصنيفات أخرى|{n} تصنيفًا آخر',
-  'SPENT': 'المصروف',
+  'SPENT': 'المصروفات',
   'Money in accounts, from {first} on {from} to {last} on {to}':
       'الأموال في الحسابات، من {first} يوم {from} إلى {last} يوم {to}',
   '{spent}% of the budget spent, {gone}% of the month gone': 'صُرف {spent}% من الميزانية ومضى {gone}% من الشهر',
@@ -81,7 +81,7 @@ const arApp = <String, String>{
   // Home
   'Total balance': 'إجمالي الرصيد',
   'Set a monthly budget to see what is safe to spend': 'حدد ميزانية شهرية لتعرف المتاح للصرف',
-  'Spent': 'المصروف',
+  'Spent': 'المصروفات',
   'Transfer between accounts': 'تحويل بين الحسابات',
   'Transfer': 'تحويل',
   'Bank messages': 'رسائل البنك',
@@ -161,18 +161,18 @@ const arApp = <String, String>{
   'Permission is off. Turn this off and on again to allow it.': 'الإذن متوقف. أوقف هذا الخيار ثم شغّله للسماح به.',
   'About': 'عن التطبيق',
   'Check for updates': 'البحث عن تحديث',
-  'From this project on GitHub': 'من صفحة المشروع على GitHub',
+  'From the internet': 'من الإنترنت',
   'You have the newest version': 'لديك أحدث إصدار',
   'Check when Mint opens': 'البحث عن تحديث عند فتح Mint',
-  'This is the only time Mint goes online. It asks GitHub for the newest version and sends none of your data.':
-      'هذه المرة الوحيدة التي يتصل فيها Mint بالإنترنت. يسأل GitHub عن أحدث إصدار ولا يرسل أيًا من بياناتك.',
+  'This is the only time Mint goes online. It asks for the newest version and sends none of your data.':
+      'هذه المرة الوحيدة التي يتصل فيها Mint بالإنترنت. يسأل عن أحدث إصدار ولا يرسل أيًا من بياناتك.',
   'Mint {version} is ready to install': 'الإصدار {version} من Mint جاهز للتثبيت',
   'Update to Mint {version}?': 'التحديث إلى Mint {version}؟',
   'Download: {size} MB. Your data stays as it is.': 'حجم التنزيل: {size} ميجابايت. تبقى بياناتك كما هي.',
   'Update': 'تحديث',
   'Downloading Mint {version}': 'جارٍ تنزيل Mint {version}',
   'Allow Mint to install updates, then tap Update again.': 'اسمح لـ Mint بتثبيت التحديثات، ثم اضغط تحديث مرة أخرى.',
-  'Could not reach GitHub. Check your connection and try again.': 'تعذر الاتصال بـ GitHub. تحقق من الاتصال وحاول مرة أخرى.',
+  'Could not go online. Check your connection and try again.': 'تعذر الاتصال بالإنترنت. تحقق من الاتصال وحاول مرة أخرى.',
   'The update could not be downloaded. Try again.': 'تعذر تنزيل التحديث. حاول مرة أخرى.',
 
   // Backup and restore
@@ -215,7 +215,7 @@ const arApp = <String, String>{
   'Drinks': 'مشروبات', 'Laundry': 'غسيل ومكوى', 'Electronics': 'أجهزة إلكترونية', 'Kids': 'أطفال', 'Pets': 'حيوانات أليفة', 'Donations': 'تبرعات',
   'Restaurants': 'مطاعم', 'Delivery': 'توصيل', 'Fuel': 'وقود', 'Car Care': 'صيانة السيارة', 'Clothes': 'ملابس',
   'Pharmacy': 'صيدلية', 'Gym & Sports': 'رياضة', 'Personal Care': 'عناية شخصية', 'Charity': 'صدقات', 'Work': 'عمل',
-  'Investment': 'استثمار', 'Refund': 'استرداد', 'Bonus': 'مكافأة', 'Cashback': 'كاش باك', 'Freelance': 'عمل حر',
+  'Investment': 'استثمار', 'Bonus': 'مكافأة', 'Cashback': 'كاش باك', 'Freelance': 'عمل حر',
   'Add an account first.': 'أضف حسابًا أولًا.',
   'The backup is damaged. Your current data was not changed.': 'النسخة الاحتياطية تالفة. لم تتغير بياناتك الحالية.',
   'This file is not a Mint backup.': 'هذا الملف ليس نسخة احتياطية من Mint.',

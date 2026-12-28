@@ -110,13 +110,6 @@ final circlesProvider = Provider((ref) {
   final linked = ref.watch(_circleTxns).value ?? const [];
   return [for (final c in ref.watch(_circlesStream).value ?? const <Circle>[]) CircleStatus(c, linked)];
 });
-final _priceItems = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchPriceItems(ref.watch(_ws)));
-final _pricePoints = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchPricePoints());
-final pricesProvider = Provider((ref) {
-  final points = ref.watch(_pricePoints).value ?? const [];
-  final today = ref.watch(todayProvider);
-  return [for (final i in ref.watch(_priceItems).value ?? const <PriceItem>[]) PriceStatus(i, points, today)];
-});
 final warrantiesProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchWarranties(ref.watch(_ws)));
 final assetsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchAssets(ref.watch(_ws)));
 final goalsProvider = StreamProvider((ref) => ref.watch(dbProvider).planningDao.watchGoals(ref.watch(_ws)));

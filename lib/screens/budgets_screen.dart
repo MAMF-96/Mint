@@ -15,7 +15,6 @@ import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/insight_widgets.dart';
 import '../widgets/theme.dart';
-import 'price_sheets.dart';
 import 'range_report_screen.dart';
 import 'settings_screen.dart';
 import 'transactions_screen.dart';
@@ -108,8 +107,6 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
         if (!c.isIncome && !limited.contains(c.id)) (c, month.byCategory[c.id] ?? 0),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
     final forecast = ref.watch(forecastProvider);
-    final prices = ref.watch(pricesProvider);
-    final inflation = averageChange(prices);
     // Six bars at a time from the twelve months loaded.
     final last = _offset < -5 ? -6 : 0;
     final months = [
@@ -157,17 +154,6 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                               .tr({'amount': formatMoney(change.abs(), base)}),
                       style: Theme.of(context).textTheme.bodySmall),
                 ),
-              const SizedBox(height: 20),
-              MonthlyBars(
-                months: months,
-                currency: base,
-                selected: period,
-                onSelect: (p) => setState(() {
-                  for (var i = -11; i <= 0; i++) {
-                    if (now.shift(i) == p) _offset = i;
-                  }
-                }),
-              ),
             ]),
           ),
         ),
@@ -180,6 +166,21 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
             rows: true,
             onTap: (id) => openTxns(context, categories[id]?.name ?? 'Category'.tr(),
                 TxFilter(categoryId: id, from: period.start, to: period.end)),
+          ),
+        ]),
+        Section('Month by month'.tr(), children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: MonthlyBars(
+                months: months,
+                currency: base,
+                selected: period,
+                onSelect: (p) => setState(() {
+                  for (var i = -11; i <= 0; i++) {
+                    if (now.shift(i) == p) _offset = i;
+                  }
+                }),
+              ),
           ),
         ]),
         if (_offset == 0 && forecast != null)
@@ -230,20 +231,6 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
                 title: Text(title.tr()),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page))),
-        ]),
-        Section('Prices'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const PriceSheet()), children: [
-          if (prices.isEmpty) EmptyHint('Note what you pay for oil, rice or fuel and see how much dearer it gets.'.tr()),
-          if (inflation != null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Your own inflation'.tr(), style: Theme.of(context).textTheme.bodySmall),
-                Text(formatChange(inflation), style: Theme.of(context).textTheme.headlineSmall),
-                Text('Average change against the oldest price of the last 12 months'.tr(),
-                    style: Theme.of(context).textTheme.bodySmall),
-              ]),
-            ),
-          for (final p in prices) PriceTile(p),
         ]),
       ],
     ]);

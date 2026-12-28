@@ -488,29 +488,6 @@ class Zakat {
   int get due => reached ? max(0, ((total + paid) / 40).round() - paid) : 0;
 }
 
-/// Prices noted for one item, oldest first.
-class PriceStatus {
-  PriceStatus(this.item, Iterable<PricePoint> all, DateTime today)
-      : points = [for (final p in all) if (p.itemId == item.id) p] {
-    final yearAgo = DateTime(today.year - 1, today.month, today.day);
-    from = points.where((p) => !p.date.isBefore(yearAgo)).firstOrNull;
-  }
-  final PriceItem item;
-  final List<PricePoint> points;
-
-  /// The oldest price of the last 12 months, which [change] compares with.
-  late final PricePoint? from;
-
-  /// 0.25 is 25% dearer. Null until there are two prices to compare.
-  double? get change => from == null || from == points.last ? null : points.last.amount / from!.amount - 1;
-}
-
-/// How much dearer the tracked items got on average. Null with nothing to compare.
-double? averageChange(Iterable<PriceStatus> prices) {
-  final changes = [for (final p in prices) ?p.change];
-  return changes.isEmpty ? null : changes.reduce((a, b) => a + b) / changes.length;
-}
-
 const zakatTitle = 'Zakat';
 
 /// A transaction's title on screen: zakat is stored in English.

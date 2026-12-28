@@ -22,9 +22,8 @@ import 'plan_sheets.dart';
 import 'settings_screen.dart' show openRates;
 import 'quick_entry_sheet.dart';
 import 'subscription_sheet.dart';
-import 'warranty_sheet.dart';
 
-/// Bills, subscriptions, debts, gam'eyas, goals and warranties.
+/// Bills, subscriptions, debts, gam'eyas and goals.
 class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({super.key});
   @override
@@ -57,9 +56,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final goals = ref.watch(goalsProvider).value ?? const [];
     final saved = goalTotals(ref);
     final circles = [...ref.watch(circlesProvider)]..sort((a, b) => a.isDone == b.isDone ? 0 : (a.isDone ? 1 : -1));
-    // Ended ones go last.
-    final (ended, valid) = _split(ref.watch(warrantiesProvider).value ?? const [], today);
-    final warranties = [...valid, ...ended];
 
     final owed = sumInBase([
       for (final d in debts)
@@ -242,26 +238,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               onTap: () => showSheet(context, GoalDetailSheet(g.id)),
             ),
         ]),
-        Section('Warranties'.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, const WarrantySheet()), children: [
-          if (warranties.isEmpty) EmptyHint('Keep the receipt photo here and know before the warranty ends.'.tr()),
-          for (final w in warranties)
-            ListTile(
-              leading: const Mark(warrantyLook),
-              title: Text(w.name),
-              subtitle: Text((w.expires.isBefore(today) ? 'Ended {date}' : 'Until {date}').tr({'date': shortDate(w.expires)})),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => openWarranty(context, ref, w),
-            ),
-        ]),
       ],
       ],
     );
   }
-
-  static (List<Warranty>, List<Warranty>) _split(List<Warranty> all, DateTime today) => (
-        [for (final w in all) if (w.expires.isBefore(today)) w],
-        [for (final w in all) if (!w.expires.isBefore(today)) w],
-      );
 
   static String _goalDetail(Goal g, int saved, DateTime today) {
     if (saved >= g.target) return 'Reached'.tr();

@@ -23,7 +23,6 @@ import 'package:mint/screens/export_sheet.dart';
 import 'package:mint/screens/import_screen.dart';
 import 'package:mint/screens/plan_screen.dart';
 import 'package:mint/screens/plan_sheets.dart';
-import 'package:mint/screens/price_sheets.dart';
 import 'package:mint/screens/range_report_screen.dart';
 import 'package:mint/screens/transactions_screen.dart';
 import 'package:mint/screens/warranty_sheet.dart';
@@ -49,7 +48,6 @@ void main() {
   late Goal goal;
   late Asset gold;
   late Budget budget;
-  late PriceItem price;
 
   /// Everything typed by the user is in Arabic, so what is left in English is ours.
   Future<void> seed() async {
@@ -132,12 +130,6 @@ void main() {
     await db.planningDao.setBudget(ws, null, 9000000, 80);
     await db.planningDao.setBudget(ws, category('groceries'), 90000000, 80);
     budget = (await db.select(db.budgets).get()).first;
-    price = await db.into(db.priceItems).insertReturning(
-        PriceItemsCompanion.insert(workspaceId: ws, name: 'زيت', currency: 'EGP'));
-    for (final (days, amount) in [(100, 5000), (1, 7000)]) {
-      await db.into(db.pricePoints).insert(
-          PricePointsCompanion.insert(itemId: price.id, amount: amount, date: plusDays(today, -days)));
-    }
     await db.settingsDao.put('goldPrice', '100000');
     await db.settingsDao.put('zakatDue', plusDays(today, 15).toIso8601String());
     await planning.payZakat(ws, 10000, 'EGP', cash, date: now, yearDone: false, due: null, rates: egp);
@@ -187,7 +179,6 @@ void main() {
           }
           ref.watch(debtsProvider);
           ref.watch(circlesProvider);
-          ref.watch(pricesProvider);
           if (!ref.watch(settingsReadyProvider).hasValue) return const SizedBox();
           return Scaffold(
             body: TextButton(
@@ -261,8 +252,6 @@ void main() {
     'card edit': () => AccountSheet(edit: card),
     'pay card': () => PayCardSheet(CardStatus(card, -1234567, const [], today)),
     'budget': () => BudgetSheet(edit: budget),
-    'new price': () => const PriceSheet(),
-    'price': () => PriceSheet(id: price.id),
     'warranty': () => const WarrantySheet(),
     'export': () => ExportSheet((_) {}),
   };

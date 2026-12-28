@@ -80,17 +80,6 @@ void main() {
     }
   });
 
-  test('prices compare with the oldest of the last 12 months', () {
-    const item = PriceItem(id: 1, workspaceId: 1, name: 'Oil', currency: 'EGP');
-    PricePoint point(int id, int amount, DateTime date) => PricePoint(id: id, itemId: 1, amount: amount, date: date, place: '');
-    final today = DateTime(2026, 12, 27);
-    final all = [point(1, 4000, DateTime(2025, 1, 1)), point(2, 6000, DateTime(2026, 2, 1)), point(3, 8500, DateTime(2026, 12, 1))];
-    expect(PriceStatus(item, all, today).change, closeTo(0.4167, 0.001));
-    expect(PriceStatus(item, all.take(1), today).change, isNull);
-    expect(averageChange([PriceStatus(item, all, today), PriceStatus(item, const [], today)]), closeTo(0.4167, 0.001));
-    expect(averageChange(const []), isNull);
-  });
-
   test('budget months start on payday', () {
     final p = Period.containing(DateTime(2027, 1, 24), 25);
     expect((p.start, p.end), (DateTime(2026, 12, 25), DateTime(2027, 1, 25)));

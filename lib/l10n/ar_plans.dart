@@ -33,7 +33,7 @@ const arPlans = <String, String>{
 
   // Gam'eya
   'When do you take the pot?': 'متى تقبض؟',
-  'Choose more than one month if you hold more shares.': 'اختر أكثر من شهر إذا كان لك أكثر من سهم.',
+  'Choose more than one month if you hold more shares.': 'اختر أكثر من شهر إذا كان لك أكثر من دور.',
   'Choose the month you take the pot.': 'اختر الشهر الذي تقبض فيه.',
   'Turn {n}, {month}': 'الدور {n}، {month}',
 
@@ -89,5 +89,5 @@ const arPlans = <String, String>{
   'You can take out {amount} at most.': 'يمكنك سحب {amount} على الأكثر.',
   "What you added goes back to zero. Assets and gam'eyas still count until you remove them from the goal.":
       'ما أضفته بنفسك يرجع إلى الصفر. الأملاك والجمعيات تظل محسوبة حتى تزيلها من الهدف.',
-  'One of your turns is past the last share. Choose your turns again.': 'أحد أدوارك بعد آخر سهم. اختر أدوارك من جديد.',
+  'One of your turns is past the last share. Choose your turns again.': 'أحد أدوارك بعد آخر دور. اختر أدوارك من جديد.',
 };

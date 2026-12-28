@@ -134,12 +134,6 @@ Future<void> _seed(MintDatabase db, bool ar) async {
           workspaceId: ws, name: t('Washing machine', 'غسالة'), bought: DateTime(now.year - 1, now.month, now.day),
           expires: DateTime(now.year + 1, now.month, now.day)),
       null);
-  for (final (name, old, price) in [(t('Cooking oil, 1 litre', 'زيت، لتر'), 7500, 8600), (t('Rice, 1 kg', 'أرز، كيلو'), 3000, 3300)]) {
-    final item = await db.into(db.priceItems).insert(PriceItemsCompanion.insert(workspaceId: ws, name: name, currency: 'EGP'));
-    await db.into(db.pricePoints).insert(
-        PricePointsCompanion.insert(itemId: item, amount: old, date: DateTime(now.year, now.month - 8, 1)));
-    await db.into(db.pricePoints).insert(PricePointsCompanion.insert(itemId: item, amount: price, date: now));
-  }
   await db.settingsDao.put('goldPrice', '600000');
   await db.settingsDao.put('zakatDue', DateTime(now.year, now.month + 4, 10).toIso8601String());
 }

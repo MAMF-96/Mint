@@ -36,6 +36,9 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
   late bool _auto = r.autoPost, _active = r.active, _subscription = r.isSubscription;
   bool _busy = false;
 
+  /// Paying is what it is opened for. One that is paused can only be changed.
+  late bool _editing = !r.active;
+
   @override
   void dispose() {
     _title.dispose();
@@ -57,6 +60,29 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
       if (mounted) setState(() => _busy = false);
     }
 
+    if (!_editing) {
+      return FormSheet(
+        title: r.title,
+        saveLabel: r.type == TxType.income ? 'Received' : 'Paid now',
+        onSave: () => planning.payOccurrence(r, r.occurrence, ref.read(ratesProvider),
+            date: DateTime.now(), amount: readMoney(_once, r.currency)),
+        children: [
+          Text('Next: {date}'.tr({'date': shortDate(next)})),
+          MoneyField(_once, r.currency, label: 'Amount this time', large: true),
+          Row(spacing: 8, children: [
+            Expanded(
+                child: OutlinedButton(
+                    onPressed: _busy ? null : () => act(() => planning.setOccurrence(r, r.occurrence + 1)),
+                    child: Text('Skip once'.tr()))),
+            Expanded(
+                child: OutlinedButton.icon(
+                    onPressed: () => setState(() => _editing = true),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text('Edit'.tr()))),
+          ]),
+        ],
+      );
+    }
     return FormSheet(
       title: r.title,
       onSave: () async {
@@ -78,29 +104,6 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
         return true;
       },
       children: [
-        if (r.active)
-          Card(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
-                Text('Next: {date}'.tr({'date': shortDate(next)})),
-                MoneyField(_once, r.currency, label: 'Amount this time'.tr()),
-                Row(spacing: 8, children: [
-                  Expanded(
-                      child: FilledButton.tonal(
-                          onPressed: _busy ? null : () => act(() =>
-                              planning.payOccurrence(r, r.occurrence, ref.read(ratesProvider),
-                                  date: DateTime.now(), amount: readMoney(_once, r.currency))),
-                          child: Text(r.type == TxType.income ? 'Received'.tr() : 'Paid now'.tr()))),
-                  Expanded(
-                      child: OutlinedButton(
-                          onPressed: _busy ? null : () => act(() => planning.setOccurrence(r, r.occurrence + 1)),
-                          child: Text('Skip once'.tr()))),
-                ]),
-              ]),
-            ),
-          ),
         TextInput(_title, 'Title'.tr()),
         MoneyField(_amount, r.currency),
         Picker<int>(

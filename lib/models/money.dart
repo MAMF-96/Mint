@@ -28,16 +28,27 @@ String ltr(String text) => useArabic ? '\u2066$text\u2069' : text;
 
 /// 123450 EGP minor units -> "EGP 1,234.5".
 String formatMoney(int minor, String currency, {bool sign = false}) =>
-    ltr(hideAmounts ? '$currency •••' : moneyText(minor, currency, sign: sign));
+    useArabic && currency == 'EGP'
+        // The number first and then the pound, as it is read.
+        ? '\u2067\u2066${hideAmounts ? '•••' : _number(minor, currency, sign: sign)}\u2069 ج.م\u2069'
+        : ltr(hideAmounts ? '$currency •••' : moneyText(minor, currency, sign: sign));
+
+/// What stands next to an amount being typed.
+String currencySign(String currency) => useArabic && currency == 'EGP' ? 'ج.م' : currency;
 
 /// [formatMoney] for files, which never hide anything.
 String moneyText(int minor, String currency, {bool sign = false}) {
+  final number = _number(minor, currency, sign: sign), at = number.startsWith(RegExp('[−+]')) ? 1 : 0;
+  return '${number.substring(0, at)}$currency ${number.substring(at)}';
+}
+
+String _number(int minor, String currency, {bool sign = false}) {
   final digits = decimalsOf(currency);
   final whole = minor % minorUnits(currency) == 0;
   final text = NumberFormat.currency(symbol: '', decimalDigits: whole ? 0 : digits, locale: 'en_US')
       .format(minor.abs() / minorUnits(currency));
   final prefix = minor < 0 ? '−' : (sign && minor > 0 ? '+' : '');
-  return '$prefix$currency $text';
+  return '$prefix$text';
 }
 
 /// For axis ticks and tight spaces: "12.5K".

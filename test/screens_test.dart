@@ -123,12 +123,6 @@ Future<void> _seed(MintDatabase db) async {
           bought: DateTime(now.year - 1, now.month, now.day), expires: DateTime(now.year, now.month, now.day + 12)),
       // One pixel.
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
-  for (final (name, old, price) in [('Cooking oil, 1 litre', 6000, 8500), ('Rice, 1 kg', 3000, 3300)]) {
-    final item = await db.into(db.priceItems).insert(PriceItemsCompanion.insert(workspaceId: ws, name: name, currency: 'EGP'));
-    await db.into(db.pricePoints).insert(PricePointsCompanion.insert(
-        itemId: item, amount: old, date: DateTime(now.year, now.month - 8, 1)));
-    await db.into(db.pricePoints).insert(PricePointsCompanion.insert(itemId: item, amount: price, date: now));
-  }
 }
 
 void main() {
@@ -248,6 +242,7 @@ void main() {
           case 'Wealth':
             await view('Accounts');
             await view('What you own');
+            await open('Washing machine', 'warranty');
             await open('Zakat so far', 'zakat', page: true);
           case 'Plan':
             await tester.tap(find.text('Calendar'.tr()));
@@ -263,11 +258,9 @@ void main() {
             await open("Work gam'eya", 'circle');
             await view('Goals');
             await open('Ramadan', 'season');
-            await open('Washing machine', 'warranty');
           case 'Insights':
             await view('Budgets');
             await view('Reports');
-            await open('Cooking oil, 1 litre', 'price');
         }
       }
       await tester.tap(find.byTooltip('Add transaction'.tr()));
