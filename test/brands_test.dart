@@ -11,7 +11,7 @@ void main() {
       ('Amazon', 'amazon'), ('Amazon Prime', 'prime'), ('ChatGPT Plus', 'chatgpt'), ("McDonald’s", 'mcdonalds'),
       ('Laptop, B.TECH', 'btech'), ('طلبات', 'talabat'), ('أوبر', 'uber'), ('H&M', 'hm'), //
       ('البنك العربي الأفريقي الدولي', 'aaib'), ('البنك العربي', 'arab'), ('البنك الأهلي الكويتي', 'abk'), //
-      ('حساب بنك الأهلي', 'nbe'), ('فاتورة وي', 'we'),
+      ('حساب بنك الأهلي', 'nbe'), ('فاتورة وي', 'we'), ('Al-Ahly Savings Account', 'nbe'), ('بطاقة الأهلي', 'nbe'),
     ]) {
       expect(brandOf(name), brand, reason: name);
     }

@@ -2,7 +2,7 @@
 /// write for them. A name that is also an everyday word is in [_wholeOnly] instead.
 const _names = <String, List<String>>{
   // Banks
-  'nbe': ['nbe', 'national bank of egypt', 'ahly bank', 'البنك الاهلي', 'الاهلي المصري', 'بنك الاهلي'],
+  'nbe': ['nbe', 'national bank of egypt', 'ahly bank', 'ahly savings', 'ahly current', 'ahly account', 'ahly credit', 'ahly debit', 'ahly card', 'ahly visa', 'حساب الاهلي', 'بطاقه الاهلي', 'البنك الاهلي', 'الاهلي المصري', 'بنك الاهلي'],
   'misr': ['banque misr', 'bank misr', 'bm online', 'بنك مصر'],
   'cib': ['cib', 'commercial international bank', 'التجاري الدولي', 'سي اي بي'],
   'qnb': ['qnb', 'قطر الوطني', 'كيو ان بي'],
