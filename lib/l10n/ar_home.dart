@@ -85,7 +85,7 @@ const arHome = <String, String>{
   'Month': 'الشهر',
   'Overview': 'نظرة عامة',
   'Reports': 'التقارير',
-  'Repeats': 'بيتكرر',
+  'Repeats': 'يتكرر',
   'Debts': 'الديون',
   'Look & language': 'المظهر واللغة',
   'Money & categories': 'العملة والتصنيفات',
