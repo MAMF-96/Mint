@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
@@ -14,6 +15,20 @@ import '../screens/zakat_page.dart';
 import 'common.dart';
 import 'theme.dart';
 
+/// The logo of a company Mint knows, or a picture of what kind of thing it is.
+Mark upcomingMark(Upcoming u, {double size = 44}) => Mark(
+    switch (u.kind) {
+      UpcomingKind.recurring => u.incoming ? ('💰', const Color(0xFF10B981)) : ('🔁', const Color(0xFF06B6D4)),
+      UpcomingKind.debt => ('📅', const Color(0xFF6366F1)),
+      UpcomingKind.card => ('💳', const Color(0xFF0A7EA4)),
+      UpcomingKind.maturity => ('📜', const Color(0xFF10B981)),
+      UpcomingKind.circle => circleLook,
+      UpcomingKind.zakat => zakatLook,
+      UpcomingKind.warranty => warrantyLook,
+    },
+    name: u.title,
+    size: size);
+
 class UpcomingTile extends ConsumerWidget {
   const UpcomingTile(this.item, {super.key});
   final Upcoming item;
@@ -24,19 +39,10 @@ class UpcomingTile extends ConsumerWidget {
     final late = daysBetween(today, item.date) < 0;
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Mark(switch (item.kind) {
-        UpcomingKind.recurring => ('🔁', const Color(0xFF06B6D4)),
-        UpcomingKind.debt => ('📅', const Color(0xFF6366F1)),
-        UpcomingKind.card => ('💳', const Color(0xFF0A7EA4)),
-        UpcomingKind.maturity => ('📜', const Color(0xFF10B981)),
-        UpcomingKind.circle => circleLook,
-        UpcomingKind.zakat => zakatLook,
-        UpcomingKind.warranty => warrantyLook,
-      }, name: item.title),
+      leading: upcomingMark(item),
       title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Container(
+      subtitle: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Container(
           margin: const EdgeInsets.only(top: 4),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
@@ -47,7 +53,11 @@ class UpcomingTile extends ConsumerWidget {
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   fontSize: 12, color: late ? scheme.onErrorContainer : scheme.onSecondaryContainer))),
         ),
-      ),
+        if (item.step case final s?)
+          Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('{n} of {m}'.tr({'n': s.n, 'm': s.of}), style: Theme.of(context).textTheme.bodySmall)),
+      ]),
       trailing: item.amount == 0
           ? null
           : RowMoney(formatMoney(item.incoming ? item.amount : -item.amount, item.currency, sign: true),

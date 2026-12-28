@@ -250,6 +250,13 @@ void main() {
         await shot('home');
         await tab('Plan');
         await shot('plan');
+        await tester.tap(find.text('Calendar'.tr()));
+        await tester.pumpAndSettle();
+        // A whole month: the current one may be almost over.
+        await tester.tap(find.byTooltip('Next month'.tr()));
+        await shot('calendar');
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
         await view('Goals');
         await shot('goals');
         await tab('Insights');

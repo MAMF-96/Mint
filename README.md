@@ -92,7 +92,7 @@ Four buttons at the top split the page: **Coming up**, **Repeats**, **Debts** an
 <img align="right" src="docs/images/en-goals.png" width="210" alt="Debts, gam'eya and goals">
 
 - **Bills and subscriptions** with reminders. Choose Netflix, Spotify and others by their logo. Mint also notices payments that repeat and offers to track them.
-- **Calendar:** what is left to pay this month, and what will come in.
+- **Calendar:** the whole month on one page. See below.
 - **Your income:** what you expect this month, what has arrived, and what you have left to spend.
 - **Debts and installments:** what you owe, what others owe you, and what is left. Pay every week, month, 3 months or year, in equal payments, payments that get smaller, or different amounts such as for a flat. Installments on a credit card go on it by themselves. Tap what you bought and who you pay, such as a phone from valU, and Mint writes the name for you.
 - **Gam'eya:** tap your month on a calendar. Mint shows what you pay, what you take and when, and keeps the shares you paid.
@@ -100,6 +100,19 @@ Four buttons at the top split the page: **Coming up**, **Repeats**, **Debts** an
 - **Warranties:** keep the receipt photo and get a reminder before the warranty ends.
 
 Turn reminders on in **Settings**, **Alerts**, **Due date reminders**.
+
+<br clear="right">
+
+### 🗓️ Everything you must pay this month
+
+<img align="right" src="docs/images/en-calendar.png" width="210" alt="The bills calendar: what is left to pay this month, with each bill on its day">
+
+Tap **Calendar** next to **Coming up**, in **Home** or **Plan**.
+
+- **One number at the top:** what is left to pay this month. Tap **How it adds up** to see how much of it is bills, installments, gam'eya and cards.
+- **A calendar** with the logo of each bill on its day. Tap a day to see only that day.
+- **A list of the month:** what is late, what is due in the next 7 days, what comes later, and what you already paid. Installments show which one you are at, such as 4 of 12.
+- Use the arrows at the bottom to see the months ahead.
 
 <br clear="right">
 
@@ -212,4 +225,4 @@ Open **Wealth**, tap that account, then the pencil, and choose **This is somethi
 
 ---
 
-<sub>This page describes Mint 1.7.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>
+<sub>This page describes Mint 1.8.0. The pictures use made-up data. Company names and logos belong to their owners, and are shown only so you can recognise your own payments. Mint is not connected to them. · [For developers](docs/DEVELOPING.md)</sub>

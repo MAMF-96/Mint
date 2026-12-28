@@ -452,11 +452,25 @@ void main() {
       await open(tester, const BillsCalendarPage(), page: true);
       await tester.tap(find.byTooltip('Next month'));
       await tester.pumpAndSettle();
-      expect((find.text('EGP 6,000').evaluate().length, find.text('EGP 20,000').evaluate().length), (1, 1));
+      expect(find.textContaining('Left to pay in '), findsOneWidget);
+      expect(find.text('EGP 6,000'), findsWidgets);
+      await tap(tester, find.textContaining('How it adds up'));
+      for (final amount in ['EGP 5,000', 'EGP 1,000', 'EGP 20,000']) {
+        expect(find.text(amount), findsWidgets, reason: amount);
+      }
       expect(find.textContaining('JPY not included'), findsOneWidget);
-      await tap(tester, find.text('Installments & loans'));
-      expect((find.text('EGP 1,000').evaluate().length, find.text('EGP 0').evaluate().length), (1, 1));
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Installments & loans'));
+      expect(find.text('EGP 6,000'), findsNothing);
+      expect(find.text('EGP 20,000'), findsNothing);
       expect(find.textContaining('JPY not included'), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets("the calendar lists a gam'eya payout after a month that has its share", (tester) async {
+      await tester.runAsync(() => addCircle(DateTime(now.year, now.month, 28), turn: 2));
+      await open(tester, const BillsCalendarPage(), page: true);
+      expect(find.textContaining('1 payment · '), findsOneWidget);
+      await tester.scrollUntilVisible(find.textContaining('payout'), 100, scrollable: find.byType(Scrollable).first);
       await close(tester);
     });
 

@@ -250,6 +250,14 @@ void main() {
             await view('What you own');
             await open('Zakat so far', 'zakat', page: true);
           case 'Plan':
+            await tester.tap(find.text('Calendar'.tr()));
+            await shot(tester, '$label-25-calendar');
+            await tester.tap(find.textContaining('How it adds up'.tr()));
+            await shot(tester, '$label-25-calendar-sum');
+            await tester.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -700));
+            await shot(tester, '$label-25-calendar-list');
+            await tester.tap(find.byType(BackButton));
+            await tester.pumpAndSettle();
             await view('Repeats');
             await view('Debts');
             await open("Work gam'eya", 'circle');

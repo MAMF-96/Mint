@@ -622,7 +622,6 @@ void main() {
           workspaceId: ws, title: 'Rent', type: TxType.expense, amount: 5000, currency: 'EGP', accountId: cash.id,
           frequency: Frequency.monthly, startDate: DateTime(now.year, now.month + 1, 12), autoPost: const Value(false))));
       await open(tester, const BillsCalendarPage(), page: true);
-      expect(find.text('Rent'), findsNothing);
       await tester.tap(find.byTooltip('Next month'));
       await tester.pumpAndSettle();
       final day = find.bySemanticsLabel(RegExp(r' 12, To pay$'));
@@ -630,9 +629,38 @@ void main() {
       expect(tester.getSize(day).width, greaterThanOrEqualTo(48));
       await tester.tap(day);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Rent'), 100, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(find.text('Whole month'), 100, scrollable: find.byType(Scrollable).first);
       expect(find.text('Rent'), findsOneWidget);
+      // Another day has nothing. A tap on it again brings the month back.
+      final other = find.bySemanticsLabel(RegExp(r' 13$'));
+      for (final (hint, rent) in [(findsOneWidget, findsNothing), (findsNothing, findsOneWidget)]) {
+        await tester.ensureVisible(other);
+        await tester.pumpAndSettle();
+        await tester.tap(other);
+        await tester.pumpAndSettle();
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
+        await tester.pumpAndSettle();
+        expect(find.text('Nothing on this day.'), hint);
+        expect(find.text('Rent'), rent);
+      }
       semantics.dispose();
+      await close(tester);
+    });
+
+    testWidgets('a bill that is paid leaves the total and is listed as paid', (tester) async {
+      final now = DateTime.now();
+      await tester.runAsync(() => planning.saveRule(RecurringRulesCompanion.insert(
+          workspaceId: ws, title: 'Rent', type: TxType.expense, amount: 5000, currency: 'EGP', accountId: cash.id,
+          frequency: Frequency.monthly, startDate: DateTime(now.year, now.month, now.day), autoPost: const Value(false))));
+      await open(tester, const BillsCalendarPage(), page: true);
+      expect(find.textContaining('1 payment · '), findsOneWidget);
+      await tester.runAsync(() async {
+        await planning.payOccurrence((await db.select(db.recurringRules).get()).single, 0, egp, date: now);
+      });
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 payment · '), findsNothing);
+      await tester.scrollUntilVisible(find.text('Paid and received'), 100, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Rent'), findsWidgets);
       await close(tester);
     });
   });

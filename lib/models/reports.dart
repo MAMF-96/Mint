@@ -530,7 +530,7 @@ enum UpcomingKind { recurring, debt, card, maturity, circle, zakat, warranty }
 
 class Upcoming {
   Upcoming(this.kind, this.id, this._name, this.date, this.amount, this.currency,
-      {this.incoming = false, this.isSpending = false, this._title = '{name}'});
+      {this.incoming = false, this.isSpending = false, this.step, this._title = '{name}'});
   final UpcomingKind kind;
   final int id;
   final String _name, _title;
@@ -543,6 +543,9 @@ class Upcoming {
   final int amount;
   final String currency;
   final bool incoming;
+
+  /// Which payment of a plan this is.
+  final ({int n, int of})? step;
 
   /// Paying it will count as spending in reports. A transfer or loan will not.
   final bool isSpending;
@@ -573,7 +576,8 @@ List<Upcoming> upcomingItems({
     for (var n = c.sharesPaid; n < members; n++) {
       final due = addMonths(startDate, n);
       if (!due.isBefore(until)) break;
-      out.add(Upcoming(UpcomingKind.circle, id, name, due, n == c.sharesPaid ? c.nextAmount : c.monthly, currency));
+      out.add(Upcoming(UpcomingKind.circle, id, name, due, n == c.sharesPaid ? c.nextAmount : c.monthly, currency,
+          step: (n: n + 1, of: members)));
     }
     for (final (i, turn) in c.turns.indexed.skip(c.potsReceived)) {
       final date = addMonths(startDate, turn - 1);
@@ -605,7 +609,9 @@ List<Upcoming> upcomingItems({
       final amount = n == d.paidInstallments ? d.nextAmount : d.plan[n].amount;
       if (!due.isBefore(until)) break;
       out.add(Upcoming(UpcomingKind.debt, d.debt.id, d.debt.title, due, amount, d.debt.currency,
-          incoming: d.debt.direction == DebtDirection.owedToMe, isSpending: d.debt.isInstallment));
+          incoming: d.debt.direction == DebtDirection.owedToMe,
+          isSpending: d.debt.isInstallment,
+          step: d.plan.length > 1 ? (n: n + 1, of: d.plan.length) : null));
     }
   }
   for (final a in accounts.where((a) => !a.archived)) {

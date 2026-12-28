@@ -60,7 +60,7 @@ const arPlanning = <String, String>{
   // Bills
   'Amount this time': 'المبلغ هذه المرة',
   'Calendar': 'التقويم',
-  'Bills calendar': 'تقويم الفواتير',
+  'Bills calendar': 'تقويم الالتزامات',
   'Previous month': 'الشهر السابق',
   'Next month': 'الشهر التالي',
   'To pay': 'مطلوب دفعه',

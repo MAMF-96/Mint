@@ -130,3 +130,10 @@ List<IncomeSource> incomeSources(Iterable<RecurringRule> rules, Iterable<Asset> 
           if (payoutDates(a, until: DateTime(until.year + 2, until.month)).firstOrNull case final next?)
             IncomeSource.interest(a, next, until),
     ]..sort((a, b) => a.next.compareTo(b.next));
+
+/// What is due in the calendar month of [day] and not paid. What is late from
+/// earlier months is not in it, nor moves between the user's own accounts.
+({int total, Set<String> missing}) leftToPay(Iterable<Upcoming> items, DateTime day, Rates rates) => sumInBase([
+      for (final u in items)
+        if (!u.incoming && !BillFilter.isMove(u) && u.date.year == day.year && u.date.month == day.month) (u.amount, u.currency),
+    ], rates);

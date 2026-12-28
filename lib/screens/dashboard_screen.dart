@@ -7,6 +7,7 @@ import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/home_card.dart';
 import '../models/money.dart';
+import '../models/plans.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../widgets/charts.dart';
@@ -17,6 +18,7 @@ import '../widgets/txn_tile.dart';
 import '../widgets/upcoming_tile.dart';
 import 'accounts_screen.dart';
 import 'add_menu.dart';
+import 'bills_calendar.dart';
 import 'asset_sheets.dart';
 import 'backup_screens.dart';
 import 'budgets_screen.dart';
@@ -111,7 +113,7 @@ class DashboardScreen extends ConsumerWidget {
               icon: Icons.system_update_outlined,
               text: 'Mint {version} is ready to install'.tr({'version': update.version}),
               onTap: () => offerUpdate(context, ref, update)),
-        MissingRates({...worth.missing, ...month.missingRates}, onTap: () => openRates(context)),
+        MissingRates({...worth.missing, ...month.missingRates, ...leftToPay(upcoming, today, rates).missing}, onTap: () => openRates(context)),
         const StaleValues(),
         if (forecast != null && forecast.line.first.$2 >= 0)
           if (forecast.line.where((d) => d.$2 < 0).firstOrNull case (final day, _))
@@ -141,7 +143,15 @@ class DashboardScreen extends ConsumerWidget {
             HomeCard.recent => RecentTransactions('Nothing here yet. Tap + to add your first transaction.'.tr(), account: account),
             HomeCard.upcoming => upcoming.isEmpty
                 ? const SizedBox.shrink()
-                : Section(card.label, children: [for (final u in upcoming.take(4)) UpcomingTile(u)]),
+                : Section(card.label,
+                    action: 'Calendar'.tr(),
+                    onAction: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BillsCalendarPage())),
+                    children: [
+                      ListTile(
+                          title: Text('Left to pay in {month}'.tr({'month': dateFormat('MMMM').format(today)})),
+                          trailing: RowMoney(formatMoney(leftToPay(upcoming, today, rates).total, base))),
+                      for (final u in upcoming.take(4)) UpcomingTile(u),
+                    ]),
             HomeCard.spending => Section(
                   'Spending in {month}'.tr({'month': dateFormat('MMMM').format(period.start)}), children: [
                 CategoryBreakdown(
