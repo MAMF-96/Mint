@@ -69,7 +69,7 @@ void main() {
     final tables = jsonDecode(await BackupService(db).exportJson())['tables'] as Map;
     expect({for (final e in tables.entries) e.key: (e.value as List).length}, {
       'workspaces': 1, 'accounts': 2, 'categories': 1 + newCategories.length, 'debts': 1, 'recurring_rules': 1, 'transactions': 3, 'budgets': 1,
-      'assets': 1, 'goals': 1, 'goal_contributions': 1, 'exchange_rates': 1, 'settings': 2, 'sms_items': 0,
+      'assets': 1, 'goals': 1, 'goal_contributions': 1, 'exchange_rates': 1, 'settings': 3, 'sms_items': 0,
       'circles': 0, 'price_items': 0, 'price_points': 0, 'warranties': 0, 'warranty_photos': 0,
       'txn_photos': 0, 'txn_parts': 0, 'tags': 0, 'txn_tags': 0, 'templates': 0, 'budget_categories': 0, 'capture_rules': 0, 'refunds': 0, 'asset_points': 0, 'goal_sources': 0, //
     });
