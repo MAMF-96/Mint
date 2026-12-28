@@ -704,7 +704,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
                   'Its transactions stay, without a category. Its budget is deleted.'.tr())) {
                 return false;
               }
-              await (db.delete(db.categories)..where((x) => x.id.equals(c.id))).go();
+              await db.planningDao.deleteCategory(c.id);
               return true;
             },
       children: [

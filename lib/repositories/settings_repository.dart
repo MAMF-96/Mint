@@ -145,7 +145,8 @@ class SettingsRepository {
     await db.transaction(() async {
       for (final b in await db.select(db.budgets).get()) {
         await (db.update(db.budgets)..where((x) => x.id.equals(b.id)))
-            .write(BudgetsCompanion(amount: Value(old.convert(b.amount, old.base, base)!)));
+            .write(BudgetsCompanion(
+                amount: Value(old.convert(b.amount, old.base, base)!), carried: Value(old.convert(b.carried, old.base, base)!)));
       }
       if (AppSettings(await db.settingsDao.readSettings()).goldPrice case final price?) {
         await db.settingsDao.put('goldPrice', '${old.convert(price, old.base, base)}');

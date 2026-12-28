@@ -165,8 +165,19 @@ Map<String, Object?> _widgets(Ref ref) {
 /// An alert, and the [key] that keeps it from coming twice.
 typedef DueAlert = ({Alert alert, String key, String body});
 
+/// The monthly budgets and those for other dates that are running.
+final alertBudgetsProvider = Provider<List<BudgetStatus>>((ref) {
+  final today = ref.watch(todayProvider);
+  return [
+    ...ref.watch(budgetStatusProvider(ref.watch(currentPeriodProvider))),
+    for (final b in ref.watch(dateBudgetsProvider)) if (b.window!.contains(today)) b,
+  ];
+});
+
+String _stamp(DateTime start) => '${start.year}-${start.month}-${start.day}';
+
 /// What to tell the user now, given what [sent] says was told. Each alert comes
-/// once in a budget month. Texts carry no names or amounts.
+/// once in a budget month, or in a budget's own dates. Texts carry no names or amounts.
 List<DueAlert> dueAlerts({
   required AppSettings settings,
   required Period period,
@@ -176,18 +187,17 @@ List<DueAlert> dueAlerts({
   required Map<int, int> balances,
   required Set<String> sent,
 }) {
-  final month = '${period.start.year}-${period.start.month}-${period.start.day}';
   final out = <DueAlert>[];
-  void add(Alert alert, String what, String body) {
-    final key = '${alert.name}:$what:$month';
+  void add(Alert alert, String what, String body, [DateTime? since]) {
+    final key = '${alert.name}:$what:${_stamp(since ?? period.start)}';
     if (!sent.contains(key)) out.add((alert: alert, key: key, body: body.tr()));
   }
 
   if (settings.budgetAlerts) {
     for (final b in budgets) {
-      if (b.ratio >= 1) add(Alert.budget, '${b.budget.id}:full', 'A budget is used up. Open Mint to see it.');
+      if (b.ratio >= 1) add(Alert.budget, '${b.budget.id}:full', 'A budget is used up. Open Mint to see it.', b.window?.start);
       if (b.ratio * 100 >= b.budget.alertPercent) {
-        add(Alert.budget, '${b.budget.id}:near', 'A budget is close to its limit. Open Mint to see it.');
+        add(Alert.budget, '${b.budget.id}:near', 'A budget is close to its limit. Open Mint to see it.', b.window?.start);
       }
     }
   }
@@ -209,10 +219,11 @@ Future<void> _checkAlerts(Ref ref) async {
   if (!ref.read(loadedProvider)) return;
   final period = ref.read(currentPeriodProvider);
   final settings = ref.read(settingsProvider);
+  final budgets = ref.read(alertBudgetsProvider);
   final due = dueAlerts(
     settings: settings,
     period: period,
-    budgets: ref.read(budgetStatusProvider(period)),
+    budgets: budgets,
     line: ref.read(forecastProvider)?.line,
     accounts: ref.read(accountsProvider).value ?? const [],
     balances: ref.read(balancesProvider).value ?? const {},
@@ -223,8 +234,8 @@ Future<void> _checkAlerts(Ref ref) async {
   final dao = ref.read(dbProvider).settingsDao;
   if (!await service.hasPermission()) return;
   // First, so a crash loses one alert instead of repeating it on every open.
-  final month = due.first.key.split(':').last;
-  await dao.put('alertsSent', [...settings.alertsSent.where((k) => k.endsWith(':$month')), for (final d in due) d.key].join(','));
+  final current = {_stamp(period.start), for (final b in budgets) if (b.window case final w?) _stamp(w.start)};
+  await dao.put('alertsSent', [...settings.alertsSent.where((k) => current.contains(k.split(':').last)), for (final d in due) d.key].join(','));
   // One notification of each kind, the most serious first.
   for (final alert in Alert.values) {
     if (due.where((d) => d.alert == alert).firstOrNull case final d?) await service.show(alert, d.body);
@@ -263,6 +274,7 @@ final glanceSyncProvider = Provider<void>((ref) {
   });
   ref.listen(settingsProvider.select((s) => (s.budgetAlerts, s.runOutAlerts, s.cardAlerts)), (_, _) => soon());
   ref.listen(forecastProvider, (_, _) => soon());
+  ref.listen(alertBudgetsProvider, (_, _) => soon());
 
   // A new PIN hides the widgets even if amounts were allowed under an earlier one.
   ref.listen(lockProvider, (old, next) {

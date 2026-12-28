@@ -74,7 +74,7 @@ final arabicProvider = Provider((ref) {
 final loadedProvider = Provider((ref) =>
     ref.watch(workspaceProvider) != null &&
     [
-      _settingsStream, _ratesStream, accountsProvider, balancesProvider, historyProvider, refundsProvider, partsProvider, txnTagsProvider, budgetsProvider, rulesProvider, //
+      _settingsStream, _ratesStream, accountsProvider, balancesProvider, historyProvider, refundsProvider, partsProvider, txnTagsProvider, budgetsProvider, budgetGroupsProvider, rulesProvider, //
       _debtsStream, _debtTxns, _circlesStream, _circleTxns, assetsProvider, warrantiesProvider, goalsProvider,
       contributionsProvider, goalSourcesProvider,
     ].every((p) => ref.watch(p.select((v) => v.hasValue && !v.isLoading))));
@@ -158,9 +158,57 @@ final countedProvider = Provider((ref) => countedTxns(ref.watch(historyProvider)
 final summaryProvider = Provider.family<Summary, Period>((ref, period) => Summary(
     ref.watch(countedProvider).where((t) => period.contains(t.date)), ref.watch(ratesProvider)));
 
+final _spendingSince = StreamProvider.autoDispose.family<List<Txn>, DateTime>((ref, from) =>
+    ref.watch(dbProvider).ledgerDao.watchTransactions(ref.watch(_ws), TxFilter(types: const {TxType.expense}, from: from)));
+
+/// What counts as spending since [from], which may be before the months in [countedProvider].
+final _countedSince = Provider.autoDispose.family<List<Txn>, DateTime>((ref, from) =>
+    from.isBefore(ref.watch(currentPeriodProvider).shift(-11).start)
+        ? countedTxns(ref.watch(_spendingSince(from)).value ?? const [], ref.watch(refundsProvider).value ?? const [],
+            ref.watch(partsProvider).value ?? const [])
+        : ref.watch(countedProvider));
+
+/// What the budget with this id has left over from the months before the period.
+final carryProvider = Provider.family<int, (int, Period)>((ref, key) {
+  final all = ref.watch(budgetsProvider).value ?? const <Budget>[];
+  final budget = all.where((b) => b.id == key.$1).firstOrNull;
+  if (budget?.rolloverFrom == null) return 0;
+  final startDay = ref.watch(settingsProvider.select((s) => s.monthStartDay));
+  final txns = ref.watch(_countedSince(Period.containing(budget!.rolloverFrom!, startDay).start));
+  final rates = ref.watch(ratesProvider);
+  final groups = ref.watch(budgetGroupsProvider).value ?? const {};
+  return carryInto(budget, key.$2,
+      startDay: startDay, all: all, spent: (m) => spentOn(budget, Summary(txns.where((t) => m.contains(t.date)), rates), groups));
+});
+
 final budgetStatusProvider = Provider.family<List<BudgetStatus>, Period>(
     (ref, period) => budgetStatuses(budgetsFor(ref.watch(budgetsProvider).value ?? const [], period), ref.watch(summaryProvider(period)),
-        ref.watch(budgetGroupsProvider).value ?? const {}));
+        ref.watch(budgetGroupsProvider).value ?? const {},
+        (b) => b.rolloverFrom == null ? 0 : ref.watch(carryProvider((b.id, period)))));
+
+/// Budgets that are not for a month, by when they start.
+final dateBudgetsProvider = Provider<List<BudgetStatus>>((ref) {
+  final groups = ref.watch(budgetGroupsProvider).value;
+  final tags = ref.watch(txnTagsProvider).value;
+  if (groups == null || tags == null) return const [];
+  final today = ref.watch(todayProvider);
+  final rates = ref.watch(ratesProvider);
+  return [
+    for (final b in ref.watch(budgetsProvider).value ?? const <Budget>[])
+      if (budgetWindow(b, today) case final window?)
+        () {
+          final members = groups[b.id] ?? const <int>{};
+          final spending = Summary([
+            for (final t in ref.watch(_countedSince(window.start)))
+              if (t.type.isExpense && window.contains(t.date) &&
+                  (b.tagId == null || (tags[t.id]?.contains(b.tagId) ?? false)) &&
+                  (members.isEmpty || members.contains(t.categoryId)))
+                t,
+          ], rates);
+          return BudgetStatus(b, spending.expense, window: window, missingRates: spending.missingRates);
+        }(),
+  ]..sort((a, b) => a.window!.start.compareTo(b.window!.start));
+});
 
 final upcomingProvider = Provider((ref) => ref.watch(upcomingUntilProvider(ref.watch(todayProvider).add(upcomingWindow))));
 

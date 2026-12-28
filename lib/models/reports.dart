@@ -140,25 +140,36 @@ List<(DateTime, int)> balanceHistory({
 enum BudgetState { ok, near, over }
 
 class BudgetStatus {
-  BudgetStatus(this.budget, this.spent);
+  BudgetStatus(this.budget, this.spent, {this.carry = 0, this.window, this.missingRates = const {}});
   final Budget budget;
   final int spent;
+
+  /// What was left over from the months before, on top of the budget's own amount.
+  final int carry;
+
+  /// The dates of a budget that is not for a month.
+  final Period? window;
+
+  /// Currencies left out of [spent] because they have no rate.
+  final Set<String> missingRates;
 
   /// The limit for the whole month. A group has no category either, but it has a name.
   bool get isOverall => budget.categoryId == null && budget.name == null;
 
-  int get remaining => budget.amount - spent;
-  double get ratio => spent / budget.amount;
-  BudgetState get state => spent > budget.amount
+  int get limit => budget.amount + carry;
+  int get remaining => limit - spent;
+  double get ratio => spent / limit;
+  BudgetState get state => spent > limit
       ? BudgetState.over
       : ratio * 100 >= budget.alertPercent
           ? BudgetState.near
           : BudgetState.ok;
 }
 
-/// The budgets that hold in [period]: one set only for that month stands in for
-/// the usual one.
-List<Budget> budgetsFor(List<Budget> budgets, Period period) {
+/// The monthly budgets that hold in [period]: one set only for that month stands
+/// in for the usual one. Those for other dates are never among them.
+List<Budget> budgetsFor(List<Budget> all, Period period) {
+  final budgets = [for (final b in all) if (b.start == null) b];
   final only = [for (final b in budgets) if (b.month != null && period.contains(b.month!)) b];
   return [
     ...only,
@@ -167,17 +178,56 @@ List<Budget> budgetsFor(List<Budget> budgets, Period period) {
   ];
 }
 
-/// [groups] has the categories of each budget group, by budget id.
-List<BudgetStatus> budgetStatuses(List<Budget> budgets, Summary month, [Map<int, Set<int>> groups = const {}]) => [
-      for (final b in budgets)
-        BudgetStatus(
-            b,
-            b.name != null
-                ? (groups[b.id] ?? const {}).fold(0, (s, c) => s + (month.byCategory[c] ?? 0))
-                : b.categoryId == null
-                    ? month.expense
-                    : month.byCategory[b.categoryId] ?? 0),
+/// [groups] has the categories of each budget group, by budget id. [carry] is
+/// what each budget has left over from the months before.
+List<BudgetStatus> budgetStatuses(List<Budget> budgets, Summary month,
+        [Map<int, Set<int>> groups = const {}, int Function(Budget)? carry]) =>
+    [
+      for (final b in budgets) BudgetStatus(b, spentOn(b, month, groups), carry: carry?.call(b) ?? 0),
     ]..sort((a, b) => b.ratio.compareTo(a.ratio));
+
+/// The part of [spending] that [b] covers.
+int spentOn(Budget b, Summary spending, Map<int, Set<int>> groups) {
+  final members = groups[b.id] ?? const <int>{};
+  if (b.name != null && (b.start == null || members.isNotEmpty)) {
+    return members.fold(0, (s, c) => s + (spending.byCategory[c] ?? 0));
+  }
+  return b.categoryId == null ? spending.expense : spending.byCategory[b.categoryId] ?? 0;
+}
+
+/// What [b] has left over from the months before [period]. Spending too much
+/// takes nothing off the next month.
+///
+/// A month with a limit of its own in [all] passes on what is left of that one.
+int carryInto(Budget b, Period period, {required int startDay, required int Function(Period) spent, List<Budget> all = const []}) {
+  if (b.rolloverFrom == null) return 0;
+  var month = Period.containing(b.rolloverFrom!, startDay);
+  if (month.start.isAfter(period.start)) return 0;
+  var carry = b.carried;
+  for (; month.start.isBefore(period.start); month = month.shift(1)) {
+    final own = b.name != null
+        ? null
+        : all.where((o) => o.name == null && o.categoryId == b.categoryId && o.month != null && month.contains(o.month!)).firstOrNull;
+    carry = max(0, (own?.amount ?? b.amount + carry) - spent(month));
+  }
+  return carry;
+}
+
+/// The dates [b] is about on [day]: its only ones, or the round it is in or
+/// will start with. Null for a monthly budget.
+Period? budgetWindow(Budget b, DateTime day) {
+  if (b.start == null) return null;
+  final start = dayOf(b.start!), every = b.every;
+  if (every == null) {
+    final last = b.lastDay ?? start;
+    return Period(start, DateTime(last.year, last.month, last.day + 1));
+  }
+  var n = 0;
+  while (!occurrenceDate(start, every, n + 1).isAfter(day)) {
+    n++;
+  }
+  return Period(occurrenceDate(start, every, n), occurrenceDate(start, every, n + 1));
+}
 
 /// What is left to spend each day until [end], today included, once bills still
 /// due in the budget month are set aside. Negative when the bills do not fit.
