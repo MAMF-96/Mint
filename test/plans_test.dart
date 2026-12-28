@@ -410,7 +410,7 @@ void main() {
       await type(tester, 'Total amount', '2400');
       await chooseToday(tester, find.widgetWithText(InputDecorator, 'First due date'));
       await tap(tester, find.text('No card, I pay them myself'));
-      await tap(tester, find.text('Visa').last);
+      await tap(tester, find.text('Visa (EGP)').last);
       const label = "What is left is already in the card's balance";
       expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, label)).value, isTrue);
       await type(tester, 'Total amount', '3600');
