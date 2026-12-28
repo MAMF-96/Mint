@@ -204,8 +204,18 @@ class PlanningRepository {
     final d = await (db.select(db.debts)..where((x) => x.id.equals(debtId))).getSingle();
     if (replaces.isNotEmpty) {
       final old = await (db.select(db.transactions)..where((t) => t.id.isIn(replaces))).get();
-      await (db.update(db.debts)..where((x) => x.id.equals(debtId)))
-          .write(DebtsCompanion(replaced: Value(jsonEncode([for (final t in old) t.toJson()]))));
+      final parts = await (db.select(db.txnParts)..where((p) => p.txnId.isIn(replaces))).get();
+      final tags = await (db.select(db.txnTags)..where((p) => p.txnId.isIn(replaces))).get();
+      final photos = {for (final p in await (db.select(db.txnPhotos)..where((p) => p.txnId.isIn(replaces))).get()) p.txnId: p.jpeg};
+      await (db.update(db.debts)..where((x) => x.id.equals(debtId))).write(DebtsCompanion(replaced: Value(jsonEncode([
+        for (final t in old)
+          {
+            ...t.toJson(),
+            'parts': [for (final p in parts) if (p.txnId == t.id) [p.categoryId, p.amount]],
+            'tags': [for (final g in tags) if (g.txnId == t.id) g.tagId],
+            'photo': photos[t.id],
+          },
+      ]))));
     }
     await ledger.deleteTxns(replaces);
     final category = await _categoryWith('installment', income: false);
@@ -241,14 +251,23 @@ class PlanningRepository {
         if (d.replaced.isEmpty) return;
         final accounts = {for (final a in await db.select(db.accounts).get()) a.id};
         final categories = {for (final c in await db.select(db.categories).get()) c.id};
-        for (final row in jsonDecode(d.replaced) as List) {
-          final t = Txn.fromJson((row as Map).cast<String, dynamic>());
+        final tags = {for (final g in await db.select(db.tags).get()) g.id};
+        for (final Map row in jsonDecode(d.replaced) as List) {
+          final t = Txn.fromJson(row.cast<String, dynamic>());
           if (!accounts.contains(t.accountId)) continue;
-          await db.into(db.transactions).insert(t.toCompanion(false).copyWith(
+          final txn = await db.into(db.transactions).insert(t.toCompanion(false).copyWith(
               id: const Value.absent(),
               // What it was linked to may be gone.
               categoryId: Value(categories.contains(t.categoryId) ? t.categoryId : null),
               debtId: const Value(null), circleId: const Value(null), recurringId: const Value(null)));
+          for (final [category as int?, amount as int] in row['parts'] as List) {
+            await db.into(db.txnParts).insert(
+                TxnPartsCompanion.insert(txnId: txn, categoryId: Value(categories.contains(category) ? category : null), amount: amount));
+          }
+          for (final tag in row['tags'] as List) {
+            if (tags.contains(tag)) await db.into(db.txnTags).insert(TxnTagsCompanion.insert(txnId: txn, tagId: tag as int));
+          }
+          if (row['photo'] case final String jpeg) await db.into(db.txnPhotos).insert(TxnPhotosCompanion.insert(txnId: Value(txn), jpeg: jpeg));
         }
       });
 

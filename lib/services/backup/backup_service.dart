@@ -152,6 +152,8 @@ class BackupService {
           // A new phone has no list of apps never to read, so there the file's stays.
           if (_ownedByPhone(key) || key == 'blockedApps') await db.settingsDao.put(key, value);
         }
+        // From before 1.9, when the user typed every price.
+        if (tables['templates'] is! List) await db.askAboutPrices();
         if (backup.exportedAt case final at?) await db.settingsDao.put('lastBackupAt', at.toIso8601String());
       });
     } catch (e) {

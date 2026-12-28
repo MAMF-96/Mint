@@ -24,8 +24,8 @@ check "No network code in lib/" \
 
 check "Only Updater.kt (GitHub) and Prices.kt (two public price files) go online" \
   "$(grep -rnE "URLConnection|URL\(|Socket|OkHttp|DownloadManager|WebView|https?://" android/app/src/main/kotlin \
-    | grep -vE 'Updater\.kt:.*(HttpURLConnection|"https://(api\.github\.com/repos|github\.com)/\$REPO/)' \
-    | grep -vE 'Prices\.kt:.*(HttpURLConnection|= "https://(cdn\.jsdelivr\.net/npm/@fawazahmed0/currency-api@latest|latest\.currency-api\.pages\.dev)/v1/currencies/usd\.min\.json"$)' || true)"
+    | grep -vE 'Updater\.kt:[0-9]+:(import java\.net\.HttpURLConnection$|    private fun open\(url: String\) = \(URL\(url\)\.openConnection\(\) as HttpURLConnection\)\.apply \{$|.*"https://(api\.github\.com/repos|github\.com)/\$REPO/)' \
+    | grep -vE 'Prices\.kt:[0-9]+:(import java\.net\.HttpURLConnection$| *val c = URL\(url\)\.openConnection\(\) as HttpURLConnection$|.*= "https://(cdn\.jsdelivr\.net/npm/@fawazahmed0/currency-api@latest|latest\.currency-api\.pages\.dev)/v1/currencies/usd\.min\.json"$)' || true)"
 
 deps="$(sed -n '/^dependencies:/,/^dev_dependencies:/p' pubspec.yaml)"
 check "No network, ads or analytics dependency" \

@@ -422,7 +422,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       if (_shortcut && _mayBeShortcut) {
         final transfer = _type == TxType.transfer;
         await ledger.saveTemplate(TemplatesCompanion.insert(
-            workspaceId: ws, title: _title.text.trim(), type: _type, amount: amount, currency: _currency,
+            workspaceId: ws, title: _title.text.trim(), type: _type, amount: mine, currency: _currency,
             accountId: Value(account?.id),
             toAccountId: Value(transfer ? _toAccountId : null),
             categoryId: Value(transfer ? null : _categoryId)));

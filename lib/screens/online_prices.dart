@@ -24,6 +24,17 @@ class WorldPriceNote extends StatelessWidget {
       ]);
 }
 
+/// Asks once, because the prices of the internet replace the ones typed before 1.9.
+Future<void> askAboutPrices(BuildContext context, WidgetRef ref) async {
+  final dao = ref.read(dbProvider).settingsDao, prices = ref.read(onlinePricesProvider);
+  final yes = await confirm(
+      context, 'Get currency and gold prices from the internet?'.tr(),
+      'They replace the rates and the gold and silver prices you typed. Mint only downloads prices. Nothing about you or your money is sent. You can change this in Settings.'.tr(),
+      action: 'Use internet prices');
+  await dao.put('onlinePrices', '$yes');
+  if (yes && context.mounted) await guarded(context, () => prices.refresh(DateTime.now(), force: true));
+}
+
 /// The switch, the day of the prices and the button to get new ones.
 class OnlinePricesCard extends ConsumerStatefulWidget {
   const OnlinePricesCard({super.key});

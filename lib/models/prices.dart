@@ -42,10 +42,15 @@ class Prices {
       final perUsd = _numbers(usd), doubt = <String, double>{};
       if (date == null || perUsd['usd'] != 1) return null;
       if (last == null) return Prices._(date, perUsd, _numbers(json['doubt']));
+      if (date.isBefore(last.date)) return last;
+      // What this file leaves out keeps its last price, or the next one would have nothing to be checked against.
+      for (final MapEntry(:key, :value) in last._perUsd.entries) {
+        perUsd.putIfAbsent(key, () => value);
+      }
       for (final MapEntry(key: code, value: price) in perUsd.entries.toList()) {
         final old = last._perUsd[code], doubted = last._doubt[code];
         if (old == null || _near(price, old)) continue;
-        if (doubted != null && _near(price, doubted) && date != last.date) continue;
+        if (doubted != null && _near(price, doubted) && date.isAfter(last.date)) continue;
         perUsd[code] = old;
         doubt[code] = price;
       }

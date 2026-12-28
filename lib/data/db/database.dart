@@ -87,6 +87,7 @@ class MintDatabase extends _$MintDatabase {
               for (final c in [b.start, b.lastDay, b.every, b.tagId, b.rolloverFrom, b.carried]) {
                 await m.addColumn(b, c);
               }
+              await askAboutPrices();
               await customStatement('PRAGMA user_version = 6');
             })),
         beforeOpen: (_) async {
@@ -95,6 +96,14 @@ class MintDatabase extends _$MintDatabase {
           await keepOldRates(DateTime.now());
         },
       );
+
+  /// Before 1.9 every rate and gold price was typed by the user, and Mint said that
+  /// the update check was all that goes online. So Home asks before prices from
+  /// the internet take over.
+  Future<void> askAboutPrices() => customStatement("INSERT OR REPLACE INTO settings (key, value) SELECT 'onlinePrices', 'ask' "
+      "WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key = 'onlinePrices' AND value = 'false') "
+      "AND (EXISTS (SELECT 1 FROM exchange_rates) OR EXISTS (SELECT 1 FROM assets WHERE kind IN ('gold', 'silver')) "
+      "OR EXISTS (SELECT 1 FROM settings WHERE key = 'goldPrice' OR key = 'checkUpdates' AND value = 'false'))");
 
   /// Fixes the value of spending in other currencies: at what the account paid
   /// for it, or else at the rate known when it is a month old. Until then a

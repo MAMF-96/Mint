@@ -51,7 +51,7 @@ Future<void> _loadFonts() async {
   await (FontLoader('MaterialIcons')..addFont(read('MaterialIcons-Regular.otf'))).load();
 }
 
-Future<void> _seed(MintDatabase db) async {
+Future<void> seedSample(MintDatabase db) async {
   final ledger = LedgerRepository(db);
   final planning = PlanningRepository(db, ledger);
   final now = DateTime.now(), ws = await db.ws();
@@ -199,7 +199,7 @@ void main() {
       final arabic = label == 'arabic';
       useArabic = arabic;
       addTearDown(() => useArabic = false);
-      await tester.runAsync(() => _seed(db));
+      await tester.runAsync(() => seedSample(db));
       if (arabic) await tester.runAsync(() => db.settingsDao.put('language', 'ar'));
       await start(tester, brightness: brightness, scale: scale, size: size);
       await shot(tester, '$label-01-home');

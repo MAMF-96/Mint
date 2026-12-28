@@ -25,6 +25,7 @@ import 'backup_screens.dart';
 import 'budgets_screen.dart';
 import 'home_cards.dart';
 import 'home_shell.dart';
+import 'online_prices.dart';
 import 'settings_screen.dart';
 import 'shortcuts.dart';
 import 'update_dialog.dart';
@@ -116,6 +117,11 @@ class DashboardScreen extends ConsumerWidget {
               icon: Icons.system_update_outlined,
               text: 'Mint {version} is ready to install'.tr({'version': update.version}),
               onTap: () => offerUpdate(context, ref, update)),
+        if (ref.watch(settingsProvider).askPrices)
+          Notice(
+              icon: Icons.cloud_download_outlined,
+              text: 'Get currency and gold prices from the internet?'.tr(),
+              onTap: () => askAboutPrices(context, ref)),
         MissingRates({...worth.missing, ...month.missingRates, ...leftToPay(upcoming, today, rates).missing}, onTap: () => openRates(context)),
         const StaleValues(),
         if (forecast != null && forecast.line.first.$2 >= 0)
@@ -329,7 +335,7 @@ class _StartSheetState extends ConsumerState<StartSheet> {
   Widget build(BuildContext context) => FormSheet(
         title: 'How much cash do you have now?'.tr(),
         onSave: () => ref.read(ledgerProvider).correctBalance(widget.cash,
-            current: ref.read(balancesProvider).value?[widget.cash.id] ?? 0, target: readMoney(_amount, widget.cash.currency)),
+            current: ref.read(balancesProvider).value?[widget.cash.id] ?? 0, target: readMoney(_amount, widget.cash.currency, allowZero: true)),
         children: [
           MoneyField(_amount, widget.cash.currency, large: true, autofocus: true),
           Text('In your pocket or at home. You can add your bank and cards after.'.tr(), style: Theme.of(context).textTheme.bodySmall),

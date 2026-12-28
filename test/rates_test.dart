@@ -93,6 +93,15 @@ void main() {
       expect([for (final c in ['EGP', 'SAR', 'EUR', 'KWD', 'JPY', 'AED']) p.rate('USD', c)], [null, null, null, null, null, 3]);
     });
 
+    test('a price left out, or an older file, does not get around that', () {
+      final first = Prices.parse(file())!;
+      final without = Prices.parse('{"date":"2026-12-29","usd":{"usd":1}}', last: first)!;
+      expect(without.rate('USD', 'EGP'), 50);
+      expect(Prices.parse(file(date: '2026-12-30', change: {'egp': 5000}), last: without)!.rate('USD', 'EGP'), 50);
+      final jump = Prices.parse(file(date: '2026-12-29', change: {'egp': 80}), last: first)!;
+      expect(Prices.parse(file(date: '2026-12-01', change: {'egp': 80}), last: jump)!.rate('USD', 'EGP'), 50);
+    });
+
     test('a big jump waits until the next day agrees', () {
       final first = Prices.parse(file())!;
       final jump = Prices.parse(file(date: '2026-12-29', change: {'egp': 80, 'sar': 5}), last: first)!;

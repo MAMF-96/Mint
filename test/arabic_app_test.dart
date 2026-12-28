@@ -212,7 +212,7 @@ void main() {
     await openPage('About & updates');
     await tapRow('Money & categories');
     await openPage('Exchange rates');
-    await openPage('Categories', sheet: 'Add');
+    await openPage('Categories & tags', sheet: 'Add');
     await back();
     await tapRow('Backup & restore');
     await scrollThrough(tester);

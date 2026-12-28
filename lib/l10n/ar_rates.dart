@@ -3,6 +3,10 @@ const arRates = <String, String>{
   'Prices from the internet': 'الأسعار من الإنترنت',
   'Exchange rates, gold and silver. Mint only downloads prices. Nothing about you or your money is sent.':
       'أسعار العملات والذهب والفضة. ينزّل Mint الأسعار فقط، ولا يرسل أي شيء عنك أو عن أموالك.',
+  'Get currency and gold prices from the internet?': 'هل تريد أسعار العملات والذهب من الإنترنت؟',
+  'They replace the rates and the gold and silver prices you typed. Mint only downloads prices. Nothing about you or your money is sent. You can change this in Settings.':
+      'ستحل محل أسعار العملات والذهب والفضة التي كتبتها. ينزّل Mint الأسعار فقط، ولا يرسل أي شيء عنك أو عن أموالك. يمكنك تغيير ذلك من الإعدادات.',
+  'Use internet prices': 'استخدم أسعار الإنترنت',
   'No prices yet': 'لا توجد أسعار بعد',
   'Prices of {date}': 'أسعار يوم {date}',
   'Mint looks for new ones twice a day, when you open it.': 'يبحث Mint عن أسعار جديدة مرتين في اليوم عند فتحه.',

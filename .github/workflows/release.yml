@@ -10,13 +10,15 @@ permissions:
 concurrency: release
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
           KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           version=$(sed -nE 's/^version: ([0-9.]+)\+.*/\1/p' pubspec.yaml)
@@ -37,4 +39,10 @@ jobs:
           flutter build apk --release --target-platform android-arm,android-arm64
           tool/verify_offline.sh
           mv build/app/outputs/flutter-apk/app-release.apk "Mint-$VERSION.apk"
+      - if: steps.plan.outputs.go
+        # Alone, so no package that runs in the build can publish.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
           gh release create "v$VERSION" "Mint-$VERSION.apk" --target "$GITHUB_SHA" --title "Mint $VERSION" --generate-notes

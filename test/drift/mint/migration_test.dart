@@ -97,4 +97,19 @@ void main() {
     final budget = await db.select(db.budgets).getSingle();
     expect((budget.amount, budget.name), (500, null));
   });
+
+  test('internet prices wait for an answer when rates were typed before 1.9', () async {
+    for (final (setup, wanted) in [
+      ("INSERT INTO exchange_rates (currency, rate) VALUES ('USD', 55)", 'ask'),
+      ("INSERT INTO settings (key, value) VALUES ('checkUpdates', 'false')", 'ask'),
+      ("INSERT INTO settings (key, value) VALUES ('theme', 'dark')", null),
+    ]) {
+      final schema = await verifier.schemaAt(5);
+      schema.rawDatabase.execute(setup);
+      final db = MintDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 6);
+      expect((await db.settingsDao.readSettings())['onlinePrices'], wanted, reason: setup);
+      await db.close();
+    }
+  });
 }

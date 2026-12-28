@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Starts an emulator, runs integration_test on it, then taps at random and looks for crashes.
+# Needs /dev/kvm, ANDROID_HOME and Flutter. Pictures and the log go to build/emulator.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+image="system-images;android-34;google_apis;x86_64"
+out=build/emulator; mkdir -p "$out"
+tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+adb="$ANDROID_HOME/platform-tools/adb"
+yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null || true
+echo no | "$tools/avdmanager" create avd --force -n mint -k "$image" -d pixel_6 > /dev/null
+"$ANDROID_HOME/emulator/emulator" -avd mint -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$out/emulator.log" 2>&1 &
+trap '"$adb" emu kill > /dev/null 2>&1 || true' EXIT
+timeout 300 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do "$adb" shell settings put global $s 0; done
+fail=0
+flutter test integration_test -d emulator-5554 || fail=1
+
+# Random taps on the app as people get it, apart from the kind of processor.
+flutter build apk --debug --target-platform android-x64
+"$adb" install -r build/app/outputs/flutter-apk/app-debug.apk
+"$adb" logcat -c
+"$adb" shell am start -n com.mamf.mint/.MainActivity
+sleep 15
+for seed in 1 2 3 4 5 6; do
+  "$adb" exec-out screencap -p > "$out/monkey-$seed.png"
+  "$adb" shell monkey -p com.mamf.mint -s "$seed" --pct-syskeys 0 --pct-appswitch 5 --throttle 100 1000 > "$out/monkey-$seed.txt" 2>&1 || fail=1
+done
+"$adb" logcat -d > "$out/logcat.txt"
+if grep -E "FATAL EXCEPTION|ANR in com.mamf.mint|E/flutter|E flutter" -A25 "$out/logcat.txt" | head -150; then fail=1; fi
+exit $fail

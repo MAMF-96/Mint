@@ -72,6 +72,35 @@ void main() {
     expect((t.title, t.amount, t.date, await db.balance(card)), ('Fridge', 1200000, day, -2400000));
   });
 
+  test('it comes back with its parts, tags and receipt', () async {
+    final food = (await db.select(db.categories).get()).first.id;
+    final home = await db.into(db.tags).insert(TagsCompanion.insert(workspaceId: ws, name: 'Home'));
+    final id = await ledger.saveTxn(
+        workspaceId: ws, type: TxType.expense, amount: 1200000, currency: 'EGP', account: card, date: day, title: 'Fridge',
+        parts: [(categoryId: food, amount: 200000)], tags: {home}, rates: egp);
+    await db.ledgerDao.setPhoto(id, 'abc');
+    await planning.addDebt(plan(), replaces: {id}, date: day, rates: egp);
+    expect(await db.select(db.txnPhotos).get(), isEmpty);
+    await planning.deleteDebt((await db.select(db.debts).getSingle()).id);
+    final back = (await txns()).single.id;
+    final part = await db.select(db.txnParts).getSingle(), tag = await db.select(db.txnTags).getSingle();
+    final photo = await db.select(db.txnPhotos).getSingle();
+    expect((part.txnId, part.categoryId, part.amount), (back, food, 200000));
+    expect((tag.txnId, photo.txnId, photo.jpeg), (back, back, 'abc'));
+  });
+
+  test('changing the base currency and back keeps what was spent', () async {
+    final usd = await db.ledgerDao.account(await db.into(db.accounts).insert(
+        AccountsCompanion.insert(workspaceId: ws, name: 'Dollars', type: AccountType.bank, currency: 'USD')));
+    await ledger.saveTxn(workspaceId: ws, type: TxType.expense, amount: 100, currency: 'USD', account: usd, date: day, rates: egp);
+    await db.settingsDao.setRate('USD', 30);
+    await db.keepOldRates(DateTime(2027, 5));
+    final settings = SettingsRepository(db);
+    await settings.changeBaseCurrency(const Rates('EGP', {'USD': 50}), 'USD');
+    await settings.changeBaseCurrency(const Rates('USD', {'EGP': 1 / 50}), 'EGP');
+    expect(Summary(await txns(), egp).expense, 3000);
+  });
+
   test('past spending in dollars does not move with the rate', () async {
     await ledger.saveTxn(
         workspaceId: ws, type: TxType.expense, amount: 10000, currency: 'USD', account: cash, date: day, rates: egp);

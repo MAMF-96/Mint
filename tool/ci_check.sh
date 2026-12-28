@@ -14,5 +14,6 @@ export PATH="$RUNNER_TEMP/flutter/bin:$PATH" JAVA_HOME="$JAVA_HOME_21_X64"
 echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
 echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
 flutter pub get --enforce-lockfile
+[ "${1:-}" = setup ] && exit 0
 flutter analyze
 flutter test

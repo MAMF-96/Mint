@@ -1,0 +1,32 @@
+# Runs the whole app on an Android emulator. See tool/emulator_test.sh.
+name: Emulator
+on:
+  push:
+    branches: [main]
+    paths: [lib/**, android/**, integration_test/**, tool/emulator_test.sh, .github/workflows/emulator.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: tool/ci_check.sh setup
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: tool/emulator_test.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator
+          path: build/emulator
+          retention-days: 7

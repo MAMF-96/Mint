@@ -37,9 +37,6 @@ android {
         versionName = flutter.versionName
     }
 
-    // Only emulators and a few laptops use it, and it is a third of the download.
-    packaging { jniLibs.excludes += "lib/x86_64/**" }
-
     signingConfigs {
         if (key.isNotEmpty()) {
             create("release") {
@@ -57,6 +54,11 @@ android {
             signingConfig = signingConfigs.getByName(if (key.isNotEmpty()) "release" else "debug")
         }
     }
+}
+
+androidComponents {
+    // Only emulators and a few laptops use it, and it is a third of the download.
+    onVariants(selector().withBuildType("release")) { it.packaging.jniLibs.excludes.add("lib/x86_64/**") }
 }
 
 kotlin {

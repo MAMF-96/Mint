@@ -46,7 +46,10 @@ class AppSettings {
   bool get checkUpdates => _v['checkUpdates'] != 'false';
 
   /// Downloads exchange rates and metal prices when the app opens.
-  bool get onlinePrices => _v['onlinePrices'] != 'false';
+  bool get onlinePrices => _v['onlinePrices'] == null || _v['onlinePrices'] == 'true';
+
+  /// See [MintDatabase.askAboutPrices].
+  bool get askPrices => _v['onlinePrices'] == 'ask';
 
   /// The last downloaded prices. Null while [onlinePrices] is off.
   late final Prices? prices = onlinePrices ? Prices.parse(_v['prices']) : null;
@@ -177,7 +180,12 @@ class SettingsRepository {
       }
       // What was spent keeps its value of the time, in the new currency.
       final minor = minorUnits(base) / minorUnits(old.base) / unit;
-      await db.customStatement('UPDATE transactions SET base_rate = CASE WHEN currency = ? THEN NULL ELSE base_rate * ? END', [base, minor]);
+      await db.customStatement('UPDATE transactions SET base_rate = base_rate * ?', [minor]);
+      for (final d in await (db.select(db.debts)..where((d) => d.replaced.equals('').not())).get()) {
+        await (db.update(db.debts)..where((x) => x.id.equals(d.id))).write(DebtsCompanion(replaced: Value(jsonEncode([
+          for (final Map t in jsonDecode(d.replaced) as List) {...t, 'baseRate': switch (t['baseRate']) { final num r => r * minor, _ => null }},
+        ]))));
+      }
       await db.delete(db.exchangeRates).go();
       for (final e in {...old.perUnit, old.base: 1.0}.entries) {
         if (e.key != base) await db.settingsDao.setRate(e.key, e.value / unit);
@@ -237,8 +245,8 @@ class SettingsRepository {
     for (final c in captures) {
       if (c.parsed.shape != SmsShape.withdrawal || !c.isTransfer || !c.isCertain || c.isDuplicate) continue;
       // Any app can post a notification, so those are looked at.
-      // Anyone can send a message from a phone number. Banks have a name or a short code.
-      if (RegExp(r'^\+?[\d ]{7,}$').hasMatch(c.sms.sender.trim())) continue;
+      // Anyone can send a message from a phone number or an email address. Banks have a name or a short code.
+      if (RegExp(r'^\+?[\d ]{7,}$|@').hasMatch(c.sms.sender.trim())) continue;
       if (c.other != null || c.sms.app != null || c.sms.date.isBefore(since) || c.to!.type != AccountType.cash) continue;
       try {
         if (await importSms(c.sms, c.parsed, c.account!, const [], rates, type: TxType.transfer, to: c.to)) added++;
