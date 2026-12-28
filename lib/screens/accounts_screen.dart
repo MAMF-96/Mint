@@ -500,10 +500,10 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
                       _amount.text = moneyToInput(v, _card.currency);
                     })),
           MoneyField(_amount, _card.currency, onChanged: (_) => setState(() {})),
-          Picker<int?>(
+          AccountField(
               label: 'Paid from'.tr(),
-              value: _account,
-              items: {...accountItems(_from)},
+              accounts: _from,
+              selected: _account,
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (d) => setState(() => _date = d)),
           Text('Saved as a transfer, because the purchases already count as spending.'.tr(),

@@ -147,9 +147,9 @@ class CurrencyPicker extends StatelessWidget {
 }
 
 /// Open accounts, plus [selected] even if it is archived.
-Map<int, String> accountItems(List<Account> accounts, {int? selected, String? currency}) => {
+Map<int, String> accountItems(List<Account> accounts, {int? selected, bool archived = false}) => {
       for (final a in accounts)
-        if ((!a.archived || a.id == selected) && (currency == null || a.currency == currency))
+        if (archived || !a.archived || a.id == selected)
           a.id: '${a.name.tr()} (${a.currency})',
     };
 
@@ -325,21 +325,24 @@ class _CategorySheetState extends State<CategorySheet> {
 /// An account, chosen on a sheet that shows its bank's logo.
 class AccountField extends StatelessWidget {
   const AccountField(
-      {super.key, required this.label, required this.accounts, required this.selected, required this.onChanged, this.mayBeNone = false});
+      {super.key, required this.label, required this.accounts, required this.selected, required this.onChanged, this.none, this.archived = false});
   final String label;
   final List<Account> accounts;
   final int? selected;
   final ValueChanged<int?> onChanged;
 
-  /// Whether "No account" can be chosen.
-  final bool mayBeNone;
+  /// What the choice of no account is called, where there is one.
+  final String? none;
+
+  /// Whether archived accounts are offered too.
+  final bool archived;
 
   @override
   Widget build(BuildContext context) {
-    final names = accountItems(accounts, selected: selected);
+    final names = accountItems(accounts, selected: selected, archived: archived);
     final byId = {for (final a in accounts) a.id: a};
     Widget mark(int id, double size) => Mark(accountEmoji[byId[id]!.type]!, name: byId[id]!.name, size: size);
-    final name = names[selected] ?? (mayBeNone ? 'No account'.tr() : null);
+    final name = names[selected] ?? none;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () async {
@@ -356,10 +359,12 @@ class AccountField extends StatelessWidget {
                     child: Text(label, style: Theme.of(context).textTheme.headlineSmall)),
                 Card(
                   child: Column(children: divided([
-                    if (mayBeNone)
+                    if (none case final none?)
                       Builder(
                           builder: (c) => ListTile(
-                              title: Text('No account'.tr()),
+                              // In line with the names below, which have a picture.
+                              leading: const SizedBox(width: 40),
+                              title: Text(none),
                               trailing: selected == null ? const Icon(Icons.check) : null,
                               onTap: () => Navigator.pop(c, (null,)))),
                     for (final MapEntry(key: id, value: name) in names.entries)

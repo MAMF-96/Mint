@@ -159,10 +159,10 @@ class _PayZakatSheetState extends ConsumerState<_PayZakatSheet> {
         },
         children: [
           MoneyField(_amount, _currency),
-          Picker<int?>(
+          AccountField(
               label: 'Paid from'.tr(),
-              value: _account,
-              items: {...accountItems(_accounts)},
+              accounts: _accounts,
+              selected: _account,
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (d) => setState(() => _date = d)),
           SwitchListTile(

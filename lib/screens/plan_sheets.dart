@@ -106,11 +106,11 @@ class _RuleSheetState extends ConsumerState<RuleSheet> {
       children: [
         TextInput(_title, 'Title'.tr()),
         MoneyField(_amount, r.currency),
-        Picker<int>(
+        AccountField(
             label: 'Account'.tr(),
-            value: _account,
-            items: accountItems(_accounts(ref), selected: _account),
-            onChanged: (v) => setState(() => _account = v)),
+            accounts: _accounts(ref),
+            selected: _account,
+            onChanged: (v) => setState(() => _account = v!)),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('Add automatically'.tr()),
@@ -328,10 +328,10 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
     final plan = _installment ? _planned() : const <PlannedPayment>[];
     final total = sameEach ? parseMoney(_amount.text, _currency) : planTotal(plan);
     final price = parseMoney(_price.text, _currency);
-    final cards = {
+    final cards = [
       for (final a in accounts)
-        if (a.type == AccountType.card && (!a.archived || a.id == _card)) a.id: a.name.tr(),
-    };
+        if (a.type == AccountType.card && (!a.archived || a.id == _card)) a,
+    ];
     final recorded = _installment && !toMe ? _recorded(total, price) : const <Txn>[];
     final card = _installment && !toMe && d?.cardId == null ? accounts.where((a) => a.id == _card).firstOrNull : null;
     final replacing = _replace && recorded.isNotEmpty;
@@ -469,10 +469,11 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
           DateField(_due, (d) => setState(() => _due = dayOf(d)),
             label: _installment ? 'First due date'.tr() : 'Due date (optional)'.tr(), onClear: () => setState(() => _due = null)),
         if (_installment && !toMe && cards.isNotEmpty) ...[
-          Picker<int?>(
+          AccountField(
               label: 'Installments are charged to'.tr(),
-              value: _card,
-              items: {null: 'No card, I pay them myself'.tr(), ...cards},
+              accounts: cards,
+              selected: _card,
+              none: 'No card, I pay them myself'.tr(),
               onChanged: (v) => setState(() => _card = v)),
           if (_card != null)
             Text('Each installment goes on the card on its date, by itself. Those before today count as already paid.'.tr(),
@@ -497,10 +498,11 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         ],
         // An installment purchase brings goods, not cash, so it has no opening movement.
         if (d == null && (toMe || !_installment)) ...[
-          Picker<int?>(
+          AccountField(
               label: toMe ? 'Paid out from'.tr() : 'Received into'.tr(),
-              value: _account,
-              items: {null: 'Do not change any balance'.tr(), ...accountItems(accounts, selected: _account)},
+              accounts: accounts,
+              selected: _account,
+              none: 'Do not change any balance'.tr(),
               onChanged: (v) => setState(() => _account = v)),
           if (_account != null) DateField(_date, (d) => setState(() => _date = d)),
         ],
@@ -666,10 +668,11 @@ class _DebtDetailSheetState extends ConsumerState<DebtDetailSheet> {
                   _suggest();
                 }),
           MoneyField(_amount, debt.currency, label: 'Payment'.tr(), onChanged: (_) => setState(() {})),
-          Picker<int?>(
+          AccountField(
               label: debt.direction == DebtDirection.owedToMe ? 'Received into'.tr() : 'Paid from'.tr(),
-              value: _account,
-              items: {null: 'Do not change any balance'.tr(), ...accountItems(accounts, selected: _account)},
+              accounts: accounts,
+              selected: _account,
+              none: 'Do not change any balance'.tr(),
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (v) => setState(() => _date = v)),
           OutlinedButton.icon(

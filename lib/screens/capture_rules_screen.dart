@@ -139,16 +139,18 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
               items: {null: 'No change'.tr(), ...categories},
               onChanged: (v) => setState(() => _category = v)),
         if (!_ignores)
-          Picker<int?>(
+          AccountField(
               label: (_kind == CaptureKind.transfer ? 'From account' : 'Account').tr(),
-              value: _account,
-              items: {null: 'No change'.tr(), ...accountItems(accounts, selected: _account)},
+              accounts: accounts,
+              selected: _account,
+              none: 'No change'.tr(),
               onChanged: (v) => setState(() => _account = v)),
         if (_hasTo)
-          Picker<int?>(
+          AccountField(
               label: (_kind == null ? 'To account, for transfers' : 'To account').tr(),
-              value: _to,
-              items: {null: 'No change'.tr(), ...accountItems(accounts, selected: _to)},
+              accounts: accounts,
+              selected: _to,
+              none: 'No change'.tr(),
               onChanged: (v) => setState(() => _to = v)),
       ],
     );

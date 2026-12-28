@@ -180,8 +180,8 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     final names = _table.header;
     final mapping = _mapping;
     final read = mapping.isComplete ? _table.read(mapping) : null;
-    final accounts = accountItems(ref.watch(accountsProvider).value ?? const [], selected: _account);
-    final currency = (ref.watch(accountsProvider).value ?? const <Account>[]).where((a) => a.id == _account).firstOrNull?.currency ??
+    final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
+    final currency = accounts.where((a) => a.id == _account).firstOrNull?.currency ??
         ref.watch(settingsProvider).baseCurrency;
 
     Widget column(CsvField f, {String? label}) => Picker<int?>(
@@ -214,10 +214,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                   _load();
                 }),
               ),
-              Picker<int?>(
+              AccountField(
                   label: 'Account for rows without one'.tr(),
-                  value: _account,
-                  items: accounts,
+                  accounts: accounts,
+                  selected: _account,
                   onChanged: (v) => setState(() => _account = v)),
             ]),
           ),

@@ -172,7 +172,6 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
   Widget build(BuildContext context) {
     final db = ref.read(dbProvider);
     final small = Theme.of(context).textTheme.bodySmall;
-    final accounts = accountItems(_accounts(ref), selected: _into);
     final amount = parseMoney(_price.text, _currency) ?? 0;
     final interest = _isCertificate ? interestOf(amount, _percent, _payout) : 0;
     final units = _kind.isSingle ? 1.0 : double.tryParse(plainNumber(_quantity.text)) ?? 0;
@@ -247,10 +246,11 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
           DateField(_start, (d) => setState(() => _start = dayOf(d)), label: 'Starts on'.tr()),
           DateField(_maturity, (d) => setState(() => _maturity = dayOf(d)),
               label: 'Maturity date'.tr(), onClear: () => setState(() => _maturity = null)),
-          Picker<int?>(
+          AccountField(
               label: 'Interest goes to'.tr(),
-              value: _into,
-              items: {null: 'I record it myself'.tr(), ...accounts},
+              accounts: _accounts(ref),
+              selected: _into,
+              none: 'I record it myself'.tr(),
               onChanged: (v) => setState(() => _into = v)),
           Text(
               (_into == null
@@ -261,10 +261,11 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
         ] else
           MoneyField(_cost, _currency, label: 'Total paid for it (optional)'.tr(), onChanged: (_) => setState(() {})),
         if (a == null) ...[
-          Picker<int?>(
+          AccountField(
               label: 'Paid from'.tr(),
-              value: _paidFrom,
-              items: {null: 'I already had it'.tr(), ...accountItems(_accounts(ref))},
+              accounts: _accounts(ref),
+              selected: _paidFrom,
+              none: 'I already had it'.tr(),
               onChanged: (v) => setState(() => _paidFrom = v)),
           if (_paidFrom != null) ...[
             if (!_isCertificate) DateField(_paidOn, (d) => setState(() => _paidOn = d)),
@@ -362,10 +363,11 @@ class _TradeSheetState extends ConsumerState<TradeSheet> {
                 .tr()),
           MoneyField(_total, a.currency,
               label: _buying ? 'Total paid, with fees'.tr() : 'Total received, after fees'.tr(), onChanged: (_) => setState(() {})),
-          Picker<int?>(
+          AccountField(
               label: _buying ? 'Paid from'.tr() : 'Received into'.tr(),
-              value: _into,
-              items: {null: 'Do not change any balance'.tr(), ...accountItems(_accounts(ref), selected: _into)},
+              accounts: _accounts(ref),
+              selected: _into,
+              none: 'Do not change any balance'.tr(),
               onChanged: (v) => setState(() => _into = v)),
           DateField(_date, (d) => setState(() => _date = d)),
           Text('This moves money like a transfer. It is not spending or income.'.tr(),

@@ -317,6 +317,13 @@ void main() {
       await tester.tap(find.text('Phone'.tr()));
       await tester.tap(find.text('valU'));
       await shot(tester, '$label-24-installments');
+      await plan('Debt');
+      await tester.ensureVisible(find.text('Do not change any balance'.tr()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Do not change any balance'.tr()));
+      await shot(tester, '$label-24-accounts');
+      await tester.tap(find.textContaining('CIB').last);
+      await shot(tester, '$label-24-debt');
       await plan('Bill that repeats');
       await fill('Amount', '650');
       await shot(tester, '$label-24-bill');

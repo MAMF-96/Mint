@@ -311,10 +311,11 @@ class _CircleDetailSheetState extends ConsumerState<CircleDetailSheet> {
             }),
           ),
           MoneyField(_amount, circle.currency, onChanged: (_) => setState(() {})),
-          Picker<int?>(
+          AccountField(
               label: _type == TxType.circleIn ? 'Received into'.tr() : 'Paid from'.tr(),
-              value: _account,
-              items: {null: 'Do not change any balance'.tr(), ...accountItems(accounts)},
+              accounts: accounts,
+              selected: _account,
+              none: 'Do not change any balance'.tr(),
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (d) => setState(() => _date = d)),
           OutlinedButton.icon(

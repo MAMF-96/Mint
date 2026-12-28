@@ -355,10 +355,12 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
                   selected: _types.contains(t),
                   onSelected: (on) => setState(() => on ? _types.add(t) : _types.remove(t))),
           ]),
-          Picker<int?>(
+          AccountField(
               label: 'Account'.tr(),
-              value: _account,
-              items: {null: 'All accounts'.tr(), for (final Account a in accounts) a.id: a.name.tr()},
+              accounts: accounts,
+              archived: true,
+              selected: _account,
+              none: 'All accounts'.tr(),
               onChanged: (v) => setState(() => _account = v)),
           Picker<int?>(
               label: 'Category'.tr(),

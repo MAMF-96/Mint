@@ -721,7 +721,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           label: _type == TxType.transfer ? 'From account'.tr() : 'Account'.tr(),
           selected: _accountId,
           accounts: accounts,
-          mayBeNone: _mayHaveNone,
+          none: _mayHaveNone ? 'No account'.tr() : null,
           onChanged: (v) => setState(() {
             // Follow the account's currency unless another was chosen.
             if (_currency == account?.currency) _currency = _account(v)?.currency ?? _currency;

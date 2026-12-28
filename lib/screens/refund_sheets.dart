@@ -55,10 +55,10 @@ class _RefundSheetState extends ConsumerState<RefundSheet> {
           Semantics(
               liveRegion: true,
               child: Text('Your share: {amount}'.tr({'amount': formatMoney(_left - amount, t.currency)}))),
-        Picker<int?>(
+        AccountField(
             label: 'Received into'.tr(),
-            value: _account,
-            items: {...accountItems(accounts, selected: _account)},
+            accounts: accounts,
+            selected: _account,
             onChanged: (v) => setState(() => _account = v)),
         DateField(_date, (d) => setState(() => _date = d)),
       ],

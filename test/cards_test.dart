@@ -508,6 +508,19 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a debt asks for the account with the logo of each, and may have none', (tester) async {
+    await open(tester, const DebtSheet());
+    await tap(tester, find.text('Do not change any balance'));
+    final row = find.widgetWithText(ListTile, 'CIB (EGP)');
+    expect(find.descendant(of: row, matching: find.byWidgetPredicate((w) => w is Mark && w.name == 'CIB')), findsOneWidget);
+    await tap(tester, row);
+    expect(find.text('CIB (EGP)'), findsOneWidget);
+    await tap(tester, find.text('CIB (EGP)'));
+    await tap(tester, find.text('Do not change any balance'));
+    expect(find.text('CIB (EGP)'), findsNothing);
+    await close(tester);
+  });
+
   testWidgets('new card digits are given to an account once', (tester) async {
     await tester.runAsync(() => db.settingsDao.addSms([
           SmsItemsCompanion.insert(key: 'a', sender: 'CIB', date: DateTime.now(), status: SmsStatus.pending,
