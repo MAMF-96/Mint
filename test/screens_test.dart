@@ -355,6 +355,14 @@ void main() {
       for (final p in SettingsPart.values) {
         await tester.tap(find.text(p.label));
         await shot(tester, '$label-22-settings-${p.name}');
+        if (p == SettingsPart.backup) {
+          await tester.ensureVisible(find.text('Delete everything and start again'.tr()));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Delete everything and start again'.tr()));
+          await shot(tester, '$label-21-start-over');
+          await tester.tap(find.byTooltip('Close'.tr()).last);
+          await tester.pumpAndSettle();
+        }
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
       }

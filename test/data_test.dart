@@ -44,6 +44,26 @@ void main() {
           workspaceId: (account ?? cash).workspaceId, type: type, amount: amount, currency: currency,
           account: account ?? cash, toAccount: to, title: title, date: date ?? day, categoryId: category, rates: egp);
 
+  test('starting again leaves what a new install has, and the look of the app', () async {
+    await add(TxType.expense, 5000, title: 'Secret shop');
+    await db.settingsDao.setRate('USD', 50);
+    for (final (k, v) in [('language', 'ar'), ('themeMode', 'dark'), ('onlinePrices', 'ask'), ('smsImport', 'true'), ('autoBackup', 'true'), ('baseCurrency', 'USD')]) {
+      await db.settingsDao.put(k, v);
+    }
+    await db.startOver();
+    final fresh = await openTestDb();
+    addTearDown(fresh.close);
+    Map tables(String json) => jsonDecode(json)['tables'] as Map;
+    final got = tables(await backup.exportJson()), want = tables(await BackupService(fresh).exportJson());
+    final settings = {for (final s in got.remove('settings') as List) s['key']: s['value']};
+    want.remove('settings');
+    expect(got, want);
+    expect(settings, {'categories16': '1', 'language': 'ar', 'themeMode': 'dark'});
+    // And it works from here on.
+    await add(TxType.income, 700, account: await db.cash(await db.ws()));
+    expect(await db.ledgerDao.watchBalances(await db.ws()).first, {(await db.cash(await db.ws())).id: 700});
+  });
+
   Future<Account> addAccount(String name, String currency) async {
     await ledger.saveAccount(AccountsCompanion.insert(
         workspaceId: ws, name: name, type: AccountType.bank, currency: currency));

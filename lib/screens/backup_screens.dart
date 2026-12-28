@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show TableOrViewStatements;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -242,3 +243,64 @@ class _AutoBackupScreenState extends ConsumerState<AutoBackupScreen> {
     );
   }
 }
+
+/// Says what goes and what stays, then deletes everything.
+class StartOverSheet extends ConsumerStatefulWidget {
+  const StartOverSheet({super.key, required this.onBackup, required this.onDone});
+  final Future<void> Function() onBackup;
+  final VoidCallback onDone;
+  @override
+  ConsumerState<StartOverSheet> createState() => _StartOverSheetState();
+}
+
+class _StartOverSheetState extends ConsumerState<StartOverSheet> {
+  bool _sure = false;
+
+  Future<void> _delete() async {
+    if (!_sure) throw RuleException('Turn on "I understand" first.'.tr());
+    await ref.read(dbProvider).startOver();
+    widget.onDone();
+    // The data is gone by now, so nothing here may say that it was not.
+    for (final step in [
+      ref.read(captureProvider).applySettings, // Stops reading messages and drops the notifications kept.
+      GlanceNative.keepBackups, // Or new backups would push out those of the old data.
+      () => ref.read(autoBackupProvider).setPassphrase(null),
+    ]) {
+      try {
+        await step();
+      } catch (e, s) {
+        FlutterError.reportError(FlutterErrorDetails(exception: e, stack: s, library: 'mint start over'));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final last = ref.watch(settingsProvider.select((s) => s.lastBackupAt));
+    final n = ref.watch(_txnCount).value;
+    return FormSheet(
+      title: 'Start again?'.tr(),
+      saveLabel: 'Delete everything',
+      danger: true,
+      onSave: _delete,
+      children: [
+        Text('This deletes all accounts, transactions, budgets, debts, goals, what you own, photos and categories you made.'.tr()),
+        if (n != null) Text('Transactions in Mint now: {now}'.tr({'now': n})),
+        Text('Your PIN, language and look stay, and so do backup files you saved. Reading bank messages and the automatic backup are turned off.'
+            .tr()),
+        OutlinedButton.icon(
+            onPressed: widget.onBackup, icon: const Icon(Icons.save_alt), label: Text('Export full backup'.tr())),
+        Text('Last backup: {date}'.tr({'date': last == null ? 'Never'.tr() : shortDate(last)}),
+            textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('I understand'.tr()),
+            subtitle: Text('Without a backup, this cannot be undone.'.tr()),
+            value: _sure,
+            onChanged: (v) => setState(() => _sure = v)),
+      ],
+    );
+  }
+}
+
+final _txnCount = StreamProvider.autoDispose((ref) => ref.watch(dbProvider).transactions.count().watchSingle());

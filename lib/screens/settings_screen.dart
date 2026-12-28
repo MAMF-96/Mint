@@ -439,6 +439,19 @@ class _BackupSection extends ConsumerWidget {
           if (context.mounted) toast(context, 'Saved {name}'.tr({'name': ltr(name)}));
         });
 
+    Future<void> exportAll() async {
+      final kind = await askBackupKind(context);
+      if (kind == null || !context.mounted) return;
+      final sealed = kind.passphrase != null;
+      await save('mint-backup-$stamp.${sealed ? 'mint' : 'json'}',
+          sealed ? 'application/octet-stream' : 'application/json',
+          (file) async {
+            await backup.exportTo(file);
+            if (kind.passphrase case final passphrase?) await Sealed.sealFile(file, passphrase);
+          },
+          onSaved: () => db.settingsDao.put('lastBackupAt', DateTime.now().toIso8601String()));
+    }
+
     Future<String?> open(List<String> extensions) async {
       final path = await lock.whileAway(() => FlutterFileDialog.pickFile(
           params: OpenFileDialogParams(fileExtensionsFilter: extensions)));
@@ -491,18 +504,7 @@ class _BackupSection extends ConsumerWidget {
               title: Text('Export full backup'.tr()),
               subtitle: Text('${'Last backup: {date}'.tr({'date': lastBackup == null ? 'Never'.tr() : shortDate(lastBackup)})}'
                   '${photosNote(ref.watch(photoSizeProvider).value)}'),
-              onTap: () async {
-                final kind = await askBackupKind(context);
-                if (kind == null || !context.mounted) return;
-                final sealed = kind.passphrase != null;
-                await save('mint-backup-$stamp.${sealed ? 'mint' : 'json'}',
-                    sealed ? 'application/octet-stream' : 'application/json',
-                    (file) async {
-                      await backup.exportTo(file);
-                      if (kind.passphrase case final passphrase?) await Sealed.sealFile(file, passphrase);
-                    },
-                    onSaved: () => db.settingsDao.put('lastBackupAt', DateTime.now().toIso8601String()));
-              }),
+              onTap: exportAll),
           ListTile(
               leading: const Icon(Icons.event_repeat),
               title: Text('Automatic backup'.tr()),
@@ -573,6 +575,21 @@ class _BackupSection extends ConsumerWidget {
             onTap: importCsv,
           ),
         ])),
+      ),
+      gap,
+      Card(
+        child: ListTile(
+          leading: Icon(Icons.restart_alt, color: Theme.of(context).colorScheme.error),
+          title: Text('Delete everything and start again'.tr()),
+          subtitle: Text('Empties Mint, as on the first day'.tr()),
+          onTap: () async {
+            var done = false;
+            await showSheet<void>(context, StartOverSheet(onBackup: exportAll, onDone: () => done = true));
+            if (!done || !context.mounted) return;
+            toast(context, 'Everything was deleted. Mint starts again.'.tr());
+            Navigator.popUntil(context, (r) => r.isFirst);
+          },
+        ),
       ),
     ]);
   }

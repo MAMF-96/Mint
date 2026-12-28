@@ -372,8 +372,11 @@ Future<T?> showSheet<T>(BuildContext context, Widget child) => showModalBottomSh
 /// A form in a bottom sheet. [onSave] closes it on success; a [RuleException]
 /// is shown above the button instead.
 class FormSheet extends StatefulWidget {
-  const FormSheet({super.key, required this.title, required this.children, this.onSave, this.saveLabel = 'Save', this.onDelete, this.outcome});
+  const FormSheet({super.key, required this.title, required this.children, this.onSave, this.saveLabel = 'Save', this.onDelete, this.outcome, this.danger = false});
   final String title, saveLabel;
+
+  /// The button deletes something for good, so it does not look like Save.
+  final bool danger;
 
   /// Stays in sight above the button while there is room for it.
   final Outcome? outcome;
@@ -444,7 +447,10 @@ class _FormSheetState extends State<FormSheet> {
             ),
           if (widget.onSave != null) const SizedBox(height: 16),
           if (widget.onSave case final save?) FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                backgroundColor: widget.danger ? Theme.of(context).colorScheme.error : null,
+                foregroundColor: widget.danger ? Theme.of(context).colorScheme.onError : null),
             onPressed: _busy
                 ? null
                 : () => _run(() async {

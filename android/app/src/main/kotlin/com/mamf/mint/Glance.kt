@@ -66,6 +66,10 @@ class Glance(private val activity: MainActivity, messenger: BinaryMessenger) :
             }
             "pickFolder" -> pickFolder(result)
             "folder" -> inBackground(result) { folder()?.let(::nameOf) }
+            "keepBackups" -> {
+                prefs.edit().remove(FILES).commit()
+                result.success(null)
+            }
             "writeBackup" -> inBackground(result) {
                 writeBackup(call.argument("name")!!, File(call.argument<String>("path")!!), call.argument("keep")!!)
                 null

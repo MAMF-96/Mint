@@ -5,6 +5,7 @@ library;
 import 'dart:io';
 import 'dart:ui' show ImageByteFormat, PictureRecorder;
 
+import 'package:drift/drift.dart' show TableOrViewStatements;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -235,5 +236,25 @@ void main() {
     expect(find.text('Unlock'), findsNothing);
     // The random taps that follow need an open app.
     await container.read(authProvider).removePin();
+  });
+
+  testWidgets('everything can be deleted to start again', (tester) async {
+    await launch(tester);
+    expect(await container.read(dbProvider).transactions.count().getSingle(), greaterThan(0));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 5000));
+    await settle(tester);
+    await tap(tester, find.byIcon(Icons.settings_outlined));
+    await tap(tester, find.text('Backup & restore'));
+    await tap(tester, find.text('Delete everything and start again'));
+    await tap(tester, find.text('I understand'));
+    await tap(tester, find.text('Delete everything'));
+    for (var i = 0; i < 100 && find.text('Start again?').evaluate().isNotEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await settle(tester);
+    expect(find.text('How much cash do you have now?'), findsOneWidget);
+    expect(await container.read(dbProvider).transactions.count().getSingle(), 0);
+    await launch(tester);
+    expect(find.text('How much cash do you have now?'), findsOneWidget);
   });
 }

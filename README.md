@@ -204,6 +204,9 @@ Your data is only on the phone, so without a backup it is gone. Turn on **Automa
 **How do I move to a new phone?**
 On the old phone: **Settings**, **Backup & restore**, **Export full backup**. Send the file to the new phone, install Mint there, and choose **Restore backup**.
 
+**How do I delete everything and start again?**
+**Settings**, **Backup & restore**, **Delete everything and start again**. Save a backup first if you may want your data back. Your PIN, language and saved backup files stay.
+
 **I forgot my backup password.**
 Nobody can open that backup, not even us. Make a new one while you still have the phone.
 

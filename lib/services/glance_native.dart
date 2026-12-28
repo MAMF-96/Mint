@@ -61,6 +61,9 @@ abstract final class GlanceNative {
   static Future<void> writeBackup(String name, File file, {required int keep}) =>
       _channel.invokeMethod('writeBackup', {'name': name, 'path': file.path, 'keep': keep});
 
+  /// From now on [writeBackup] deletes none of the files saved so far.
+  static Future<void> keepBackups() => _channel.invokeMethod('keepBackups');
+
   /// Lends a private file to hand something to Android in. Android decodes a channel message on the main thread, where one
   /// that does not fit in memory closes the app. MainActivity.kt deletes what is left if the app is killed.
   static Future<T> withFile<T>(Future<T> Function(File file) action, {String name = 'data'}) async {

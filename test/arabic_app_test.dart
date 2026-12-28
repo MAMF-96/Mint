@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show TableOrViewStatements, Value;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -217,6 +217,15 @@ void main() {
     await tapRow('Backup & restore');
     await scrollThrough(tester);
     await openPage('Automatic backup');
+    await tapRow('Delete everything and start again');
+    expectArabic(tester);
+    await tester.ensureVisible(find.text('حذف كل شيء').last);
+    await tester.tap(find.text('حذف كل شيء').last);
+    await tester.pumpAndSettle();
+    expect(find.text('شغّل "أفهم ذلك" أولًا.'), findsOneWidget);
+    await tester.runAsync(() async => expect(await db.transactions.count().getSingle(), greaterThan(1)));
+    await tester.tap(find.byTooltip('إغلاق'));
+    await tester.pumpAndSettle();
     await back();
     await tapRow('Security');
     await tapRow('PIN lock');

@@ -243,4 +243,17 @@ const arApp = <String, String>{
   'Edit category': 'تعديل التصنيف',
   'Delete {name}?': 'حذف {name}؟',
   'Its transactions stay, without a category. Its budget is deleted.': 'تبقى معاملاته بدون تصنيف، وتُحذف ميزانيته.',
+  'Delete everything and start again': 'حذف كل شيء والبدء من جديد',
+  'Empties Mint, as on the first day': 'يعود Mint فارغًا كأول يوم',
+  'Everything was deleted. Mint starts again.': 'حُذف كل شيء. يبدأ Mint من جديد.',
+  'Start again?': 'البدء من جديد؟',
+  'Delete everything': 'حذف كل شيء',
+  'This deletes all accounts, transactions, budgets, debts, goals, what you own, photos and categories you made.':
+      'يحذف هذا كل الحسابات والمعاملات والميزانيات والديون والأهداف وما تملكه والصور والتصنيفات التي أضفتها.',
+  'Transactions in Mint now: {now}': 'المعاملات في Mint الآن: {now}',
+  'Your PIN, language and look stay, and so do backup files you saved. Reading bank messages and the automatic backup are turned off.':
+      'يبقى الرقم السري واللغة والمظهر، وتبقى ملفات النسخ الاحتياطي التي حفظتها. وتتوقف قراءة رسائل البنك والنسخ الاحتياطي التلقائي.',
+  'I understand': 'أفهم ذلك',
+  'Without a backup, this cannot be undone.': 'لا يمكن التراجع عن هذا دون نسخة احتياطية.',
+  'Turn on "I understand" first.': 'شغّل "أفهم ذلك" أولًا.',
 };

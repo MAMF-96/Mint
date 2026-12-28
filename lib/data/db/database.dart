@@ -164,6 +164,35 @@ class MintDatabase extends _$MintDatabase {
     }
   }
 
+  /// Settings about this phone rather than the user's money, and prices anyone can download.
+  static const _keptOnReset = {'language', 'themeMode', 'flipToHide', 'checkUpdates', 'onlinePrices', 'prices', 'pricesAt'};
+
+  /// Deletes everything and leaves the app as it is on its first day, except for
+  /// [_keptOnReset]. So reading of messages and the automatic backup are off after it.
+  Future<void> startOver() async {
+    await transaction(() async {
+      final before = await settingsDao.readSettings();
+      for (final t in allTables.toList().reversed) {
+        await customStatement('DELETE FROM "${t.actualTableName}"');
+      }
+      await customStatement('DELETE FROM sqlite_sequence');
+      await _seed();
+      await addNewCategories();
+      for (final MapEntry(:key, :value) in before.entries) {
+        // 'ask' is about prices the user had typed, which are gone.
+        if (_keptOnReset.contains(key) && value != 'ask') await settingsDao.put(key, value);
+      }
+    });
+    markTablesUpdated(allTables);
+    try {
+      // Deleted rows can still be read in the file until this.
+      await customStatement('VACUUM');
+      await customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch (_) {
+      // No space for a copy. The data is gone from the app all the same.
+    }
+  }
+
   Future<void> _seed() async {
     const expense = {
       'groceries': 'Groceries', 'food': 'Eating out', 'coffee': 'Coffee', 'transport': 'Transport', //
