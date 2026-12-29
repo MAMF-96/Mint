@@ -32,27 +32,30 @@ data=/data/data/com.mamf.mint
 "$adb" shell mkdir -p "$data/app_flutter"
 "$adb" push "$out/mint.sqlite" "$data/app_flutter/mint.sqlite"
 "$adb" shell "chown -R \$(stat -c %u:%g $data) $data/app_flutter && restorecon -RF $data"
+# Fails unless exactly these amounts are in the database now.
+recorded() {
+  rm -rf "$out/db"; "$adb" pull "$data/app_flutter" "$out/db" > /dev/null
+  python3 - "$out/db/mint.sqlite" "$@" <<'PY' || fail=1
+import sqlite3, sys
+rows = [r[0] // 100 for r in sqlite3.connect(sys.argv[1]).execute('SELECT amount FROM transactions ORDER BY amount')]
+print('Recorded from bank messages:', rows)
+sys.exit(rows != [int(a) for a in sys.argv[2:]])
+PY
+}
 sms() { "$adb" emu sms send 19666 "EGP $1 purchase at KFC with card ending 1122"; sleep 20; }
 "$adb" shell am start -n com.mamf.mint/.MainActivity; sleep 15
 "$adb" shell input keyevent HOME; sleep 3
 "$adb" shell 'kill -9 $(pidof com.mamf.mint)'; sleep 2
 sms 111
+recorded 111 # Before anything opens the app.
 "$adb" shell am start -n com.mamf.mint/.MainActivity; sleep 10
 "$adb" shell input keyevent HOME; sleep 3
 sms 222
+recorded 111 222
 "$adb" shell cmd statusbar expand-notifications; sleep 2
 "$adb" exec-out screencap -p > "$out/sms.png"
 "$adb" shell cmd statusbar collapse
 "$adb" shell content query --uri content://sms/inbox --projection address:body:date > "$out/sms.txt" || true
-"$adb" shell 'kill -9 $(pidof com.mamf.mint)' || true; sleep 2
-rm -rf "$out/db"; "$adb" pull "$data/app_flutter" "$out/db" > /dev/null
-python3 - "$out/db/mint.sqlite" <<'PY' || fail=1
-import sqlite3, sys
-db = sqlite3.connect(sys.argv[1])
-rows = db.execute("SELECT amount, title FROM transactions ORDER BY amount").fetchall()
-print('Recorded from bank messages:', rows, db.execute('SELECT status, date FROM sms_items').fetchall())
-sys.exit([r[0] for r in rows] != [11100, 22200])
-PY
 
 "$adb" shell am start -n com.mamf.mint/.MainActivity
 sleep 15
