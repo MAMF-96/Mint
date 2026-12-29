@@ -33,25 +33,46 @@ class CaptureRepository {
         final rules = await db.select(db.captureRules).get();
         final same = rules.where((r) => r.phrase.toLowerCase() == phrase.toLowerCase()).firstOrNull;
         final id = row.id.present ? row.id.value : same?.id;
-        if (same != null && same.id != id) throw RuleException('There is already a rule for “{phrase}”.'.tr({'phrase': phrase}));
+        if (same != null && same.id != id) throw RuleException('“{phrase}” is already there.'.tr({'phrase': phrase}));
         final values = row.copyWith(id: const Value.absent(), phrase: Value(phrase));
         id == null
             ? await db.into(db.captureRules).insert(values)
             : await (db.update(db.captureRules)..where((r) => r.id.equals(id))).write(values);
-        final now = await db.select(db.captureRules).get();
-        await db.settingsDao.ignoreSms([
-          for (final s in await db.settingsDao.watchPendingSms().first)
-            if (ruleFor(now, s.sender, s.body)?.kind == CaptureKind.ignore) s.key,
-        ]);
-      });
+        await _followRules();
+      }).then((_) => applySettings());
 
-  Future<void> deleteRule(CaptureRule r) => (db.delete(db.captureRules)..where((x) => x.id.equals(r.id))).go();
+  /// Puts the waiting messages in step with the keywords, and has the inbox read again for older ones.
+  Future<void> _followRules() async {
+    final now = await db.select(db.captureRules).get();
+    final waiting = await db.settingsDao.watchPendingSms().first;
+    await db.settingsDao.ignoreSms([
+      for (final s in waiting)
+        if (ruleFor(now, s.sender, s.body)?.kind == CaptureKind.ignore) s.key,
+    ]);
+    final lost = [
+      for (final s in waiting)
+        if (ruleFor(now, s.sender, s.body)?.kind != CaptureKind.ignore && readMessage(now, s.sender, s.body) == null) s.key,
+    ];
+    if (lost.isNotEmpty) await (db.delete(db.smsItems)..where((s) => s.key.isIn(lost))).go();
+    await db.settingsDao.put('smsScannedTo', '');
+  }
+
+  Future<void> deleteRule(CaptureRule r) async {
+    await db.transaction(() async {
+      await (db.delete(db.captureRules)..where((x) => x.id.equals(r.id))).go();
+      await _followRules();
+    });
+    await applySettings();
+  }
 
   // Payment notifications
 
   /// Tells the Android side what is switched on. The settings in the database
   /// decide, so this also puts things right after a restore.
-  Future<void> applySettings() async => CaptureNative.configure(AppSettings(await db.settingsDao.readSettings()));
+  Future<void> applySettings() async => CaptureNative.configure(AppSettings(await db.settingsDao.readSettings()), [
+        for (final r in await db.select(db.captureRules).get())
+          if (r.kind case final kind? when kind != CaptureKind.ignore) r.phrase,
+      ]);
 
   /// Moves payment notifications kept by Android's side to the messages to review.
   Future<void> drainNotifications() async {
@@ -69,8 +90,7 @@ class CaptureRepository {
         continue; // Cut off by a crash.
       }
       final app = '${n['app']}', sender = '${n['label']}', body = '${n['text']}', at = n['date'];
-      if (at is! int || blocked.containsKey(app) || parseBankSms(body) == null) continue;
-      if (ruleFor(rules, sender, body)?.kind == CaptureKind.ignore) continue;
+      if (at is! int || blocked.containsKey(app) || readMessage(rules, sender, body) == null) continue;
       rows.add(SmsItemsCompanion.insert(
         key: sha256.convert(utf8.encode('$app|$at|$body')).toString(),
         sender: sender,

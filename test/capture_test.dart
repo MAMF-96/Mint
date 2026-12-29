@@ -525,6 +525,26 @@ void main() {
       expect((await db.select(db.smsItems).get()).single.body, contains('60'));
     });
 
+    test('a keyword reads messages whose wording Mint does not know', () async {
+      const body = 'Zapped EGP 45 with 1122x card 1122', offer = 'Zapped! Win EGP 45';
+      await db.settingsDao.put('smsScannedTo', '5');
+      expect(parseBankSms(body), isNull);
+      await repo.saveRule(CaptureRulesCompanion.insert(workspaceId: ws, phrase: 'zapped', kind: const Value(CaptureKind.income), accountId: Value(bank.id)));
+      expect((native.last.arguments as Map)['keywords'], ['zapped']);
+      expect(AppSettings(await db.settingsDao.readSettings()).smsScannedTo, isNull, reason: 'the inbox is read again');
+      await message(body);
+      final c = (await read()).single;
+      expect((shape(c), c.parsed.amount, c.isPlain(oneAccount: false)), ((CaptureKind.income, bank.id, null, true), 4500, true));
+      await message(offer);
+      expect([for (final c in await read()) if (c.sms.body == offer) c.isPlain(oneAccount: true)], [false], reason: 'it names no card');
+      const code = 'Zapped: your OTP is 1234 for EGP 45';
+      await message(code);
+      expect(await read(), hasLength(2), reason: 'never a code');
+      await repo.deleteRule((await db.select(db.captureRules).get()).single);
+      expect(await read(), isEmpty);
+      expect((await db.select(db.smsItems).get()).map((s) => s.body), [code]);
+    });
+
     test('the SMS alert needs SMS import', () async {
       await db.settingsDao.put('liveSms', 'true');
       await repo.applySettings();
@@ -670,7 +690,7 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'Netflix');
       await tester.tap(find.text('Save'));
       await settle(tester);
-      expect(find.text('Choose what the rule does.'), findsOneWidget);
+      expect(find.text('Choose what the word means.'), findsOneWidget);
       await tester.tap(find.byType(DropdownButtonFormField<CaptureKind?>));
       await settle(tester);
       await tester.tap(find.text('Always ignore').last);
@@ -683,7 +703,7 @@ void main() {
       await settle(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await settle(tester);
-      expect(find.textContaining('No rules yet'), findsOneWidget);
+      expect(find.textContaining('No words yet'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 

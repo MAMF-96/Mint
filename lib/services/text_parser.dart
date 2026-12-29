@@ -1,3 +1,4 @@
+import '../models/enums.dart';
 import '../models/money.dart';
 
 /// Rule-based parsing of short notes and bank SMS. Runs on device, no AI.
@@ -60,6 +61,7 @@ enum SmsShape { purchase, withdrawal, cardPayment, ownTransfer, other }
 /// [otherDigits] is the second account of a transfer, and [intoCard] says that
 /// the money went to [cardDigits]. [sure] is false when the wording leaves the
 /// kind open. [balance] is what the bank says is left.
+/// [known] is false when only a keyword of the user says that money moved.
 typedef BankSms = ({
   int amount,
   String currency,
@@ -70,6 +72,7 @@ typedef BankSms = ({
   bool intoCard,
   SmsShape shape,
   bool sure,
+  bool known,
   ({int amount, String currency})? balance,
 });
 
@@ -163,8 +166,9 @@ final _fromBalance = RegExp(
     r'(?:balance (?:was |has been |is )?(?:debited|credited)|(?:خصم|سحب|[إا]ضافة|[إا]يداع) (?:من |[إا]لى |في |ل)?رصيد\S*)[^\d]{0,30}$',
     caseSensitive: false);
 
-/// Reads a bank or wallet SMS. Null if it is not a completed money movement.
-BankSms? parseBankSms(String body) {
+/// Reads a bank or wallet SMS. Null if it is not a completed money movement. A
+/// [keyword] is what the user says a message like this is, for wording Mint does not know.
+BankSms? parseBankSms(String body, {CaptureKind? keyword}) {
   final text = asciiDigits(body);
   if (_ignore.hasMatch(text) || _code.hasMatch(text) || (_numbered.hasMatch(text) && _ask.hasMatch(text))) return null;
   final amounts = _amounts(text);
@@ -174,10 +178,11 @@ BankSms? parseBankSms(String body) {
   }).firstOrNull;
   if (amount == null) return null;
   final debit = _debit.firstMatch(text), credit = _credit.firstMatch(text);
-  if (debit == null && credit == null && !_transfer.hasMatch(text)) return null;
+  final known = debit != null || credit != null || _transfer.hasMatch(text);
+  if (!known && keyword == null) return null;
   // When both appear ("refund for your purchase"), the first word decides.
   final cameIn = _incoming.hasMatch(text) && !_outgoing.hasMatch(text) && (!_taken.hasMatch(text) || _givenBack.hasMatch(text));
-  final isIncome = cameIn ||
+  final isIncome = cameIn || !known && keyword == CaptureKind.income ||
       (credit != null && (debit == null || credit.start < debit.start));
   final merchant = ((isIncome ? null : _payee.firstMatch(text)?[1]) ?? _merchant.firstMatch(text)?[1] ?? '').trim().replaceFirst(_machine, '');
   // "Card payment received: EGP 5000" has no card number.
@@ -201,6 +206,7 @@ BankSms? parseBankSms(String body) {
     intoCard: card != null && into(text.substring(0, card.start)),
     shape: shape,
     sure: sure,
+    known: known,
     balance: _readBalance(text, amounts, amount.currency),
   );
 }

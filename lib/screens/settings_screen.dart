@@ -291,8 +291,8 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ListTile(
             leading: const Icon(Icons.rule),
-            title: Text('Message rules'.tr()),
-            subtitle: Text('What Mint has learned about your bank messages'.tr()),
+            title: Text('Keywords'.tr()),
+            subtitle: Text('Words that help Mint read your bank messages'.tr()),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openCaptureRules(context)),
       ],

@@ -42,16 +42,17 @@ print('Recorded from bank messages:', rows)
 sys.exit(rows != [int(a) for a in sys.argv[2:]])
 PY
 }
-sms() { "$adb" emu sms send 19666 "EGP $1 purchase at KFC with card ending 1122"; sleep 20; }
+sms() { "$adb" emu sms send 19666 "$1"; sleep 20; }
 "$adb" shell am start -n com.mamf.mint/.MainActivity; sleep 15
 "$adb" shell input keyevent HOME; sleep 3
 "$adb" shell 'kill -9 $(pidof com.mamf.mint)'; sleep 2
-sms 111
-recorded 111 # Before anything opens the app.
+sms "EGP 111 purchase at KFC with card ending 1122"
+sms "Zapped EGP 333, card 1122" # Only the keyword from emulator_seed.dart says what this is.
+recorded 111 333 # Before anything opens the app.
 "$adb" shell am start -n com.mamf.mint/.MainActivity; sleep 10
 "$adb" shell input keyevent HOME; sleep 3
-sms 222
-recorded 111 222
+sms "EGP 222 purchase at KFC with card ending 1122"
+recorded 111 222 333
 "$adb" shell cmd statusbar expand-notifications; sleep 2
 "$adb" exec-out screencap -p > "$out/sms.png"
 "$adb" shell cmd statusbar collapse

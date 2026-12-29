@@ -284,4 +284,5 @@ const arApp = <String, String>{
       'سُجّلت رسالة بنك واحدة.|سُجّلت رسالتا بنك.|سُجّلت {n} رسائل بنك.|سُجّلت {n} رسالة بنك.',
   'Mint recorded a bank message': 'سجّل Mint رسالة من البنك',
   'Tap to open Mint.': 'اضغط لفتح Mint.',
+  'If Mint does not find messages with this word, choose Expense, Income or Transfer.': 'إذا كان Mint لا يجد الرسائل التي بها هذه الكلمة، فاختر مصروفًا أو دخلًا أو تحويلًا.',
 };

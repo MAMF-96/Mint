@@ -44,6 +44,7 @@ object Capture {
         prefs(context).edit()
             .putBoolean("notifications", notifications)
             .putStringSet("blocked", (settings["blocked"] as? List<*>).orEmpty().map { "$it" }.toSet())
+            .putStringSet("keywords", (settings["keywords"] as? List<*>).orEmpty().map { "$it".trim() }.filter { it.isNotEmpty() }.toSet())
             .putBoolean("auto", settings["auto"] == true)
             .putString("addedTitle", settings["addedTitle"] as? String)
             .putString("addedText", settings["addedText"] as? String)
@@ -103,9 +104,13 @@ object Capture {
         RegexOption.IGNORE_CASE,
     )
 
-    fun looksLikePayment(text: String): Boolean =
-        money.containsMatchIn(text) && moved.containsMatchIn(text) &&
+    /** [from] is who sent it: a keyword of the user can be that too. */
+    fun looksLikePayment(context: Context, text: String, from: String = ""): Boolean =
+        money.containsMatchIn(text) && (moved.containsMatchIn(text) || hasKeyword(context, "$from\n$text")) &&
             !secret.containsMatchIn(if (ask.containsMatchIn(text)) text else receiptCode.replace(text, ""))
+
+    private fun hasKeyword(context: Context, text: String) =
+        prefs(context).getStringSet("keywords", null).orEmpty().any { text.contains(it, ignoreCase = true) }
 
     /** Says only that a bank message came. No amount and no name: it can show on the lock screen. */
     fun alert(context: Context, added: Boolean = false) {
@@ -291,10 +296,9 @@ object Arrivals {
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-        val text = runCatching {
-            Telephony.Sms.Intents.getMessagesFromIntent(intent).joinToString("") { it.displayMessageBody.orEmpty() }
-        }.getOrDefault("")
-        if (!Capture.looksLikePayment(text)) return
+        val parts = runCatching { Telephony.Sms.Intents.getMessagesFromIntent(intent) }.getOrNull().orEmpty()
+        val text = parts.joinToString("") { it.displayMessageBody.orEmpty() }
+        if (!Capture.looksLikePayment(context, text, parts.firstOrNull()?.displayOriginatingAddress.orEmpty())) return
         if (!Capture.prefs(context).getBoolean("auto", false) || !Capture.canReadSms(context)) return Capture.alert(context)
         Arrivals.add(context.applicationContext, text, goAsync())
     }
@@ -313,7 +317,7 @@ class PaymentListener : NotificationListenerService() {
             ?.toString().orEmpty()
         // All of it, so a code further down is not cut off before the check.
         val text = "$title\n$body".trim()
-        if (!Capture.looksLikePayment(text)) return
+        if (!Capture.looksLikePayment(this, text)) return
         // The app's own time stays the same when it posts a notification again.
         val date = n.`when`.takeIf { it in sbn.postTime - DAY..sbn.postTime } ?: sbn.postTime
         Capture.keep(this, app, label(app, n), text.take(1000), date)

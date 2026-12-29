@@ -28,8 +28,9 @@ class SettingsDao extends DatabaseAccessor<MintDatabase> with _$SettingsDaoMixin
         ..where((s) => s.status.equalsValue(SmsStatus.pending))
         ..orderBy([(s) => OrderingTerm.desc(s.date)]))
       .watch()
-      // Leaves out messages queued before the parser learned to ignore them.
-      .map((rows) => [for (final s in rows) if (parseBankSms(s.body) != null) s]);
+      // Leaves out messages queued before the parser learned to ignore them. Which keywords there are does
+      // not matter here: CaptureRepository drops what they no longer help to read.
+      .map((rows) => [for (final s in rows) if (parseBankSms(s.body, keyword: CaptureKind.expense) != null) s]);
 
   Future<void> addSms(List<SmsItemsCompanion> rows) =>
       batch((b) => b.insertAll(smsItems, rows, mode: InsertMode.insertOrIgnore));

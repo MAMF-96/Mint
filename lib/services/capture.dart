@@ -57,7 +57,8 @@ class Capture {
     // email address. Banks have a name or a short code.
     bool trusted(SmsItem s) => s.app == null && !RegExp(r'^\+?[\d ]{7,}$|@').hasMatch(s.sender.trim());
     if (!isCertain || isDuplicate || !trusted(sms) || !(other == null || trusted(other!.sms))) return false;
-    if (saysNotYet(sms.body)) return false;
+    // An offer can have the keyword and a price too, but not the number of the user's card.
+    if (saysNotYet(sms.body) || !parsed.known && matched == null) return false;
     if (isTransfer || kindFromRule || parsed.shape == SmsShape.purchase || oneAccount) return true;
     return !saysTransfer(sms.body) && (kind == CaptureKind.expense ? parsed.merchant.isNotEmpty : saysEarned(sms.body));
   }
@@ -101,6 +102,12 @@ CaptureRule? ruleFor(List<CaptureRule> rules, String sender, String body) {
   return best;
 }
 
+/// Reads a message with the user's keywords. Null when there is nothing to add or they say to ignore it.
+BankSms? readMessage(List<CaptureRule> rules, String sender, String body) {
+  final kind = ruleFor(rules, sender, body)?.kind;
+  return kind == CaptureKind.ignore ? null : parseBankSms(body, keyword: kind);
+}
+
 /// What to propose for each waiting message, newest first. Messages under an
 /// "always ignore" rule are left out. [apart] holds the keys of messages the
 /// user said are not one transfer.
@@ -114,8 +121,7 @@ List<Capture> readCaptures({
   final open = [for (final a in accounts) if (!a.archived) a];
   final all = [
     for (final s in items)
-      if (parseBankSms(s.body) case final p?)
-        if (ruleFor(rules, s.sender, s.body) case final rule when rule?.kind != CaptureKind.ignore) _propose(s, p, open, rule),
+      if (readMessage(rules, s.sender, s.body) case final p?) _propose(s, p, open, ruleFor(rules, s.sender, s.body)),
   ];
   // The same payment told by SMS and by the bank's app: the SMS stays.
   for (final c in all) {

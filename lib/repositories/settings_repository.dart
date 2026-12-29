@@ -217,7 +217,7 @@ class SettingsRepository {
     final rules = await db.select(db.captureRules).get();
     final rows = [
       for (final m in messages)
-        if (parseBankSms(m.body) != null && ruleFor(rules, m.sender, m.body)?.kind != CaptureKind.ignore)
+        if (readMessage(rules, m.sender, m.body) != null)
           SmsItemsCompanion.insert(
             key: _key(m),
             sender: m.sender,
@@ -272,7 +272,7 @@ class SettingsRepository {
   Future<Arrived> recordArrived(String body, {Duration wait = const Duration(milliseconds: 700)}) async {
     final s = AppSettings(await db.settingsDao.readSettings());
     if (!s.smsImport || !s.autoSms) return Arrived.waiting;
-    if (parseBankSms(body) == null) return Arrived.nothing;
+    if (parseBankSms(body, keyword: CaptureKind.expense) == null) return Arrived.nothing;
     String plain(String t) => t.replaceAll(RegExp(r'\s+'), ' ').trim();
     // The phone's SMS app may still be saving it. An older one with the same words is another message.
     for (var i = 0; i < 8; i++) {

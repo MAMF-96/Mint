@@ -71,7 +71,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('Bank messages'.tr()), actions: [
         IconButton(
-            tooltip: 'Message rules'.tr(), onPressed: () => openCaptureRules(context), icon: const Icon(Icons.rule)),
+            tooltip: 'Keywords'.tr(), onPressed: () => openCaptureRules(context), icon: const Icon(Icons.rule)),
       ]),
       body: captures.isEmpty
           ? EmptyHint('All caught up. New bank messages appear here when you open Mint.'.tr())
@@ -216,7 +216,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
 
   Future<void> _block(String app, String label) async {
     if (await confirm(context, 'Never read {app}?'.tr({'app': label}),
-        'Its waiting payments are deleted. You can allow it again under Message rules.'.tr(),
+        'Its waiting payments are deleted. You can allow it again under Keywords.'.tr(),
         action: 'Never read'.tr())) {
       await ref.read(captureProvider).blockApp(app, label);
     }

@@ -10,9 +10,10 @@ import '../repositories/settings_repository.dart';
 abstract final class CaptureNative {
   static const _channel = MethodChannel('mint/capture');
 
-  static Future<void> configure(AppSettings s) => _channel.invokeMethod('configure', {
+  static Future<void> configure(AppSettings s, List<String> keywords) => _channel.invokeMethod('configure', {
         'liveSms': s.smsImport && s.liveSms,
         'notifications': s.notificationImport,
+        'keywords': keywords,
         'blocked': s.blockedApps.keys.toList(),
         // The alert is shown while the app is closed, so Android keeps its text.
         'title': 'New bank message'.tr(),

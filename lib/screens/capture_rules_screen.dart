@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +7,7 @@ import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
+import '../repositories/settings_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 
@@ -32,12 +34,12 @@ class CaptureRulesScreen extends ConsumerWidget {
         ].join(' · ');
 
     return Scaffold(
-      appBar: AppBar(title: Text('Message rules'.tr())),
+      appBar: AppBar(title: Text('Keywords'.tr())),
       body: ListView(padding: pagePadding, children: [
-        Text('When a bank message has these words, Mint fills in what you choose here.'.tr()),
-        Section('Rules'.tr(), action: 'Add', onAction: () => showSheet(context, const CaptureRuleSheet()), children: [
+        Text('Add a word your bank writes that Mint does not know, and choose what it means. You can also use the name of a shop or of the sender.'.tr()),
+        Section('Your words'.tr(), action: 'Add', onAction: () => showSheet(context, const CaptureRuleSheet()), children: [
           if (rules.isEmpty)
-            EmptyHint('No rules yet. You can also make one while you review a message.'.tr())
+            EmptyHint('No words yet. You can also add one while you review a message.'.tr())
           else
             for (final r in rules)
               ListTile(
@@ -89,7 +91,7 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
   Future<void> _save() async {
     final account = _ignores ? null : _account, to = _hasTo ? _to : null, category = _hasCategory ? _category : null;
     if (_kind == null && account == null && to == null && category == null) {
-      throw RuleException('Choose what the rule does.'.tr());
+      throw RuleException('Choose what the word means.'.tr());
     }
     if (account != null && account == to) throw RuleException('Choose two different accounts.'.tr());
     await ref.read(captureProvider).saveRule(CaptureRulesCompanion(
@@ -101,6 +103,18 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
           accountId: Value(account),
           toAccountId: Value(to),
         ));
+    await _look();
+  }
+
+  /// Reads the inbox again with the words as they are now.
+  Future<void> _look() async {
+    final s = AppSettings(await ref.read(dbProvider).settingsDao.readSettings());
+    if (!s.smsImport || !mounted) return;
+    try {
+      await ref.read(settingsRepoProvider).scanSms(s, DateTime.now());
+    } on PlatformException {
+      // No permission any more: Settings says so. The word is saved.
+    }
   }
 
   @override
@@ -111,17 +125,21 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
         if (_kind == null || c.isIncome == (_kind == CaptureKind.income)) c.id: c.name.tr(),
     };
     return FormSheet(
-      title: (r == null ? 'New rule' : 'Edit rule').tr(),
+      title: (r == null ? 'New keyword' : 'Edit keyword').tr(),
       onSave: _save,
       onDelete: r == null
           ? null
           : () async {
-              if (!await confirm(context, 'Delete this rule?'.tr(), 'Transactions it helped to add stay.'.tr())) return false;
+              if (!await confirm(context, 'Delete this keyword?'.tr(), 'Transactions it helped to add stay.'.tr())) return false;
               await ref.read(captureProvider).deleteRule(r!);
+              await _look();
               return true;
             },
       children: [
         TextInput(_phrase, 'Words in the message or its sender'.tr(), hint: 'Netflix'),
+        if (_kind == null)
+          Text('If Mint does not find messages with this word, choose Expense, Income or Transfer.'.tr(),
+              style: Theme.of(context).textTheme.bodySmall),
         Picker<CaptureKind?>(
           label: 'Kind'.tr(),
           value: _kind,
