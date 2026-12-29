@@ -246,6 +246,28 @@ void main() {
       expect(AppSettings({'autoCashSince': ''}).autoSms, isFalse, reason: 'it was off for withdrawals');
     });
 
+    test('the wording of CIB and the National Bank of Egypt', () async {
+      Future<(TxType, int?, int, String, bool)> one(String body) async {
+        await db.delete(db.smsItems).go();
+        await message(body);
+        final c = (await read()).single;
+        return (c.type, c.account?.id, c.parsed.amount, c.parsed.merchant, c.isPlain(oneAccount: false));
+      }
+
+      expect(await one('Your credit card #5678 was charged for EGP 1099.99 at Some Shop b on 29/12/26  at 08:00. Available limit is  7000.50 and the available international limit to use is EGP 150000'),
+          (TxType.expense, visa.id, 109999, 'Some Shop b', true));
+      expect(await one('تم خصم 390 EGP  من بطاقة الخصم المباشر رقم 3344  عند GEIDEAE*CORNER HUB  يوم 25/12/26  الساعه 13:00  المتاح 5000.25EGP  للمزيد إتصل ب ١٩٦٢٣'),
+          (TxType.expense, nbe.id, 39000, 'CORNER HUB', true));
+      expect((await read()).single.parsed.balance?.amount, 500025);
+      // These may be between the user's own accounts, so they wait.
+      expect(await one('Your account ending with ********1122 is debited with amount EGP 17,000.06DR On 27 DEC 2026 with transfer to  another account.  For more information, please contact 19666. '),
+          (TxType.expense, bank.id, 1700006, '', false));
+      expect(await one('يرجى العلم انه تم تنفيذ تحويل لحظي بمبلغ 2000.00 جم إلى حسابك المنتهي بـ ********1122 من ***************** برقم مرجعي 12ab3456c7 بتاريخ 24-12-2026 20:12 للمزيد، برجاء الاتصال بـ 19666'),
+          (TxType.income, bank.id, 200000, '', false));
+      expect(await one('تم تنفيذ تحويل لحظي من حسابكم رقم 3344 بمبلغ 500.00 جم إلى Omar H* S**** رقم مرجعي 123456789012 يوم 12-25 الساعة 13:33 للمزيد اتصل بـ 19623'),
+          (TxType.expense, nbe.id, 50000, 'Omar H* S****', false));
+    });
+
     test('an SMS that just came is recorded, waits, or is nothing', () async {
       final repo = SettingsRepository(db);
       final now = DateTime.now().subtract(const Duration(seconds: 2));

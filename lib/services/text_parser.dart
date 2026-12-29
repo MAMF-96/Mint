@@ -152,6 +152,12 @@ final _merchant = RegExp(
     r"(?:\bat\b|@|\bfrom\b(?! your)|(?<![\u0621-\u064A])(?:عند|لدى|من)(?![\u0621-\u064A])(?! حساب| بطاق| رصيد| محفظ| كارت| رقم))(?!\s+(?:an? |the )?(?:account|acct|a/c|card)\b)\s*([A-Za-z\u0621-\u064A][A-Za-z0-9\u0621-\u064A &'*.\-_]{1,40}?)(?=\s+(?:on|using|with|via|in|dated|بتاريخ|في|يوم|باستخدام|بمبلغ|ببطاق\S*|(?:و?ال)?رصيد\S*|available|avl|balance)(?:[\s.:,]|$)|[,;:\n]|\.(?:\s|$)|\s+\d|$)",
     caseSensitive: false);
 
+/// Who got an instant transfer: "إلى Name رقم مرجعي 123".
+final _payee = RegExp(r'(?:إلى|الى)\s+(?!حساب|محفظ|بطاق|رقم)([^\d\n]{2,60}?)\s+ب?رقم مرجعي');
+
+/// The company that runs the card machine, put before the shop's name.
+final _machine = RegExp(r'^(?:geidea|paymob)\w*\s*\*\s*(?=\S)', caseSensitive: false);
+
 /// "Debited from your balance": the amount after it is what moved.
 final _fromBalance = RegExp(
     r'(?:balance (?:was |has been |is )?(?:debited|credited)|(?:خصم|سحب|[إا]ضافة|[إا]يداع) (?:من |[إا]لى |في |ل)?رصيد\S*)[^\d]{0,30}$',
@@ -173,7 +179,7 @@ BankSms? parseBankSms(String body) {
   final cameIn = _incoming.hasMatch(text) && !_outgoing.hasMatch(text) && (!_taken.hasMatch(text) || _givenBack.hasMatch(text));
   final isIncome = cameIn ||
       (credit != null && (debit == null || credit.start < debit.start));
-  final merchant = _merchant.firstMatch(text)?[1]?.trim() ?? '';
+  final merchant = ((isIncome ? null : _payee.firstMatch(text)?[1]) ?? _merchant.firstMatch(text)?[1] ?? '').trim().replaceFirst(_machine, '');
   // "Card payment received: EGP 5000" has no card number.
   final card = _card.allMatches(text).where((m) => !amounts.any((a) => m.end > a.start && m.end <= a.end && m.start < a.start)).firstOrNull;
   final digits = card?[1] ?? card?[2];
@@ -215,7 +221,7 @@ BankSms? parseBankSms(String body) {
   return (SmsShape.other, true);
 }
 
-final _balanceWord = RegExp(r'(?:\bbalance|\bbal\b|\bavl\b|رصيد\S*|الرصيد)([^\d\n]{0,30})$', caseSensitive: false);
+final _balanceWord = RegExp(r'(?:\bbalance|\bbal\b|\bavl\b|رصيد\S*|الرصيد|(?<!الحد )المتاح)([^\d\n]{0,30})$', caseSensitive: false);
 final _bareBalance = RegExp('(?:\\bbalance|\\bbal\\b|رصيد\\S*|الرصيد)([^\\d\\n]{0,30})($_number)(?![\\d/:-]|[.,]\\d)', caseSensitive: false);
 
 /// Words after "balance" that mean the number is something else, or its sign unclear.
@@ -244,7 +250,7 @@ const _categoryKeywords = {
   'home': r'\brent\b|ikea|furniture|إيجار|ايجار',
   'pharmacy': r'pharmac|صيدل',
   'health': r'doctor|clinic|hospital|\blab\b|دكتور|مستشفى|علاج',
-  'subscription': r'netflix|spotify|youtube|icloud|shahid|anghami|google one|اشتراك',
+  'subscription': r'claude|chatgpt|openai|netflix|spotify|youtube|icloud|shahid|anghami|google one|اشتراك',
   'clothes': r'zara|h&m|namshi|ملابس|هدوم',
   'shopping': r'amazon|noon|jumia|نون|امازون',
   'education': r'school|university|course|udemy|books?\b|مدرسة|جامعة|كورس|دروس',
