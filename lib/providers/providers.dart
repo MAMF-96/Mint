@@ -135,8 +135,9 @@ final firstDateProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDa
 
 final pendingSmsProvider = StreamProvider((ref) => ref.watch(dbProvider).settingsDao.watchPendingSms());
 
-/// Money sent that may have gone to another account of the user, newest first, with
-/// the account that got the same amount if a message tells.
+/// Money sent or received whose other end may be another account of the user, newest
+/// first, with the account where the same amount moved the other way. Two that may be
+/// one transfer are asked about once.
 final transferQuestionsProvider = Provider<List<({Txn txn, Account? likely})>>((ref) {
   final ids = ref.watch(settingsProvider.select((s) => s.askTransfers.join(',')));
   if (ids.isEmpty) return const [];
@@ -146,10 +147,19 @@ final transferQuestionsProvider = Provider<List<({Txn txn, Account? likely})>>((
       accounts: ref.watch(accountsProvider).value ?? const [],
       rules: ref.watch(captureRulesProvider).value ?? const [],
       txns: const []);
-  return [
+  final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a};
+  final open = [
     for (final t in ref.watch(historyProvider).value ?? const <Txn>[])
-      if (asked.contains(t.id) && t.type == TxType.expense && t.accountId != null) (txn: t, likely: otherEnd(t, waiting)?.into),
-  ]..sort((a, b) => b.txn.date.compareTo(a.txn.date));
+      if (asked.contains(t.id) && (t.type == TxType.expense || t.type == TxType.income) && t.accountId != null) t,
+  ]..sort((a, b) => b.date.compareTo(a.date));
+  final result = <({Txn txn, Account? likely})>[], told = <int>{};
+  for (final t in open) {
+    if (told.contains(t.id)) continue;
+    final end = open.where((x) => !told.contains(x.id) && isOtherEndOf(x, t)).firstOrNull;
+    if (end != null) told.add(end.id);
+    result.add((txn: t, likely: end == null ? otherEnd(t, waiting)?.side : accounts[end.accountId]));
+  }
+  return result;
 });
 final captureRulesProvider = StreamProvider((ref) => ref.watch(captureProvider).watchRules());
 

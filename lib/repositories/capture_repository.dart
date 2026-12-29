@@ -68,34 +68,46 @@ class CaptureRepository {
 
   // Transfers
 
-  /// Says where the money of [t] went: to the user's own account [to], or null when it
-  /// was spent. The message about its arrival, if it waits, is then done with.
-  Future<void> answerTransfer(Txn t, Account? to, Rates rates) => db.transaction(() async {
-        await db.settingsDao.changeAskTransfers((ids) => ids..remove(t.id));
-        if (to == null) return;
-        final txns = await (db.select(db.transactions)..where((x) => x.accountId.equals(to.id))).get();
-        if (txns.any((x) =>
-            x.type == TxType.income && x.amount == t.amount && x.currency == t.currency &&
-            x.date.difference(t.date).abs() <= const Duration(days: 1))) {
-          throw RuleException('The same amount is already recorded as income in {account}. Delete that income first, so it is not counted twice.'
-              .tr({'account': to.name.tr()}));
-        }
+  /// Says what the other end of [t] was: the user's own account [other], or null when it was
+  /// spent or earned. The other end's own record or waiting message is then done with.
+  Future<void> answerTransfer(Txn t, Account? other, Rates rates) => db.transaction(() async {
+        final asked = <int>{};
+        await db.settingsDao.changeAskTransfers((ids) {
+          ids.remove(t.id);
+          asked.addAll(ids);
+          return ids;
+        });
+        if (other == null) return;
         // As it is now: it may have been changed since the question was shown.
         final now = await (db.select(db.transactions)..where((x) => x.id.equals(t.id))).getSingleOrNull();
-        if (now == null || now.type != TxType.expense || now.accountId == null) return;
-        await LedgerRepository(db).saveTxn(
+        if (now == null || now.accountId == null || (now.type != TxType.expense && now.type != TxType.income)) return;
+        final ledger = LedgerRepository(db), sent = now.type == TxType.expense;
+        final same = [
+          for (final x in await (db.select(db.transactions)..where((x) => x.accountId.equals(other.id))).get())
+            if (isOtherEndOf(x, now)) x,
+        ];
+        final end = same.where((x) => asked.contains(x.id)).firstOrNull;
+        if (end != null) {
+          await ledger.deleteTxn(end);
+          await db.settingsDao.changeAskTransfers((ids) => ids..remove(end.id));
+        } else if (same.isNotEmpty) {
+          throw RuleException('The same amount is already recorded in {account}. Delete it there first, so it is not counted twice.'
+              .tr({'account': other.name.tr()}));
+        }
+        final account = await db.ledgerDao.account(now.accountId!);
+        await ledger.saveTxn(
             id: now.id, workspaceId: now.workspaceId, type: TxType.transfer, amount: now.amount, currency: now.currency,
-            account: await db.ledgerDao.account(now.accountId!), accountAmount: now.accountAmount, toAccount: to,
-            date: now.date, title: now.title, note: now.note, rates: rates);
-        final arrived = otherEnd(
-            now,
-            into: to,
-            readCaptures(
-                items: await db.settingsDao.pendingSms(),
-                accounts: await db.select(db.accounts).get(),
-                rules: await db.select(db.captureRules).get(),
-                txns: const []));
-        if (arrived != null) await db.settingsDao.setSmsStatus(arrived.sms.key, SmsStatus.imported);
+            account: sent ? account : other, accountAmount: sent ? now.accountAmount : null,
+            toAccount: sent ? other : account, toAmount: sent ? null : now.accountAmount,
+            date: now.date, title: now.title.isEmpty ? end?.title ?? '' : now.title, note: now.note, rates: rates);
+        if (end != null) return;
+        final waiting = readCaptures(
+            items: await db.settingsDao.pendingSms(),
+            accounts: await db.select(db.accounts).get(),
+            rules: await db.select(db.captureRules).get(),
+            txns: const []);
+        final message = otherEnd(now, waiting, account: other);
+        if (message != null) await db.settingsDao.setSmsStatus(message.sms.key, SmsStatus.imported);
       });
 
   // Payment notifications

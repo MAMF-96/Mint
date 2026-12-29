@@ -157,7 +157,10 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
     if (c.sameAs case final t? when c.isOtherEnd) {
       final from = _accounts.where((a) => a.id == t.accountId).firstOrNull?.name.tr() ?? '';
-      return 'The same amount left {account}, {date}. One transfer between your accounts?'.tr({'account': from, 'date': shortDate(t.date)});
+      return (t.type == TxType.income
+              ? 'The same amount reached {account}, {date}. One transfer between your accounts?'
+              : 'The same amount left {account}, {date}. One transfer between your accounts?')
+          .tr({'account': from, 'date': shortDate(t.date)});
     }
     if (c.sameAs case final t?) {
       final name = t.title.isNotEmpty
@@ -231,7 +234,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
   /// The payment is in Mint already, so its message is done with.
   Future<void> _same(Capture c) async {
     c.isOtherEnd
-        ? await ref.read(captureProvider).answerTransfer(c.sameAs!, c.into, ref.read(ratesProvider))
+        ? await ref.read(captureProvider).answerTransfer(c.sameAs!, c.side, ref.read(ratesProvider))
         : await ref.read(dbProvider).settingsDao.ignoreSms([c.sms.key, ?c.other?.sms.key]);
     for (final s in [c, ?c.other]) {
       // The other message still has to be added, so its balance counts then.

@@ -158,6 +158,9 @@ final _merchant = RegExp(
 /// Who got an instant transfer: "إلى Name رقم مرجعي 123".
 final _payee = RegExp(r'(?:إلى|الى)\s+(?!حساب|محفظ|بطاق|رقم)([^\d\n]{2,60}?)\s+ب?رقم مرجعي');
 
+/// Who sent one: "من Name رقم مرجعي 123". Hidden names are left out.
+final _payer = RegExp(r'من\s+(?!حساب|محفظ|بطاق|رقم)([^\d\s*][^\d\n]{1,60}?)\s+ب?رقم مرجعي');
+
 /// The company that runs the card machine, put before the shop's name.
 final _machine = RegExp(r'^(?:geidea|paymob)\w*\s*\*\s*(?=\S)', caseSensitive: false);
 
@@ -184,7 +187,7 @@ BankSms? parseBankSms(String body, {CaptureKind? keyword}) {
   final cameIn = _incoming.hasMatch(text) && !_outgoing.hasMatch(text) && (!_taken.hasMatch(text) || _givenBack.hasMatch(text));
   final isIncome = cameIn || !known && keyword == CaptureKind.income ||
       (credit != null && (debit == null || credit.start < debit.start));
-  final merchant = ((isIncome ? null : _payee.firstMatch(text)?[1]) ?? _merchant.firstMatch(text)?[1] ?? '').trim().replaceFirst(_machine, '');
+  final merchant = ((isIncome ? _payer : _payee).firstMatch(text)?[1] ?? _merchant.firstMatch(text)?[1] ?? '').trim().replaceFirst(_machine, '');
   // "Card payment received: EGP 5000" has no card number.
   final card = _card.allMatches(text).where((m) => !amounts.any((a) => m.end > a.start && m.end <= a.end && m.start < a.start)).firstOrNull;
   final digits = card?[1] ?? card?[2];

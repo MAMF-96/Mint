@@ -8,9 +8,11 @@ import '../providers/providers.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import 'accounts_screen.dart';
+import 'quick_entry_sheet.dart';
+import 'refund_sheets.dart';
 
-/// Asks on Home whether money that a bank message says was sent went to another
-/// account of the user. One at a time, the newest first.
+/// Asks on Home whether money in a bank message moved between the user's own
+/// accounts. One at a time, the newest first.
 class TransferQuestion extends ConsumerStatefulWidget {
   const TransferQuestion({super.key});
   @override
@@ -19,6 +21,7 @@ class TransferQuestion extends ConsumerStatefulWidget {
 
 class _TransferQuestionState extends ConsumerState<TransferQuestion> {
   bool _busy = false;
+  int _at = 0;
 
   Future<void> _answer(Txn t, Account? to) => guarded(context, () async {
         setState(() => _busy = true);
@@ -27,19 +30,30 @@ class _TransferQuestionState extends ConsumerState<TransferQuestion> {
         } finally {
           if (mounted) setState(() => _busy = false);
         }
-        if (mounted) toast(context, (to == null ? 'It stays an expense.' : 'Recorded as a transfer.').tr());
+        if (!mounted) return;
+        toast(context, (to != null ? 'Recorded as a transfer.' : t.type == TxType.income ? 'It stays income.' : 'It stays an expense.').tr());
       });
 
   Future<void> _choose(Txn t, Account? likely) async {
-    final to = await showSheet<Account>(context, _WhereTo(from: t.accountId!, likely: likely));
+    final to = await showSheet<Account>(context, _WhichAccount(about: t, likely: likely));
     if (to != null && mounted) await _answer(t, to);
+  }
+
+  Future<void> _no(Txn t) async {
+    if (t.type == TxType.expense) return _answer(t, null);
+    final open = await showSheet<Widget Function()>(context, _WhatWasIt(t));
+    if (open == null || !mounted) return;
+    await _answer(t, null);
+    final next = open();
+    if (mounted && next is! SizedBox) await showSheet<void>(context, next);
   }
 
   @override
   Widget build(BuildContext context) {
     final questions = ref.watch(transferQuestionsProvider);
     if (questions.isEmpty) return const SizedBox.shrink();
-    final (:txn, :likely) = questions.first;
+    final (:txn, :likely) = questions[_at % questions.length];
+    final came = txn.type == TxType.income;
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final from = accounts.where((a) => a.id == txn.accountId).firstOrNull;
     final text = Theme.of(context).textTheme;
@@ -50,23 +64,25 @@ class _TransferQuestionState extends ConsumerState<TransferQuestion> {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
             Text('Was this between your accounts?'.tr(), style: text.titleMedium),
-            Text('{amount} left {account} on {date}'.tr({
+            Text((came ? '{amount} reached {account} on {date}' : '{amount} left {account} on {date}').tr({
               'amount': formatMoney(txn.amount, txn.currency),
               'account': from?.name.tr() ?? '',
               'date': shortDate(txn.date),
             })),
-            if (txn.title.isNotEmpty) Text('To {account}'.tr({'account': txn.title}), style: text.bodySmall),
+            if (txn.title.isNotEmpty) Text((came ? 'From {account}' : 'To {account}').tr({'account': txn.title}), style: text.bodySmall),
             if (likely != null)
-              Text('The same amount reached {account}.'.tr({'account': likely.name.tr()}), style: text.bodySmall),
+              Text((came ? 'The same amount left {account}.' : 'The same amount reached {account}.').tr({'account': likely.name.tr()}), style: text.bodySmall),
             Row(spacing: 8, children: [
               Expanded(
-                  child: OutlinedButton(onPressed: _busy ? null : () => _answer(txn, null), child: Text('No'.tr()))),
+                  child: OutlinedButton(onPressed: _busy ? null : () => _no(txn), child: Text('No'.tr()))),
               Expanded(
                   child: FilledButton(
-                      onPressed: _busy ? null : () => _choose(txn, likely), child: Text('Yes, choose where to'.tr(), textAlign: TextAlign.center))),
+                      onPressed: _busy ? null : () => _choose(txn, likely), child: Text((came ? 'Yes, choose where from' : 'Yes, choose where to').tr(), textAlign: TextAlign.center))),
             ]),
             if (questions.length > 1)
-              Text(trCount(questions.length - 1, '1 more after this', '{n} more after this'), style: text.bodySmall),
+              TextButton(
+                  onPressed: _busy ? null : () => setState(() => _at = (_at + 1) % questions.length),
+                  child: Text(trCount(questions.length - 1, 'Skip, 1 more', 'Skip, {n} more'))),
           ]),
         ),
       ),
@@ -74,16 +90,46 @@ class _TransferQuestionState extends ConsumerState<TransferQuestion> {
   }
 }
 
-class _WhereTo extends ConsumerWidget {
-  const _WhereTo({required this.from, this.likely});
-  final int from;
+/// What money that came in was, if not a transfer. Answers with what to open next.
+class _WhatWasIt extends StatelessWidget {
+  const _WhatWasIt(this.income);
+  final Txn income;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text('What was it, then?'.tr(), style: Theme.of(context).textTheme.headlineSmall)),
+            for (final (mark, title, note, next) in <((String, Color), String, String, Widget Function())>[
+              (('↩️', const Color(0xFF8B5CF6)), 'Money paid back to me', 'A refund, or a friend paying their share. Choose what it was for, so it is not income.',
+                  () => RefundLinkSheet(income)),
+              (('🏷️', const Color(0xFF10B981)), 'Choose a category', 'Salary, work, a gift or anything else', () => QuickEntrySheet(edit: income)),
+              (('💵', const Color(0xFF3B82F6)), 'Leave it as income', 'You can change it later', () => const SizedBox()),
+            ])
+              ListTile(
+                  leading: Mark(mark),
+                  title: Text(title.tr()),
+                  subtitle: Text(note.tr()),
+                  onTap: () => Navigator.pop(context, next)),
+            const SizedBox(height: 12),
+          ]),
+        ),
+      );
+}
+
+class _WhichAccount extends ConsumerWidget {
+  const _WhichAccount({required this.about, this.likely});
+  final Txn about;
   final Account? likely;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final came = about.type == TxType.income;
     final open = [
       for (final a in ref.watch(accountsProvider).value ?? const <Account>[])
-        if (!a.archived && a.id != from) a,
+        if (!a.archived && a.id != about.accountId) a,
     ];
     return SafeArea(
       child: SingleChildScrollView(
@@ -91,14 +137,14 @@ class _WhereTo extends ConsumerWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-              child: Text('Which account did it go to?'.tr(), style: Theme.of(context).textTheme.headlineSmall)),
+              child: Text((came ? 'Which account did it come from?' : 'Which account did it go to?').tr(), style: Theme.of(context).textTheme.headlineSmall)),
           Card(
             child: Column(children: divided([
               for (final a in [...open.where((a) => a.id == likely?.id), ...open.where((a) => a.id != likely?.id)])
                 ListTile(
                     leading: Mark(accountEmoji[a.type]!, name: a.name),
                     title: Text(a.name.tr()),
-                    subtitle: Text(a.id == likely?.id ? 'The same amount arrived here'.tr() : a.type.label),
+                    subtitle: Text(a.id == likely?.id ? (came ? 'The same amount left here' : 'The same amount arrived here').tr() : a.type.label),
                     onTap: () => Navigator.pop(context, a)),
               ListTile(
                   leading: const Icon(Icons.add),

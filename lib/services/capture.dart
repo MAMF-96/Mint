@@ -43,7 +43,7 @@ class Capture {
   Txn? sameAs;
   SmsItem? sameAsMessage;
 
-  /// [sameAs] is the money that left another account, and this may be where it went.
+  /// [sameAs] left or reached another account, and this may be the other end of it.
   bool isOtherEnd = false;
 
   bool get isTransfer => kind == CaptureKind.transfer;
@@ -63,13 +63,12 @@ class Capture {
     return !saysTransfer(sms.body) && (kind == CaptureKind.expense ? parsed.merchant.isNotEmpty : saysEarned(sms.body));
   }
 
-  /// Money was clearly sent from [account], but maybe to another account of the user.
-  /// It is recorded as spent, and Home asks where it went.
+  /// Money clearly left or reached one account, but its other end may be another account
+  /// of the user. It is recorded as spent or income, and Home asks.
   bool get mayBeOwn =>
-      parsed.sure && accountsSure && account != null && !parsed.isIncome && !isDuplicate &&
-      kind != CaptureKind.income && !(kindFromRule && !isTransfer) &&
+      parsed.sure && parsed.known && accountsSure && side != null && !isDuplicate && !(kindFromRule && !isTransfer) &&
       (parsed.shape == SmsShape.other || parsed.shape == SmsShape.ownTransfer) &&
-      (isTransfer || saysTransfer(sms.body)) &&
+      (outOf == null || isTransfer || saysTransfer(sms.body)) &&
       _trusted(sms) && !saysNotYet(sms.body);
 
   /// Any app can post a notification, and anyone can write from a phone number or an
@@ -87,6 +86,9 @@ class Capture {
 
   Account? get outOf => kind == CaptureKind.income ? null : account;
   Account? get into => isTransfer ? to : kind == CaptureKind.income ? account : null;
+
+  /// The account the message is about, when it tells one end only.
+  Account? get side => outOf ?? into;
 }
 
 /// The account whose card digits include [digits].
@@ -157,7 +159,7 @@ List<Capture> readCaptures({
   for (final c in result) {
     c.sameAs = paid.where((t) => _isSame(c, t)).firstOrNull;
     if (c.isDuplicate) continue;
-    c.sameAs = txns.where((t) => asked.contains(t.id) && t.type == TxType.expense && _reached(c, t)).firstOrNull;
+    c.sameAs = txns.where((t) => asked.contains(t.id) && _isOtherEnd(c, t)).firstOrNull;
     c.isOtherEnd = c.sameAs != null;
   }
   return result;
@@ -256,15 +258,23 @@ List<Capture> _pair(List<Capture> all, Set<String> apart) {
   ];
 }
 
-/// The waiting message that may tell where the money of [t] went.
-Capture? otherEnd(Txn t, List<Capture> waiting, {Account? into}) {
+/// The waiting message that may tell the other end of [t], a transfer recorded as spent or income.
+Capture? otherEnd(Txn t, List<Capture> waiting, {Account? account}) {
   Duration apart(Capture c) => c.sms.date.difference(t.date).abs();
-  final ends = [for (final c in waiting) if (_reached(c, t) && (into == null || c.into!.id == into.id)) c];
+  final ends = [for (final c in waiting) if (_isOtherEnd(c, t) && (account == null || c.side!.id == account.id)) c];
   return ends.isEmpty ? null : ends.reduce((a, b) => apart(a) <= apart(b) ? a : b);
 }
 
-bool _reached(Capture c, Txn t) =>
-    c.into != null && c.outOf == null && c.into!.id != t.accountId &&
+/// Whether [x] and [t] can be the two ends of one transfer, recorded apart.
+bool isOtherEndOf(Txn x, Txn t) =>
+    x.accountId != null && x.accountId != t.accountId &&
+    (x.type == TxType.expense && t.type == TxType.income || x.type == TxType.income && t.type == TxType.expense) &&
+    x.amount == t.amount && x.currency == t.currency &&
+    x.date.difference(t.date).abs() <= const Duration(days: 1);
+
+bool _isOtherEnd(Capture c, Txn t) =>
+    (t.type == TxType.expense ? c.into != null && c.outOf == null : t.type == TxType.income && c.outOf != null && c.into == null) &&
+    c.side!.id != t.accountId &&
     c.parsed.amount == t.amount && c.parsed.currency == t.currency &&
     c.sms.date.difference(t.date).abs() <= const Duration(days: 1);
 
