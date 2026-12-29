@@ -32,11 +32,11 @@ class AppSettings {
   /// The phone's language until one is chosen in Settings.
   bool get arabic => (_v['language'] ?? WidgetsBinding.instance.platformDispatcher.locale.languageCode) == 'ar';
   bool get reminders => _v['reminders'] == 'true';
-  /// On until the user turns it off.
-  bool get autoCash => _v['autoCashSince'] != '';
+  /// On until the user turns it off, here or, before 1.9.4, for cash withdrawals.
+  bool get autoSms => (_v['autoSmsSince'] ?? _v['autoCashSince']) != '';
 
-  /// Cash withdrawals told by SMS since then are added without asking. Null while that is off, or not started.
-  DateTime? get autoCashSince => switch (int.tryParse(_v['autoCashSince'] ?? '')) {
+  /// Clear bank SMS since then are recorded without asking. Null while that is off, or not started.
+  DateTime? get autoSmsSince => switch (int.tryParse(_v['autoSmsSince'] ?? '')) {
         final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
         null => null,
       };
@@ -157,6 +157,9 @@ class AppSettings {
       };
 }
 
+/// What became of an SMS that just came.
+enum Arrived { added, waiting, nothing }
+
 class SettingsRepository {
   SettingsRepository(this.db);
   final MintDatabase db;
@@ -197,6 +200,9 @@ class SettingsRepository {
     });
   }
 
+  static String _key(SmsMessage m) =>
+      sha256.convert(utf8.encode('${m.sender}|${m.date.millisecondsSinceEpoch}|${m.body}')).toString();
+
   /// Reads new inbox messages and queues bank SMS for review. The rest are
   /// dropped without being stored.
   Future<int> scanSms(AppSettings s, DateTime now) async {
@@ -213,7 +219,7 @@ class SettingsRepository {
       for (final m in messages)
         if (parseBankSms(m.body) != null && ruleFor(rules, m.sender, m.body)?.kind != CaptureKind.ignore)
           SmsItemsCompanion.insert(
-            key: sha256.convert(utf8.encode('${m.sender}|${m.date.millisecondsSinceEpoch}|${m.body}')).toString(),
+            key: _key(m),
             sender: m.sender,
             body: m.body,
             date: m.date,
@@ -225,36 +231,63 @@ class SettingsRepository {
     return rows.length;
   }
 
-  /// Moves money from the bank to cash for each new message about a withdrawal
-  /// that leaves no doubt. The rest wait for the user. Returns how many.
-  Future<int> addWithdrawals(AppSettings s, int ws, Rates rates) async {
-    if (!s.smsImport || !s.autoCash) return 0;
-    final since = s.autoCashSince;
+  /// Records each new message that leaves no doubt. The rest wait for the user. Returns how many.
+  Future<int> addClear(AppSettings s, int ws, Rates rates) async {
+    if (!s.smsImport || !s.autoSms) return 0;
+    final since = s.autoSmsSince;
     if (since == null) {
       // The user may have entered the earlier ones by hand, so those are left to look at.
-      await db.settingsDao.put('autoCashSince', '${DateTime.now().millisecondsSinceEpoch}');
+      await db.settingsDao.put('autoSmsSince', '${DateTime.now().millisecondsSinceEpoch}');
       return 0;
     }
+    final accounts = await db.ledgerDao.watchAccounts(ws).first;
     final captures = readCaptures(
       items: await db.settingsDao.watchPendingSms().first,
-      accounts: await db.ledgerDao.watchAccounts(ws).first,
+      accounts: accounts,
       rules: await db.select(db.captureRules).get(),
       txns: await db.ledgerDao.watchTransactions(ws, TxFilter(from: since.subtract(const Duration(days: 7)))).first,
     );
+    final categories = await db.ledgerDao.watchCategories(ws).first;
+    final oneAccount = accounts.where((a) => !a.archived && a.type != AccountType.cash).length == 1;
     var added = 0;
     for (final c in captures) {
-      if (c.parsed.shape != SmsShape.withdrawal || !c.isTransfer || !c.isCertain || c.isDuplicate) continue;
-      // Any app can post a notification, so those are looked at.
-      // Anyone can send a message from a phone number or an email address. Banks have a name or a short code.
-      if (RegExp(r'^\+?[\d ]{7,}$|@').hasMatch(c.sms.sender.trim())) continue;
-      if (c.other != null || c.sms.app != null || c.sms.date.isBefore(since) || c.to!.type != AccountType.cash) continue;
+      if (c.sms.date.isBefore(since) || !c.isPlain(oneAccount: oneAccount)) continue;
       try {
-        if (await importSms(c.sms, c.parsed, c.account!, const [], rates, type: TxType.transfer, to: c.to)) added++;
+        if (await importSms(c.sms, c.parsed, c.account!, categories, rates,
+            type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms)) {
+          added++;
+        }
       } on RuleException {
         // Such as a missing exchange rate: it waits with the others.
       }
     }
     return added;
+  }
+
+  /// Handles the SMS with this [body], which arrived just now. Says whether it was
+  /// recorded, waits for the user, or is nothing to tell about.
+  Future<Arrived> recordArrived(String body, {Duration wait = const Duration(milliseconds: 700)}) async {
+    final s = AppSettings(await db.settingsDao.readSettings());
+    if (!s.smsImport || !s.autoSms) return Arrived.waiting;
+    if (parseBankSms(body) == null) return Arrived.nothing;
+    String plain(String t) => t.replaceAll(RegExp(r'\s+'), ' ').trim();
+    // The phone's SMS app may still be saving it. An older one with the same words is another message.
+    for (var i = 0; i < 8; i++) {
+      if (i > 0) await Future<void>.delayed(wait);
+      final now = DateTime.now();
+      final found = (await Native.readSms(now.subtract(const Duration(minutes: 1)))).where((m) => plain(m.body) == plain(body)).lastOrNull;
+      if (found == null) continue;
+      await scanSms(s, now);
+      final ws = await db.ledgerDao.watchWorkspace().first;
+      await addClear(s, ws.id, Rates(s.baseCurrency, await db.settingsDao.watchRates().first));
+      final row = await (db.select(db.smsItems)..where((x) => x.key.equals(_key(found)))).getSingleOrNull();
+      return switch (row?.status) {
+        SmsStatus.imported => Arrived.added,
+        SmsStatus.pending => Arrived.waiting,
+        _ => Arrived.nothing,
+      };
+    }
+    return Arrived.waiting;
   }
 
   /// Adds the transaction in a bank message, unless the message was already

@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:ui' show DartPluginRegistrant;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/db/database.dart';
 import 'l10n/tr.dart';
 import 'providers/glance_provider.dart';
 import 'providers/lock_provider.dart';
 import 'providers/providers.dart';
 import 'repositories/ledger_repository.dart';
+import 'repositories/settings_repository.dart';
 import 'screens/home_shell.dart';
 import 'screens/lock_screen.dart';
 import 'screens/quick_entry_sheet.dart';
@@ -21,6 +25,22 @@ import 'widgets/theme.dart';
 
 void main() => runApp(const ProviderScope(child: MintApp()));
 
+/// Started by Capture.kt, without a screen, when a bank SMS comes while the app is closed.
+@pragma('vm:entry-point')
+Future<void> smsArrived() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  const channel = MethodChannel('mint/arrived');
+  var result = Arrived.waiting;
+  final db = MintDatabase();
+  try {
+    result = await SettingsRepository(db).recordArrived((await channel.invokeMethod<String>('text'))!);
+  } finally {
+    await db.close();
+    await channel.invokeMethod('done', result.name);
+  }
+}
+
 class MintApp extends ConsumerStatefulWidget {
   const MintApp({super.key});
   @override
@@ -32,6 +52,10 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    CaptureNative.listen(arrived: (body) => ref.read(settingsRepoProvider).recordArrived(body), changed: () {
+      final db = ref.read(dbProvider);
+      db.markTablesUpdated(db.allTables);
+    });
     // Once the settings and rates have loaded.
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
@@ -85,12 +109,12 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
       if (settings.smsImport) {
         // Fails when the permission was revoked: Settings shows how to fix it.
         await _step('sms', () => ref.read(settingsRepoProvider).scanSms(settings, now));
-        await _step('cash', () async {
+        await _step('clear messages', () async {
           final ws = ref.read(workspaceProvider), context = navigatorKey.currentContext;
           if (ws == null) return;
-          final n = await ref.read(settingsRepoProvider).addWithdrawals(settings, ws.id, ref.read(ratesProvider));
+          final n = await ref.read(settingsRepoProvider).addClear(settings, ws.id, ref.read(ratesProvider));
           if (n > 0 && context != null && context.mounted) {
-            toast(context, trCount(n, 'Moved 1 cash withdrawal to your cash.', 'Moved {n} cash withdrawals to your cash.'));
+            toast(context, trCount(n, 'Recorded 1 bank message.', 'Recorded {n} bank messages.'));
           }
         });
       }

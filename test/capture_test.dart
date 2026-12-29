@@ -216,24 +216,59 @@ void main() {
       expect((await db.ledgerDao.watchTransactions(ws).first).single.type, TxType.transfer);
     });
 
-    test('a clear withdrawal is added by itself only when that is on, and from then', () async {
+    test('clear messages are recorded by themselves only when that is on, and from then', () async {
       final repo = SettingsRepository(db);
-      Future<int> run() async => repo.addWithdrawals(AppSettings(await db.settingsDao.readSettings()), ws, egp);
+      Future<int> run() async => repo.addClear(AppSettings(await db.settingsDao.readSettings()), ws, egp);
       const body = 'ATM withdrawal of EGP 1000 from card 1122';
       await message(body, at: _day.subtract(const Duration(days: 3)));
       await message(body);
+      await message('EGP 250 purchase at KFC with card 1122');
+      await message('Your salary of EGP 9000 was credited to account 1122');
       await message('EGP 700 withdrawn from your account 1122'); // Not clear.
       await message(body.replaceAll('1000', '300'), app: 'com.bank'); // Any app can post one.
-      await message('EGP 250 purchase at KFC with card 1122');
+      await message('EGP 80 purchase at KFC with card 9999'); // No such account.
+      // Each can be half of a transfer between two accounts of the user.
+      await message('InstaPay: You have sent EGP 500 to AHMED ALI from your account 1122');
+      await message('EGP 600 was credited to your account 3344');
+      // Nothing has moved, or it came back.
+      await message('Your purchase of EGP 210 at KFC with card ending 1122 was reversed');
+      await message('Your card 1122 will be charged EGP 220 at Netflix');
+      await message('سيتم خصم مبلغ 230 جنيه من بطاقتك المنتهية ب 1122 عند KFC');
       await db.settingsDao.put('smsImport', 'true');
       expect(await run(), 0, reason: 'only from the first time on');
-      await db.settingsDao.put('autoCashSince', '');
+      await db.settingsDao.put('autoSmsSince', '');
       expect(await run(), 0, reason: 'turned off');
-      await db.settingsDao.put('autoCashSince', '${_day.subtract(const Duration(hours: 1)).millisecondsSinceEpoch}');
-      expect(await run(), 1);
+      await db.settingsDao.put('autoSmsSince', '${_day.subtract(const Duration(hours: 1)).millisecondsSinceEpoch}');
+      expect(await run(), 3);
       expect(await run(), 0);
-      expect((await db.balance(bank), await db.balance(cash)), (-100000, 100000));
-      expect(await db.settingsDao.watchPendingSms().first, hasLength(4));
+      expect((await db.balance(bank), await db.balance(cash)), (900000 - 100000 - 25000, 100000));
+      expect(await db.settingsDao.watchPendingSms().first, hasLength(9));
+      expect(AppSettings({'autoCashSince': ''}).autoSms, isFalse, reason: 'it was off for withdrawals');
+    });
+
+    test('an SMS that just came is recorded, waits, or is nothing', () async {
+      final repo = SettingsRepository(db);
+      final now = DateTime.now().subtract(const Duration(seconds: 2));
+      final inbox = <Map<String, Object>>[];
+      var reads = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('mint/native'), (call) async => call.method == 'readSms' && ++reads > 1 ? inbox : const []);
+      Future<Arrived> arrive(String body) {
+        reads = 0;
+        inbox.add({'sender': 'CIB', 'body': body, 'date': now.millisecondsSinceEpoch + inbox.length});
+        return repo.recordArrived(body, wait: Duration.zero);
+      }
+
+      const kfc = 'EGP 250 purchase at KFC with card 1122';
+      expect(await arrive(kfc), Arrived.waiting, reason: 'not turned on');
+      await db.settingsDao.put('smsImport', 'true');
+      await db.settingsDao.put('autoSmsSince', '${now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch}');
+      expect(await arrive('EGP 90 purchase at Cilantro with card 1122'), Arrived.added);
+      expect(await arrive('EGP 80 purchase at KFC with card 9999'), Arrived.waiting);
+      expect(await arrive('Your OTP is 1234 for EGP 50'), Arrived.nothing);
+      expect(await db.balance(bank), -25000 - 9000);
+      expect(await repo.recordArrived('EGP 10 purchase at KFC with card 1122', wait: Duration.zero), Arrived.waiting,
+          reason: 'never reached the inbox');
     });
 
     test('a withdrawal is not certain with two cash accounts or loose wording', () async {

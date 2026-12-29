@@ -221,7 +221,7 @@ class SettingsScreen extends ConsumerWidget {
         SwitchListTile(
           secondary: const Icon(Icons.sms_outlined),
           title: Text('Read bank SMS'.tr()),
-          subtitle: _SwitchNote('Finds payments in your inbox for you to approve. Read on this phone only.'.tr(),
+          subtitle: _SwitchNote('Finds payments in your inbox. Read on this phone only.'.tr(),
               on: s.smsImport, allowed: Native.hasSmsPermission),
           value: s.smsImport,
           onChanged: (on) => guarded(context, () async {
@@ -239,17 +239,22 @@ class SettingsScreen extends ConsumerWidget {
         ),
         if (s.smsImport)
           SwitchListTile(
-              secondary: const Icon(Icons.local_atm),
-              title: Text('Add ATM withdrawals by itself'.tr()),
-              subtitle: Text('New cash withdrawals move from your bank to your cash when Mint opens. Unclear messages still wait for you.'.tr()),
-              value: s.autoCash,
-              onChanged: (on) => guarded(
-                  context, () => dao.put('autoCashSince', on ? '${DateTime.now().millisecondsSinceEpoch}' : ''))),
+              secondary: const Icon(Icons.auto_awesome_outlined),
+              title: Text('Record clear messages by itself'.tr()),
+              subtitle: Text((s.liveSms
+                      ? 'New purchases, withdrawals and other clear bank SMS are recorded when they arrive. Unclear ones still wait for you.'
+                      : 'New purchases, withdrawals and other clear bank SMS are recorded when Mint opens. Unclear ones still wait for you.')
+                  .tr()),
+              value: s.autoSms,
+              onChanged: (on) => guarded(context, () async {
+                    await dao.put('autoSmsSince', on ? '${DateTime.now().millisecondsSinceEpoch}' : '');
+                    await ref.read(captureProvider).applySettings();
+                  })),
         if (s.smsImport)
           SwitchListTile(
             secondary: const Icon(Icons.mark_chat_unread_outlined),
             title: Text('Tell me when a bank SMS arrives'.tr()),
-            subtitle: _SwitchNote('A notification to tap, without the amount or any name. The message is read when you open Mint.'.tr(),
+            subtitle: _SwitchNote('A notification without the amount or any name.'.tr(),
                 on: s.liveSms,
                 allowed: () async =>
                     await CaptureNative.hasLiveSms() && await ref.read(reminderProvider).hasPermission()),

@@ -110,6 +110,21 @@ final _taken = RegExp('خصم|${_purchase.pattern}', caseSensitive: false);
 final _givenBack = RegExp(r'refund|revers|(?<![\u0621-\u064A])(?:رد|عكس|استرجاع|استرداد|إلغاء|الغاء)(?![\u0621-\u064A])', caseSensitive: false);
 final _outgoing = RegExp(r'من (?:حساب|محفظ|بطاق)\S*|from your', caseSensitive: false);
 final _transfer = RegExp(r'\btransfer|تحويل|حوالة', caseSensitive: false);
+final _sent = RegExp(r'\bsent\b|instapay|[إا]رسال|انستا ?باي', caseSensitive: false);
+final _earned = RegExp(r'\bsalary\b|refund|cashback|مرتب|راتب|استرداد', caseSensitive: false);
+
+final _notYet = RegExp(
+    r'\bdue\b|\bwill be\b|minimum payment|\breminder\b|revers|cancel|مستحق|استحقاق|سيتم|سوف|تذكير|[إا]لغاء|عكس',
+    caseSensitive: false);
+
+/// Whether a message is about money that has yet to move, or moved back.
+bool saysNotYet(String body) => _notYet.hasMatch(body);
+
+/// Whether a message may be about one side of a transfer.
+bool saysTransfer(String body) => _transfer.hasMatch(body) || _sent.hasMatch(body);
+
+/// Whether money that came in is a salary or given back, not just "credited".
+bool saysEarned(String body) => _earned.hasMatch(body);
 final _purchase = RegExp(r'purchase|\bPOS\b|\bspent\b|\bcharged\b|used (?:at|for(?! (?:an? )?(?:cash|ATM)))|شراء|مشتريات', caseSensitive: false);
 final _withdrawal = RegExp(r'\bATM\b|cash withdraw|withdraw\w* (?:of )?cash|سحب.{0,40}نقد|سحب كاش|صراف|ماكين[ةه]', caseSensitive: false);
 final _maybeWithdrawal = RegExp(r'withdraw|سحب', caseSensitive: false);

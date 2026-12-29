@@ -150,8 +150,7 @@ const arApp = <String, String>{
   'Fingerprint or face': 'البصمة أو الوجه',
   'Add a fingerprint or face in your phone settings first.': 'أضف بصمة أو وجهًا من إعدادات الهاتف أولًا.',
   'Read bank SMS': 'قراءة رسائل البنك',
-  'Finds payments in your inbox for you to approve. Read on this phone only.':
-      'يجد المدفوعات في رسائلك لتوافق عليها. تُقرأ على هذا الهاتف فقط.',
+  'Finds payments in your inbox. Read on this phone only.': 'يجد المدفوعات في رسائلك. تُقرأ على هذا الهاتف فقط.',
   'Allow SMS for Mint in your phone settings.': 'اسمح لـ Mint بقراءة الرسائل من إعدادات الهاتف.',
   'No bank messages found': 'لا توجد رسائل بنكية',
   'Permission is off. Turn this off and on again to allow it.': 'الإذن متوقف. أوقف هذا الخيار ثم شغّله للسماح به.',
@@ -276,4 +275,13 @@ const arApp = <String, String>{
   'Vodafone': 'فودافون',
   'Orange': 'أورنج',
   'WE': 'وي',
+  'Record clear messages by itself': 'تسجيل الرسائل الواضحة تلقائيًا',
+  'New purchases, withdrawals and other clear bank SMS are recorded when they arrive. Unclear ones still wait for you.':
+      'المشتريات والسحب وغيرها من رسائل البنك الجديدة الواضحة تُسجَّل فور وصولها. وتبقى غير الواضحة في انتظارك.',
+  'New purchases, withdrawals and other clear bank SMS are recorded when Mint opens. Unclear ones still wait for you.':
+      'المشتريات والسحب وغيرها من رسائل البنك الجديدة الواضحة تُسجَّل عند فتح Mint. وتبقى غير الواضحة في انتظارك.',
+  'Recorded {n} bank messages.':
+      'سُجّلت رسالة بنك واحدة.|سُجّلت رسالتا بنك.|سُجّلت {n} رسائل بنك.|سُجّلت {n} رسالة بنك.',
+  'Mint recorded a bank message': 'سجّل Mint رسالة من البنك',
+  'Tap to open Mint.': 'اضغط لفتح Mint.',
 };

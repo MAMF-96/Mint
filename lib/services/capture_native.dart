@@ -17,7 +17,19 @@ abstract final class CaptureNative {
         // The alert is shown while the app is closed, so Android keeps its text.
         'title': 'New bank message'.tr(),
         'text': 'Tap to add it.'.tr(),
+        'auto': s.smsImport && s.autoSms,
+        'addedTitle': 'Mint recorded a bank message'.tr(),
+        'addedText': 'Tap to open Mint.'.tr(),
         'channel': 'Bank messages'.tr(),
+      });
+
+  /// Calls [arrived] with the text of a bank SMS that comes while the app is alive, and
+  /// [changed] after one was recorded while it was not.
+  static void listen({required Future<Arrived> Function(String body) arrived, required void Function() changed}) =>
+      _channel.setMethodCallHandler((call) async {
+        if (call.method == 'arrived') return (await arrived(call.arguments as String)).name;
+        if (call.method == 'changed') changed();
+        return null;
       });
 
   /// Asks to be told when an SMS arrives. False when the user refuses.

@@ -1,5 +1,6 @@
 package com.mamf.mint
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,11 +12,18 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.AtomicFile
+import io.flutter.FlutterInjector
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.dart.DartExecutor
+import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import java.io.File
 
@@ -23,6 +31,7 @@ import java.io.File
 object Capture {
     const val ACTION_REVIEW = "com.mamf.mint.REVIEW"
     private const val ALERT = 4310
+    private const val ADDED = 4311
     private const val CHANNEL = "bank_messages"
     private const val MAX_KEPT = 200
     private const val MAX_AGE = 30L * 24 * 60 * 60 * 1000
@@ -35,6 +44,9 @@ object Capture {
         prefs(context).edit()
             .putBoolean("notifications", notifications)
             .putStringSet("blocked", (settings["blocked"] as? List<*>).orEmpty().map { "$it" }.toSet())
+            .putBoolean("auto", settings["auto"] == true)
+            .putString("addedTitle", settings["addedTitle"] as? String)
+            .putString("addedText", settings["addedText"] as? String)
             .putString("title", settings["title"] as? String)
             .putString("text", settings["text"] as? String)
             .putString("channel", settings["channel"] as? String)
@@ -46,7 +58,9 @@ object Capture {
             runCatching { NotificationListenerService.requestRebind(ComponentName(context, PaymentListener::class.java)) }
         }
         // The app is open and shows what is waiting.
-        context.getSystemService(NotificationManager::class.java).cancel(ALERT)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.cancel(ALERT)
+        manager.cancel(ADDED)
     }
 
     /** True if this switched the component on. */
@@ -94,7 +108,7 @@ object Capture {
             !secret.containsMatchIn(if (ask.containsMatchIn(text)) text else receiptCode.replace(text, ""))
 
     /** Says only that a bank message came. No amount and no name: it can show on the lock screen. */
-    fun alert(context: Context) {
+    fun alert(context: Context, added: Boolean = false) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
         val words = prefs(context)
@@ -107,23 +121,51 @@ object Capture {
         )
         val open = PendingIntent.getActivity(
             context,
-            1,
+            if (added) 2 else 1,
             // CLEAR_TOP closes a camera or picker over MainActivity, which then gets this in onNewIntent.
             Intent(context, MainActivity::class.java)
-                .setAction(ACTION_REVIEW)
+                .setAction(if (added) Intent.ACTION_MAIN else ACTION_REVIEW)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         manager.notify(
-            ALERT,
+            // Apart, so it never hides that another message is waiting.
+            if (added) ADDED else ALERT,
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(words.getString("title", null) ?: "New bank message")
-                .setContentText(words.getString("text", null) ?: "Tap to add it.")
+                .setContentTitle(words.getString(if (added) "addedTitle" else "title", null) ?: "New bank message")
+                .setContentText(words.getString(if (added) "addedText" else "text", null) ?: "Tap to open Mint.")
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build(),
         )
+    }
+
+    fun canReadSms(context: Context) =
+        context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+
+    fun readSms(context: Context, since: Long, result: MethodChannel.Result) {
+        if (!canReadSms(context)) return result.error("denied", "SMS permission is off", null)
+        val main = Handler(Looper.getMainLooper())
+        Thread {
+            val rows = ArrayList<Map<String, Any?>>()
+            try {
+                context.contentResolver.query(
+                    Uri.parse("content://sms/inbox"),
+                    arrayOf("address", "body", "date"),
+                    "date >= ?",
+                    arrayOf(since.toString()),
+                    "date ASC",
+                )?.use { c ->
+                    while (c.moveToNext()) {
+                        rows.add(mapOf("sender" to c.getString(0), "body" to c.getString(1), "date" to c.getLong(2)))
+                    }
+                }
+                main.post { result.success(rows) }
+            } catch (e: Exception) {
+                main.post { result.error("read_failed", e.message, null) }
+            }
+        }.start()
     }
 
     // Payment notifications wait in a file only this app can read, one JSON object a line, until the app is opened.
@@ -166,6 +208,85 @@ object Capture {
     }
 }
 
+/**
+ * Lets Dart record a bank SMS as it arrives (recordArrived in settings_repository.dart): in the open app, or in
+ * an engine without a screen when there is none. One at a time, on the main thread.
+ */
+object Arrivals {
+    /** Of the open app, or null. */
+    var app: MethodChannel? = null
+    private val waiting = ArrayDeque<Triple<Context, String, BroadcastReceiver.PendingResult>>()
+    private var busy = false
+
+    /** Android gives a receiver 10 seconds. */
+    private const val LIMIT = 8500L
+
+    fun add(context: Context, text: String, pending: BroadcastReceiver.PendingResult) {
+        waiting.add(Triple(context, text, pending))
+        next()
+    }
+
+    private fun next() {
+        if (busy) return
+        val (context, text, pending) = waiting.removeFirstOrNull() ?: return
+        busy = true
+        val main = Handler(Looper.getMainLooper())
+        var engine: FlutterEngine? = null
+        var over = false
+        // Whatever goes wrong, the user hears of the message and finds it in the app.
+        fun finish(outcome: String?) {
+            if (over) return
+            over = true
+            main.removeCallbacksAndMessages(null)
+            if (outcome != "nothing") Capture.alert(context, added = outcome == "added")
+            if (engine != null) app?.invokeMethod("changed", null)
+            // Not inside a call from the engine itself.
+            main.post {
+                engine?.destroy()
+                pending.finish()
+                busy = false
+                next()
+            }
+        }
+        main.postDelayed({ finish(null) }, LIMIT)
+        try {
+            val open = app
+            if (open != null) {
+                open.invokeMethod("arrived", text, object : MethodChannel.Result {
+                    override fun success(result: Any?) = finish(result as? String)
+                    override fun error(code: String, message: String?, details: Any?) = finish(null)
+                    override fun notImplemented() = finish(null)
+                })
+                return
+            }
+            val loader = FlutterInjector.instance().flutterLoader()
+            loader.startInitialization(context)
+            loader.ensureInitializationComplete(context, null)
+            val made = FlutterEngine(context)
+            engine = made
+            val messenger = made.dartExecutor.binaryMessenger
+            MethodChannel(messenger, "mint/native").setMethodCallHandler { call, result ->
+                if (call.method == "readSms") {
+                    Capture.readSms(context, (call.arguments as Number).toLong(), result)
+                } else {
+                    result.notImplemented()
+                }
+            }
+            MethodChannel(messenger, "mint/arrived").setMethodCallHandler { call, result ->
+                if (call.method == "text") {
+                    result.success(text)
+                } else {
+                    result.success(null)
+                    finish(call.arguments as? String)
+                }
+            }
+            made.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint(loader.findAppBundlePath(), "smsArrived"))
+        } catch (e: Throwable) {
+            finish(null)
+        }
+    }
+}
+
 /** Runs only when an SMS arrives and the user asked to be told. Stores nothing: the app reads the inbox itself. */
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -173,7 +294,9 @@ class SmsReceiver : BroadcastReceiver() {
         val text = runCatching {
             Telephony.Sms.Intents.getMessagesFromIntent(intent).joinToString("") { it.displayMessageBody.orEmpty() }
         }.getOrDefault("")
-        if (Capture.looksLikePayment(text)) Capture.alert(context)
+        if (!Capture.looksLikePayment(text)) return
+        if (!Capture.prefs(context).getBoolean("auto", false) || !Capture.canReadSms(context)) return Capture.alert(context)
+        Arrivals.add(context.applicationContext, text, goAsync())
     }
 }
 

@@ -13,11 +13,15 @@ import io.flutter.plugin.common.MethodChannel
 /** The Android side of capture_native.dart. */
 class CaptureChannel(private val activity: Activity) {
     private var reviewRequested = false
+    private var channel: MethodChannel? = null
     private var asked: MethodChannel.Result? = null
 
     fun attach(messenger: BinaryMessenger, intent: Intent?) {
         onIntent(intent)
-        MethodChannel(messenger, "mint/capture").setMethodCallHandler { call, result ->
+        val channel = MethodChannel(messenger, "mint/capture")
+        this.channel = channel
+        Arrivals.app = channel
+        channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "configure" -> {
                     Capture.configure(activity, call.arguments as Map<*, *>)
@@ -39,6 +43,10 @@ class CaptureChannel(private val activity: Activity) {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    fun detach() {
+        if (Arrivals.app === channel) Arrivals.app = null
     }
 
     fun onIntent(intent: Intent?) {

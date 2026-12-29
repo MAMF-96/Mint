@@ -101,11 +101,6 @@ const arHome = <String, String>{
   'Not spending: the money is still yours': 'ليس مصروفًا، فالمال ما زال معك',
   'To someone else': 'إلى شخص آخر',
   'Counts as spending': 'يُحسب مصروفًا',
-  'Add ATM withdrawals by itself': 'إضافة السحب من ماكينة الصراف تلقائيًا',
-  'New cash withdrawals move from your bank to your cash when Mint opens. Unclear messages still wait for you.':
-      'ينتقل ما تسحبه بعد الآن من البنك إلى نقديتك عند فتح Mint. وتبقى الرسائل غير الواضحة في انتظارك.',
-  'Moved {n} cash withdrawals to your cash.':
-      'نُقل سحب نقدي واحد إلى نقديتك.|نُقل سحبان نقديان إلى نقديتك.|نُقلت {n} سحوبات نقدية إلى نقديتك.|نُقل {n} سحبًا نقديًا إلى نقديتك.',
   'What do you want to add?': 'ماذا تريد أن تضيف؟',
   'Add an account or card': 'إضافة حساب أو بطاقة',
   'An account, subscription or something else': 'حساب أو اشتراك أو جمعية أو شيء آخر',

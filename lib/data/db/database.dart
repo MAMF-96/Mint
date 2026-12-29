@@ -92,6 +92,8 @@ class MintDatabase extends _$MintDatabase {
             })),
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');
+          // A bank message can be recorded in the background while the app opens.
+          await customStatement('PRAGMA busy_timeout = 5000');
           await addNewCategories();
           await keepOldRates(DateTime.now());
         },

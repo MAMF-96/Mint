@@ -2,12 +2,10 @@ package com.mamf.mint
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
-import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
@@ -54,8 +52,8 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mint/native").setMethodCallHandler { call, result ->
             when (call.method) {
                 "requestSms" -> requestSms(result)
-                "hasSms" -> result.success(hasSms())
-                "readSms" -> readSms((call.arguments as Number).toLong(), result)
+                "hasSms" -> result.success(Capture.canReadSms(this))
+                "readSms" -> Capture.readSms(this, (call.arguments as Number).toLong(), result)
                 "uptime" -> result.success(SystemClock.elapsedRealtime())
                 "shrinkPhoto" -> shrinkPhoto(call.arguments as String, result)
                 "setSecure" -> {
@@ -75,6 +73,11 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        capture.detach()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun onResume() {
         super.onResume()
         Updater.onResume(this)
@@ -91,10 +94,8 @@ class MainActivity : FlutterFragmentActivity() {
         capture.onIntent(intent)
     }
 
-    private fun hasSms() = checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
-
     private fun requestSms(result: MethodChannel.Result) {
-        if (hasSms()) return result.success(true)
+        if (Capture.canReadSms(this)) return result.success(true)
         smsResult?.success(false)
         smsResult = result
         requestPermissions(arrayOf(Manifest.permission.READ_SMS), SMS_REQUEST)
@@ -104,31 +105,8 @@ class MainActivity : FlutterFragmentActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         capture.onPermissionResult(requestCode)
         if (requestCode != SMS_REQUEST) return
-        smsResult?.success(hasSms())
+        smsResult?.success(Capture.canReadSms(this))
         smsResult = null
-    }
-
-    private fun readSms(since: Long, result: MethodChannel.Result) {
-        if (!hasSms()) return result.error("denied", "SMS permission is off", null)
-        Thread {
-            val rows = ArrayList<Map<String, Any?>>()
-            try {
-                contentResolver.query(
-                    Uri.parse("content://sms/inbox"),
-                    arrayOf("address", "body", "date"),
-                    "date >= ?",
-                    arrayOf(since.toString()),
-                    "date ASC",
-                )?.use { c ->
-                    while (c.moveToNext()) {
-                        rows.add(mapOf("sender" to c.getString(0), "body" to c.getString(1), "date" to c.getLong(2)))
-                    }
-                }
-                runOnUiThread { result.success(rows) }
-            } catch (e: Exception) {
-                runOnUiThread { result.error("read_failed", e.message, null) }
-            }
-        }.start()
     }
 
     private fun shrinkPhoto(path: String, result: MethodChannel.Result) {

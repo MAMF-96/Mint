@@ -63,7 +63,7 @@ const arCapture = <String, String>{
   'The bank says {bank}. Mint shows {mint}. Something may be missing, or the starting balance was off.': 'البنك يقول {bank}، وMint يعرض {mint}. قد تكون هناك معاملة ناقصة، أو كان الرصيد الافتتاحي غير صحيح.',
   'Correct it': 'تصحيح',
   'Tell me when a bank SMS arrives': 'نبهني عند وصول رسالة بنك',
-  'A notification to tap, without the amount or any name. The message is read when you open Mint.': 'إشعار تضغط عليه، بدون المبلغ أو أي اسم. تُقرأ الرسالة عندما تفتح Mint.',
+  'A notification without the amount or any name.': 'إشعار بدون المبلغ أو أي اسم.',
   'Android does not let Mint show notifications, so it cannot tell you. Allow notifications for Mint in your phone settings.': 'أندرويد لا يسمح لـ Mint بإظهار الإشعارات، فلا يمكنه تنبيهك. اسمح بإشعارات Mint من إعدادات الهاتف.',
   'Read payment notifications': 'قراءة إشعارات الدفع',
   'For banks and wallets that tell you in their app instead of by SMS. Kept on this phone only.': 'للبنوك والمحافظ التي تبلغك من تطبيقها بدل الرسائل. تُحفظ على هذا الهاتف فقط.',

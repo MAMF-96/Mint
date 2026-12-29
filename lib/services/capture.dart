@@ -49,6 +49,19 @@ class Capture {
   /// Safe to add without a look.
   bool get isCertain => kindSure && accountsSure && account != null && (!isTransfer || to != null);
 
+  /// Clear enough to be recorded without the user. Beyond [isCertain], it must not be
+  /// half of a transfer between the user's accounts, whose other message is still to
+  /// come: with one account at a bank there is none ([oneAccount]).
+  bool isPlain({required bool oneAccount}) {
+    // Any app can post a notification, and anyone can write from a phone number or an
+    // email address. Banks have a name or a short code.
+    bool trusted(SmsItem s) => s.app == null && !RegExp(r'^\+?[\d ]{7,}$|@').hasMatch(s.sender.trim());
+    if (!isCertain || isDuplicate || !trusted(sms) || !(other == null || trusted(other!.sms))) return false;
+    if (saysNotYet(sms.body)) return false;
+    if (isTransfer || kindFromRule || parsed.shape == SmsShape.purchase || oneAccount) return true;
+    return !saysTransfer(sms.body) && (kind == CaptureKind.expense ? parsed.merchant.isNotEmpty : saysEarned(sms.body));
+  }
+
   TxType get type => switch (kind) {
         CaptureKind.income => TxType.income,
         CaptureKind.transfer => TxType.transfer,

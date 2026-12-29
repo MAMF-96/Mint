@@ -23,6 +23,37 @@ MINT_EMULATOR=1 flutter build apk --release --target-platform android-x64
 "$adb" uninstall com.mamf.mint > /dev/null || true
 "$adb" install build/app/outputs/flutter-apk/app-release.apk
 "$adb" logcat -c
+
+# Bank messages that come while the app is closed, and while it is behind another one.
+flutter test tool/emulator_seed.dart
+"$adb" root > /dev/null; sleep 3; "$adb" wait-for-device
+for p in READ_SMS RECEIVE_SMS POST_NOTIFICATIONS; do "$adb" shell pm grant com.mamf.mint "android.permission.$p"; done
+data=/data/data/com.mamf.mint
+"$adb" shell mkdir -p "$data/app_flutter"
+"$adb" push "$out/mint.sqlite" "$data/app_flutter/mint.sqlite"
+"$adb" shell "chown -R \$(stat -c %u:%g $data) $data/app_flutter && restorecon -RF $data"
+sms() { "$adb" emu sms send 19666 "EGP $1 purchase at KFC with card ending 1122"; sleep 20; }
+"$adb" shell am start -n com.mamf.mint/.MainActivity; sleep 15
+"$adb" shell input keyevent HOME; sleep 3
+"$adb" shell 'kill -9 $(pidof com.mamf.mint)'; sleep 2
+sms 111
+"$adb" shell am start -n com.mamf.mint/.MainActivity; sleep 10
+"$adb" shell input keyevent HOME; sleep 3
+sms 222
+"$adb" shell cmd statusbar expand-notifications; sleep 2
+"$adb" exec-out screencap -p > "$out/sms.png"
+"$adb" shell cmd statusbar collapse
+"$adb" shell content query --uri content://sms/inbox --projection address:body:date > "$out/sms.txt" || true
+"$adb" shell 'kill -9 $(pidof com.mamf.mint)' || true; sleep 2
+rm -rf "$out/db"; "$adb" pull "$data/app_flutter" "$out/db" > /dev/null
+python3 - "$out/db/mint.sqlite" <<'PY' || fail=1
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+rows = db.execute("SELECT amount, title FROM transactions ORDER BY amount").fetchall()
+print('Recorded from bank messages:', rows, db.execute('SELECT status, date FROM sms_items').fetchall())
+sys.exit([r[0] for r in rows] != [11100, 22200])
+PY
+
 "$adb" shell am start -n com.mamf.mint/.MainActivity
 sleep 15
 for seed in 1 2 3 4 5 6; do

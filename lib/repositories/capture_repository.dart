@@ -96,7 +96,12 @@ class CaptureRepository {
   Future<void> setSmsImport(bool on) async {
     await db.transaction(() async {
       await db.settingsDao.put('smsImport', '$on');
-      if (on) return;
+      if (on) {
+        // From now on, so nothing that comes before Mint is opened again is missed.
+        final s = AppSettings(await db.settingsDao.readSettings());
+        if (s.autoSms) await db.settingsDao.put('autoSmsSince', '${DateTime.now().millisecondsSinceEpoch}');
+        return;
+      }
       await (db.delete(db.smsItems)..where((s) => s.status.equalsValue(SmsStatus.pending) & s.app.isNull())).go();
       await db.settingsDao.put('smsScannedTo', '');
     });
