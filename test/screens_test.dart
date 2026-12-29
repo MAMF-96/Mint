@@ -351,8 +351,11 @@ void main() {
       await tester.pumpAndSettle();
       unawaited(showSheet<void>(tester.element(find.byType(Scaffold).first), const SubscriptionSheet()));
       await shot(tester, '$label-27-subscriptions');
+      final sheet = find.byType(SubscriptionSheet);
       for (final (i, group) in ['Phone & internet', 'Work & storage', 'Health & fitness'].indexed) {
-        await Scrollable.ensureVisible(tester.element(find.text(group.tr(), skipOffstage: false).last));
+        // Built only as they come near.
+        await tester.dragUntilVisible(find.descendant(of: sheet, matching: find.text(group.tr())),
+            find.descendant(of: sheet, matching: find.byType(ListView)), const Offset(0, -300));
         await shot(tester, '$label-27-subscriptions-${i + 1}');
       }
       await tester.tap(find.byTooltip('Close'.tr()).last);

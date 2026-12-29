@@ -8,6 +8,7 @@ import '../models/money.dart';
 import '../providers/providers.dart';
 import '../repositories/capture_repository.dart';
 import '../repositories/ledger_repository.dart';
+import '../repositories/settings_repository.dart';
 import '../services/capture.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
@@ -231,8 +232,8 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     await _offerBalances();
   }
 
-  Future<bool> _import(Capture c, List<Category> categories, Rates rates) async {
-    final added = await ref.read(settingsRepoProvider).importSms(
+  Future<bool> _import(SettingsRepository repo, Capture c, List<Category> categories, Rates rates) async {
+    final added = await repo.importSms(
         c.sms, c.parsed, c.account!, categories, rates,
         type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms);
     if (added) {
@@ -245,7 +246,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
   Future<void> _add(Capture c) async {
     setState(() => _adding = true);
     try {
-      await _import(c, ref.read(categoriesProvider).value ?? const [], ref.read(ratesProvider));
+      await _import(ref.read(settingsRepoProvider), c, ref.read(categoriesProvider).value ?? const [], ref.read(ratesProvider));
     } finally {
       if (mounted) setState(() => _adding = false);
     }
@@ -257,14 +258,15 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     var added = 0;
     setState(() => _adding = true);
     try {
-      // Read out here: a stream that starts in a transaction holds it up.
+      // Read out here: a stream that starts in a transaction holds it up, and the screen may close before the end.
+      final repo = ref.read(settingsRepoProvider);
       final categories = ref.read(categoriesProvider).value ?? const <Category>[], rates = ref.read(ratesProvider);
       // Together, so the screens behind are worked out once and not after each.
       await ref.read(dbProvider).transaction(() async {
         for (final c in captures) {
           if (!_isClear(c)) continue;
           try {
-            if (await _import(c, categories, rates)) added++;
+            if (await _import(repo, c, categories, rates)) added++;
           } on RuleException catch (e) {
             failed.add(e.message);
           }
