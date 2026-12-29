@@ -99,7 +99,7 @@ const _names = <String, List<String>>{
   'osn': ['osn', 'osn+'],
   'disney': ['disney', 'disney+', 'ديزني'],
   'prime': ['prime video', 'amazon prime', 'برايم فيديو', 'امازون برايم'],
-  'youtube': ['youtube', 'يوتيوب'],
+  'youtube': ['youtubepremium', 'youtube', 'يوتيوب'],
   'appletv': ['apple tv', 'apple tv+'],
   'tod': ['tod tv'],
   'yango': ['yango', 'يانجو'],
@@ -257,6 +257,26 @@ String? brandOf(String name) {
     final s = _fold(name);
     return _wholeOnly[s] ?? _keys[_pattern.stringMatch(s)];
   });
+}
+
+/// Companies that sell little but what is paid every month, so one payment is enough to
+/// ask about. Shops, rides, games and courses are not here.
+const _billed = {
+  'vodafone', 'orange', 'etisalat', 'we', 'netflix', 'youtube', 'spotify', 'anghami', 'shahid', 'watchit', 'osn', 'disney', //
+  'prime', 'chatgpt', 'claude', 'icloud', 'appletv', 'applemusic', 'tod', 'bein', 'starz', 'jawwy', 'viu', 'weyyak', 'deezer',
+  'max', 'crunchyroll', 'audible', 'kindle', 'hulu', 'paramount', 'peacock', 'tidal', 'soundcloud', 'mubi', 'letterboxd',
+  'gemini', 'copilot', 'perplexity', 'grok', 'midjourney', 'cursor', 'github', 'grammarly', 'googleone', 'microsoft365',
+  'dropbox', 'canva', 'adobe', 'notion', 'figma', 'todoist', 'evernote', 'camscanner', 'capcut', 'freepik', 'linkedin',
+  'discord', 'truecaller', 'getcontact', 'slack', 'zoom', 'tinder', 'bumble', 'nordvpn', 'expressvpn', 'surfshark',
+  'onepassword', 'goldsgym', 'headspace', 'calm', 'strava', 'peloton', 'myfitnesspal', 'duolingo', 'skillshare', 'blinkist',
+  'nytimes', 'medium', 'substack', 'economist',
+};
+
+/// The company in [title] when it bills every month. Their wallets, such as Vodafone Cash, do not.
+String? billerOf(String title) {
+  if (RegExp('cash|money|pay\\b|كاش', caseSensitive: false).hasMatch(title)) return null;
+  final brand = brandOf(title);
+  return _billed.contains(brand) ? brand : null;
 }
 
 /// Every logo the app must carry.

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import 'brands.dart';
 import 'dates.dart';
 import 'money.dart';
 
@@ -805,51 +806,76 @@ bool isMatured(Asset a, DateTime today) =>
 int assetValue(Asset a) => (a.unitPrice * a.quantity).round();
 
 class RecurringSuggestion {
-  RecurringSuggestion(this.last, this.frequency, this.next);
+  RecurringSuggestion(this.key, this.last, this.frequency, this.next);
+
+  /// What it is remembered by when the user turns it down.
+  final String key;
   final Txn last;
   final Frequency frequency;
   final DateTime next;
 }
 
-/// Finds charges that repeat: the last three with the same title and currency,
-/// evenly spaced, with amounts within 15% of the latest.
-List<RecurringSuggestion> detectRecurring(List<Txn> txns, List<RecurringRule> rules, DateTime now) {
-  final known = {for (final r in rules) r.title.toLowerCase()};
-  final groups = <String, List<Txn>>{};
+/// The same for every payment to one company or for one title.
+String repeatKey(String title) => billerOf(title) ?? title.trim().toLowerCase();
+
+/// Finds charges that repeat, latest first: the last three with the same title and
+/// currency, evenly spaced, with amounts within 15% of the latest. Two are enough in
+/// a category of bills, by its icon in [icons], and one for a company that bills
+/// every month: there the amount may change. [declined] holds the keys to leave out.
+List<RecurringSuggestion> detectRecurring(List<Txn> txns, List<RecurringRule> rules, DateTime now,
+    {Map<int, String> icons = const {}, Set<String> declined = const {}}) {
+  final known = {...declined, for (final r in rules) repeatKey(r.title)};
+  final groups = <(String, String), List<Txn>>{};
   for (final t in txns) {
-    final title = t.title.trim().toLowerCase();
-    if (t.type != TxType.expense || t.accountId == null || title.isEmpty) continue;
-    if (t.recurringId != null || t.debtId != null || known.contains(title)) continue;
-    groups.putIfAbsent('$title|${t.currency}', () => []).add(t);
+    final key = repeatKey(t.title);
+    if (t.type != TxType.expense || t.accountId == null || key.isEmpty) continue;
+    if (t.recurringId != null || t.debtId != null || known.contains(key)) continue;
+    groups.putIfAbsent((key, t.currency), () => []).add(t);
   }
   final out = <RecurringSuggestion>[];
-  for (final g in groups.values) {
-    if (g.length < 3) continue;
+  for (final MapEntry(key: (key, _), value: g) in groups.entries) {
     g.sort((a, b) => b.date.compareTo(a.date));
-    final [a, b, c, ...] = g;
-    if ([b, c].any((t) => (t.amount - a.amount).abs() > a.amount * 0.15)) continue;
-    final gaps = [daysBetween(b.date, a.date), daysBetween(c.date, b.date)];
-    bool all(int lo, int hi) => gaps.every((g) => g >= lo && g <= hi);
-    final f = all(6, 8)
-        ? Frequency.weekly
-        : all(13, 15)
-            ? Frequency.biweekly
-            : all(26, 35)
-                ? Frequency.monthly
-                : all(56, 65)
-                    ? Frequency.bimonthly
-                    : all(85, 97)
-                        ? Frequency.quarterly
-                        : all(176, 190)
-                            ? Frequency.halfYearly
-                            : all(355, 375)
-                                ? Frequency.yearly
-                                : null;
+    final a = g.first;
+    final gaps = [for (var i = 0; i < 2 && i + 1 < g.length; i++) daysBetween(g[i + 1].date, g[i].date)];
+    final steady = gaps.length == 2 && g.take(3).every((t) => (t.amount - a.amount).abs() <= a.amount * 0.15);
+    var f = steady ? _frequencyOf(gaps) : null;
+    if (f == null && gaps.every((d) => d >= 26)) {
+      final last = gaps.isEmpty ? null : _frequencyOf([gaps.first]);
+      if (billerOf(a.title) != null) {
+        f = last ?? Frequency.monthly;
+      } else if (const {'subscription', 'phone', 'bills'}.contains(icons[a.categoryId])) {
+        f = last;
+      }
+    }
     if (f == null) continue;
     final next = occurrenceDate(a.date, f, 1);
     // A charge that already missed its date has probably been cancelled.
     if (daysBetween(next, now) > 10) continue;
-    out.add(RecurringSuggestion(a, f, next));
+    out.add(RecurringSuggestion(key, a, f, next));
   }
-  return out;
+  return out..sort((a, b) => b.last.date.compareTo(a.last.date));
+}
+
+Frequency? _frequencyOf(List<int> gaps) {
+  for (final (f, low, high) in const [
+    (Frequency.weekly, 6, 8), (Frequency.biweekly, 13, 15), (Frequency.monthly, 26, 35), (Frequency.bimonthly, 56, 65), //
+    (Frequency.quarterly, 85, 97), (Frequency.halfYearly, 176, 190), (Frequency.yearly, 355, 375),
+  ]) {
+    if (gaps.every((g) => g >= low && g <= high)) return f;
+  }
+  return null;
+}
+
+/// The rule that [t], recorded from a bank message, is this time's payment of. Null
+/// when none is due then or several are. Those that Mint adds by itself are left out.
+RecurringRule? ruleOf(Txn t, List<RecurringRule> rules) {
+  final key = repeatKey(t.title);
+  final fits = [
+    for (final r in rules)
+      if (r.active && !r.autoPost && r.type == t.type && r.currency == t.currency && repeatKey(r.title) == key &&
+          t.amount * 2 >= r.amount && t.amount <= r.amount * 2 &&
+          daysBetween(occurrenceDate(r.startDate, r.frequency, r.occurrence), t.date).abs() <= (r.frequency == Frequency.weekly ? 2 : 6))
+        r,
+  ];
+  return key.isEmpty || fits.length != 1 ? null : fits.single;
 }

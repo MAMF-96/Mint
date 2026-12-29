@@ -130,8 +130,6 @@ const arMoney = <String, String>{
   'Coming up': 'القادم',
   'Bills, installments and card payments will show here.': 'ستظهر هنا الفواتير والأقساط ومدفوعات البطاقات.',
   'Looks recurring': 'يبدو أنها تتكرر',
-  '{amount} every {unit}': '{amount} كل {unit}',
-  'Track': 'متابعة',
   'Recurring & subscriptions': 'المدفوعات المتكررة والاشتراكات',
   'Rent, salary, subscriptions and anything that repeats.': 'الإيجار والراتب والاشتراكات وكل ما يتكرر.',
   '{frequency}, next {date}': '{frequency}، القادم {date}',

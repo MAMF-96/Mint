@@ -310,4 +310,8 @@ const arApp = <String, String>{
   'Skip, {n} more': 'تخطَّ، بعده سؤال آخر|تخطَّ، بعده سؤالان|تخطَّ، بعده {n} أسئلة|تخطَّ، بعده {n} سؤالًا',
   'The same amount reached {account}, {date}. One transfer between your accounts?': 'وصل المبلغ نفسه إلى {account}، {date}. هل هو تحويل واحد بين حساباتك؟',
   'The same amount is already recorded in {account}. Delete it there first, so it is not counted twice.': 'المبلغ نفسه مسجَّل بالفعل في {account}. احذفه من هناك أولًا حتى لا يُحسب مرتين.',
+  'Seems to repeat: {amount} every {unit}': 'يبدو أنه يتكرر: {amount} كل {unit}',
+  'Do not suggest {name}': 'لا تقترح {name}',
+  'Added. Change it any time in Plan, under Repeats.': 'أُضيف. يمكنك تعديله في أي وقت من الخطة، تحت «يتكرر».',
+  'Add to subscriptions': 'أضف إلى الاشتراكات',
 };

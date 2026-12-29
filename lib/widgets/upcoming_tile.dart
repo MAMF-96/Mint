@@ -86,3 +86,40 @@ class UpcomingTile extends ConsumerWidget {
     );
   }
 }
+
+/// A payment that looks like it repeats, to follow with one tap.
+class SuggestionTile extends ConsumerWidget {
+  const SuggestionTile(this.suggestion, {super.key});
+  final RecurringSuggestion suggestion;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = suggestion, planning = ref.read(planningProvider);
+    final name = shownTitle(s.last.title);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ListTile(
+          contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+          leading: Mark(const ('🔁', Color(0xFF06B6D4)), name: s.last.title),
+          title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: Text('Seems to repeat: {amount} every {unit}'
+              .tr({'amount': formatMoney(s.last.amount, s.last.currency), 'unit': s.frequency.unit})),
+          trailing: IconButton(
+              tooltip: 'Do not suggest {name}'.tr({'name': name}),
+              onPressed: () => guarded(context, () => planning.declineSuggestion(s)),
+              icon: const Icon(Icons.close)),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: FilledButton.tonal(
+              onPressed: () => guarded(context, () async {
+                    await planning.trackSuggestion(s);
+                    if (context.mounted) toast(context, 'Added. Change it any time in Plan, under Repeats.'.tr());
+                  }),
+              child: Text('Add to subscriptions'.tr())),
+        ),
+      ]),
+    );
+  }
+}

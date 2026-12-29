@@ -501,6 +501,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           tags: e == null || _knowsTags ? _tags : null,
           rates: rates,
         );
+      if (widget.capture != null) await ref.read(planningProvider).settleBill(id);
       for (final (name, share) in owed) {
         await ref.read(planningProvider).addDebt(
             DebtsCompanion.insert(

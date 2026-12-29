@@ -16,6 +16,7 @@ import '../services/capture.dart';
 import '../services/native.dart';
 import '../services/text_parser.dart';
 import 'ledger_repository.dart';
+import 'planning_repository.dart';
 
 class AppSettings {
   AppSettings(this._v);
@@ -129,6 +130,8 @@ class AppSettings {
   /// The payments of zakat for the year that is not closed yet.
   /// Transactions that may be one end of a transfer between the user's accounts: see TransferQuestion.
   Set<int> get askTransfers => {for (final id in (_v['askTransfers'] ?? '').split(',')) ?int.tryParse(id)};
+  /// Repeats the user does not want to be asked about: see [repeatKey].
+  Set<String> get notRepeats => {...?(jsonDecode(_v['notRepeats'] ?? 'null') as List?)?.cast<String>()};
   Set<int> get zakatPaid => {for (final id in (_v['zakatPaid'] ?? '').split(',')) ?int.tryParse(id)};
   DateTime? get zakatDue => DateTime.tryParse(_v['zakatDue'] ?? '');
 
@@ -333,6 +336,7 @@ class SettingsRepository {
         title: p.merchant,
         rates: rates,
       );
+      await PlanningRepository(db, ledger).settleBill(id);
       if (ask) await db.settingsDao.changeAskTransfers((ids) => ids..add(id));
       return true;
     });

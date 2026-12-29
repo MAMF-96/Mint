@@ -100,7 +100,7 @@ Four buttons at the top split the page: **Coming up**, **Repeats**, **Debts** an
 
 <img align="right" src="docs/images/en-goals.png" width="210" alt="Debts, gam'eya and goals">
 
-- **Bills and subscriptions** with reminders. Choose from more than 100 services by their logo: Netflix, Spotify, your phone or internet company, a gym and more. Mint also notices payments that repeat and offers to track them.
+- **Bills and subscriptions** with reminders. Choose from more than 100 services by their logo: Netflix, Spotify, your phone or internet company, a gym and more. Mint also notices payments that repeat and suggests them on **Home** and in **Plan**, under **Repeats**. For a phone company or a service such as Netflix, one payment is enough. Tap **Add to subscriptions**, or **✕** to not be asked again. When the next bank message tells that it was paid, Mint ticks it off.
 - **Calendar:** the whole month on one page. See below.
 - **Your income:** what you expect this month, what has arrived, and what you have left to spend.
 - **Debts and installments:** what you owe, what others owe you, and what is left. Pay every week, month, 3 months or year, in equal payments, payments that get smaller, or different amounts such as for a flat. Installments on a credit card go on it by themselves. Tap what you bought and who you pay, such as a phone from valU, and Mint writes the name for you.

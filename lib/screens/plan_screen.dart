@@ -153,16 +153,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         ),
         if (suggestions.isNotEmpty)
           Section('Looks recurring'.tr(), children: [
-            for (final s in suggestions)
-              ListTile(
-                leading: Mark(const ('🔁', Color(0xFF06B6D4)), name: s.last.title),
-                title: Text(s.last.title),
-                subtitle: Text('{amount} every {unit}'
-                    .tr({'amount': formatMoney(s.last.amount, s.last.currency), 'unit': s.frequency.unit})),
-                trailing: TextButton(
-                    onPressed: () => guarded(context, () => ref.read(planningProvider).trackSuggestion(s)),
-                    child: Text('Track'.tr())),
-              ),
+            for (final s in suggestions) SuggestionTile(s),
           ]),
       ] else if (view == 2) ...[
         if (ref.watch(payoffDebtsProvider) case final owe when owe.debts.isNotEmpty || owe.missing.isNotEmpty)

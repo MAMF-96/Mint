@@ -123,6 +123,16 @@ class PlanningRepository {
   Future<void> setOccurrence(RecurringRule r, int n) =>
       (db.update(db.recurringRules)..where((x) => x.id.equals(r.id))).write(RecurringRulesCompanion(occurrence: Value(n)));
 
+  /// If the transaction [id] from a bank message pays a bill the user follows, the
+  /// bill is not waited for any more.
+  Future<void> settleBill(int id) async {
+    final t = await (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
+    final rule = ruleOf(t, await db.select(db.recurringRules).get());
+    if (rule == null) return;
+    await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(TransactionsCompanion(recurringId: Value(rule.id)));
+    await setOccurrence(rule, rule.occurrence + 1);
+  }
+
   /// What to remind about.
   Future<List<Upcoming>> upcoming(DateTime now) async {
     final ws = (await db.ledgerDao.watchWorkspace().first).id;
@@ -178,6 +188,12 @@ class PlanningRepository {
         autoPost: const Value(false),
         isSubscription: const Value(true),
       ));
+
+  /// Never suggests it again.
+  Future<void> declineSuggestion(RecurringSuggestion s) => db.transaction(() async {
+        final row = await (db.select(db.settings)..where((x) => x.key.equals('notRepeats'))).getSingleOrNull();
+        await db.settingsDao.put('notRepeats', jsonEncode([...{...?(jsonDecode(row?.value ?? 'null') as List?), s.key}]));
+      });
 
   /// Creates a debt and, when [account] is given, the money movement that opened it.
   /// [replaces]: purchases on the card that the installments stand for. They are

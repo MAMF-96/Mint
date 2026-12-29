@@ -163,6 +163,63 @@ void main() {
     expect((found.single.frequency, found.single.next), (Frequency.monthly, DateTime(2027, 1, 28)));
   });
 
+  group('a repeat is suggested', () {
+    late Set<String> declined;
+    setUp(() => declined = {});
+    Future<List<RecurringSuggestion>> found([DateTime? now]) async => detectRecurring(
+        await db.ledgerDao.watchTransactions(ws).first, await db.select(db.recurringRules).get(), now ?? DateTime(2026, 12, 29),
+        icons: {for (final c in await db.ledgerDao.watchCategories(ws).first) c.id: c.icon}, declined: declined);
+    Future<void> pay(String title, int month, int d, {int amount = 42900, int? category}) =>
+        add(TxType.expense, amount, title: title, date: DateTime(2026, month, d), category: category);
+
+    test('after one payment to a company that bills every month', () async {
+      await pay('ORANGE EGYPT 123', 12, 20);
+      for (final other in ['Vodafone Cash', 'Carrefour', 'Uber', 'orange juice', 'KFC']) {
+        await pay(other, 12, 21);
+      }
+      final s = (await found()).single;
+      expect((s.key, s.frequency, s.next), ('orange', Frequency.monthly, DateTime(2027, 1, 20)));
+      expect(await found(DateTime(2027, 2, 10)), isEmpty, reason: 'not paid again');
+      declined = {s.key};
+      expect(await found(), isEmpty);
+    });
+
+    test('whatever the amount, but not for several payments a month', () async {
+      await pay('Orange', 11, 20, amount: 20000);
+      await pay('Orange Egypt', 12, 21);
+      expect((await found()).single.last.amount, 42900);
+      await pay('Orange', 12, 23, amount: 1000);
+      expect(await found(), isEmpty);
+    });
+
+    test('after two bills of another company', () async {
+      final bills = (await db.ledgerDao.watchCategories(ws).first).firstWhere((c) => c.icon == 'bills').id;
+      await pay('Electricity', 11, 20, amount: 30000, category: bills);
+      expect(await found(), isEmpty);
+      await pay('Electricity', 12, 21, category: bills);
+      expect((await found()).single.frequency, Frequency.monthly);
+    });
+
+    test('and once added, the next bank message ticks it off', () async {
+      await pay('ORANGE EGYPT 123', 12, 20);
+      await planning.trackSuggestion((await found()).single);
+      expect(await found(), isEmpty);
+      Future<int> occurrence() async => (await db.select(db.recurringRules).get()).single.occurrence;
+      Future<int?> message(int amount, DateTime date) async {
+        final id = await add(TxType.expense, amount, title: 'Orange', date: date);
+        await planning.settleBill(id);
+        return (await (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle()).recurringId;
+      }
+
+      expect(await message(1000, DateTime(2027, 1, 20)), isNull, reason: 'a small top-up');
+      expect(await message(42900, DateTime(2027, 1, 5)), isNull, reason: 'too early');
+      expect(await occurrence(), 0);
+      expect(await message(45000, DateTime(2027, 1, 22)), isNotNull);
+      expect(await occurrence(), 1);
+      expect(await message(45000, DateTime(2027, 1, 23)), isNull, reason: 'paid already');
+    });
+  });
+
   test('budgets warn near the limit and pass it', () async {
     final food = (await db.ledgerDao.watchCategories(ws).first).firstWhere((c) => c.icon == 'food');
     await db.planningDao.setBudget(ws, null, 100000, 80);

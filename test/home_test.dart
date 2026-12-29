@@ -132,6 +132,22 @@ void main() {
       await end(tester);
     });
 
+    for (final add in [true, false]) {
+      testWidgets('suggest a payment that repeats: ${add ? 'added' : 'turned down'}', (tester) async {
+        await tester.runAsync(() => LedgerRepository(db).saveTxn(
+            workspaceId: ws, type: TxType.expense, amount: 42900, currency: 'EGP', account: cash, title: 'Orange Egypt',
+            date: DateTime(2027, 3, 2), rates: egp));
+        await start(tester);
+        expect(inSection('Coming up', find.text('Orange Egypt')), findsOneWidget);
+        await tap(tester, add ? find.text('Add to subscriptions') : find.byTooltip('Do not suggest Orange Egypt'));
+        expect(find.text('Add to subscriptions'), findsNothing);
+        final rules = (await tester.runAsync(() => db.select(db.recurringRules).get()))!;
+        expect([for (final r in rules) (r.title, r.isSubscription, r.autoPost)], [if (add) ('Orange Egypt', true, false)]);
+        expect(sections(tester).contains('Coming up'), add);
+        await end(tester);
+      });
+    }
+
     testWidgets('are hidden, moved and put back', (tester) async {
       await start(tester);
       Future<void> saved(List<HomeCard> cards) => tester.runAsync(

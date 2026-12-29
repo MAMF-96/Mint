@@ -80,6 +80,7 @@ class DashboardScreen extends ConsumerWidget {
     final alerts = budgets.where((b) => b.state != BudgetState.ok);
     final upcoming = ref.watch(upcomingProvider);
     final categories = categoryMap(ref);
+    final suggestion = ref.watch(suggestionsProvider).firstOrNull;
     final forecast = ref.watch(forecastProvider);
     final history = ref.watch(historyProvider).value;
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
@@ -152,16 +153,18 @@ class DashboardScreen extends ConsumerWidget {
           switch (card) {
             HomeCard.accounts => const AccountStrip(),
             HomeCard.recent => RecentTransactions('Nothing here yet. Tap + to add your first transaction.'.tr(), account: account),
-            HomeCard.upcoming => upcoming.isEmpty
+            HomeCard.upcoming => upcoming.isEmpty && suggestion == null
                 ? const SizedBox.shrink()
                 : Section(card.label,
                     action: 'Calendar'.tr(),
                     onAction: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BillsCalendarPage())),
                     children: [
-                      ListTile(
-                          title: Text('Left to pay in {month}'.tr({'month': dateFormat('MMMM').format(today)})),
-                          trailing: RowMoney(formatMoney(leftToPay(upcoming, today, rates).total, base))),
+                      if (upcoming.isNotEmpty)
+                        ListTile(
+                            title: Text('Left to pay in {month}'.tr({'month': dateFormat('MMMM').format(today)})),
+                            trailing: RowMoney(formatMoney(leftToPay(upcoming, today, rates).total, base))),
                       for (final u in upcoming.take(4)) UpcomingTile(u),
+                      if (suggestion != null) SuggestionTile(suggestion),
                     ]),
             HomeCard.spending => Section(
                   'Spending in {month}'.tr({'month': dateFormat('MMMM').format(period.start)}), children: [
