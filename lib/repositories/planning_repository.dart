@@ -36,10 +36,15 @@ class PlanningRepository {
     final accounts = {
       for (final a in await (db.select(db.accounts)..where((a) => a.archived.equals(false))).get()) a.id: a,
     };
-    for (final d in await (db.select(db.debts)..where((d) => d.cardId.isNotNull())).get()) {
+    // One look at all of them: hardly any is due when the app opens. Those that are get read again.
+    final plans = await (db.select(db.debts)..where((d) => d.cardId.isNotNull())).get();
+    final payments = await (db.select(db.transactions)..where((t) => t.debtId.isIn(plans.map((d) => d.id)))).get();
+    for (final d in plans) {
+      if (DebtStatus(d, payments).nextDue?.isAfter(now) ?? true) continue;
       if (accounts[d.cardId] case final card?) posted += await _tryPost(() => _chargeCard(d, card, now, rates));
     }
-    for (final a in await (db.select(db.assets)..where((a) => a.accountId.isNotNull())).get()) {
+    for (final a in await (db.select(db.assets)..where((a) => a.accountId.isNotNull() & a.quantity.isBiggerThanValue(0))).get()) {
+      if (!isMatured(a, now) && payoutDates(a, until: DateTime(now.year, now.month, now.day + 1)).isEmpty) continue;
       if (accounts[a.accountId] case final to?) posted += await _tryPost(() => _payCertificate(a.id, to, now, rates));
     }
     return posted;

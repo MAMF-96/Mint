@@ -250,17 +250,20 @@ class SettingsRepository {
     final categories = await db.ledgerDao.watchCategories(ws).first;
     final oneAccount = accounts.where((a) => !a.archived && a.type != AccountType.cash).length == 1;
     var added = 0;
-    for (final c in captures) {
-      if (c.sms.date.isBefore(since) || !c.isPlain(oneAccount: oneAccount)) continue;
-      try {
-        if (await importSms(c.sms, c.parsed, c.account!, categories, rates,
-            type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms)) {
-          added++;
+    final plain = [for (final c in captures) if (!c.sms.date.isBefore(since) && c.isPlain(oneAccount: oneAccount)) c];
+    if (plain.isEmpty) return 0;
+    await db.transaction(() async {
+      for (final c in plain) {
+        try {
+          if (await importSms(c.sms, c.parsed, c.account!, categories, rates,
+              type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms)) {
+            added++;
+          }
+        } on RuleException {
+          // Such as a missing exchange rate: it waits with the others.
         }
-      } on RuleException {
-        // Such as a missing exchange rate: it waits with the others.
       }
-    }
+    });
     return added;
   }
 

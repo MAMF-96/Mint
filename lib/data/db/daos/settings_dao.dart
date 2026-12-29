@@ -40,6 +40,11 @@ class SettingsDao extends DatabaseAccessor<MintDatabase> with _$SettingsDaoMixin
             s.status.equalsValue(SmsStatus.pending) & s.date.isSmallerThanValue(DateTime(now.year, now.month, now.day - 90))))
       .go();
 
+  /// [setSmsStatus] for messages that are done with, all at once.
+  Future<void> ignoreSms(Iterable<String> keys) => (update(smsItems)
+        ..where((s) => s.key.isIn(keys) & s.status.equalsValue(SmsStatus.pending)))
+      .write(const SmsItemsCompanion(status: Value(SmsStatus.ignored), body: Value('')));
+
   /// Takes a message off the pending list and forgets its text; the key stays,
   /// so a rescan does not add it again. False if it was no longer pending.
   Future<bool> setSmsStatus(String key, SmsStatus status) async =>

@@ -77,6 +77,7 @@ class _SubscriptionSheetState extends State<SubscriptionSheet> {
   Widget build(BuildContext context) {
     final found = findSubscriptions(_query.text).toSet();
     return FormSheet(
+      lazy: true,
       title: 'Add subscription'.tr(),
       saveLabel: 'Close'.tr(),
       onSave: () async {},

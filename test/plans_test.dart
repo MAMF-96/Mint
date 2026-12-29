@@ -484,6 +484,11 @@ void main() {
       await tap(tester, find.text('Repeats'));
       await tester.scrollUntilVisible(find.text('Add subscription'), 200, scrollable: find.byType(Scrollable).hitTestable().first);
       await tap(tester, find.text('Add subscription'));
+      final list = find.descendant(of: find.byType(SubscriptionSheet), matching: find.byType(Scrollable)).first;
+      expect(tester.widgetList(find.byType(Mark, skipOffstage: false)).length, lessThan(subscriptionNames.length ~/ 2),
+          reason: 'pictures further down load when they come near');
+      await tester.scrollUntilVisible(find.text('Radarbot'), 300, scrollable: list);
+      await tester.scrollUntilVisible(find.text('Search for a service'), -300, scrollable: list);
       await type(tester, 'Search for a service', 'spot');
       expect(find.text('Netflix'), findsNothing);
       await tap(tester, find.text('Spotify'));

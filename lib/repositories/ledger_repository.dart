@@ -202,19 +202,25 @@ class LedgerRepository {
   /// what was said before. What is left over stays income.
   Future<void> linkRefund(Txn refund, Map<int, int> amounts) => db.transaction(() async {
         await (db.delete(db.refunds)..where((r) => r.refundId.equals(refund.id))).go();
-        Future<Txn> read(int id) => (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
-        final from = await read(refund.id);
+        final txns = {
+          for (final t in await (db.select(db.transactions)..where((t) => t.id.isIn([refund.id, ...amounts.keys]))).get()) t.id: t,
+        };
+        final given = <int, int>{};
+        for (final r in await (db.select(db.refunds)..where((r) => r.expenseId.isIn(amounts.keys))).get()) {
+          given.update(r.expenseId, (n) => n + r.amount, ifAbsent: () => r.amount);
+        }
+        final from = txns[refund.id]!;
         if (amounts.isNotEmpty && !from.type.isIncome) throw RuleException('This transaction cannot be used here.'.tr());
         if (amounts.values.fold(0, (s, a) => s + a) > from.amount) {
           throw RuleException('This is more than the {amount} that came back.'.tr({'amount': formatMoney(from.amount, from.currency)}));
         }
         for (final MapEntry(key: id, value: amount) in amounts.entries) {
           if (amount <= 0) throw RuleException('Enter an amount above zero.'.tr());
-          final expense = await read(id);
+          final expense = txns[id]!;
           if (!expense.type.isExpense || expense.currency != from.currency) {
             throw RuleException('This transaction cannot be used here.'.tr());
           }
-          final left = expense.amount - (await _refundsOf(id)).fold<int>(0, (s, r) => s + r.amount);
+          final left = expense.amount - (given[id] ?? 0);
           if (amount > left) throw RuleException('Only {amount} is left.'.tr({'amount': formatMoney(left, expense.currency)}));
           await db.into(db.refunds).insert(RefundsCompanion.insert(refundId: refund.id, expenseId: id, amount: amount));
         }
@@ -249,12 +255,12 @@ class LedgerRepository {
     final paid = await (db.select(db.transactions)
           ..where((t) => t.debtId.isNotNull() & t.type.equalsValue(TxType.expense)))
         .get();
-    for (final p in paid.where((p) => payments.contains(p.id))) {
-      await (db.delete(db.transactions)
-            ..where((t) =>
-                t.id.equals(p.id + 1) & t.debtId.equals(p.debtId!) & t.type.equalsValue(TxType.debtOut) & t.accountId.isNull()))
-          .go();
-    }
+    await db.batch((b) {
+      for (final p in paid.where((p) => payments.contains(p.id))) {
+        b.deleteWhere(db.transactions, (t) =>
+            t.id.equals(p.id + 1) & t.debtId.equals(p.debtId!) & t.type.equalsValue(TxType.debtOut) & t.accountId.isNull());
+      }
+    });
   }
 
   Future<void> setCategory(Iterable<Txn> txns, Category category) {
@@ -319,8 +325,9 @@ class LedgerRepository {
   Future<void> checkNotFed(int account) async {
     final fed = await (db.select(db.assets)..where((x) => x.accountId.equals(account) & x.quantity.isBiggerThanValue(0))).get();
     var name = fed.firstOrNull?.name;
-    for (final d in await (db.select(db.debts)..where((x) => x.cardId.equals(account))).get()) {
-      final payments = await (db.select(db.transactions)..where((t) => t.debtId.equals(d.id))).get();
+    final plans = await (db.select(db.debts)..where((x) => x.cardId.equals(account))).get();
+    final payments = await (db.select(db.transactions)..where((t) => t.debtId.isIn(plans.map((d) => d.id)))).get();
+    for (final d in plans) {
       if (!DebtStatus(d, payments).isSettled) name ??= d.title;
     }
     if (name != null) throw RuleException('{name} uses this account. Choose another account for it first.'.tr({'name': name}));

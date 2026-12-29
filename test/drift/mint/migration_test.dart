@@ -64,7 +64,7 @@ void main() {
 
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 6);
+    await verifier.migrateAndValidate(db, 7);
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     final tables = jsonDecode(await BackupService(db).exportJson())['tables'] as Map;
     expect({for (final e in tables.entries) e.key: (e.value as List).length}, {
@@ -97,9 +97,24 @@ void main() {
     await old.close();
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 6);
+    await verifier.migrateAndValidate(db, 7);
     final budget = await db.select(db.budgets).getSingle();
     expect((budget.amount, budget.name), (500, null));
+  });
+
+  test('version 7 adds its indexes, also when some are there already, and searches use them', () async {
+    final schema = await verifier.schemaAt(6);
+    final db = MintDatabase(schema.newConnection());
+    addTearDown(db.close);
+    schema.rawDatabase.execute('CREATE INDEX txn_debt ON transactions (debt_id)');
+    await verifier.migrateAndValidate(db, 7);
+    Future<String> plan(String sql) async =>
+        (await db.customSelect('EXPLAIN QUERY PLAN $sql').get()).map((r) => r.read<String>('detail')).join('; ');
+    expect(await plan("SELECT * FROM transactions WHERE workspace_id = 1 AND LOWER(title) = 'x' AND category_id IS NOT NULL ORDER BY date DESC LIMIT 1"),
+        allOf(contains('txn_title'), isNot(contains('TEMP B-TREE'))));
+    expect(await plan('SELECT * FROM transactions WHERE debt_id = 1'), contains('txn_debt'));
+    expect(await plan('DELETE FROM txn_parts WHERE txn_id = 1'), contains('part_txn'));
+    expect(await plan("SELECT * FROM sms_items WHERE status = 'pending' ORDER BY date DESC"), contains('sms_status_date'));
   });
 
   test('internet prices wait for an answer when rates were typed before 1.9', () async {
@@ -111,7 +126,7 @@ void main() {
       final schema = await verifier.schemaAt(5);
       schema.rawDatabase.execute(setup);
       final db = MintDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 6);
+      await verifier.migrateAndValidate(db, 7);
       expect((await db.settingsDao.readSettings())['onlinePrices'], wanted, reason: setup);
       await db.close();
     }

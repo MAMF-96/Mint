@@ -3932,12 +3932,603 @@ i1.GeneratedColumn<int> _column_107(String aliasedName) =>
       $customConstraints: 'NOT NULL DEFAULT 0',
       defaultValue: const i1.CustomExpression('0'),
     );
+
+final class Schema7 extends i0.VersionedSchema {
+  Schema7({required super.database}) : super(version: 7);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    workspaces,
+    accounts,
+    categories,
+    debts,
+    circles,
+    recurringRules,
+    transactions,
+    refunds,
+    txnPhotos,
+    txnParts,
+    tags,
+    txnTags,
+    templates,
+    budgets,
+    budgetCategories,
+    captureRules,
+    assets,
+    assetPoints,
+    goals,
+    goalSources,
+    goalContributions,
+    priceItems,
+    pricePoints,
+    warranties,
+    warrantyPhotos,
+    exchangeRates,
+    settings,
+    smsItems,
+    txnWorkspaceDate,
+    txnAccount,
+    txnToAccount,
+    txnCategory,
+    txnDebt,
+    txnCircle,
+    txnRecurring,
+    txnTitle,
+    refundExpense,
+    partTxn,
+    partCategory,
+    txnTag,
+    assetPointDate,
+    goalSourceGoal,
+    goalContributionGoal,
+    smsStatusDate,
+  ];
+  late final Shape0 workspaces = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'workspaces',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_1],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape36 accounts = Shape36(
+    source: i0.VersionedTable(
+      entityName: 'accounts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_1,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_66,
+        _column_67,
+        _column_8,
+        _column_9,
+        _column_84,
+        _column_85,
+        _column_86,
+        _column_87,
+        _column_80,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape29 categories = Shape29(
+    source: i0.VersionedTable(
+      entityName: 'categories',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_1,
+        _column_10,
+        _column_11,
+        _column_88,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape37 debts = Shape37(
+    source: i0.VersionedTable(
+      entityName: 'debts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_4,
+        _column_15,
+        _column_16,
+        _column_17,
+        _column_68,
+        _column_79,
+        _column_89,
+        _column_90,
+        _column_18,
+        _column_99,
+        _column_100,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape20 circles = Shape20(
+    source: i0.VersionedTable(
+      entityName: 'circles',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_1,
+        _column_19,
+        _column_4,
+        _column_20,
+        _column_21,
+        _column_69,
+        _column_22,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 recurringRules = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'recurring_rules',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_12,
+        _column_3,
+        _column_23,
+        _column_4,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_18,
+        _column_27,
+        _column_22,
+        _column_28,
+        _column_29,
+        _column_30,
+        _column_31,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape38 transactions = Shape38(
+    source: i0.VersionedTable(
+      entityName: 'transactions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_3,
+        _column_23,
+        _column_4,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_26,
+        _column_36,
+        _column_37,
+        _column_18,
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_91,
+        _column_101,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape32 refunds = Shape32(
+    source: i0.VersionedTable(
+      entityName: 'refunds',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (refund_id, expense_id)'],
+      columns: [_column_92, _column_93, _column_23],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape21 txnPhotos = Shape21(
+    source: i0.VersionedTable(
+      entityName: 'txn_photos',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (txn_id)'],
+      columns: [_column_70, _column_59],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape39 txnParts = Shape39(
+    source: i0.VersionedTable(
+      entityName: 'txn_parts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_70, _column_26, _column_23],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape40 tags = Shape40(
+    source: i0.VersionedTable(
+      entityName: 'tags',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_2, _column_1],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape41 txnTags = Shape41(
+    source: i0.VersionedTable(
+      entityName: 'txn_tags',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (txn_id, tag_id)'],
+      columns: [_column_70, _column_102],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape42 templates = Shape42(
+    source: i0.VersionedTable(
+      entityName: 'templates',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_12,
+        _column_3,
+        _column_23,
+        _column_4,
+        _column_76,
+        _column_77,
+        _column_26,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape43 budgets = Shape43(
+    source: i0.VersionedTable(
+      entityName: 'budgets',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_41,
+        _column_23,
+        _column_42,
+        _column_71,
+        _column_94,
+        _column_82,
+        _column_103,
+        _column_104,
+        _column_105,
+        _column_106,
+        _column_107,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape23 budgetCategories = Shape23(
+    source: i0.VersionedTable(
+      entityName: 'budget_categories',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (budget_id, category_id)'],
+      columns: [_column_72, _column_73],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape24 captureRules = Shape24(
+    source: i0.VersionedTable(
+      entityName: 'capture_rules',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_74,
+        _column_75,
+        _column_26,
+        _column_76,
+        _column_77,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape27 assets = Shape27(
+    source: i0.VersionedTable(
+      entityName: 'assets',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_1,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_4,
+        _column_47,
+        _column_80,
+        _column_81,
+        _column_82,
+        _column_83,
+        _column_76,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape34 assetPoints = Shape34(
+    source: i0.VersionedTable(
+      entityName: 'asset_points',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_95,
+        _column_36,
+        _column_44,
+        _column_45,
+        _column_96,
+        _column_97,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 goals = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'goals',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_1,
+        _column_48,
+        _column_4,
+        _column_49,
+        _column_50,
+        _column_51,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape35 goalSources = Shape35(
+    source: i0.VersionedTable(
+      entityName: 'goal_sources',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_52, _column_98, _column_39],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape10 goalContributions = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'goal_contributions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_52, _column_23, _column_36],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 priceItems = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'price_items',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_2, _column_1, _column_4],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 pricePoints = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'price_points',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_53, _column_23, _column_36, _column_54],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 warranties = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'warranties',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_1,
+        _column_55,
+        _column_56,
+        _column_57,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 warrantyPhotos = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'warranty_photos',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (warranty_id)'],
+      columns: [_column_58, _column_59],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape15 exchangeRates = Shape15(
+    source: i0.VersionedTable(
+      entityName: 'exchange_rates',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (currency)'],
+      columns: [_column_4, _column_60],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape16 settings = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY ("key")'],
+      columns: [_column_61, _column_62],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape25 smsItems = Shape25(
+    source: i0.VersionedTable(
+      entityName: 'sms_items',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY ("key")'],
+      columns: [
+        _column_61,
+        _column_63,
+        _column_64,
+        _column_36,
+        _column_65,
+        _column_78,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index txnWorkspaceDate = i1.Index(
+    'txn_workspace_date',
+    'CREATE INDEX txn_workspace_date ON transactions (workspace_id, date)',
+  );
+  final i1.Index txnAccount = i1.Index(
+    'txn_account',
+    'CREATE INDEX txn_account ON transactions (account_id)',
+  );
+  final i1.Index txnToAccount = i1.Index(
+    'txn_to_account',
+    'CREATE INDEX txn_to_account ON transactions (to_account_id)',
+  );
+  final i1.Index txnCategory = i1.Index(
+    'txn_category',
+    'CREATE INDEX txn_category ON transactions (category_id)',
+  );
+  final i1.Index txnDebt = i1.Index(
+    'txn_debt',
+    'CREATE INDEX txn_debt ON transactions (debt_id)',
+  );
+  final i1.Index txnCircle = i1.Index(
+    'txn_circle',
+    'CREATE INDEX txn_circle ON transactions (circle_id)',
+  );
+  final i1.Index txnRecurring = i1.Index(
+    'txn_recurring',
+    'CREATE INDEX txn_recurring ON transactions (recurring_id)',
+  );
+  final i1.Index txnTitle = i1.Index(
+    'txn_title',
+    'CREATE INDEX txn_title ON transactions (workspace_id, lower(title), date)',
+  );
+  final i1.Index refundExpense = i1.Index(
+    'refund_expense',
+    'CREATE INDEX refund_expense ON refunds (expense_id)',
+  );
+  final i1.Index partTxn = i1.Index(
+    'part_txn',
+    'CREATE INDEX part_txn ON txn_parts (txn_id)',
+  );
+  final i1.Index partCategory = i1.Index(
+    'part_category',
+    'CREATE INDEX part_category ON txn_parts (category_id)',
+  );
+  final i1.Index txnTag = i1.Index(
+    'txn_tag',
+    'CREATE INDEX txn_tag ON txn_tags (tag_id)',
+  );
+  final i1.Index assetPointDate = i1.Index(
+    'asset_point_date',
+    'CREATE INDEX asset_point_date ON asset_points (asset_id, date)',
+  );
+  final i1.Index goalSourceGoal = i1.Index(
+    'goal_source_goal',
+    'CREATE INDEX goal_source_goal ON goal_sources (goal_id)',
+  );
+  final i1.Index goalContributionGoal = i1.Index(
+    'goal_contribution_goal',
+    'CREATE INDEX goal_contribution_goal ON goal_contributions (goal_id)',
+  );
+  final i1.Index smsStatusDate = i1.Index(
+    'sms_status_date',
+    'CREATE INDEX sms_status_date ON sms_items (status, date)',
+  );
+}
+
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
+  required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -3966,6 +4557,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from5To6(migrator, schema);
         return 6;
+      case 6:
+        final schema = Schema7(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from6To7(migrator, schema);
+        return 7;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -3978,6 +4574,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
+  required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -3985,5 +4582,6 @@ i1.OnUpgrade stepByStep({
     from3To4: from3To4,
     from4To5: from4To5,
     from5To6: from5To6,
+    from6To7: from6To7,
   ),
 );

@@ -209,9 +209,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
       await capture.saveRule(CaptureRulesCompanion.insert(
           workspaceId: ref.workspaceId, phrase: c.phrase, kind: const Value(CaptureKind.ignore)));
     }
-    for (final s in [c.sms, ?c.other?.sms]) {
-      await dao.setSmsStatus(s.key, SmsStatus.ignored);
-    }
+    await dao.ignoreSms([c.sms.key, ?c.other?.sms.key]);
     await _offerBalances();
   }
 
@@ -225,18 +223,17 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
 
   /// The payment is in Mint already, so its message is done with.
   Future<void> _same(Capture c) async {
-    final dao = ref.read(dbProvider).settingsDao;
+    await ref.read(dbProvider).settingsDao.ignoreSms([c.sms.key, ?c.other?.sms.key]);
     for (final s in [c, ?c.other]) {
-      await dao.setSmsStatus(s.sms.key, SmsStatus.ignored);
       // The other message still has to be added, so its balance counts then.
       if (c.sameAsMessage == null) _tell(s, s.matched);
     }
     await _offerBalances();
   }
 
-  Future<bool> _import(Capture c) async {
+  Future<bool> _import(Capture c, List<Category> categories, Rates rates) async {
     final added = await ref.read(settingsRepoProvider).importSms(
-        c.sms, c.parsed, c.account!, ref.read(categoriesProvider).value ?? const [], ref.read(ratesProvider),
+        c.sms, c.parsed, c.account!, categories, rates,
         type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms);
     if (added) {
       _tell(c, c.matched ?? c.account);
@@ -248,7 +245,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
   Future<void> _add(Capture c) async {
     setState(() => _adding = true);
     try {
-      await _import(c);
+      await _import(c, ref.read(categoriesProvider).value ?? const [], ref.read(ratesProvider));
     } finally {
       if (mounted) setState(() => _adding = false);
     }
@@ -260,14 +257,19 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     var added = 0;
     setState(() => _adding = true);
     try {
-      for (final c in captures) {
-        if (!_isClear(c)) continue;
-        try {
-          if (await _import(c)) added++;
-        } on RuleException catch (e) {
-          failed.add(e.message);
+      // Read out here: a stream that starts in a transaction holds it up.
+      final categories = ref.read(categoriesProvider).value ?? const <Category>[], rates = ref.read(ratesProvider);
+      // Together, so the screens behind are worked out once and not after each.
+      await ref.read(dbProvider).transaction(() async {
+        for (final c in captures) {
+          if (!_isClear(c)) continue;
+          try {
+            if (await _import(c, categories, rates)) added++;
+          } on RuleException catch (e) {
+            failed.add(e.message);
+          }
         }
-      }
+      });
     } finally {
       if (mounted) setState(() => _adding = false);
     }

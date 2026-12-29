@@ -71,6 +71,7 @@ class _CompanySheetState extends State<CompanySheet> {
       ),
     );
     return FormSheet(
+      lazy: true,
       title: widget.type == AccountType.wallet ? 'Which wallet?'.tr() : 'Which bank?'.tr(),
       children: [
         TextInput(_query, 'Search or type a name'.tr(), onChanged: (_) => setState(() {})),

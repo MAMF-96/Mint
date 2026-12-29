@@ -130,18 +130,20 @@ class BackupService {
           await db.customStatement('DELETE FROM "${t.actualTableName}"');
         }
         for (final t in db.allTables) {
-          for (final row in (tables[t.actualTableName] as List? ?? const [])) {
-            final values = (row as Map).cast<String, Object?>();
-            if (values.keys.any((k) => !t.columnsByName.containsKey(k))) {
-              throw FormatException('Unknown column in ${t.actualTableName}');
+          await db.batch((b) {
+            for (final row in (tables[t.actualTableName] as List? ?? const [])) {
+              final values = (row as Map).cast<String, Object?>();
+              if (values.keys.any((k) => !t.columnsByName.containsKey(k))) {
+                throw FormatException('Unknown column in ${t.actualTableName}');
+              }
+              if (t == db.settings && _ownedByPhone('${values['key']}')) continue;
+              b.customStatement(
+                'INSERT INTO "${t.actualTableName}" (${values.keys.map((k) => '"$k"').join(',')}) '
+                'VALUES (${List.filled(values.length, '?').join(',')})',
+                values.values.toList(),
+              );
             }
-            if (t == db.settings && _ownedByPhone('${values['key']}')) continue;
-            await db.customStatement(
-              'INSERT INTO "${t.actualTableName}" (${values.keys.map((k) => '"$k"').join(',')}) '
-              'VALUES (${List.filled(values.length, '?').join(',')})',
-              values.values.toList(),
-            );
-          }
+          });
           // Reads every row back, so bad enum names or types fail here.
           await db.select(t).get();
         }
@@ -205,7 +207,11 @@ class BackupService {
     final accounts = {for (final a in await db.select(db.accounts).get()) a.id: a};
     final categories = {for (final c in await db.select(db.categories).get()) c.id: c.name};
     final txns = await db.ledgerDao.watchTransactions(ws, TxFilter(from: from, to: to)).first;
-    final parts = await db.ledgerDao.watchParts().first, tagged = await db.ledgerDao.watchTxnTags().first;
+    final parts = <int, List<TxnPart>>{};
+    for (final p in await db.ledgerDao.watchParts().first) {
+      (parts[p.txnId] ??= []).add(p);
+    }
+    final tagged = await db.ledgerDao.watchTxnTags().first;
     final tags = {for (final t in await db.ledgerDao.watchTags(ws).first) t.id: t.name};
     return '\uFEFF${toCsv([
           csvHeader,
@@ -222,7 +228,7 @@ class BackupService {
               categories[t.categoryId] ?? '',
               t.note,
               t.uncounted ? 'no' : 'yes',
-              [for (final p in parts) if (p.txnId == t.id) '${categories[p.categoryId] ?? ''}=${moneyToInput(p.amount, t.currency)}'].join('; '),
+              [for (final p in parts[t.id] ?? const <TxnPart>[]) '${categories[p.categoryId] ?? ''}=${moneyToInput(p.amount, t.currency)}'].join('; '),
               [for (final id in tagged[t.id] ?? const <int>{}) tags[id]].join('; '),
             ],
         ])}';
@@ -364,15 +370,19 @@ class BackupService {
               for (final (i, r) in import.rows.indexed) if (!import.extras.containsKey(i)) r,
             ]));
         final ledger = LedgerRepository(db);
+        final tags = <String, int>{}, parts = <TxnPartsCompanion>[], links = <TxnTagsCompanion>[];
         for (final MapEntry(key: i, value: x) in import.extras.entries) {
           final id = await db.into(db.transactions).insert(import.rows[i]);
           for (final p in x.parts) {
-            await db.into(db.txnParts).insert(TxnPartsCompanion.insert(txnId: id, categoryId: Value(p.categoryId), amount: p.amount));
+            parts.add(TxnPartsCompanion.insert(txnId: id, categoryId: Value(p.categoryId), amount: p.amount));
           }
-          for (final tag in {for (final name in x.tags) await ledger.tag(import.rows[i].workspaceId.value, name)}) {
-            await db.into(db.txnTags).insert(TxnTagsCompanion.insert(txnId: id, tagId: tag));
+          for (final tag in {for (final name in x.tags) tags[name] ??= await ledger.tag(import.rows[i].workspaceId.value, name)}) {
+            links.add(TxnTagsCompanion.insert(txnId: id, tagId: tag));
           }
         }
+        await db.batch((b) => b
+          ..insertAll(db.txnParts, parts)
+          ..insertAll(db.txnTags, links));
       });
 
   static DateTime? _parseDate(String s) {

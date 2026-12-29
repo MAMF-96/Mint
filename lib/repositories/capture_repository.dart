@@ -39,11 +39,10 @@ class CaptureRepository {
             ? await db.into(db.captureRules).insert(values)
             : await (db.update(db.captureRules)..where((r) => r.id.equals(id))).write(values);
         final now = await db.select(db.captureRules).get();
-        for (final s in await db.settingsDao.watchPendingSms().first) {
-          if (ruleFor(now, s.sender, s.body)?.kind == CaptureKind.ignore) {
-            await db.settingsDao.setSmsStatus(s.key, SmsStatus.ignored);
-          }
-        }
+        await db.settingsDao.ignoreSms([
+          for (final s in await db.settingsDao.watchPendingSms().first)
+            if (ruleFor(now, s.sender, s.body)?.kind == CaptureKind.ignore) s.key,
+        ]);
       });
 
   Future<void> deleteRule(CaptureRule r) => (db.delete(db.captureRules)..where((x) => x.id.equals(r.id))).go();

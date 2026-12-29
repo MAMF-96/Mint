@@ -137,6 +137,12 @@ class RecurringRules extends Table with InWorkspace {
 @TableIndex(name: 'txn_workspace_date', columns: {#workspaceId, #date})
 @TableIndex(name: 'txn_account', columns: {#accountId})
 @TableIndex(name: 'txn_to_account', columns: {#toAccountId})
+@TableIndex(name: 'txn_category', columns: {#categoryId})
+@TableIndex(name: 'txn_debt', columns: {#debtId})
+@TableIndex(name: 'txn_circle', columns: {#circleId})
+@TableIndex(name: 'txn_recurring', columns: {#recurringId})
+// For LedgerDao.lastWithTitle.
+@TableIndex.sql('CREATE INDEX txn_title ON transactions (workspace_id, lower(title), date)')
 class Transactions extends Table with InWorkspace {
   TextColumn get type => textEnum<TxType>()();
   IntColumn get amount => integer()();
@@ -169,6 +175,7 @@ class Transactions extends Table with InWorkspace {
 /// Money that came in ([refundId]) for something paid before ([expenseId]).
 /// [amount] is in their currency, which is the same. It lowers that spending
 /// and is not income.
+@TableIndex(name: 'refund_expense', columns: {#expenseId})
 class Refunds extends Table {
   @ReferenceName('refundsGiven')
   IntColumn get refundId => integer().references(Transactions, #id, onDelete: KeyAction.cascade)();
@@ -182,6 +189,8 @@ class Refunds extends Table {
 /// The part of a transaction that belongs to another category than its own. What
 /// the parts leave stays with [Transactions.categoryId], so they add up to less
 /// than the transaction.
+@TableIndex(name: 'part_txn', columns: {#txnId})
+@TableIndex(name: 'part_category', columns: {#categoryId})
 class TxnParts extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get txnId => integer().references(Transactions, #id, onDelete: KeyAction.cascade)();
@@ -196,6 +205,7 @@ class Tags extends Table with InWorkspace {
   TextColumn get name => text()();
 }
 
+@TableIndex(name: 'txn_tag', columns: {#tagId})
 class TxnTags extends Table {
   IntColumn get txnId => integer().references(Transactions, #id, onDelete: KeyAction.cascade)();
   IntColumn get tagId => integer().references(Tags, #id, onDelete: KeyAction.cascade)();
@@ -304,6 +314,7 @@ class Assets extends Table with InWorkspace {
 }
 
 /// What an asset was on a day: each price typed in, purchase and sale.
+@TableIndex(name: 'asset_point_date', columns: {#assetId, #date})
 class AssetPoints extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get assetId => integer().references(Assets, #id, onDelete: KeyAction.cascade)();
@@ -333,6 +344,7 @@ class Goals extends Table with InWorkspace {
 }
 
 /// An asset or a gam'eya that counts toward a goal: one of the two is set.
+@TableIndex(name: 'goal_source_goal', columns: {#goalId})
 class GoalSources extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get goalId => integer().references(Goals, #id, onDelete: KeyAction.cascade)();
@@ -341,6 +353,7 @@ class GoalSources extends Table {
 }
 
 /// Money earmarked for a goal. It does not move between accounts.
+@TableIndex(name: 'goal_contribution_goal', columns: {#goalId})
 class GoalContributions extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get goalId => integer().references(Goals, #id, onDelete: KeyAction.cascade)();
@@ -396,6 +409,7 @@ class Settings extends Table {
 }
 
 @DataClassName('SmsItem')
+@TableIndex(name: 'sms_status_date', columns: {#status, #date})
 class SmsItems extends Table {
   /// Hash of sender, time and body, so a rescan never adds a message twice.
   TextColumn get key => text()();

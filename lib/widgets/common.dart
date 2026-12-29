@@ -372,8 +372,12 @@ Future<T?> showSheet<T>(BuildContext context, Widget child) => showModalBottomSh
 /// A form in a bottom sheet. [onSave] closes it on success; a [RuleException]
 /// is shown above the button instead.
 class FormSheet extends StatefulWidget {
-  const FormSheet({super.key, required this.title, required this.children, this.onSave, this.saveLabel = 'Save', this.onDelete, this.outcome, this.danger = false});
+  const FormSheet({super.key, required this.title, required this.children, this.onSave, this.saveLabel = 'Save', this.onDelete, this.outcome, this.danger = false, this.lazy = false});
   final String title, saveLabel;
+
+  /// Builds only what is near the screen: for long lists of pictures. A field
+  /// that scrolls away loses what it keeps to itself.
+  final bool lazy;
 
   /// The button deletes something for good, so it does not look like Save.
   final bool danger;
@@ -427,7 +431,13 @@ class _FormSheetState extends State<FormSheet> {
           ]),
           gap,
           Flexible(
-            child: SingleChildScrollView(
+            child: widget.lazy ? ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(top: 8),
+              itemCount: widget.children.length,
+              itemBuilder: (_, i) => widget.children[i],
+              separatorBuilder: (_, _) => gap,
+            ) : SingleChildScrollView(
               // Room for the first field's floating label.
               padding: const EdgeInsets.only(top: 8),
               child: Column(

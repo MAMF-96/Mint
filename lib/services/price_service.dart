@@ -59,10 +59,11 @@ class PriceService {
           final rows = await db.customSelect('SELECT DISTINCT currency FROM "${t.actualTableName}"').get();
           codes.addAll([for (final r in rows) r.read<String>('currency')]);
         }
-        for (final c in codes) {
-          if (c == base || s.typed(c)) continue;
-          if (prices.rate(c, base) case final rate?) await db.settingsDao.setRate(c, rate);
-        }
+        await db.batch((b) => b.insertAllOnConflictUpdate(db.exchangeRates, [
+              for (final c in codes)
+                if (c != base && !s.typed(c))
+                  if (prices.rate(c, base) case final rate?) ExchangeRatesCompanion.insert(currency: c, rate: rate),
+            ]));
         await planning.updatePrices({
           for (final a in await db.select(db.assets).get())
             if (a.quantity > 0 && !s.typed('${a.id}')) a.id: ?onlinePrice(a, s),

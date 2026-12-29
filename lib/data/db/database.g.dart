@@ -12807,6 +12807,58 @@ abstract class _$MintDatabase extends GeneratedDatabase {
     'txn_to_account',
     'CREATE INDEX txn_to_account ON transactions (to_account_id)',
   );
+  late final Index txnCategory = Index(
+    'txn_category',
+    'CREATE INDEX txn_category ON transactions (category_id)',
+  );
+  late final Index txnDebt = Index(
+    'txn_debt',
+    'CREATE INDEX txn_debt ON transactions (debt_id)',
+  );
+  late final Index txnCircle = Index(
+    'txn_circle',
+    'CREATE INDEX txn_circle ON transactions (circle_id)',
+  );
+  late final Index txnRecurring = Index(
+    'txn_recurring',
+    'CREATE INDEX txn_recurring ON transactions (recurring_id)',
+  );
+  late final Index txnTitle = Index(
+    'txn_title',
+    'CREATE INDEX txn_title ON transactions (workspace_id, lower(title), date)',
+  );
+  late final Index refundExpense = Index(
+    'refund_expense',
+    'CREATE INDEX refund_expense ON refunds (expense_id)',
+  );
+  late final Index partTxn = Index(
+    'part_txn',
+    'CREATE INDEX part_txn ON txn_parts (txn_id)',
+  );
+  late final Index partCategory = Index(
+    'part_category',
+    'CREATE INDEX part_category ON txn_parts (category_id)',
+  );
+  late final Index txnTag = Index(
+    'txn_tag',
+    'CREATE INDEX txn_tag ON txn_tags (tag_id)',
+  );
+  late final Index assetPointDate = Index(
+    'asset_point_date',
+    'CREATE INDEX asset_point_date ON asset_points (asset_id, date)',
+  );
+  late final Index goalSourceGoal = Index(
+    'goal_source_goal',
+    'CREATE INDEX goal_source_goal ON goal_sources (goal_id)',
+  );
+  late final Index goalContributionGoal = Index(
+    'goal_contribution_goal',
+    'CREATE INDEX goal_contribution_goal ON goal_contributions (goal_id)',
+  );
+  late final Index smsStatusDate = Index(
+    'sms_status_date',
+    'CREATE INDEX sms_status_date ON sms_items (status, date)',
+  );
   late final LedgerDao ledgerDao = LedgerDao(this as MintDatabase);
   late final PlanningDao planningDao = PlanningDao(this as MintDatabase);
   late final SettingsDao settingsDao = SettingsDao(this as MintDatabase);
@@ -12846,6 +12898,19 @@ abstract class _$MintDatabase extends GeneratedDatabase {
     txnWorkspaceDate,
     txnAccount,
     txnToAccount,
+    txnCategory,
+    txnDebt,
+    txnCircle,
+    txnRecurring,
+    txnTitle,
+    refundExpense,
+    partTxn,
+    partCategory,
+    txnTag,
+    assetPointDate,
+    goalSourceGoal,
+    goalContributionGoal,
+    smsStatusDate,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
