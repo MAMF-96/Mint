@@ -192,6 +192,14 @@ void main() {
       expect(await found(), isEmpty);
     });
 
+    test('bills before anything else', () async {
+      for (final m in [10, 11, 12]) {
+        await pay('Coffee', m, 25, amount: 8500);
+      }
+      await pay('Vodafone', 12, 20);
+      expect([for (final s in await found()) s.key], ['vodafone', 'coffee']);
+    });
+
     test('after two bills of another company', () async {
       final bills = (await db.ledgerDao.watchCategories(ws).first).firstWhere((c) => c.icon == 'bills').id;
       await pay('Electricity', 11, 20, amount: 30000, category: bills);

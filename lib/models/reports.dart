@@ -818,7 +818,7 @@ class RecurringSuggestion {
 /// The same for every payment to one company or for one title.
 String repeatKey(String title) => billerOf(title) ?? title.trim().toLowerCase();
 
-/// Finds charges that repeat, latest first: the last three with the same title and
+/// Finds charges that repeat, bills before the rest and then latest first: the last three with the same title and
 /// currency, evenly spaced, with amounts within 15% of the latest. Two are enough in
 /// a category of bills, by its icon in [icons], and one for a company that bills
 /// every month: there the amount may change. [declined] holds the keys to leave out.
@@ -832,6 +832,8 @@ List<RecurringSuggestion> detectRecurring(List<Txn> txns, List<RecurringRule> ru
     if (t.recurringId != null || t.debtId != null || known.contains(key)) continue;
     groups.putIfAbsent((key, t.currency), () => []).add(t);
   }
+  bool isBill(Txn t) => const {'subscription', 'phone', 'bills'}.contains(icons[t.categoryId]);
+  int rank(RecurringSuggestion s) => billerOf(s.last.title) != null || isBill(s.last) ? 0 : 1;
   final out = <RecurringSuggestion>[];
   for (final MapEntry(key: (key, _), value: g) in groups.entries) {
     g.sort((a, b) => b.date.compareTo(a.date));
@@ -843,7 +845,7 @@ List<RecurringSuggestion> detectRecurring(List<Txn> txns, List<RecurringRule> ru
       final last = gaps.isEmpty ? null : _frequencyOf([gaps.first]);
       if (billerOf(a.title) != null) {
         f = last ?? Frequency.monthly;
-      } else if (const {'subscription', 'phone', 'bills'}.contains(icons[a.categoryId])) {
+      } else if (isBill(a)) {
         f = last;
       }
     }
@@ -853,7 +855,7 @@ List<RecurringSuggestion> detectRecurring(List<Txn> txns, List<RecurringRule> ru
     if (daysBetween(next, now) > 10) continue;
     out.add(RecurringSuggestion(key, a, f, next));
   }
-  return out..sort((a, b) => b.last.date.compareTo(a.last.date));
+  return out..sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : b.last.date.compareTo(a.last.date));
 }
 
 Frequency? _frequencyOf(List<int> gaps) {
