@@ -43,6 +43,9 @@ class Capture {
   Txn? sameAs;
   SmsItem? sameAsMessage;
 
+  /// [sameAs] is the money that left another account, and this may be where it went.
+  bool isOtherEnd = false;
+
   bool get isTransfer => kind == CaptureKind.transfer;
   bool get isDuplicate => sameAs != null || sameAsMessage != null;
 
@@ -53,15 +56,25 @@ class Capture {
   /// half of a transfer between the user's accounts, whose other message is still to
   /// come: with one account at a bank there is none ([oneAccount]).
   bool isPlain({required bool oneAccount}) {
-    // Any app can post a notification, and anyone can write from a phone number or an
-    // email address. Banks have a name or a short code.
-    bool trusted(SmsItem s) => s.app == null && !RegExp(r'^\+?[\d ]{7,}$|@').hasMatch(s.sender.trim());
-    if (!isCertain || isDuplicate || !trusted(sms) || !(other == null || trusted(other!.sms))) return false;
+    if (!isCertain || isDuplicate || !_trusted(sms) || !(other == null || _trusted(other!.sms))) return false;
     // An offer can have the keyword and a price too, but not the number of the user's card.
     if (saysNotYet(sms.body) || !parsed.known && matched == null) return false;
     if (isTransfer || kindFromRule || parsed.shape == SmsShape.purchase || oneAccount) return true;
     return !saysTransfer(sms.body) && (kind == CaptureKind.expense ? parsed.merchant.isNotEmpty : saysEarned(sms.body));
   }
+
+  /// Money was clearly sent from [account], but maybe to another account of the user.
+  /// It is recorded as spent, and Home asks where it went.
+  bool get mayBeOwn =>
+      parsed.sure && accountsSure && account != null && !parsed.isIncome && !isDuplicate &&
+      kind != CaptureKind.income && !(kindFromRule && !isTransfer) &&
+      (parsed.shape == SmsShape.other || parsed.shape == SmsShape.ownTransfer) &&
+      (isTransfer || saysTransfer(sms.body)) &&
+      _trusted(sms) && !saysNotYet(sms.body);
+
+  /// Any app can post a notification, and anyone can write from a phone number or an
+  /// email address. Banks have a name or a short code.
+  static bool _trusted(SmsItem s) => s.app == null && !RegExp(r'^\+?[\d ]{7,}$|@').hasMatch(s.sender.trim());
 
   TxType get type => switch (kind) {
         CaptureKind.income => TxType.income,
@@ -110,13 +123,14 @@ BankSms? readMessage(List<CaptureRule> rules, String sender, String body) {
 
 /// What to propose for each waiting message, newest first. Messages under an
 /// "always ignore" rule are left out. [apart] holds the keys of messages the
-/// user said are not one transfer.
+/// user said are not one transfer, [asked] the transactions Home asks about.
 List<Capture> readCaptures({
   required List<SmsItem> items,
   required List<Account> accounts,
   required List<CaptureRule> rules,
   required List<Txn> txns,
   Set<String> apart = const {},
+  Set<int> asked = const {},
 }) {
   final open = [for (final a in accounts) if (!a.archived) a];
   final all = [
@@ -142,6 +156,9 @@ List<Capture> readCaptures({
   final paid = _withShares(txns);
   for (final c in result) {
     c.sameAs = paid.where((t) => _isSame(c, t)).firstOrNull;
+    if (c.isDuplicate) continue;
+    c.sameAs = txns.where((t) => asked.contains(t.id) && t.type == TxType.expense && _reached(c, t)).firstOrNull;
+    c.isOtherEnd = c.sameAs != null;
   }
   return result;
 }
@@ -238,6 +255,18 @@ List<Capture> _pair(List<Capture> all, Set<String> apart) {
         c,
   ];
 }
+
+/// The waiting message that may tell where the money of [t] went.
+Capture? otherEnd(Txn t, List<Capture> waiting, {Account? into}) {
+  Duration apart(Capture c) => c.sms.date.difference(t.date).abs();
+  final ends = [for (final c in waiting) if (_reached(c, t) && (into == null || c.into!.id == into.id)) c];
+  return ends.isEmpty ? null : ends.reduce((a, b) => apart(a) <= apart(b) ? a : b);
+}
+
+bool _reached(Capture c, Txn t) =>
+    c.into != null && c.outOf == null && c.into!.id != t.accountId &&
+    c.parsed.amount == t.amount && c.parsed.currency == t.currency &&
+    c.sms.date.difference(t.date).abs() <= const Duration(days: 1);
 
 const _duplicateDays = 2;
 

@@ -58,6 +58,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
         rules: ref.read(captureRulesProvider).value ?? const [],
         txns: ref.read(historyProvider).value ?? const [],
         apart: _apart,
+        asked: ref.read(settingsProvider).askTransfers,
       );
 
   @override
@@ -65,6 +66,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     for (final p in [accountsProvider, captureRulesProvider, historyProvider]) {
       ref.watch(p);
     }
+    ref.watch(settingsProvider.select((s) => s.askTransfers.join(',')));
     final captures = _read(ref.watch(pendingSmsProvider).value ?? const []);
     final certain = [for (final c in captures) if (_isClear(c)) c];
     final matched = captures.any((c) => c.matched != null || c.account != null);
@@ -153,6 +155,10 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
 
   String _sameAs(Capture c) {
     final categories = ref.watch(categoriesProvider).value ?? const <Category>[];
+    if (c.sameAs case final t? when c.isOtherEnd) {
+      final from = _accounts.where((a) => a.id == t.accountId).firstOrNull?.name.tr() ?? '';
+      return 'The same amount left {account}, {date}. One transfer between your accounts?'.tr({'account': from, 'date': shortDate(t.date)});
+    }
     if (c.sameAs case final t?) {
       final name = t.title.isNotEmpty
           ? t.title
@@ -224,7 +230,9 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
 
   /// The payment is in Mint already, so its message is done with.
   Future<void> _same(Capture c) async {
-    await ref.read(dbProvider).settingsDao.ignoreSms([c.sms.key, ?c.other?.sms.key]);
+    c.isOtherEnd
+        ? await ref.read(captureProvider).answerTransfer(c.sameAs!, c.into, ref.read(ratesProvider))
+        : await ref.read(dbProvider).settingsDao.ignoreSms([c.sms.key, ?c.other?.sms.key]);
     for (final s in [c, ?c.other]) {
       // The other message still has to be added, so its balance counts then.
       if (c.sameAsMessage == null) _tell(s, s.matched);
@@ -235,7 +243,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
   Future<bool> _import(SettingsRepository repo, Capture c, List<Category> categories, Rates rates) async {
     final added = await repo.importSms(
         c.sms, c.parsed, c.account!, categories, rates,
-        type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms);
+        type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms, ask: !c.isTransfer && c.mayBeOwn);
     if (added) {
       _tell(c, c.matched ?? c.account);
       if (c.other case final o?) _tell(o, o.matched);

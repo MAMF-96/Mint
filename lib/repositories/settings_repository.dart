@@ -127,6 +127,8 @@ class AppSettings {
       };
 
   /// The payments of zakat for the year that is not closed yet.
+  /// Transactions that may have gone to another account of the user: see TransferQuestion.
+  Set<int> get askTransfers => {for (final id in (_v['askTransfers'] ?? '').split(',')) ?int.tryParse(id)};
   Set<int> get zakatPaid => {for (final id in (_v['zakatPaid'] ?? '').split(',')) ?int.tryParse(id)};
   DateTime? get zakatDue => DateTime.tryParse(_v['zakatDue'] ?? '');
 
@@ -231,7 +233,8 @@ class SettingsRepository {
     return rows.length;
   }
 
-  /// Records each new message that leaves no doubt. The rest wait for the user. Returns how many.
+  /// Records each new message that leaves no doubt, and money sent, for which Home asks
+  /// where it went. The rest wait for the user. Returns how many.
   Future<int> addClear(AppSettings s, int ws, Rates rates) async {
     if (!s.smsImport || !s.autoSms) return 0;
     final since = s.autoSmsSince;
@@ -250,13 +253,17 @@ class SettingsRepository {
     final categories = await db.ledgerDao.watchCategories(ws).first;
     final oneAccount = accounts.where((a) => !a.archived && a.type != AccountType.cash).length == 1;
     var added = 0;
-    final plain = [for (final c in captures) if (!c.sms.date.isBefore(since) && c.isPlain(oneAccount: oneAccount)) c];
-    if (plain.isEmpty) return 0;
+    final clear = [
+      for (final c in captures)
+        if (!c.sms.date.isBefore(since))
+          if (c.isPlain(oneAccount: oneAccount)) (c, false) else if (c.mayBeOwn) (c, true),
+    ];
+    if (clear.isEmpty) return 0;
     await db.transaction(() async {
-      for (final c in plain) {
+      for (final (c, ask) in clear) {
         try {
           if (await importSms(c.sms, c.parsed, c.account!, categories, rates,
-              type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms)) {
+              type: ask ? TxType.expense : c.type, to: ask ? null : c.to, categoryId: c.categoryId, other: ask ? null : c.other?.sms, ask: ask)) {
             added++;
           }
         } on RuleException {
@@ -295,9 +302,10 @@ class SettingsRepository {
 
   /// Adds the transaction in a bank message, unless the message was already
   /// imported or ignored. Without a [type] the message decides. [other] is the
-  /// message about the receiving end of a transfer. False if nothing was added.
+  /// message about the receiving end of a transfer. With [ask], Home asks whether it
+  /// went to another account of the user. False if nothing was added.
   Future<bool> importSms(SmsItem s, BankSms p, Account account, List<Category> categories, Rates rates,
-      {TxType? type, Account? to, int? categoryId, SmsItem? other}) {
+      {TxType? type, Account? to, int? categoryId, SmsItem? other, bool ask = false}) {
     final kind = type ?? (p.isIncome ? TxType.income : TxType.expense);
     final ledger = LedgerRepository(db);
     return db.transaction(() async {
@@ -306,7 +314,7 @@ class SettingsRepository {
         throw RuleException('This message was already added or ignored.'.tr());
       }
       final chosen = categories.where((c) => c.id == categoryId && c.isIncome == kind.isIncome).firstOrNull;
-      await ledger.saveTxn(
+      final id = await ledger.saveTxn(
         workspaceId: account.workspaceId,
         type: kind,
         amount: p.amount,
@@ -319,6 +327,7 @@ class SettingsRepository {
         title: p.merchant,
         rates: rates,
       );
+      if (ask) await db.settingsDao.changeAskTransfers((ids) => ids..add(id));
       return true;
     });
   }

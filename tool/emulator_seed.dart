@@ -13,6 +13,8 @@ void main() => test('seed', () async {
       final ws = await db.ledgerDao.watchWorkspace().first;
       await db.into(db.accounts).insert(AccountsCompanion.insert(
           workspaceId: ws.id, name: 'CIB', type: AccountType.bank, currency: 'EGP', cardDigits: const Value('1122')));
+      await db.into(db.accounts).insert(AccountsCompanion.insert(
+          workspaceId: ws.id, name: 'NBE', type: AccountType.bank, currency: 'EGP', cardDigits: const Value('3344')));
       await db.into(db.captureRules).insert(
           CaptureRulesCompanion.insert(workspaceId: ws.id, phrase: 'zapped', kind: const Value(CaptureKind.expense)));
       for (final key in ['smsImport', 'liveSms']) {

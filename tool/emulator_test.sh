@@ -48,11 +48,12 @@ sms() { "$adb" emu sms send 19666 "$1"; sleep 20; }
 "$adb" shell 'kill -9 $(pidof com.mamf.mint)'; sleep 2
 sms "EGP 111 purchase at KFC with card ending 1122"
 sms "Zapped EGP 333, card 1122" # Only the keyword from emulator_seed.dart says what this is.
-recorded 111 333 # Before anything opens the app.
+sms "InstaPay: You have sent EGP 444 to AHMED ALI from your account 1122" # Home asks where it went.
+recorded 111 333 444 # Before anything opens the app.
 "$adb" shell am start -n com.mamf.mint/.MainActivity; sleep 10
 "$adb" shell input keyevent HOME; sleep 3
 sms "EGP 222 purchase at KFC with card ending 1122"
-recorded 111 222 333
+recorded 111 222 333 444
 "$adb" shell cmd statusbar expand-notifications; sleep 2
 "$adb" exec-out screencap -p > "$out/sms.png"
 "$adb" shell cmd statusbar collapse

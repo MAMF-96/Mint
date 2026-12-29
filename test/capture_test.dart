@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mint/data/db/database.dart';
+import 'package:mint/l10n/tr.dart';
 import 'package:mint/providers/lock_provider.dart';
 import 'package:mint/providers/providers.dart';
 import 'package:mint/repositories/capture_repository.dart';
@@ -14,6 +15,7 @@ import 'package:mint/repositories/settings_repository.dart';
 import 'package:mint/screens/capture_rules_screen.dart';
 import 'package:mint/screens/settings_screen.dart';
 import 'package:mint/screens/sms_review_screen.dart';
+import 'package:mint/screens/transfer_question.dart';
 import 'package:mint/services/capture.dart';
 import 'package:mint/services/text_parser.dart';
 import 'package:mint/widgets/fields.dart';
@@ -227,8 +229,9 @@ void main() {
       await message('EGP 700 withdrawn from your account 1122'); // Not clear.
       await message(body.replaceAll('1000', '300'), app: 'com.bank'); // Any app can post one.
       await message('EGP 80 purchase at KFC with card 9999'); // No such account.
-      // Each can be half of a transfer between two accounts of the user.
+      // Recorded as spent, and Home asks where it went.
       await message('InstaPay: You have sent EGP 500 to AHMED ALI from your account 1122');
+      // Can be the other half of a transfer between two accounts of the user.
       await message('EGP 600 was credited to your account 3344');
       // Nothing has moved, or it came back.
       await message('Your purchase of EGP 210 at KFC with card ending 1122 was reversed');
@@ -239,10 +242,12 @@ void main() {
       await db.settingsDao.put('autoSmsSince', '');
       expect(await run(), 0, reason: 'turned off');
       await db.settingsDao.put('autoSmsSince', '${_day.subtract(const Duration(hours: 1)).millisecondsSinceEpoch}');
-      expect(await run(), 3);
+      expect(await run(), 4);
       expect(await run(), 0);
-      expect((await db.balance(bank), await db.balance(cash)), (900000 - 100000 - 25000, 100000));
-      expect(await db.settingsDao.watchPendingSms().first, hasLength(9));
+      expect((await db.balance(bank), await db.balance(cash)), (900000 - 100000 - 25000 - 50000, 100000));
+      expect(await db.settingsDao.watchPendingSms().first, hasLength(8));
+      final sent = AppSettings(await db.settingsDao.readSettings()).askTransfers.single;
+      expect((await db.ledgerDao.watchTransactions(ws).first).firstWhere((t) => t.id == sent).amount, 50000);
       expect(AppSettings({'autoCashSince': ''}).autoSms, isFalse, reason: 'it was off for withdrawals');
     });
 
@@ -266,6 +271,74 @@ void main() {
           (TxType.income, bank.id, 200000, '', false));
       expect(await one('تم تنفيذ تحويل لحظي من حسابكم رقم 3344 بمبلغ 500.00 جم إلى Omar H* S**** رقم مرجعي 123456789012 يوم 12-25 الساعة 13:33 للمزيد اتصل بـ 19623'),
           (TxType.expense, nbe.id, 50000, 'Omar H* S****', false));
+    });
+
+    group('money sent', () {
+      const out = 'تم تنفيذ تحويل لحظي من حسابكم رقم 3344 بمبلغ 500.00 جم إلى Omar H* S**** رقم مرجعي 123456789012',
+          into = 'تم تنفيذ تحويل لحظي بمبلغ 500.00 جم إلى حسابك المنتهي بـ ********1122 من ***** برقم مرجعي 12ab';
+      late CaptureRepository capture;
+      setUp(() async {
+        capture = CaptureRepository(db);
+        await db.settingsDao.put('smsImport', 'true');
+        await db.settingsDao.put('autoSmsSince', '0');
+      });
+      Future<AppSettings> settings() async => AppSettings(await db.settingsDao.readSettings());
+      Future<int> run() async => SettingsRepository(db).addClear(await settings(), ws, egp);
+      Future<Txn> only() async => (await db.ledgerDao.watchTransactions(ws).first).single;
+      Future<List<Capture>> asked() async => readCaptures(
+          items: await db.settingsDao.watchPendingSms().first,
+          accounts: await db.ledgerDao.watchAccounts(ws).first,
+          rules: const [],
+          txns: await db.ledgerDao.watchTransactions(ws).first,
+          asked: (await settings()).askTransfers);
+
+      test('is spent until the user says it went to another account', () async {
+        await message(out);
+        expect(await run(), 1);
+        final t = await only();
+        expect((t.type, t.title, (await settings()).askTransfers.join(',')), (TxType.expense, 'Omar H* S****', '${t.id}'));
+        expect(await db.balance(nbe), -50000);
+        await message(into, at: _day.add(const Duration(minutes: 5)));
+        expect(await run(), 0, reason: 'the money that came in waits for the answer');
+        final c = (await asked()).single;
+        expect((c.isOtherEnd, c.isDuplicate, c.sameAs?.id), (true, true, t.id));
+        await capture.answerTransfer(t, bank, egp);
+        expect(((await only()).type, (await only()).toAccountId), (TxType.transfer, bank.id));
+        expect((await db.balance(nbe), await db.balance(bank)), (-50000, 50000));
+        expect(((await settings()).askTransfers.length, (await read()).length), (0, 0));
+      });
+
+      test('is asked about too when the other message was there first', () async {
+        await message(into);
+        await message(out, at: _day.add(const Duration(minutes: 5)));
+        expect(await run(), 1);
+        expect((await only()).type, TxType.expense);
+        expect(otherEnd(await only(), await read())?.into?.id, bank.id);
+      });
+
+      test('stays spent on a no, and the message about the same amount waits', () async {
+        await message(out);
+        await message(into);
+        await run();
+        await capture.answerTransfer(await only(), null, egp);
+        expect(((await only()).type, (await settings()).askTransfers.length), (TxType.expense, 0));
+        expect((await asked()).single.isDuplicate, isFalse);
+      });
+
+      test('is not counted twice when it is already income in that account', () async {
+        await message(out);
+        await run();
+        final t = await only();
+        await spend(50000, from: bank, type: TxType.income);
+        await expectLater(capture.answerTransfer(t, bank, egp), throwsA(isA<RuleException>()));
+        expect((await settings()).askTransfers, {t.id}, reason: 'the question stays');
+      });
+
+      test('is not asked about with a rule that says it is spending', () async {
+        await capture.saveRule(CaptureRulesCompanion.insert(workspaceId: ws, phrase: 'omar', kind: const Value(CaptureKind.expense)));
+        await message(out);
+        expect((await run(), (await settings()).askTransfers.length), (1, 0));
+      });
     });
 
     test('an SMS that just came is recorded, waits, or is nothing', () async {
@@ -629,6 +702,40 @@ void main() {
       expect(await txns(tester), hasLength(2));
       await tester.pumpWidget(const SizedBox());
     });
+
+    for (final arabic in [false, true]) {
+      testWidgets('Home asks whether money sent stayed with the user${arabic ? ' in Arabic' : ''}', (tester) async {
+        await tester.runAsync(() async {
+          await open();
+          await db.settingsDao.put('language', arabic ? 'ar' : 'en');
+          await db.settingsDao.put('smsImport', 'true');
+          await db.settingsDao.put('autoSmsSince', '0');
+          final now = DateTime.now();
+          await message('InstaPay: You have sent EGP 40 to AHMED ALI from your account 1122', at: now.subtract(const Duration(minutes: 9)));
+          await message('InstaPay: You have sent EGP 500 to AHMED ALI from your account 1122', at: now.subtract(const Duration(minutes: 5)));
+          await message('EGP 500 was credited to your account 3344', at: now);
+          await SettingsRepository(db).addClear(AppSettings(await db.settingsDao.readSettings()), ws, egp);
+        });
+        addTearDown(() => useArabic = false);
+        await start(tester, const Scaffold(body: TransferQuestion()), direction: arabic ? TextDirection.rtl : TextDirection.ltr);
+        String t(String key, [Map<String, Object> args = const {}]) => key.tr(args);
+        expect(find.textContaining('500'), findsOneWidget);
+        expect(find.text(t('The same amount reached {account}.', {'account': 'NBE'})), findsOneWidget);
+        await tester.tap(find.text(t('Yes, choose where to')));
+        await settle(tester);
+        expect(find.text('CIB'), findsNothing, reason: 'it came from there');
+        expect(find.text(t('The same amount arrived here')), findsOneWidget);
+        await tester.tap(find.text('NBE'));
+        await settle(tester);
+        expect(find.textContaining('40'), findsOneWidget, reason: 'the next question');
+        await tester.tap(find.text(t('No')));
+        await settle(tester);
+        expect(find.byType(FilledButton), findsNothing);
+        expect({for (final x in await txns(tester)) x.amount: x.type}, {50000: TxType.transfer, 4000: TxType.expense});
+        expect(await tester.runAsync(() => db.settingsDao.pendingSms()), isEmpty);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
 
     testWidgets('an older waiting message holds the balance offer back', (tester) async {
       await tester.runAsync(() async {

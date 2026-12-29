@@ -18,19 +18,32 @@ class SettingsDao extends DatabaseAccessor<MintDatabase> with _$SettingsDaoMixin
   Future<void> put(String key, String value) =>
       into(settings).insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value));
 
+  /// Reads and writes at once: a bank message can add one in the background.
+  Future<void> changeAskTransfers(Set<int> Function(Set<int>) change) => transaction(() async {
+        final row = await (select(settings)..where((s) => s.key.equals('askTransfers'))).getSingleOrNull();
+        final ids = {for (final id in (row?.value ?? '').split(',')) ?int.tryParse(id)};
+        await put('askTransfers', change(ids).join(','));
+      });
+
   Stream<Map<String, double>> watchRates() =>
       select(exchangeRates).watch().map((rows) => {for (final r in rows) r.currency: r.rate});
 
   Future<void> setRate(String currency, double rate) =>
       into(exchangeRates).insertOnConflictUpdate(ExchangeRatesCompanion.insert(currency: currency, rate: rate));
 
-  Stream<List<SmsItem>> watchPendingSms() => (select(smsItems)
-        ..where((s) => s.status.equalsValue(SmsStatus.pending))
-        ..orderBy([(s) => OrderingTerm.desc(s.date)]))
-      .watch()
-      // Leaves out messages queued before the parser learned to ignore them. Which keywords there are does
-      // not matter here: CaptureRepository drops what they no longer help to read.
-      .map((rows) => [for (final s in rows) if (parseBankSms(s.body, keyword: CaptureKind.expense) != null) s]);
+  SimpleSelectStatement<$SmsItemsTable, SmsItem> get _pending => select(smsItems)
+    ..where((s) => s.status.equalsValue(SmsStatus.pending))
+    ..orderBy([(s) => OrderingTerm.desc(s.date)]);
+
+  // Leaves out messages queued before the parser learned to ignore them. Which keywords there are does
+  // not matter here: CaptureRepository drops what they no longer help to read.
+  static List<SmsItem> _readable(List<SmsItem> rows) =>
+      [for (final s in rows) if (parseBankSms(s.body, keyword: CaptureKind.expense) != null) s];
+
+  Stream<List<SmsItem>> watchPendingSms() => _pending.watch().map(_readable);
+
+  /// [watchPendingSms] once, for use in a transaction.
+  Future<List<SmsItem>> pendingSms() async => _readable(await _pending.get());
 
   Future<void> addSms(List<SmsItemsCompanion> rows) =>
       batch((b) => b.insertAll(smsItems, rows, mode: InsertMode.insertOrIgnore));

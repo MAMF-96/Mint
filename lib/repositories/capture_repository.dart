@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/money.dart';
 import '../services/capture.dart';
 import '../services/capture_native.dart';
 import '../services/text_parser.dart';
@@ -64,6 +65,38 @@ class CaptureRepository {
     });
     await applySettings();
   }
+
+  // Transfers
+
+  /// Says where the money of [t] went: to the user's own account [to], or null when it
+  /// was spent. The message about its arrival, if it waits, is then done with.
+  Future<void> answerTransfer(Txn t, Account? to, Rates rates) => db.transaction(() async {
+        await db.settingsDao.changeAskTransfers((ids) => ids..remove(t.id));
+        if (to == null) return;
+        final txns = await (db.select(db.transactions)..where((x) => x.accountId.equals(to.id))).get();
+        if (txns.any((x) =>
+            x.type == TxType.income && x.amount == t.amount && x.currency == t.currency &&
+            x.date.difference(t.date).abs() <= const Duration(days: 1))) {
+          throw RuleException('The same amount is already recorded as income in {account}. Delete that income first, so it is not counted twice.'
+              .tr({'account': to.name.tr()}));
+        }
+        // As it is now: it may have been changed since the question was shown.
+        final now = await (db.select(db.transactions)..where((x) => x.id.equals(t.id))).getSingleOrNull();
+        if (now == null || now.type != TxType.expense || now.accountId == null) return;
+        await LedgerRepository(db).saveTxn(
+            id: now.id, workspaceId: now.workspaceId, type: TxType.transfer, amount: now.amount, currency: now.currency,
+            account: await db.ledgerDao.account(now.accountId!), accountAmount: now.accountAmount, toAccount: to,
+            date: now.date, title: now.title, note: now.note, rates: rates);
+        final arrived = otherEnd(
+            now,
+            into: to,
+            readCaptures(
+                items: await db.settingsDao.pendingSms(),
+                accounts: await db.select(db.accounts).get(),
+                rules: await db.select(db.captureRules).get(),
+                txns: const []));
+        if (arrived != null) await db.settingsDao.setSmsStatus(arrived.sms.key, SmsStatus.imported);
+      });
 
   // Payment notifications
 

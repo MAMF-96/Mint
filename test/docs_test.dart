@@ -319,6 +319,20 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.settings_outlined));
         await shot('settings');
+        // Started again, because screens that listen hold up what is saved outside the fake clock.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          final ws = await db.ws();
+          final bank = (await db.select(db.accounts).get()).firstWhere((a) => a.name == 'CIB');
+          final id = await LedgerRepository(db).saveTxn(
+              workspaceId: ws, type: TxType.expense, amount: 50000, currency: 'EGP', account: bank, date: DateTime.now(),
+              title: useArabic ? 'عمر حسن' : 'Omar Hassan', rates: egp);
+          await db.settingsDao.changeAskTransfers((ids) => ids..add(id));
+        });
+        await start(const HomeShell(), const AppLock(LockStatus.unlocked));
+        await scrollTo('Was this between your accounts?'.tr(), alignment: 0.3);
+        await shot('transfer');
         await tester.pumpWidget(const SizedBox());
         await start(const LockScreen(), const AppLock(LockStatus.locked, hasPin: true));
         await shot('lock');

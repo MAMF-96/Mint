@@ -30,6 +30,7 @@ import 'settings_screen.dart';
 import 'shortcuts.dart';
 import 'update_dialog.dart';
 import 'transactions_screen.dart';
+import 'transfer_question.dart';
 
 void push(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -112,6 +113,7 @@ class DashboardScreen extends ConsumerWidget {
         note: worth.owed == 0 || account != null ? null : 'You owe {amount} on cards'.tr({'amount': formatMoney(worth.owed, base)}),
       ),
       children: [
+        const TransferQuestion(),
         if (ref.watch(updateProvider).value case final update?)
           Notice(
               icon: Icons.system_update_outlined,

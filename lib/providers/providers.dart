@@ -13,6 +13,7 @@ import '../repositories/capture_repository.dart';
 import '../repositories/ledger_repository.dart';
 import '../repositories/planning_repository.dart';
 import '../repositories/settings_repository.dart';
+import '../services/capture.dart';
 import '../services/backup/backup_service.dart';
 import '../services/price_service.dart';
 import '../services/reminder_service.dart';
@@ -133,6 +134,23 @@ final photoIdsProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao
 final firstDateProvider = StreamProvider((ref) => ref.watch(dbProvider).ledgerDao.watchFirstDate(ref.watch(_ws)));
 
 final pendingSmsProvider = StreamProvider((ref) => ref.watch(dbProvider).settingsDao.watchPendingSms());
+
+/// Money sent that may have gone to another account of the user, newest first, with
+/// the account that got the same amount if a message tells.
+final transferQuestionsProvider = Provider<List<({Txn txn, Account? likely})>>((ref) {
+  final ids = ref.watch(settingsProvider.select((s) => s.askTransfers.join(',')));
+  if (ids.isEmpty) return const [];
+  final asked = {for (final id in ids.split(',')) int.parse(id)};
+  final waiting = readCaptures(
+      items: ref.watch(pendingSmsProvider).value ?? const [],
+      accounts: ref.watch(accountsProvider).value ?? const [],
+      rules: ref.watch(captureRulesProvider).value ?? const [],
+      txns: const []);
+  return [
+    for (final t in ref.watch(historyProvider).value ?? const <Txn>[])
+      if (asked.contains(t.id) && t.type == TxType.expense && t.accountId != null) (txn: t, likely: otherEnd(t, waiting)?.into),
+  ]..sort((a, b) => b.txn.date.compareTo(a.txn.date));
+});
 final captureRulesProvider = StreamProvider((ref) => ref.watch(captureProvider).watchRules());
 
 // Derived
