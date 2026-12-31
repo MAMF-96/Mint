@@ -10,6 +10,7 @@ import '../repositories/capture_repository.dart';
 import '../repositories/ledger_repository.dart';
 import '../repositories/settings_repository.dart';
 import '../services/capture.dart';
+import '../services/text_parser.dart' show saysNotYet;
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import 'accounts_screen.dart';
@@ -59,6 +60,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
         txns: ref.read(historyProvider).value ?? const [],
         apart: _apart,
         asked: ref.read(settingsProvider).askTransfers,
+        senders: ref.read(settingsProvider).smsSenders,
       );
 
   @override
@@ -66,7 +68,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     for (final p in [accountsProvider, captureRulesProvider, historyProvider]) {
       ref.watch(p);
     }
-    ref.watch(settingsProvider.select((s) => s.askTransfers.join(',')));
+    ref.watch(settingsProvider.select((s) => '${s.askTransfers}${s.smsSenders}'));
     final captures = _read(ref.watch(pendingSmsProvider).value ?? const []);
     final certain = [for (final c in captures) if (_isClear(c)) c];
     final matched = captures.any((c) => c.matched != null || c.account != null);
@@ -125,6 +127,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
         ]),
         Text([shortDate(s.date), if (s.app != null) s.sender, kind].join(' · '), style: text.bodySmall),
         if (!c.kindSure && !c.isDuplicate) _Hint(Icons.help_outline, 'Check the kind before you add it.'.tr()),
+        if (_waits(c) case final why?) _Hint(Icons.info_outline, why.tr()),
         if (c.other != null) _Hint(Icons.link, 'These two messages look like one transfer.'.tr()),
         _Body(s.body),
         if (c.other case final o?) _Body(o.sms.body),
@@ -151,6 +154,21 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     );
   }
 
+  /// Why a message was not recorded by itself, when the user can do something about it or wonders.
+  static String? _waits(Capture c) => c.isDuplicate
+      ? null
+      : c.sms.app != null
+          ? 'It waits because it came from an app, not by SMS.'
+          : saysNotYet(c.sms.body)
+              ? 'It waits because the money may not have moved.'
+              : c.side == null
+                  ? 'It waits because Mint does not know its account. Choose it once, and the next ones are recorded by themselves.'
+                  : null;
+
+  /// Records what waited only for the account just chosen.
+  static Future<void> _addClear(WidgetRef ref) =>
+      ref.read(settingsRepoProvider).addClear(ref.read(settingsProvider), ref.workspaceId, ref.read(ratesProvider));
+
   Widget _buttons(Widget a, Widget b) => Row(spacing: 8, children: [Expanded(child: a), Expanded(child: b)]);
 
   String _sameAs(Capture c) {
@@ -175,16 +193,28 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
   Future<void> _act(Future<void> Function() action) => guarded(context, action);
 
   Future<void> _review(Capture c) async {
+    Account? chosen;
     await showSheet(
         context,
         QuickEntrySheet(
             capture: c,
             onCaptured: (account, to) {
               // Without card digits, the user's choice says whose balance it is.
-              _tell(c, c.matched ?? (c.parsed.isIncome ? to ?? account : account));
+              chosen = c.parsed.isIncome ? to ?? account : account;
+              _tell(c, c.matched ?? chosen);
               if (c.other case final o?) _tell(o, o.matched);
             }));
-    if (mounted) await _act(_offerBalances);
+    if (!mounted) return;
+    await _act(() async {
+      if (chosen case final account?) {
+        final learned = await ref.read(captureProvider).learnAccount(c, account);
+        if (learned != null && mounted) {
+          toast(context, 'Next messages with {name} go to {account} by themselves.'.tr({'name': learned, 'account': account.name.tr()}));
+          await _addClear(ref);
+        }
+      }
+      await _offerBalances();
+    });
   }
 
   Future<void> _ignore(Capture c) async {
@@ -352,6 +382,7 @@ class _DigitsSheet extends ConsumerWidget {
                     subtitle: Text(a.type.label),
                     onTap: () => guarded(context, () async {
                           await ref.read(ledgerProvider).addDigits(a, digits);
+                          await _SmsReviewScreenState._addClear(ref);
                           if (context.mounted) Navigator.pop(context);
                         })),
             ListTile(

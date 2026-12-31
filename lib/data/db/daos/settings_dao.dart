@@ -45,6 +45,14 @@ class SettingsDao extends DatabaseAccessor<MintDatabase> with _$SettingsDaoMixin
   /// [watchPendingSms] once, for use in a transaction.
   Future<List<SmsItem>> pendingSms() async => _readable(await _pending.get());
 
+  /// When each SMS recorded since [from] came.
+  Future<Set<DateTime>> recordedSms(DateTime from) async => {
+        for (final s in await (select(smsItems)
+              ..where((s) => s.status.equalsValue(SmsStatus.imported) & s.app.isNull() & s.date.isBiggerOrEqualValue(from)))
+            .get())
+          s.date,
+      };
+
   Future<void> addSms(List<SmsItemsCompanion> rows) =>
       batch((b) => b.insertAll(smsItems, rows, mode: InsertMode.insertOrIgnore));
 

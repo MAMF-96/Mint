@@ -226,7 +226,7 @@ void main() {
       await message(body);
       await message('EGP 250 purchase at KFC with card 1122');
       await message('Your salary of EGP 9000 was credited to account 1122');
-      await message('EGP 700 withdrawn from your account 1122'); // Not clear.
+      await message('EGP 700 withdrawn from your account 1122'); // Home asks what it was.
       await message(body.replaceAll('1000', '300'), app: 'com.bank'); // Any app can post one.
       await message('EGP 80 purchase at KFC with card 9999'); // No such account.
       // Recorded, and Home asks about the other end.
@@ -241,12 +241,12 @@ void main() {
       await db.settingsDao.put('autoSmsSince', '');
       expect(await run(), 0, reason: 'turned off');
       await db.settingsDao.put('autoSmsSince', '${_day.subtract(const Duration(hours: 1)).millisecondsSinceEpoch}');
-      expect(await run(), 5);
+      expect(await run(), 6);
       expect(await run(), 0);
-      expect((await db.balance(bank), await db.balance(cash)), (900000 - 100000 - 25000 - 50000, 100000));
-      expect(await db.settingsDao.watchPendingSms().first, hasLength(7));
+      expect((await db.balance(bank), await db.balance(cash)), (900000 - 100000 - 25000 - 70000 - 50000, 100000));
+      expect(await db.settingsDao.watchPendingSms().first, hasLength(6));
       final asked = AppSettings(await db.settingsDao.readSettings()).askTransfers;
-      expect({for (final t in await db.ledgerDao.watchTransactions(ws).first) if (asked.contains(t.id)) t.amount}, {50000, 60000});
+      expect({for (final t in await db.ledgerDao.watchTransactions(ws).first) if (asked.contains(t.id)) t.amount}, {50000, 60000, 70000});
       expect(AppSettings({'autoCashSince': ''}).autoSms, isFalse, reason: 'it was off for withdrawals');
     });
 
@@ -270,6 +270,75 @@ void main() {
           (TxType.income, bank.id, 200000, '', false));
       expect(await one('تم تنفيذ تحويل لحظي من حسابكم رقم 3344 بمبلغ 500.00 جم إلى Omar H* S**** رقم مرجعي 123456789012 يوم 12-25 الساعة 13:33 للمزيد اتصل بـ 19623'),
           (TxType.expense, nbe.id, 50000, 'Omar H* S****', false));
+    });
+
+    group('without the card number in Mint', () {
+      const buy = 'EGP 80 purchase at KFC with card 9999';
+      setUp(() async {
+        await db.settingsDao.put('smsImport', 'true');
+        await db.settingsDao.put('autoSmsSince', '0');
+      });
+      Future<int> run() async => SettingsRepository(db).addClear(AppSettings(await db.settingsDao.readSettings()), ws, egp);
+      Future<void> noDigits(Account a) => (db.update(db.accounts)..where((x) => x.id.equals(a.id))).write(const AccountsCompanion(cardDigits: Value('')));
+
+      test('the bank that sent it says which account', () async {
+        await message(buy, sender: 'CIB');
+        expect(await run(), 0, reason: 'the account has another number, so it may be another card');
+        await noDigits(bank);
+        expect(await run(), 1);
+        await message('تم خصم 390 EGP من بطاقة الخصم المباشر عند BIM المتاح 5000 EGP', sender: 'BanK-AlAhly');
+        expect(await run(), 1);
+        expect((await db.balance(bank), await db.balance(nbe)), (-8000, -39000));
+      });
+
+      test('not for a credit card, an offer or another sender', () async {
+        await noDigits(bank);
+        await message('Your credit card #9999 was charged for EGP 90 at KFC', sender: 'CIB');
+        await message('خصم 50% عند الشراء بمبلغ 500 جنيه من BIM', sender: 'CIB');
+        await message('EGP 500 paid at our new branch', sender: 'CIB');
+        await message('EGP 70 paid at SHOP ref 123456', sender: 'SomeShop');
+        await message('تم دفع فاتورة 300 جنيه رقم العملية 12345678', sender: 'Vodafone');
+        await account('Vodafone', AccountType.wallet, '');
+        expect(await run(), 0);
+      });
+
+      test('the choice of the user is learned, by number or by sender', () async {
+        final capture = CaptureRepository(db);
+        await message(buy);
+        expect(await capture.learnAccount((await read()).single, bank), '9999');
+        expect(await run(), 1);
+        const ref = 'EGP 70 paid at SHOP ref 123456';
+        await message(ref, sender: 'MyBank');
+        final c = (await read()).single;
+        expect(c.account, isNull);
+        expect(await capture.learnAccount(c, nbe), 'MyBank');
+        expect(await run(), 1);
+        expect((await db.balance(bank), await db.balance(nbe)), (-8000, -7000));
+        expect(await capture.learnAccount(c, bank), isNull);
+        await message(ref, sender: 'MyBank', at: _day.add(const Duration(days: 5)));
+        expect(await run(), 0, reason: 'it writes about two accounts');
+      });
+
+      test('nothing is learned from the number of who got the money', () async {
+        await message('EGP 500 transferred to account 7777');
+        expect(await CaptureRepository(db).learnAccount((await read()).single, bank), isNull);
+      });
+    });
+
+    test('the same amount again is another payment, unless told within minutes', () async {
+      await db.settingsDao.put('smsImport', 'true');
+      await db.settingsDao.put('autoSmsSince', '0');
+      Future<int> run() async => SettingsRepository(db).addClear(AppSettings(await db.settingsDao.readSettings()), ws, egp);
+      const metro = 'EGP 10 purchase at METRO with card 1122';
+      await message(metro);
+      expect(await run(), 1);
+      await message(metro, at: _day.add(const Duration(minutes: 2)));
+      expect(await run(), 0);
+      await message(metro, at: _day.add(const Duration(hours: 5)));
+      expect(await run(), 1);
+      await spend(2500, title: 'Lunch', at: _day.add(const Duration(hours: 3)));
+      await message('EGP 25 purchase at KFC with card 1122', at: _day.add(const Duration(hours: 1)));
+      expect(await run(), 0, reason: 'typed by the user');
     });
 
     group('money sent or received', () {
@@ -645,6 +714,10 @@ void main() {
       await db.settingsDao.put('smsImport', 'true');
       await repo.applySettings();
       expect((native.last.arguments as Map)['liveSms'], isTrue);
+      await db.settingsDao.put('liveSms', 'false');
+      await repo.applySettings();
+      final sent = native.last.arguments as Map;
+      expect((sent['liveSms'], sent['alerts']), (true, false), reason: 'recorded without a word');
     });
 
     test('a damaged blocked list is empty', () => expect(AppSettings({'blockedApps': '[1'}).blockedApps, isEmpty));
@@ -681,7 +754,7 @@ void main() {
 
     Future<void> start(WidgetTester tester, Widget home, {TextDirection direction = TextDirection.ltr}) async {
       tester.view
-        ..physicalSize = const Size(360, 1600)
+        ..physicalSize = const Size(360, 2400)
         ..devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 1.5;
       addTearDown(tester.view.reset);
@@ -785,6 +858,33 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       });
     }
+
+    testWidgets('a waiting message says why, and choosing its account once is enough', (tester) async {
+      await tester.runAsync(() async {
+        await open();
+        await db.settingsDao.put('smsImport', 'true');
+        await db.settingsDao.put('autoSmsSince', '0');
+        for (final shop in ['KFC', 'BIM', 'ZARA']) {
+          await message('EGP 80 purchase at $shop with card 9999');
+        }
+      });
+      await start(tester, const SmsReviewScreen());
+      expect(find.textContaining('does not know its account'), findsNWidgets(3));
+      await tester.tap(find.text('Review').first);
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await settle(tester);
+      expect(await txns(tester), isEmpty, reason: 'it must be chosen');
+      await tester.tap(find.byType(AccountField).first);
+      await settle(tester);
+      await tester.tap(find.text('CIB (EGP)'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await settle(tester);
+      expect((await txns(tester)).map((t) => t.accountId), [bank.id, bank.id, bank.id]);
+      expect(find.textContaining('All caught up'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
 
     testWidgets('an older waiting message holds the balance offer back', (tester) async {
       await tester.runAsync(() async {

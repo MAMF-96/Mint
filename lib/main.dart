@@ -79,7 +79,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
   @override
   void didChangeLocales(List<Locale>? locales) => ref.invalidate(settingsProvider);
 
-  bool _refreshing = false;
+  bool _refreshing = false, _askedLive = false;
 
   /// Work due on every open: automatic transactions, new bank SMS and a
   /// request from the home-screen widget.
@@ -107,6 +107,12 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
       });
       final settings = ref.read(settingsProvider);
       if (settings.smsImport) {
+        // With SMS allowed already, Android grants this without a question. It lets Mint record while closed.
+        await _step('live messages', () async {
+          if (_askedLive || !settings.autoSms || !await Native.hasSmsPermission() || await CaptureNative.hasLiveSms()) return;
+          _askedLive = true;
+          await ref.read(lockProvider.notifier).whileAway(CaptureNative.requestLiveSms);
+        });
         // Fails when the permission was revoked: Settings shows how to fix it.
         await _step('sms', () => ref.read(settingsRepoProvider).scanSms(settings, now));
         await _step('clear messages', () async {

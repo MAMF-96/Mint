@@ -11,7 +11,8 @@ abstract final class CaptureNative {
   static const _channel = MethodChannel('mint/capture');
 
   static Future<void> configure(AppSettings s, List<String> keywords) => _channel.invokeMethod('configure', {
-        'liveSms': s.smsImport && s.liveSms,
+        'liveSms': s.smsImport && (s.liveSms || s.autoSms),
+        'alerts': s.liveSms,
         'notifications': s.notificationImport,
         'keywords': keywords,
         'blocked': s.blockedApps.keys.toList(),

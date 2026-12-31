@@ -41,6 +41,14 @@ class AppSettings {
         final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
         null => null,
       };
+  /// The account each sender of messages without a card number writes about: see [senderKey].
+  Map<String, int> get smsSenders {
+    try {
+      return (jsonDecode(_v['smsSenders'] ?? '{}') as Map).cast<String, int>().map(MapEntry.new);
+    } catch (_) {
+      return const {}; // From a damaged backup.
+    }
+  }
   bool get smsImport => _v['smsImport'] == 'true';
 
   /// Asks GitHub for a newer Mint when the app opens. Only this and [onlinePrices] go online.
@@ -252,6 +260,8 @@ class SettingsRepository {
       accounts: accounts,
       rules: await db.select(db.captureRules).get(),
       txns: await db.ledgerDao.watchTransactions(ws, TxFilter(from: since.subtract(const Duration(days: 7)))).first,
+      senders: s.smsSenders,
+      recorded: await db.settingsDao.recordedSms(since.subtract(const Duration(days: 7))),
     );
     final categories = await db.ledgerDao.watchCategories(ws).first;
     final oneAccount = accounts.where((a) => !a.archived && a.type != AccountType.cash).length == 1;

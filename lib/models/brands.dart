@@ -2,8 +2,8 @@
 /// write for them. A name that is also an everyday word is in [_wholeOnly] instead.
 const _names = <String, List<String>>{
   // Banks
-  'nbe': ['nbe', 'national bank of egypt', 'ahly bank', 'ahly savings', 'ahly current', 'ahly account', 'ahly credit', 'ahly debit', 'ahly card', 'ahly visa', 'حساب الاهلي', 'بطاقه الاهلي', 'البنك الاهلي', 'الاهلي المصري', 'بنك الاهلي'],
-  'misr': ['banque misr', 'bank misr', 'bm online', 'بنك مصر'],
+  'nbe': ['nbe', 'bank alahly', 'alahly bank', 'alahlybank', 'bankalahly', 'national bank of egypt', 'ahly bank', 'ahly savings', 'ahly current', 'ahly account', 'ahly credit', 'ahly debit', 'ahly card', 'ahly visa', 'حساب الاهلي', 'بطاقه الاهلي', 'البنك الاهلي', 'الاهلي المصري', 'بنك الاهلي'],
+  'misr': ['banque misr', 'banquemisr', 'bank misr', 'bm online', 'بنك مصر'],
   'cib': ['cib', 'commercial international bank', 'التجاري الدولي', 'سي اي بي'],
   'qnb': ['qnb', 'قطر الوطني', 'كيو ان بي'],
   'cairo': ['banque du caire', 'bank of cairo', 'cairo bank', 'bdc', 'بنك القاهره'],
@@ -31,7 +31,7 @@ const _names = <String, List<String>>{
   'aib': ['arab investment bank', 'aiib', 'بنك الاستثمار العربي'],
   'post': ['egypt post', 'post office', 'البريد المصري'],
   // Telecoms, wallets and paying later
-  'vodafone': ['vodafone', 'فودافون'],
+  'vodafone': ['vodafone', 'vodafonecash', 'vf cash', 'فودافون'],
   'orange': ['orange cash', 'orange egypt', 'orange bill', 'orange dsl', 'orange money', 'اورنج'],
   'etisalat': ['etisalat', 'e&', 'اتصالات'],
   'we': ['we pay', 'we bill', 'we mobile', 'we home', 'فاتوره وي', 'نت وي', 'باقه وي', 'we internet', 'we dsl', 'wepay', 'telecom egypt', 'te data', 'المصريه للاتصالات', 'وي باي'],
@@ -277,6 +277,17 @@ String? billerOf(String title) {
   if (RegExp('cash|money|pay\\b|كاش', caseSensitive: false).hasMatch(title)) return null;
   final brand = brandOf(title);
   return _billed.contains(brand) ? brand : null;
+}
+
+/// Companies that keep money for people. Phone companies do too, but write about bills as well.
+final _holders = {..._names.keys.takeWhile((k) => k != 'vodafone'), 'telda', 'klivvr', 'khazna', 'halan', 'paypal', 'wise', 'revolut'};
+
+/// The bank or wallet that [sender] is, judged also by what it wrote. Null for anyone else.
+String? holderOf(String sender, String body) {
+  final brand = brandOf(sender);
+  if (_holders.contains(brand)) return brand;
+  final wallet = RegExp(r'\b(?:cash|wallet)\b|محفظ|كاش', caseSensitive: false).hasMatch('$sender $body');
+  return wallet && const {'vodafone', 'orange', 'etisalat', 'we'}.contains(brand) ? brand : null;
 }
 
 /// Every logo the app must carry.

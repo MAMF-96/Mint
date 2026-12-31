@@ -278,8 +278,6 @@ const arApp = <String, String>{
   'Record clear messages by itself': 'تسجيل الرسائل الواضحة تلقائيًا',
   'New purchases, withdrawals and other clear bank SMS are recorded when they arrive. Unclear ones still wait for you.':
       'المشتريات والسحب وغيرها من رسائل البنك الجديدة الواضحة تُسجَّل فور وصولها. وتبقى غير الواضحة في انتظارك.',
-  'New purchases, withdrawals and other clear bank SMS are recorded when Mint opens. Unclear ones still wait for you.':
-      'المشتريات والسحب وغيرها من رسائل البنك الجديدة الواضحة تُسجَّل عند فتح Mint. وتبقى غير الواضحة في انتظارك.',
   'Recorded {n} bank messages.':
       'سُجّلت رسالة بنك واحدة.|سُجّلت رسالتا بنك.|سُجّلت {n} رسائل بنك.|سُجّلت {n} رسالة بنك.',
   'Mint recorded a bank message': 'سجّل Mint رسالة من البنك',
@@ -314,4 +312,8 @@ const arApp = <String, String>{
   'Do not suggest {name}': 'لا تقترح {name}',
   'Added. Change it any time in Plan, under Repeats.': 'أُضيف. يمكنك تعديله في أي وقت من الخطة، تحت «يتكرر».',
   'Add to subscriptions': 'أضف إلى الاشتراكات',
+  'It waits because it came from an app, not by SMS.': 'تنتظرك لأنها جاءت من تطبيق وليست رسالة SMS.',
+  'It waits because the money may not have moved.': 'تنتظرك لأن المال ربما لم يتحرك بعد.',
+  'It waits because Mint does not know its account. Choose it once, and the next ones are recorded by themselves.': 'تنتظرك لأن Mint لا يعرف حسابها. اختره مرة واحدة، وستُسجَّل الرسائل التالية تلقائيًا.',
+  'Next messages with {name} go to {account} by themselves.': 'الرسائل التالية التي فيها {name} ستُضاف إلى {account} تلقائيًا.',
 };

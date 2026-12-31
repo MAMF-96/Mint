@@ -66,6 +66,25 @@ class CaptureRepository {
     await applySettings();
   }
 
+  /// Remembers that messages like [c] are about [account], which the user chose for it: by the
+  /// card number in it, else by its sender. Returns what was learned, or null.
+  Future<String?> learnAccount(Capture c, Account account) async {
+    if (c.sms.app != null || c.matched != null || c.kindFromRule || account.type == AccountType.cash) return null;
+    final digits = c.parsed.cardDigits;
+    if (digits != null) {
+      // In "sent to account 1234" the number is someone else's.
+      if (c.parsed.intoCard && !c.parsed.isIncome) return null;
+      await LedgerRepository(db).addDigits(await db.ledgerDao.account(account.id), digits);
+      return digits;
+    }
+    final senders = AppSettings(await db.settingsDao.readSettings()).smsSenders;
+    final key = senderKey(c.sms);
+    if (senders[key] == account.id) return null;
+    // One that writes about two accounts tells nothing: 0 is no account.
+    await db.settingsDao.put('smsSenders', jsonEncode({...senders, key: senders.containsKey(key) ? 0 : account.id}));
+    return senders.containsKey(key) ? null : c.sms.sender.trim();
+  }
+
   // Transfers
 
   /// Says what the other end of [t] was: the user's own account [other], or null when it was
@@ -105,6 +124,7 @@ class CaptureRepository {
             items: await db.settingsDao.pendingSms(),
             accounts: await db.select(db.accounts).get(),
             rules: await db.select(db.captureRules).get(),
+            senders: AppSettings(await db.settingsDao.readSettings()).smsSenders,
             txns: const []);
         final message = otherEnd(now, waiting, account: other);
         if (message != null) await db.settingsDao.setSmsStatus(message.sms.key, SmsStatus.imported);

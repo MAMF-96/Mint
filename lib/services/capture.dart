@@ -1,4 +1,5 @@
 import '../data/db/database.dart';
+import '../models/brands.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import 'text_parser.dart';
@@ -12,6 +13,7 @@ class Capture {
     required this.kind,
     this.kindSure = true,
     this.accountsSure = true,
+    this.sideSure = true,
     this.account,
     this.to,
     this.matched,
@@ -25,6 +27,9 @@ class Capture {
   /// Never [CaptureKind.ignore].
   final CaptureKind kind;
   final bool kindSure, accountsSure, kindFromRule;
+
+  /// Whether [side] is known, though the other end of a transfer may not be.
+  final bool sideSure;
 
   /// Where the money moved or, for a transfer, where it came from.
   final Account? account;
@@ -63,12 +68,11 @@ class Capture {
     return !saysTransfer(sms.body) && (kind == CaptureKind.expense ? parsed.merchant.isNotEmpty : saysEarned(sms.body));
   }
 
-  /// Money clearly left or reached one account, but its other end may be another account
-  /// of the user. It is recorded as spent or income, and Home asks.
+  /// Money clearly left or reached one account, but what it was for or where its other end
+  /// is stays open. It is recorded as spent or income, and Home asks.
   bool get mayBeOwn =>
-      parsed.sure && parsed.known && accountsSure && side != null && !isDuplicate && !(kindFromRule && !isTransfer) &&
-      (parsed.shape == SmsShape.other || parsed.shape == SmsShape.ownTransfer) &&
-      (outOf == null || isTransfer || saysTransfer(sms.body)) &&
+      parsed.known && sideSure && side != null && !isDuplicate && !(kindFromRule && !isTransfer) &&
+      parsed.shape != SmsShape.purchase &&
       _trusted(sms) && !saysNotYet(sms.body);
 
   /// Any app can post a notification, and anyone can write from a phone number or an
@@ -126,6 +130,8 @@ BankSms? readMessage(List<CaptureRule> rules, String sender, String body) {
 /// What to propose for each waiting message, newest first. Messages under an
 /// "always ignore" rule are left out. [apart] holds the keys of messages the
 /// user said are not one transfer, [asked] the transactions Home asks about.
+/// [senders] tells whose account a sender writes about, as the user chose before, and
+/// [recorded] when the messages already added came.
 List<Capture> readCaptures({
   required List<SmsItem> items,
   required List<Account> accounts,
@@ -133,11 +139,13 @@ List<Capture> readCaptures({
   required List<Txn> txns,
   Set<String> apart = const {},
   Set<int> asked = const {},
+  Map<String, int> senders = const {},
+  Set<DateTime> recorded = const {},
 }) {
   final open = [for (final a in accounts) if (!a.archived) a];
   final all = [
     for (final s in items)
-      if (readMessage(rules, s.sender, s.body) case final p?) _propose(s, p, open, ruleFor(rules, s.sender, s.body)),
+      if (readMessage(rules, s.sender, s.body) case final p?) _propose(s, p, open, ruleFor(rules, s.sender, s.body), senders),
   ];
   // The same payment told by SMS and by the bank's app: the SMS stays.
   for (final c in all) {
@@ -157,7 +165,7 @@ List<Capture> readCaptures({
   final result = _pair(all, apart);
   final paid = _withShares(txns);
   for (final c in result) {
-    c.sameAs = paid.where((t) => _isSame(c, t)).firstOrNull;
+    c.sameAs = paid.where((t) => _isSame(c, t) && !_isAnother(c, t, recorded)).firstOrNull;
     if (c.isDuplicate) continue;
     c.sameAs = txns.where((t) => asked.contains(t.id) && _isOtherEnd(c, t)).firstOrNull;
     c.isOtherEnd = c.sameAs != null;
@@ -165,9 +173,39 @@ List<Capture> readCaptures({
   return result;
 }
 
-Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule) {
+/// The account a message without known digits is about: the one the user chose for this
+/// sender before, else the only one at the bank that sent it.
+Account? _guess(SmsItem s, BankSms p, List<Account> open, Map<String, int> senders) {
+  // Digits Mint does not know may be of another card, unless the account has none written.
+  final fits = [
+    for (final a in open)
+      if (a.type != AccountType.cash && (p.cardDigits == null || a.cardDigits.trim().isEmpty)) a,
+  ];
+  if (senders[senderKey(s)] case final id?) return fits.where((a) => a.id == id).firstOrNull;
+  final holder = holderOf(s.sender, s.body);
+  if (holder == null) return null;
+  var own = [for (final a in fits) if (brandOf(a.name) == holder) a];
+  if (own.isEmpty && open.where((a) => a.type != AccountType.cash).length == 1) {
+    own = [for (final a in fits) if (brandOf(a.name) == null) a];
+  }
+  final credit = _creditCard.hasMatch(s.body);
+  if (credit || own.length > 1) own = [for (final a in own) if ((a.type == AccountType.card) == credit) a];
+  return own.length == 1 ? own.single : null;
+}
+
+final _creditCard = RegExp(r'credit card|[إا]?ئتمان', caseSensitive: false);
+
+/// What [Capture] is remembered by when only its sender says which account it is about.
+String senderKey(SmsItem s) => s.sender.trim().toLowerCase();
+
+/// Something only a real payment has. Banks and phone companies send offers with a price too.
+final _proof = RegExp(r'\b(?:ref|reference|transaction|trx|txn)\b|مرجع|رقم (?:ال)?(?:عملية|معاملة)', caseSensitive: false);
+final _offer = RegExp(r'%|٪|\boffer|\bdiscount|\bwin\b|\bup to\b|(?<![\u0621-\u064A])(?:عرض|عروض|العرض|اكسب|اشترك|حتى)(?![\u0621-\u064A])', caseSensitive: false);
+
+Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Map<String, int> senders) {
   final firsts = _matches(open, p.cardDigits), seconds = _matches(open, p.otherDigits);
-  final first = firsts.firstOrNull, second = seconds.where((a) => a.id != first?.id).firstOrNull;
+  final guess = firsts.isEmpty && seconds.isEmpty ? _guess(s, p, open, senders) : null;
+  final first = firsts.firstOrNull ?? guess, second = seconds.where((a) => a.id != first?.id).firstOrNull;
   Account? byId(int? id) => open.where((a) => a.id == id).firstOrNull;
   // Two of the user's own accounts: whatever it is called, the money stayed.
   final bothMine = first != null && second != null && p.shape != SmsShape.purchase;
@@ -178,7 +216,9 @@ Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule) {
         _ => p.isIncome ? CaptureKind.income : CaptureKind.expense,
       };
   final matched = first ?? second;
-  var sure = firsts.length < 2 && seconds.length < 2;
+  var sure = firsts.length < 2 && seconds.length < 2 &&
+      (guess == null || !_offer.hasMatch(s.body) && (p.cardDigits != null || p.balance != null || _proof.hasMatch(s.body)));
+  final matchedSure = sure;
   Account? from = matched, to;
   if (kind == CaptureKind.transfer) {
     if (p.shape == SmsShape.withdrawal) {
@@ -212,6 +252,7 @@ Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule) {
     kindSure: rule?.kind != null || bothMine || p.sure,
     kindFromRule: rule?.kind != null,
     accountsSure: sure,
+    sideSure: sure || matchedSure && matched != null && (from ?? to)?.id == matched.id,
     account: from,
     to: to,
     matched: matched,
@@ -315,6 +356,13 @@ Iterable<Txn> _withShares(List<Txn> txns) sync* {
     if (more > 0) yield t.copyWith(amount: t.amount + more, accountAmount: t.accountAmount * (t.amount + more) ~/ t.amount);
   }
 }
+
+/// Whether [t] was [recorded] from an earlier message, so the same amount again is a second
+/// payment: at another shop, or not within minutes, as when a message is sent twice.
+bool _isAnother(Capture c, Txn t, Set<DateTime> recorded) =>
+    c.sms.app == null && (t.type == TxType.expense || t.type == TxType.income) && recorded.contains(t.date) &&
+    c.parsed.merchant.isNotEmpty && t.title.isNotEmpty &&
+    (c.parsed.merchant != t.title || c.sms.date.difference(t.date).abs() > const Duration(minutes: 10));
 
 bool _isSame(Capture c, Txn t) {
   if (daysBetween(c.sms.date, t.date).abs() > _duplicateDays) return false;

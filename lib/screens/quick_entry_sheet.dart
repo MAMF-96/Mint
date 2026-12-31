@@ -224,7 +224,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _date = capture.sms.date;
       _type = capture.type;
       // Half of a transfer is left empty rather than guessed.
-      _accountId = capture.account?.id ?? (capture.isTransfer ? null : _accountId);
+      _accountId = _proposed(capture);
       _toAccountId = capture.to?.id;
       if (_categories.any((c) => c.id == capture.categoryId && c.isIncome == _type.isIncome)) {
         _categoryId = capture.categoryId;
@@ -353,6 +353,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     });
   }
 
+  /// The only account it can be, else none: Mint remembers the one the user chooses.
+  int? _proposed(Capture c) {
+    if (c.account != null || c.isTransfer) return c.account?.id;
+    final open = [for (final a in _accounts) if (!a.archived && a.type != AccountType.cash) a];
+    return open.length == 1 ? open.single.id : null;
+  }
+
   /// What the user changed in the proposal made for a bank message, as a rule
   /// for later ones. Null when nothing worth keeping changed.
   CaptureRulesCompanion? _learned() {
@@ -361,7 +368,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final kind = _type != c.type;
     final isTransfer = _type == TxType.transfer;
     // The message's own digits find that account; a rule would only get in the way.
-    final account = _accountId != (c.account?.id ?? (c.isTransfer ? null : _accounts.where((a) => !a.archived).firstOrNull?.id)) &&
+    final account = _accountId != _proposed(c) &&
         _accountId != c.matched?.id;
     final to = isTransfer && _toAccountId != c.to?.id && _toAccountId != c.matched?.id;
     final category = !isTransfer && _categoryTouched && _categoryId != null && (kind || _categoryId != c.categoryId);

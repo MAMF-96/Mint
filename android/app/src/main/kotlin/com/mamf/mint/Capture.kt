@@ -45,6 +45,7 @@ object Capture {
             .putBoolean("notifications", notifications)
             .putStringSet("blocked", (settings["blocked"] as? List<*>).orEmpty().map { "$it" }.toSet())
             .putStringSet("keywords", (settings["keywords"] as? List<*>).orEmpty().map { "$it".trim() }.filter { it.isNotEmpty() }.toSet())
+            .putBoolean("alerts", settings["alerts"] == true)
             .putBoolean("auto", settings["auto"] == true)
             .putString("addedTitle", settings["addedTitle"] as? String)
             .putString("addedText", settings["addedText"] as? String)
@@ -114,6 +115,7 @@ object Capture {
 
     /** Says only that a bank message came. No amount and no name: it can show on the lock screen. */
     fun alert(context: Context, added: Boolean = false) {
+        if (!prefs(context).getBoolean("alerts", true)) return
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
         val words = prefs(context)
@@ -292,7 +294,7 @@ object Arrivals {
     }
 }
 
-/** Runs only when an SMS arrives and the user asked to be told. Stores nothing: the app reads the inbox itself. */
+/** Runs only when an SMS arrives and the user asked for messages to be recorded or to be told. Stores nothing: the app reads the inbox itself. */
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return

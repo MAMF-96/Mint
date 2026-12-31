@@ -228,6 +228,7 @@ class SettingsScreen extends ConsumerWidget {
             if (on && !await ref.read(lockProvider.notifier).whileAway(Native.requestSmsPermission)) {
               throw RuleException('Allow SMS for Mint in your phone settings.'.tr());
             }
+            if (on) await ref.read(lockProvider.notifier).whileAway(CaptureNative.requestLiveSms);
             await ref.read(captureProvider).setSmsImport(on);
             if (on) {
               final n = await ref.read(settingsRepoProvider).scanSms(ref.read(settingsProvider), DateTime.now());
@@ -241,10 +242,7 @@ class SettingsScreen extends ConsumerWidget {
           SwitchListTile(
               secondary: const Icon(Icons.auto_awesome_outlined),
               title: Text('Record clear messages by itself'.tr()),
-              subtitle: Text((s.liveSms
-                      ? 'New purchases, withdrawals and other clear bank SMS are recorded when they arrive. Unclear ones still wait for you.'
-                      : 'New purchases, withdrawals and other clear bank SMS are recorded when Mint opens. Unclear ones still wait for you.')
-                  .tr()),
+              subtitle: Text('New purchases, withdrawals and other clear bank SMS are recorded when they arrive. Unclear ones still wait for you.'.tr()),
               value: s.autoSms,
               onChanged: (on) => guarded(context, () async {
                     await dao.put('autoSmsSince', on ? '${DateTime.now().millisecondsSinceEpoch}' : '');

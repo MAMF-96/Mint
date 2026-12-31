@@ -146,6 +146,7 @@ final transferQuestionsProvider = Provider<List<({Txn txn, Account? likely})>>((
       items: ref.watch(pendingSmsProvider).value ?? const [],
       accounts: ref.watch(accountsProvider).value ?? const [],
       rules: ref.watch(captureRulesProvider).value ?? const [],
+      senders: ref.watch(settingsProvider).smsSenders,
       txns: const []);
   final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a};
   final open = [
