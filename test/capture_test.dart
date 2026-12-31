@@ -296,6 +296,7 @@ void main() {
         await message('Your credit card #9999 was charged for EGP 90 at KFC', sender: 'CIB');
         await message('خصم 50% عند الشراء بمبلغ 500 جنيه من BIM', sender: 'CIB');
         await message('EGP 500 paid at our new branch', sender: 'CIB');
+        await message('Now transfer EGP 70,000 per transaction with InstaPay', sender: 'CIB');
         await message('EGP 70 paid at SHOP ref 123456', sender: 'SomeShop');
         await message('تم دفع فاتورة 300 جنيه رقم العملية 12345678', sender: 'Vodafone');
         await account('Vodafone', AccountType.wallet, '');
@@ -320,8 +321,34 @@ void main() {
       });
 
       test('nothing is learned from the number of who got the money', () async {
-        await message('EGP 500 transferred to account 7777');
+        final capture = CaptureRepository(db);
+        for (final (body, learned) in [
+          ('EGP 500 transferred to account 7777', null),
+          ('EGP 500 was transferred from your account. Beneficiary account: 7777', null),
+          ('EGP 500 was transferred from your account to account 7777', null),
+          ('Your account ending with ****7777 is debited with amount EGP 500 with transfer to another account', '7777'),
+        ]) {
+          await db.delete(db.smsItems).go();
+          await message(body);
+          expect((body, await capture.learnAccount((await read()).single, bank)), (body, learned));
+        }
+      });
+
+      test('a phone company is not learned as a bank', () async {
+        const credit = 'تم خصم 10 جنيه من رصيدك. رصيدك 5 جنيه';
+        await message(credit, sender: 'Vodafone');
         expect(await CaptureRepository(db).learnAccount((await read()).single, bank), isNull);
+        await db.settingsDao.put('smsSenders', '{"vodafone": ${bank.id}}');
+        expect(await run(), 0);
+      });
+
+      test('a purchase without a number is recorded, and the choice of the user wins over the guess', () async {
+        await message('تم خصم 200 جنيه لشراء من Store', sender: 'NBE');
+        final c = (await read()).single;
+        expect((c.account?.id, c.matched), (nbe.id, null), reason: 'a guess is not a match');
+        await CaptureRepository(db).learnAccount(c, bank);
+        expect(await run(), 1);
+        expect((await db.balance(bank), await db.balance(nbe)), (-20000, 0));
       });
     });
 
@@ -332,6 +359,7 @@ void main() {
       const metro = 'EGP 10 purchase at METRO with card 1122';
       await message(metro);
       expect(await run(), 1);
+      await message('EGP 10 purchase at KFC with card 1122', at: _day.add(const Duration(minutes: 1)));
       await message(metro, at: _day.add(const Duration(minutes: 2)));
       expect(await run(), 0);
       await message(metro, at: _day.add(const Duration(hours: 5)));
@@ -864,8 +892,8 @@ void main() {
         await open();
         await db.settingsDao.put('smsImport', 'true');
         await db.settingsDao.put('autoSmsSince', '0');
-        for (final shop in ['KFC', 'BIM', 'ZARA']) {
-          await message('EGP 80 purchase at $shop with card 9999');
+        for (final (i, shop) in ['KFC', 'BIM', 'ZARA'].indexed) {
+          await message('EGP ${80 + i} purchase at $shop with card 9999');
         }
       });
       await start(tester, const SmsReviewScreen());

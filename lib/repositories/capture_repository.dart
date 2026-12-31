@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/brands.dart';
 import '../models/money.dart';
 import '../services/capture.dart';
 import '../services/capture_native.dart';
@@ -70,10 +71,15 @@ class CaptureRepository {
   /// card number in it, else by its sender. Returns what was learned, or null.
   Future<String?> learnAccount(Capture c, Account account) async {
     if (c.sms.app != null || c.matched != null || c.kindFromRule || account.type == AccountType.cash) return null;
+    if (isPhoneService(c.sms.sender, c.sms.body)) return null;
     final digits = c.parsed.cardDigits;
     if (digits != null) {
-      // In "sent to account 1234" the number is someone else's.
-      if (c.parsed.intoCard && !c.parsed.isIncome) return null;
+      // A transfer can name the account of who got the money, so there it has to say "your account".
+      if (saysTransfer(c.sms.body) &&
+          !RegExp('(?:your|حساب(?:ك|كم)|بطاقت(?:ك|كم)|محفظت(?:ك|كم))(?:(?!\\bto\\b|إلى|الى)[^.\n]){0,40}$digits', caseSensitive: false)
+              .hasMatch(asciiDigits(c.sms.body))) {
+        return null;
+      }
       await LedgerRepository(db).addDigits(await db.ledgerDao.account(account.id), digits);
       return digits;
     }

@@ -181,6 +181,7 @@ Account? _guess(SmsItem s, BankSms p, List<Account> open, Map<String, int> sende
     for (final a in open)
       if (a.type != AccountType.cash && (p.cardDigits == null || a.cardDigits.trim().isEmpty)) a,
   ];
+  if (isPhoneService(s.sender, s.body)) return null;
   if (senders[senderKey(s)] case final id?) return fits.where((a) => a.id == id).firstOrNull;
   final holder = holderOf(s.sender, s.body);
   if (holder == null) return null;
@@ -199,7 +200,9 @@ final _creditCard = RegExp(r'credit card|[إا]?ئتمان', caseSensitive: fals
 String senderKey(SmsItem s) => s.sender.trim().toLowerCase();
 
 /// Something only a real payment has. Banks and phone companies send offers with a price too.
-final _proof = RegExp(r'\b(?:ref|reference|transaction|trx|txn)\b|مرجع|رقم (?:ال)?(?:عملية|معاملة)', caseSensitive: false);
+final _proof = RegExp(
+    r'\b(?:ref|reference|transaction|trx|txn)\b\W*(?:no|number|id)?\W*[a-z]*\d{3}|(?:مرجع\S*|رقم (?:ال)?(?:عملية|معاملة))\D{0,5}\d'
+    r'|\b(?:was|were|has been|is) (?:successfully )?(?:debited|charged|credited|deducted|withdrawn)\b|(?<![\u0621-\u064A])تم (?:خصم|سحب|[إا]يداع|[إا]ضافة|شراء)', caseSensitive: false);
 final _offer = RegExp(r'%|٪|\boffer|\bdiscount|\bwin\b|\bup to\b|(?<![\u0621-\u064A])(?:عرض|عروض|العرض|اكسب|اشترك|حتى)(?![\u0621-\u064A])', caseSensitive: false);
 
 Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Map<String, int> senders) {
@@ -217,7 +220,7 @@ Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Ma
       };
   final matched = first ?? second;
   var sure = firsts.length < 2 && seconds.length < 2 &&
-      (guess == null || !_offer.hasMatch(s.body) && (p.cardDigits != null || p.balance != null || _proof.hasMatch(s.body)));
+      (guess == null || !_offer.hasMatch(s.body) && (p.cardDigits != null || p.balance != null || _proof.hasMatch(asciiDigits(s.body))));
   final matchedSure = sure;
   Account? from = matched, to;
   if (kind == CaptureKind.transfer) {
@@ -255,7 +258,7 @@ Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Ma
     sideSure: sure || matchedSure && matched != null && (from ?? to)?.id == matched.id,
     account: from,
     to: to,
-    matched: matched,
+    matched: guess == null ? matched : null,
     categoryId: rule?.categoryId,
   );
 }
@@ -358,11 +361,11 @@ Iterable<Txn> _withShares(List<Txn> txns) sync* {
 }
 
 /// Whether [t] was [recorded] from an earlier message, so the same amount again is a second
-/// payment: at another shop, or not within minutes, as when a message is sent twice.
+/// payment. Not within minutes: the bank and a wallet can both tell of one.
 bool _isAnother(Capture c, Txn t, Set<DateTime> recorded) =>
     c.sms.app == null && (t.type == TxType.expense || t.type == TxType.income) && recorded.contains(t.date) &&
     c.parsed.merchant.isNotEmpty && t.title.isNotEmpty &&
-    (c.parsed.merchant != t.title || c.sms.date.difference(t.date).abs() > const Duration(minutes: 10));
+    c.sms.date.difference(t.date).abs() > const Duration(minutes: 10);
 
 bool _isSame(Capture c, Txn t) {
   if (daysBetween(c.sms.date, t.date).abs() > _duplicateDays) return false;

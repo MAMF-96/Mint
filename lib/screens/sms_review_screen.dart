@@ -163,7 +163,9 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
               ? 'It waits because the money may not have moved.'
               : c.side == null
                   ? 'It waits because Mint does not know its account. Choose it once, and the next ones are recorded by themselves.'
-                  : null;
+                  : !c.sideSure
+                      ? 'It waits because it does not clearly say that money moved.'
+                      : null;
 
   /// Records what waited only for the account just chosen.
   static Future<void> _addClear(WidgetRef ref) =>

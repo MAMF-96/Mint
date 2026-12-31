@@ -316,4 +316,5 @@ const arApp = <String, String>{
   'It waits because the money may not have moved.': 'تنتظرك لأن المال ربما لم يتحرك بعد.',
   'It waits because Mint does not know its account. Choose it once, and the next ones are recorded by themselves.': 'تنتظرك لأن Mint لا يعرف حسابها. اختره مرة واحدة، وستُسجَّل الرسائل التالية تلقائيًا.',
   'Next messages with {name} go to {account} by themselves.': 'الرسائل التالية التي فيها {name} ستُضاف إلى {account} تلقائيًا.',
+  'It waits because it does not clearly say that money moved.': 'تنتظرك لأنها لا تقول بوضوح إن المال تحرك.',
 };

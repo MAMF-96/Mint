@@ -282,12 +282,17 @@ String? billerOf(String title) {
 /// Companies that keep money for people. Phone companies do too, but write about bills as well.
 final _holders = {..._names.keys.takeWhile((k) => k != 'vodafone'), 'telda', 'klivvr', 'khazna', 'halan', 'paypal', 'wise', 'revolut'};
 
+const _telecoms = {'vodafone', 'orange', 'etisalat', 'we'};
+
+/// Whether a phone company writes about its own service, such as credit used up or a bill.
+bool isPhoneService(String sender, String body) => _telecoms.contains(brandOf(sender)) && holderOf(sender, body) == null;
+
 /// The bank or wallet that [sender] is, judged also by what it wrote. Null for anyone else.
 String? holderOf(String sender, String body) {
   final brand = brandOf(sender);
   if (_holders.contains(brand)) return brand;
   final wallet = RegExp(r'\b(?:cash|wallet)\b|محفظ|كاش', caseSensitive: false).hasMatch('$sender $body');
-  return wallet && const {'vodafone', 'orange', 'etisalat', 'we'}.contains(brand) ? brand : null;
+  return wallet && _telecoms.contains(brand) ? brand : null;
 }
 
 /// Every logo the app must carry.
