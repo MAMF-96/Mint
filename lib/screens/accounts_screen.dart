@@ -19,6 +19,7 @@ import '../widgets/outcome.dart';
 import '../widgets/theme.dart';
 import 'add_menu.dart';
 import 'dashboard_screen.dart';
+import 'home_shell.dart';
 import 'asset_sheets.dart';
 import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
@@ -67,12 +68,6 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final warranties = [...all.where((w) => !w.expires.isBefore(today)), ...all.where((w) => w.expires.isBefore(today))];
     final skip = settings.worthSkip;
     final counted = [for (final p in WorthPart.values) if (!skip.contains(p)) p.label];
-    final look = {
-      WorthPart.money: (context.series[0], 'In your accounts, less what cards are owed'),
-      WorthPart.savings: (context.series[1], 'Certificates, gold, silver and investments'),
-      WorthPart.property: (context.series[2], 'Homes, cars and other things you own'),
-      WorthPart.debts: (context.series[3], "Loans, installments and gam'eyas"),
-    };
 
     Widget tile(Account a) {
       final balance = balances[a.id] ?? 0;
@@ -122,8 +117,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                       Icon(change < 0 ? Icons.trending_down : Icons.trending_up,
                           textDirection: TextDirection.ltr, // As the chart below: mirrored, up would look like down.
                           size: 16, color: change < 0 ? null : context.gain),
-                      Text(formatMoney(change, base, sign: true),
-                          style: text.labelLarge?.copyWith(fontSize: 13, color: change < 0 ? null : context.gain)),
+                      Flexible(
+                          child: BigMoney(formatMoney(change, base, sign: true),
+                              style: text.labelLarge?.copyWith(fontSize: 13, color: change < 0 ? null : context.gain))),
                     ]),
                   ),
                   Text('in accounts since {date}'.tr({'date': shortDate(line.first.$1)}), style: text.bodySmall),
@@ -138,6 +134,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               value: view,
               onChanged: (v) => ref.read(tabViewProvider('Wealth').notifier).show(v)),
           if (view == 0) ...[
+            const SizedBox(height: 16),
+            _WorthOverview(worth.has, worth.owes, base),
             if (line.length > 1) ...[
               const SizedBox(height: 16),
               Text('MONEY IN ACCOUNTS'.tr(), semanticsLabel: 'Money in accounts'.tr(), style: text.labelMedium),
@@ -147,26 +145,6 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               PillTabs<int>(
                   items: {1: '1M'.tr(), 3: '3M'.tr(), 12: '1Y'.tr()}, value: _months, onChanged: (m) => setState(() => _months = m)),
             ],
-            Section("What it's made of".tr(), children: [
-              for (final MapEntry(key: part, value: amount) in worth.parts.entries)
-                if (part == WorthPart.money || amount != 0)
-                  SwitchListTile(
-                    secondary: Container(
-                        width: 12, height: 12, decoration: BoxDecoration(color: look[part]!.$1, shape: BoxShape.circle)),
-                    title: Text(part.label),
-                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(formatMoney(amount, base), style: text.titleSmall),
-                      Text(look[part]!.$2.tr()),
-                    ]),
-                    value: !skip.contains(part),
-                    onChanged: (on) => ref.read(dbProvider).settingsDao.put(
-                        'worthSkip', (on ? skip.difference({part}) : {...skip, part}).map((p) => p.name).join(',')),
-                  ),
-            ]),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-              child: Text('Turn a part off to leave it out of the total.'.tr(), style: text.bodySmall),
-            ),
           ] else if (view == 1) ...[
             for (final type in AccountType.values)
               if (accounts.where((a) => a.type == type && !a.archived).toList() case final group when group.isNotEmpty)
@@ -242,6 +220,121 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             ]),
           ],
         ]);
+  }
+}
+
+/// What the user has beside what they owe, line by line.
+class _WorthOverview extends ConsumerWidget {
+  const _WorthOverview(this.has, this.owes, this.base);
+  final Map<WorthLine, int> has, owes;
+  final String base;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme, scheme = Theme.of(context).colorScheme;
+    int sum(Map<WorthLine, int> lines) => lines.values.fold(0, (a, b) => a + b);
+    final assets = sum(has), debts = sum(owes);
+    final skips = ref.watch(settingsProvider).worthSkip.isNotEmpty;
+    void open(WorthLine line) => switch (line) {
+          WorthLine.accounts || WorthLine.overdrawn || WorthLine.cards => ref.read(tabViewProvider('Wealth').notifier).show(1),
+          WorthLine.savings || WorthLine.property => ref.read(tabViewProvider('Wealth').notifier).show(2),
+          WorthLine.lent || WorthLine.loans || WorthLine.circles => HomeShell.open(context, 'Plan', view: 2),
+        };
+    Widget side(String title, int total, Color color) => Expanded(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [
+                Row(spacing: 6, children: [
+                  Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                  Expanded(child: Text(title, style: text.bodySmall)),
+                ]),
+                BigMoney(formatMoney(total, base), style: text.titleLarge),
+              ]),
+            ),
+          ),
+        );
+    Widget lines(String title, Map<WorthLine, int> of, String empty) => Section(title, children: [
+          if (sum(of) == 0) EmptyHint(skips ? 'Nothing counted here.'.tr() : empty),
+          for (final MapEntry(key: line, value: amount) in of.entries)
+            if (amount != 0)
+              ListTile(title: Text(line.label), trailing: RowMoney(formatMoney(amount, base)), onTap: () => open(line)),
+        ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+          side('Assets'.tr(), assets, context.gain),
+          side('Debts'.tr(), debts, scheme.error),
+        ]),
+      ),
+      if (assets > 0 || debts > 0) ...[
+        const SizedBox(height: 12),
+        ExcludeSemantics(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 8,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 2, children: [
+                if (assets > 0) Expanded(flex: _share(assets, debts), child: ColoredBox(color: context.gain)),
+                if (debts > 0) Expanded(flex: _share(debts, assets), child: ColoredBox(color: scheme.error)),
+              ]),
+            ),
+          ),
+        ),
+      ],
+      lines('What you have'.tr(), has, 'Accounts, savings and what you own show here.'.tr()),
+      lines('What you owe'.tr(), owes, 'No debts. Card bills, loans and installments show here.'.tr()),
+      TextButton.icon(
+          onPressed: () => showSheet(context, const _WorthPartsSheet()),
+          icon: const Icon(Icons.tune, size: 18),
+          label: Text('Choose what counts'.tr())),
+    ]);
+  }
+
+  /// [part] of both, in thousandths and never nothing.
+  static int _share(int part, int rest) => max(1, (part / (part + rest) * 1000).round());
+}
+
+/// Leaves parts out of the net worth.
+class _WorthPartsSheet extends ConsumerWidget {
+  const _WorthPartsSheet();
+
+  static const _about = {
+    WorthPart.money: 'In your accounts, less what cards are owed',
+    WorthPart.savings: 'Certificates, gold, silver and investments',
+    WorthPart.property: 'Homes, cars and other things you own',
+    WorthPart.debts: "Loans, installments and gam'eyas",
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final skip = ref.watch(settingsProvider).worthSkip;
+    final worth = ref.watch(netWorthProvider), base = ref.watch(settingsProvider).baseCurrency;
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+          Text('Choose what counts'.tr(), style: text.headlineSmall),
+          Text('Turn a part off to leave it out of the total.'.tr()),
+          Card(
+            child: Column(children: divided([
+              for (final MapEntry(key: part, value: amount) in worth.parts.entries)
+                SwitchListTile(
+                  title: Text(part.label),
+                  subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(formatMoney(amount, base), style: text.titleSmall),
+                    Text(_about[part]!.tr()),
+                  ]),
+                  value: !skip.contains(part),
+                  onChanged: (on) => ref.read(dbProvider).settingsDao.put(
+                      'worthSkip', (on ? skip.difference({part}) : {...skip, part}).map((p) => p.name).join(',')),
+                ),
+            ])),
+          ),
+        ]),
+      ),
+    );
   }
 }
 

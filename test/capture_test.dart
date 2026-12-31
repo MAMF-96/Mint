@@ -602,9 +602,9 @@ void main() {
     });
     tearDown(() => db.close());
 
-    Future<void> rule(String phrase, {CaptureKind? kind, int? category, int? account, int? to}) =>
+    Future<void> rule(String phrase, {CaptureKind? kind, int? category, int? account, int? to, int? only}) =>
         repo.saveRule(CaptureRulesCompanion.insert(
-            workspaceId: ws, phrase: phrase, kind: Value(kind), categoryId: Value(category), accountId: Value(account), toAccountId: Value(to)));
+            workspaceId: ws, phrase: phrase, kind: Value(kind), categoryId: Value(category), accountId: Value(account), toAccountId: Value(to), onlyAccountId: Value(only)));
 
     test('set the kind, category and accounts', () async {
       final fun = (await db.ledgerDao.watchCategories(ws).first).firstWhere((c) => c.icon == 'fun');
@@ -628,6 +628,59 @@ void main() {
       expect(ruleFor(rules, 'BANK', 'We were'), isNotNull);
       expect(ruleFor(rules, 'BANK', 'You were'), isNull);
       expect(ruleFor(rules, 'WE', 'فاتورة'), isNotNull);
+    });
+
+    test('of one account are only for its messages', () async {
+      await rule('zoomed', kind: CaptureKind.income, only: bank.id);
+      await message('Zoomed EGP 200 on card 1122');
+      await message('Zoomed EGP 300 on card 3344', at: _day.add(const Duration(hours: 1)));
+      await message('Zoomed EGP 400 on card 9999', at: _day.add(const Duration(hours: 2)));
+      await message('Zoomed EGP 500', at: _day.add(const Duration(hours: 3)));
+      expect([for (final c in await read()) (c.parsed.amount, c.kind, c.account?.id)],
+          [(50000, CaptureKind.income, bank.id), (20000, CaptureKind.income, bank.id)]);
+    });
+
+    test('may be the same for two accounts and mean something else', () async {
+      await rule('zoomed', kind: CaptureKind.income, only: bank.id);
+      await rule('zoomed', kind: CaptureKind.expense, only: nbe.id);
+      await rule('zoomed', kind: CaptureKind.ignore);
+      await expectLater(rule('ZOOMED', kind: CaptureKind.income, only: bank.id), completes);
+      expect(await db.select(db.captureRules).get(), hasLength(3));
+      await message('Zoomed EGP 200 on card 1122');
+      await message('Zoomed EGP 300 on card 3344', at: _day.add(const Duration(hours: 1)));
+      await message('Zoomed EGP 500', at: _day.add(const Duration(hours: 2)));
+      final [unknown, second, first] = await read();
+      expect((first.kind, second.kind), (CaptureKind.income, CaptureKind.expense));
+      expect((unknown.account, unknown.isCertain), (null, false), reason: 'the user says whose it is');
+    });
+
+    test('that only one of several accounts has suggest it, and the user confirms', () async {
+      await rule('zoomed', kind: CaptureKind.expense, only: bank.id);
+      await message('Zoomed EGP 500. Ref no 123456');
+      final c = (await read()).single;
+      expect((c.account?.id, c.isCertain, c.mayBeOwn), (bank.id, false, false));
+    });
+
+    test('of one account ignore nothing that may be of another', () async {
+      await rule('kfc', kind: CaptureKind.ignore, only: bank.id);
+      await message('EGP 200 paid at KFC');
+      await message('EGP 300 paid at KFC with card 1122', at: _day.add(const Duration(hours: 1)));
+      expect([for (final c in await read()) c.parsed.amount], [20000]);
+    });
+
+    test('learned from a message change the word its account has', () async {
+      await rule('kfc', kind: CaptureKind.expense, only: bank.id);
+      final row = CaptureRulesCompanion.insert(workspaceId: ws, phrase: 'KFC', kind: const Value(CaptureKind.income));
+      await repo.saveRule(row, learnedFrom: bank.id);
+      await repo.saveRule(row, learnedFrom: nbe.id);
+      expect({for (final r in await db.select(db.captureRules).get()) r.onlyAccountId: r.kind},
+          {bank.id: CaptureKind.income, null: CaptureKind.income});
+    });
+
+    test('of an account go with it', () async {
+      await rule('zoomed', kind: CaptureKind.income, only: nbe.id);
+      await (db.delete(db.accounts)..where((a) => a.id.equals(nbe.id))).go();
+      expect(await db.select(db.captureRules).get(), isEmpty);
     });
 
     test('ignore clears waiting messages and stops later ones', () async {
@@ -969,8 +1022,12 @@ void main() {
       });
       await start(tester, const CaptureRulesScreen());
       expect(find.text('Wallet a'), findsOneWidget);
-      await tester.tap(find.text('Add'));
+      expect(find.text('CIB'), findsOneWidget);
+      expect(find.text('Cash'), findsNothing);
+      await tester.tap(find.text('Add').first);
       await settle(tester);
+      expect(find.text('CIB (EGP)'), findsOneWidget, reason: 'its account is chosen already');
+      expect(find.text('Every account'), findsNothing);
       await tester.enterText(find.byType(TextField).first, 'Netflix');
       await tester.tap(find.text('Save'));
       await settle(tester);
@@ -987,7 +1044,7 @@ void main() {
       await settle(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await settle(tester);
-      expect(find.textContaining('No words yet'), findsOneWidget);
+      expect(find.textContaining('No words yet'), findsWidgets);
       await tester.pumpWidget(const SizedBox());
     });
 

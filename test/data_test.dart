@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mint/data/db/daos/ledger_dao.dart';
 import 'package:mint/data/db/database.dart';
 import 'package:mint/l10n/tr.dart';
+import 'package:mint/models/dates.dart';
 import 'package:mint/models/money.dart';
 import 'package:mint/models/reports.dart';
 import 'package:mint/repositories/ledger_repository.dart';
@@ -206,6 +207,47 @@ void main() {
       expect(await found(), isEmpty);
       await pay('Electricity', 12, 21, category: bills);
       expect((await found()).single.frequency, Frequency.monthly);
+    });
+
+    test('and linked to a bill with another name', () async {
+      await pay('ORANGE EGYPT 123', 11, 20);
+      await pay('ORANGE EGYPT 123', 12, 20);
+      final account = (await db.select(db.transactions).get()).first.accountId!;
+      Future<RecurringRule> bill(String title, int amount) => db.into(db.recurringRules).insertReturning(RecurringRulesCompanion.insert(
+          workspaceId: ws, title: title, type: TxType.expense, amount: amount, currency: 'EGP', accountId: account,
+          frequency: Frequency.monthly, startDate: DateTime(2026, 11, 22)));
+      final mobile = await bill('My mobile', 10000);
+      await planning.linkSuggestion((await found()).single, mobile);
+      Future<RecurringRule> now() => (db.select(db.recurringRules)..where((r) => r.id.equals(mobile.id))).getSingle();
+      var r = await now();
+      expect((r.occurrence, r.autoPost, r.amount), (2, false, 42900));
+      expect([for (final t in await db.select(db.transactions).get()) t.recurringId], [mobile.id, mobile.id]);
+      final id = await add(TxType.expense, 42900, title: 'Orange', date: DateTime(2027, 1, 21));
+      await planning.settleBill(id);
+      expect((await now()).occurrence, 3);
+
+      final links = AppSettings(await db.settingsDao.readSettings()).repeatLinks;
+      expect(links, {'orange': mobile.id});
+      final paid = [for (final t in await db.select(db.transactions).get()) t.copyWith(recurringId: const Value(null))];
+      expect(detectRecurring(paid, [await now()], DateTime(2027, 1, 25), links: links), isEmpty);
+      expect(detectRecurring(paid, const [], DateTime(2027, 1, 25), links: links), hasLength(1), reason: 'the bill was deleted');
+    });
+
+    test('and linked to a bill due on another day, which moves to the day it is paid', () async {
+      await pay('ORANGE EGYPT 123', 12, 5);
+      final account = (await db.select(db.transactions).get()).first.accountId!;
+      final mobile = await db.into(db.recurringRules).insertReturning(RecurringRulesCompanion.insert(
+          workspaceId: ws, title: 'My mobile', type: TxType.expense, amount: 42900, currency: 'EGP', accountId: account,
+          frequency: Frequency.monthly, startDate: DateTime(2026, 11, 25)));
+      await planning.linkSuggestion((await found(DateTime(2026, 12, 20))).single, mobile);
+      Future<DateTime> next() async {
+        final r = await db.select(db.recurringRules).getSingle();
+        return occurrenceDate(r.startDate, r.frequency, r.occurrence);
+      }
+
+      expect(await next(), DateTime(2027, 1, 5));
+      await planning.settleBill(await add(TxType.expense, 42900, title: 'Orange', date: DateTime(2027, 1, 6)));
+      expect(await next(), DateTime(2027, 2, 5));
     });
 
     test('and once added, the next bank message ticks it off', () async {

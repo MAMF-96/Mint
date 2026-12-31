@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
@@ -96,6 +97,10 @@ class SuggestionTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = suggestion, planning = ref.read(planningProvider);
     final name = shownTitle(s.last.title);
+    final bills = [
+      for (final r in ref.watch(rulesProvider).value ?? const <RecurringRule>[])
+        if (r.active && r.type == TxType.expense && r.currency == s.last.currency) r,
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -112,14 +117,60 @@ class SuggestionTile extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: FilledButton.tonal(
-              onPressed: () => guarded(context, () async {
-                    await planning.trackSuggestion(s);
-                    if (context.mounted) toast(context, 'Added. Change it any time in Plan, under Repeats.'.tr());
-                  }),
-              child: Text('Add to subscriptions'.tr())),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            FilledButton.tonal(
+                onPressed: () => guarded(context, () async {
+                      await planning.trackSuggestion(s);
+                      if (context.mounted) toast(context, 'Added. Change it any time in Plan, under Repeats.'.tr());
+                    }),
+                child: Text('Add to subscriptions'.tr())),
+            if (bills.isNotEmpty)
+              TextButton.icon(
+                  onPressed: () => showSheet(context, _LinkSheet(s, bills)),
+                  icon: const Icon(Icons.link, size: 18),
+                  label: Text('Link to one I already have'.tr())),
+          ]),
         ),
       ]),
+    );
+  }
+}
+
+/// Which of [bills] the payments found as [suggestion] belong to.
+class _LinkSheet extends ConsumerWidget {
+  const _LinkSheet(this.suggestion, this.bills);
+  final RecurringSuggestion suggestion;
+  final List<RecurringRule> bills;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = shownTitle(suggestion.last.title);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [
+          Text('Which one is {name}?'.tr({'name': name}), style: Theme.of(context).textTheme.headlineSmall),
+          Text('Its payments are put under the one you choose, and the next one ticks it off. Mint then waits for the payment and does not add it by itself.'.tr()),
+          Card(
+            child: Column(children: divided([
+              for (final r in bills)
+                ListTile(
+                  leading: Mark(const ('🔁', Color(0xFF06B6D4)), name: r.title),
+                  title: Text(r.title),
+                  subtitle: Text(r.frequency.label),
+                  trailing: RowMoney(formatMoney(r.amount, r.currency)),
+                  onTap: () => guarded(context, () async {
+                    await ref.read(planningProvider).linkSuggestion(suggestion, r);
+                    // Tapped twice, the page below would close too.
+                    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+                    toast(context, 'Linked to {name}'.tr({'name': r.title}));
+                    Navigator.pop(context);
+                  }),
+                ),
+            ])),
+          ),
+        ]),
+      ),
     );
   }
 }

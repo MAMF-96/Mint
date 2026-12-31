@@ -64,7 +64,7 @@ void main() {
 
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 7);
+    await verifier.migrateAndValidate(db, 8);
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     final tables = jsonDecode(await BackupService(db).exportJson())['tables'] as Map;
     expect({for (final e in tables.entries) e.key: (e.value as List).length}, {
@@ -97,9 +97,21 @@ void main() {
     await old.close();
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 7);
+    await verifier.migrateAndValidate(db, 8);
     final budget = await db.select(db.budgets).getSingle();
     expect((budget.amount, budget.name), (500, null));
+  });
+
+  test('version 8 keeps the words there are, for every account', () async {
+    final schema = await verifier.schemaAt(7);
+    schema.rawDatabase
+      ..execute("INSERT INTO workspaces (id, name) VALUES (1, 'Personal')")
+      ..execute("INSERT INTO capture_rules (workspace_id, phrase, kind) VALUES (1, 'shop', 'expense')");
+    final db = MintDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 8);
+    final word = await db.select(db.captureRules).getSingle();
+    expect((word.phrase, word.onlyAccountId), ('shop', null));
   });
 
   test('version 7 adds its indexes, also when some are there already, and searches use them', () async {
@@ -107,7 +119,7 @@ void main() {
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
     schema.rawDatabase.execute('CREATE INDEX txn_debt ON transactions (debt_id)');
-    await verifier.migrateAndValidate(db, 7);
+    await verifier.migrateAndValidate(db, 8);
     Future<String> plan(String sql) async =>
         (await db.customSelect('EXPLAIN QUERY PLAN $sql').get()).map((r) => r.read<String>('detail')).join('; ');
     expect(await plan("SELECT * FROM transactions WHERE workspace_id = 1 AND LOWER(title) = 'x' AND category_id IS NOT NULL ORDER BY date DESC LIMIT 1"),
@@ -126,7 +138,7 @@ void main() {
       final schema = await verifier.schemaAt(5);
       schema.rawDatabase.execute(setup);
       final db = MintDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 7);
+      await verifier.migrateAndValidate(db, 8);
       expect((await db.settingsDao.readSettings())['onlinePrices'], wanted, reason: setup);
       await db.close();
     }

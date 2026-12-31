@@ -396,8 +396,8 @@ class BalanceLine extends StatelessWidget {
       const SizedBox(height: 4),
       // As the chart, which runs left to right in Arabic too.
       Row(textDirection: TextDirection.ltr, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(pastDay(points.first.$1, today), style: text.bodySmall),
-        Text(pastDay(points.last.$1, today), style: text.bodySmall),
+        Flexible(child: Text(pastDay(points.first.$1, today), style: text.bodySmall)),
+        Flexible(child: Text(pastDay(points.last.$1, today), style: text.bodySmall)),
       ]),
     ]);
   }

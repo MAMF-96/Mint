@@ -70,7 +70,9 @@ To change the schema, edit `tables.dart`, raise `schemaVersion`, run `dart run d
 - A gam'eya that counts toward a goal is worth what was paid in until its money is received.
 - `AssetPoints` gets a row whenever an asset's price or quantity changes. Nothing is made up for the time before the first row.
 - `PriceService.apply` puts the downloaded prices in `ExchangeRates`, in `goldPrice` (24k gram) and in gold of a known karat and pure silver. It skips what the settings mark as `typed.<currency>`, `typed.gold` or `typed.<asset id>`. Past transactions keep the account amounts they were saved with. An asset gets one automatic point a day at most.
-- Money you can use (`moneyIn`) is open accounts only. What credit cards owe, assets, debts and archived accounts are never in it. Net worth adds the parts in `WorthPart` that are not turned off.
+- Money you can use (`moneyIn`) is open accounts only. What credit cards owe, assets, debts and archived accounts are never in it. Net worth adds the parts in `WorthPart` that are not turned off. `has` less `owes` of `netWorthProvider` is that same total.
+- A keyword with `onlyAccountId` is only looked for in messages that can be about that account (`ruleFor`). One without is for every message.
+- `repeatLinks` in the settings ties a repeat's `repeatKey` to a bill with another name.
 - Buying or selling an asset is a transfer with one side empty. Certificate interest is income, and its money coming back is not. `postDue` records both, once.
 
 ## What goes online

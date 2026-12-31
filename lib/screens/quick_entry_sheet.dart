@@ -487,7 +487,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         await db.settingsDao.setSmsStatus(other.sms.key, SmsStatus.imported);
       }
       if (_remember) {
-        if (_learned() case final rule?) await ref.read(captureProvider).saveRule(rule);
+        if (_learned() case final rule?) await ref.read(captureProvider).saveRule(rule, learnedFrom: widget.capture?.side?.id);
       }
       id = await ledger.saveTxn(
           id: e?.id,

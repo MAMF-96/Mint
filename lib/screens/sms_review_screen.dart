@@ -249,7 +249,8 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     if (go != true || !mounted) return;
     if (always) {
       await capture.saveRule(CaptureRulesCompanion.insert(
-          workspaceId: ref.workspaceId, phrase: c.phrase, kind: const Value(CaptureKind.ignore)));
+          workspaceId: ref.workspaceId, phrase: c.phrase, kind: const Value(CaptureKind.ignore)),
+          learnedFrom: c.side?.id);
     }
     await dao.ignoreSms([c.sms.key, ?c.other?.sms.key]);
     await _offerBalances();

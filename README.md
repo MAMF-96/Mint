@@ -48,6 +48,7 @@ To add anything else, tap the big **+**, then **An account, subscription or some
 The leaf gauge shows how much you can spend today and still pay this month's bills. Below it are the money you can use, what you owe on cards, your accounts and your latest transactions. Your home, car and savings are never mixed in. If your money may run out before the month ends, Mint tells you early.
 
 - **One account at a time:** tap an account, and Home shows only its balance, income, spending and transactions. To add one, tap the **+** at the end of the row.
+- **Accounts in your order:** tap **Arrange** above them, then drag them or use the arrows.
 - **Your own Home:** tap **Edit Home** at the bottom to add, hide or move cards, such as budgets, goals, subscriptions, your next income and what you own.
 
 Do not want others to see? Tap the eye to hide every amount.
@@ -90,7 +91,7 @@ Write "Netflix", "Vodafone" or the name of your bank, in English or Arabic, and 
 
 <img align="right" src="docs/images/en-transfer.png" width="210" alt="Home asks whether money you sent went to another of your accounts">
 
-Mint can read the SMS your bank sends and record the clear ones for you: purchases, cash withdrawals, card payments, salary and refunds. It does so as they arrive, even when Mint is closed. Turn on **Tell me when a bank SMS arrives** for a notification too. The rest wait for you to check and add them. Mint can also read payment notifications from bank and wallet apps. Those always wait for you. Both are off until you turn them on in **Settings**, **Bank messages**, and the messages are read only on your phone. To see what is waiting, open **Settings**, **Bank messages**, **Messages to review**. A dot on the settings icon tells you when something is waiting. If you have more than one account, money you send or receive is recorded right away, and **Home** asks whether it moved between your own accounts. Say yes and choose the other account, and it becomes a transfer, not spending or income. Say no, and it stays an expense or income. For money that came in, you can also say that someone paid you back. To check everything yourself, turn off **Record clear messages by itself**. Mint finds the account by the card number in the message, or by the bank that sent it. If it cannot tell, choose the account once, and the next ones are recorded by themselves. A waiting message can also say why it waits. If your bank uses a word Mint does not know, add it under **Keywords** and choose what it means. Mint then finds those messages too.
+Mint can read the SMS your bank sends and record the clear ones for you: purchases, cash withdrawals, card payments, salary and refunds. It does so as they arrive, even when Mint is closed. Turn on **Tell me when a bank SMS arrives** for a notification too. The rest wait for you to check and add them. Mint can also read payment notifications from bank and wallet apps. Those always wait for you. Both are off until you turn them on in **Settings**, **Bank messages**, and the messages are read only on your phone. To see what is waiting, open **Settings**, **Bank messages**, **Messages to review**. A dot on the settings icon tells you when something is waiting. If you have more than one account, money you send or receive is recorded right away, and **Home** asks whether it moved between your own accounts. Say yes and choose the other account, and it becomes a transfer, not spending or income. Say no, and it stays an expense or income. For money that came in, you can also say that someone paid you back. To check everything yourself, turn off **Record clear messages by itself**. Mint finds the account by the card number in the message, or by the bank that sent it. If it cannot tell, choose the account once, and the next ones are recorded by themselves. A waiting message can also say why it waits. If your bank uses a word Mint does not know, open **Keywords**, add it under that bank's account and choose what it means. Mint then finds those messages too. Each account has its own words, so one word can mean different things at two banks.
 
 <br clear="right">
 
@@ -100,7 +101,8 @@ Four buttons at the top split the page: **Coming up**, **Repeats**, **Debts** an
 
 <img align="right" src="docs/images/en-goals.png" width="210" alt="Debts, gam'eya and goals">
 
-- **Bills and subscriptions** with reminders. Choose from more than 100 services by their logo: Netflix, Spotify, your phone or internet company, a gym and more. Mint also notices payments that repeat and suggests them on **Home** and in **Plan**, under **Repeats**. For a phone company or a service such as Netflix, one payment is enough. Tap **Add to subscriptions**, or **✕** to not be asked again. When the next bank message tells that it was paid, Mint ticks it off.
+- **Bills and subscriptions** with reminders. Choose from more than 100 services by their logo: Netflix, Spotify, your phone or internet company, a gym and more. Mint also notices payments that repeat and suggests them on **Home** and in **Plan**, under **Repeats**. For a phone company or a service such as Netflix, one payment is enough. Tap **Add to subscriptions**, or **✕** to not be asked again. If you already follow that bill under another name, tap **Link to one I already have** and choose it. When the next bank message tells that it was paid, Mint ticks it off.
+- **See one type only:** under **Coming up**, choose income, interest, subscriptions, bills, cards, installments or gam'eyas.
 - **Calendar:** the whole month on one page. See below.
 - **Your income:** what you expect this month, what has arrived, and what you have left to spend.
 - **Debts and installments:** what you owe, what others owe you, and what is left. Pay every week, month, 3 months or year, in equal payments, payments that get smaller, or different amounts such as for a flat. Installments on a credit card go on it by themselves. Tap what you bought and who you pay, such as a phone from valU, and Mint writes the name for you.
@@ -144,7 +146,7 @@ Choose **Month**, **Budgets** or **Reports** at the top.
 
 <img align="right" src="docs/images/en-certificate.png" width="210" alt="A bank certificate with its interest and dates">
 
-Your wealth is shown in four parts, each with its own total. Turn off any part you do not want counted. Your accounts are under **Accounts**. Savings, property, warranties and zakat are under **What you own**.
+The first page shows your net worth, all you have (**Assets**) and all you owe (**Debts**), then what each is made of. Tap a line to open it. To leave a part out, tap **Choose what counts**. Your accounts are under **Accounts**. Savings, property, warranties and zakat are under **What you own**.
 
 - **Money you can use:** cash, bank accounts, cards and wallets, in any currency. You can leave an account out of the total.
 - **Savings and investments:** bank certificates, gold, silver and funds.

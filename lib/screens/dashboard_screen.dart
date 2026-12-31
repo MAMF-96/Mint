@@ -354,12 +354,16 @@ class AccountStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final balances = ref.watch(balancesProvider).value ?? const {};
-    final accounts = [for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) if (!a.archived) a];
+    final accounts = ref.watch(homeAccountsProvider);
     final selected = ref.watch(homeAccountProvider)?.id;
     if (accounts.isEmpty) return const SizedBox.shrink();
     void select(int? id) => ref.read(homeAccountIdProvider.notifier).select(id);
     final several = accounts.length > 1;
-    return Section('Accounts'.tr(), boxed: false, children: [
+    return Section('Accounts'.tr(),
+        boxed: false,
+        action: several ? 'Arrange'.tr() : null,
+        onAction: () => push(context, const ArrangeAccountsPage()),
+        children: [
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,

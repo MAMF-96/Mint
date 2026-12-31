@@ -14,14 +14,15 @@ import '../widgets/fields.dart';
 void openCaptureRules(BuildContext context) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const CaptureRulesScreen()));
 
-/// What Mint does with bank messages that contain some words.
+/// What Mint does with bank messages that contain some words, account by account.
 class CaptureRulesScreen extends ConsumerWidget {
   const CaptureRulesScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rules = ref.watch(captureRulesProvider).value ?? const [];
-    final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a.name.tr()};
+    final all = ref.watch(accountsProvider).value ?? const <Account>[];
+    final accounts = {for (final a in all) a.id: a.name.tr()};
     final categories = {for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: c.name.tr()};
     final blocked = ref.watch(settingsProvider.select((s) => s.blockedApps));
 
@@ -33,22 +34,30 @@ class CaptureRulesScreen extends ConsumerWidget {
           if (accounts[r.toAccountId] case final a?) 'To {account}'.tr({'account': a}),
         ].join(' · ');
 
+    Widget row(CaptureRule r) => ListTile(
+          title: Text(r.phrase),
+          subtitle: Text(describe(r)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => showSheet(context, CaptureRuleSheet(edit: r)),
+        );
+
     return Scaffold(
       appBar: AppBar(title: Text('Keywords'.tr())),
       body: ListView(padding: pagePadding, children: [
-        Text('Add a word your bank writes that Mint does not know, and choose what it means. You can also use the name of a shop or of the sender.'.tr()),
-        Section('Your words'.tr(), action: 'Add', onAction: () => showSheet(context, const CaptureRuleSheet()), children: [
-          if (rules.isEmpty)
-            EmptyHint('No words yet. You can also add one while you review a message.'.tr())
-          else
-            for (final r in rules)
-              ListTile(
-                title: Text(r.phrase),
-                subtitle: Text(describe(r)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => showSheet(context, CaptureRuleSheet(edit: r)),
-              ),
-        ]),
+        Text('Each account has its own words. Add a word its bank writes that Mint does not know, and choose what it means. You can also use the name of a shop or of the sender.'.tr()),
+        for (final a in all)
+          if (!a.archived && a.type != AccountType.cash || rules.any((r) => r.onlyAccountId == a.id))
+            Section(a.name.tr(), action: 'Add'.tr(), onAction: () => showSheet(context, CaptureRuleSheet(account: a.id)), children: [
+              if (!rules.any((r) => r.onlyAccountId == a.id)) EmptyHint('No words yet.'.tr()),
+              for (final r in rules) if (r.onlyAccountId == a.id) row(r),
+            ]),
+        if (!all.any((a) => !a.archived && a.type != AccountType.cash))
+          Section('Your words'.tr(), children: [EmptyHint('Add a bank account, card or wallet first. Its words go under it.'.tr())]),
+        if (rules.any((r) => r.onlyAccountId == null))
+          Section('For every account'.tr(), children: [
+            EmptyHint('These came from your answers, or from before words had an account. Tap one to give it an account.'.tr()),
+            for (final r in rules) if (r.onlyAccountId == null) row(r),
+          ]),
         if (blocked.isNotEmpty)
           Section('Apps never read'.tr(), children: [
             for (final e in blocked.entries)
@@ -66,8 +75,11 @@ class CaptureRulesScreen extends ConsumerWidget {
 }
 
 class CaptureRuleSheet extends ConsumerStatefulWidget {
-  const CaptureRuleSheet({super.key, this.edit});
+  const CaptureRuleSheet({super.key, this.edit, this.account});
   final CaptureRule? edit;
+
+  /// Whose word a new one is.
+  final int? account;
   @override
   ConsumerState<CaptureRuleSheet> createState() => _CaptureRuleSheetState();
 }
@@ -77,6 +89,7 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
   late final _phrase = TextEditingController(text: r?.phrase);
   late CaptureKind? _kind = r?.kind;
   late int? _category = r?.categoryId, _account = r?.accountId, _to = r?.toAccountId;
+  late int? _only = r == null ? widget.account : r!.onlyAccountId;
 
   @override
   void dispose() {
@@ -86,10 +99,12 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
 
   bool get _ignores => _kind == CaptureKind.ignore;
   bool get _hasCategory => !_ignores && _kind != CaptureKind.transfer;
+  /// The word's own account stands for this one, unless money moves between two.
+  bool get _hasAccount => !_ignores && (_only == null || _kind == CaptureKind.transfer);
   bool get _hasTo => _kind == null || _kind == CaptureKind.transfer;
 
   Future<void> _save() async {
-    final account = _ignores ? null : _account, to = _hasTo ? _to : null, category = _hasCategory ? _category : null;
+    final account = _hasAccount ? _account : null, to = _hasTo ? _to : null, category = _hasCategory ? _category : null;
     if (_kind == null && account == null && to == null && category == null) {
       throw RuleException('Choose what the word means.'.tr());
     }
@@ -102,6 +117,7 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
           categoryId: Value(category),
           accountId: Value(account),
           toAccountId: Value(to),
+          onlyAccountId: Value(_only),
         ));
     await _look();
   }
@@ -137,6 +153,13 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
             },
       children: [
         TextInput(_phrase, 'Words in the message or its sender'.tr(), hint: 'Netflix'),
+        AccountField(
+            label: 'Only in messages about'.tr(),
+            accounts: accounts,
+            selected: _only,
+            // Only one that has no account yet can stay without.
+            none: r != null && r!.onlyAccountId == null ? 'Every account'.tr() : null,
+            onChanged: (v) => setState(() => _only = v)),
         if (_kind == null)
           Text('If Mint does not find messages with this word, choose Expense, Income or Transfer.'.tr(),
               style: Theme.of(context).textTheme.bodySmall),
@@ -156,7 +179,7 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
               value: _category,
               items: {null: 'No change'.tr(), ...categories},
               onChanged: (v) => setState(() => _category = v)),
-        if (!_ignores)
+        if (_hasAccount)
           AccountField(
               label: (_kind == CaptureKind.transfer ? 'From account' : 'Account').tr(),
               accounts: accounts,

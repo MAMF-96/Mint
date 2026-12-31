@@ -134,6 +134,22 @@ enum WorthPart {
   String get label => _label.tr();
 }
 
+/// The lines of what is had and owed in Wealth.
+enum WorthLine {
+  accounts('Money in accounts'),
+  savings('Savings & investments'),
+  property('Property & belongings'),
+  lent('Owed to you'),
+  overdrawn('Accounts below zero'),
+  cards('Credit cards'),
+  loans('Installments & loans'),
+  circles("Gam'eyas");
+
+  const WorthLine(this._label);
+  final String _label;
+  String get label => _label.tr();
+}
+
 enum AssetKind {
   gold('Gold', 'grams', WorthPart.savings),
   silver('Silver', 'grams', WorthPart.savings),

@@ -29,11 +29,17 @@ class CaptureRepository {
 
   /// Inserts, or changes the rule with the same id or phrase. A rule that
   /// ignores also takes the messages it covers off the waiting list.
-  Future<void> saveRule(CaptureRulesCompanion row) => db.transaction(() async {
+  /// [learnedFrom]: the account of the message that taught it. Its own word is changed, if it
+  /// has that one, or it would go before what was learned.
+  Future<void> saveRule(CaptureRulesCompanion row, {int? learnedFrom}) => db.transaction(() async {
         final phrase = row.phrase.value.trim();
         if (phrase.length < 2) throw RuleException('Enter at least two letters to look for.'.tr());
         final rules = await db.select(db.captureRules).get();
-        final same = rules.where((r) => r.phrase.toLowerCase() == phrase.toLowerCase()).firstOrNull;
+        if (learnedFrom != null && rules.any((r) => r.onlyAccountId == learnedFrom && r.phrase.toLowerCase() == phrase.toLowerCase())) {
+          row = row.copyWith(onlyAccountId: Value(learnedFrom));
+        }
+        final same = rules.where((r) => 
+            r.phrase.toLowerCase() == phrase.toLowerCase() && r.onlyAccountId == row.onlyAccountId.value).firstOrNull;
         final id = row.id.present ? row.id.value : same?.id;
         if (same != null && same.id != id) throw RuleException('“{phrase}” is already there.'.tr({'phrase': phrase}));
         final values = row.copyWith(id: const Value.absent(), phrase: Value(phrase));
@@ -46,14 +52,17 @@ class CaptureRepository {
   /// Puts the waiting messages in step with the keywords, and has the inbox read again for older ones.
   Future<void> _followRules() async {
     final now = await db.select(db.captureRules).get();
+    final accounts = await db.select(db.accounts).get();
+    final senders = AppSettings(await db.settingsDao.readSettings()).smsSenders;
     final waiting = await db.settingsDao.watchPendingSms().first;
+    bool ignored(SmsItem s) => ruleFor(now, s.sender, s.body, accounts: accounts, senders: senders)?.kind == CaptureKind.ignore;
     await db.settingsDao.ignoreSms([
       for (final s in waiting)
-        if (ruleFor(now, s.sender, s.body)?.kind == CaptureKind.ignore) s.key,
+        if (ignored(s)) s.key,
     ]);
     final lost = [
       for (final s in waiting)
-        if (ruleFor(now, s.sender, s.body)?.kind != CaptureKind.ignore && readMessage(now, s.sender, s.body) == null) s.key,
+        if (!ignored(s) && readMessage(now, s.sender, s.body, accounts: accounts, senders: senders) == null) s.key,
     ];
     if (lost.isNotEmpty) await (db.delete(db.smsItems)..where((s) => s.key.isIn(lost))).go();
     await db.settingsDao.put('smsScannedTo', '');
@@ -151,7 +160,8 @@ class CaptureRepository {
     final lines = await CaptureNative.readNotifications();
     if (lines.isEmpty) return;
     final rules = await db.select(db.captureRules).get();
-    final blocked = AppSettings(await db.settingsDao.readSettings()).blockedApps;
+    final accounts = await db.select(db.accounts).get();
+    final AppSettings(blockedApps: blocked, smsSenders: senders) = AppSettings(await db.settingsDao.readSettings());
     final rows = <SmsItemsCompanion>[];
     for (final line in lines) {
       final Map n;
@@ -161,7 +171,8 @@ class CaptureRepository {
         continue; // Cut off by a crash.
       }
       final app = '${n['app']}', sender = '${n['label']}', body = '${n['text']}', at = n['date'];
-      if (at is! int || blocked.containsKey(app) || readMessage(rules, sender, body) == null) continue;
+      if (at is! int || blocked.containsKey(app)) continue;
+      if (readMessage(rules, sender, body, accounts: accounts, senders: senders) == null) continue;
       rows.add(SmsItemsCompanion.insert(
         key: sha256.convert(utf8.encode('$app|$at|$body')).toString(),
         sender: sender,

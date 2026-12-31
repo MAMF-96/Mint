@@ -317,4 +317,35 @@ const arApp = <String, String>{
   'It waits because Mint does not know its account. Choose it once, and the next ones are recorded by themselves.': 'تنتظرك لأن Mint لا يعرف حسابها. اختره مرة واحدة، وستُسجَّل الرسائل التالية تلقائيًا.',
   'Next messages with {name} go to {account} by themselves.': 'الرسائل التالية التي فيها {name} ستُضاف إلى {account} تلقائيًا.',
   'It waits because it does not clearly say that money moved.': 'تنتظرك لأنها لا تقول بوضوح إن المال تحرك.',
+
+  // 1.9.8
+  'Link to one I already have': 'اربطها باشتراك مسجّل عندي',
+  'Which one is {name}?': 'أيها هو {name}؟',
+  'Its payments are put under the one you choose, and the next one ticks it off. Mint then waits for the payment and does not add it by itself.':
+      'توضع مدفوعاته تحت ما تختاره، والدفعة القادمة تسجله كمدفوع. بعدها ينتظر Mint الدفعة ولا يضيفها من نفسه.',
+  'Linked to {name}': 'تم الربط بـ {name}',
+  'Arrange': 'ترتيب',
+  'Arrange accounts': 'ترتيب الحسابات',
+  'This is their order on Home. Hold an account and drag it, or use the arrows.':
+      'هذا ترتيبها في الرئيسية. اضغط مطولًا على حساب واسحبه، أو استخدم الأسهم.',
+  'Interest & certificates': 'العوائد والشهادات',
+  'Bills': 'الفواتير',
+  'Assets': 'الأصول',
+  'Credit cards': 'بطاقات الائتمان',
+  'Accounts below zero': 'حسابات بالسالب',
+  'What you have': 'ما لك',
+  'What you owe': 'ما عليك',
+  'Accounts, savings and what you own show here.': 'تظهر هنا حساباتك ومدخراتك وممتلكاتك.',
+  'No debts. Card bills, loans and installments show here.': 'لا ديون عليك. تظهر هنا فواتير البطاقات والقروض والأقساط.',
+  'Nothing counted here.': 'لا شيء محسوب هنا.',
+  'Choose what counts': 'اختر ما يدخل في الحساب',
+  'Each account has its own words. Add a word its bank writes that Mint does not know, and choose what it means. You can also use the name of a shop or of the sender.':
+      'لكل حساب كلماته. أضف كلمة يكتبها البنك ولا يعرفها Mint، واختر معناها. يمكنك أيضًا استخدام اسم متجر أو اسم المرسل.',
+  'No words yet.': 'لا كلمات بعد.',
+  'Add a bank account, card or wallet first. Its words go under it.': 'أضف حسابًا بنكيًا أو بطاقة أو محفظة أولًا، وتوضع كلماته تحته.',
+  'For every account': 'لكل الحسابات',
+  'These came from your answers, or from before words had an account. Tap one to give it an account.':
+      'جاءت هذه من إجاباتك، أو من قبل أن يكون للكلمات حساب. اضغط على كلمة لتحدد حسابها.',
+  'Only in messages about': 'فقط في رسائل حساب',
+  'Every account': 'كل الحسابات',
 };

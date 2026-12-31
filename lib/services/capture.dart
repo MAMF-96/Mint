@@ -1,3 +1,5 @@
+import 'package:drift/drift.dart' show Value;
+
 import '../data/db/database.dart';
 import '../models/brands.dart';
 import '../models/dates.dart';
@@ -105,25 +107,60 @@ List<Account> _matches(List<Account> accounts, String? digits) => digits == null
           if (!a.archived && a.cardDigits.split(',').any((d) => d.trim() == digits)) a,
       ];
 
-/// The rule for a message: the one with the longest phrase found in it.
-CaptureRule? ruleFor(List<CaptureRule> rules, String sender, String body) {
+/// The rule for a message: the one with the longest phrase found in it. A word of one of
+/// the [accounts] is only looked for in messages that can be about that account, and there
+/// it goes before the same word for every message.
+CaptureRule? ruleFor(List<CaptureRule> rules, String sender, String body,
+    {List<Account> accounts = const [], Map<String, int> senders = const {}}) {
   final text = asciiDigits('$sender\n$body').toLowerCase();
-  CaptureRule? best;
+  late final about = _aboutWhich(sender, body, accounts, senders);
+  var found = <CaptureRule>[];
   for (final r in rules) {
     final phrase = asciiDigits(r.phrase).trim().toLowerCase();
-    if (phrase.isEmpty || phrase.length < (best?.phrase.length ?? 0)) continue;
+    if (phrase.isEmpty || found.isNotEmpty && phrase.length < found.first.phrase.trim().length) continue;
     // Short ones only as whole words: "we" is a phone company, "were" is not.
-    final found = phrase.length > 3
+    final there = phrase.length > 3
         ? text.contains(phrase)
         : RegExp('(?<![\\p{L}\\p{N}])${RegExp.escape(phrase)}(?![\\p{L}\\p{N}])', unicode: true).hasMatch(text);
-    if (found) best = r;
+    if (!there || r.onlyAccountId != null && !about.any((a) => a.id == r.onlyAccountId)) continue;
+    // It may be another account's, and an ignored message is not seen again.
+    if (r.onlyAccountId != null && r.kind == CaptureKind.ignore && about.length > 1) continue;
+    if (found.isNotEmpty && phrase.length > found.first.phrase.trim().length) found = [];
+    found.add(r);
   }
-  return best;
+  if (found.isEmpty) return null;
+  final own = found.where((r) => r.onlyAccountId != null);
+  if (own.isEmpty) return found.last;
+  if (own.every((r) => r.onlyAccountId == own.first.onlyAccountId)) return own.last;
+  // A word of two accounts, and the message does not tell which: it is kept, and the user says.
+  final r = own.where((r) => r.kind != CaptureKind.ignore).firstOrNull ?? own.first;
+  return r.copyWith(onlyAccountId: const Value(null), accountId: const Value(null), toAccountId: const Value(null), categoryId: const Value(null));
+}
+
+/// Those of [accounts] that a message can be about: the ones it names, else the ones at the
+/// bank that sent it, else any whose own number is not another.
+List<Account> _aboutWhich(String sender, String body, List<Account> accounts, Map<String, int> senders) {
+  final open = [for (final a in accounts) if (!a.archived) a];
+  // Any keyword does: only the numbers in it are read.
+  final p = parseBankSms(body, keyword: CaptureKind.expense);
+  final named = [..._matches(open, p?.cardDigits), ..._matches(open, p?.otherDigits)];
+  if (named.isNotEmpty) return named;
+  if (isPhoneService(sender, body)) return const [];
+  if (p != null) {
+    if (_guess(sender, body, p, open, senders) case final a?) return [a];
+  }
+  final holder = holderOf(sender, body);
+  return [
+    for (final a in open)
+      if (p?.cardDigits == null || a.cardDigits.trim().isEmpty)
+        if (holder == null || (brandOf(a.name) ?? holder) == holder) a,
+  ];
 }
 
 /// Reads a message with the user's keywords. Null when there is nothing to add or they say to ignore it.
-BankSms? readMessage(List<CaptureRule> rules, String sender, String body) {
-  final kind = ruleFor(rules, sender, body)?.kind;
+BankSms? readMessage(List<CaptureRule> rules, String sender, String body,
+    {List<Account> accounts = const [], Map<String, int> senders = const {}}) {
+  final kind = ruleFor(rules, sender, body, accounts: accounts, senders: senders)?.kind;
   return kind == CaptureKind.ignore ? null : parseBankSms(body, keyword: kind);
 }
 
@@ -145,7 +182,8 @@ List<Capture> readCaptures({
   final open = [for (final a in accounts) if (!a.archived) a];
   final all = [
     for (final s in items)
-      if (readMessage(rules, s.sender, s.body) case final p?) _propose(s, p, open, ruleFor(rules, s.sender, s.body), senders),
+      if (readMessage(rules, s.sender, s.body, accounts: open, senders: senders) case final p?)
+        _propose(s, p, open, ruleFor(rules, s.sender, s.body, accounts: open, senders: senders), senders),
   ];
   // The same payment told by SMS and by the bank's app: the SMS stays.
   for (final c in all) {
@@ -175,21 +213,21 @@ List<Capture> readCaptures({
 
 /// The account a message without known digits is about: the one the user chose for this
 /// sender before, else the only one at the bank that sent it.
-Account? _guess(SmsItem s, BankSms p, List<Account> open, Map<String, int> senders) {
+Account? _guess(String sender, String body, BankSms p, List<Account> open, Map<String, int> senders) {
   // Digits Mint does not know may be of another card, unless the account has none written.
   final fits = [
     for (final a in open)
       if (a.type != AccountType.cash && (p.cardDigits == null || a.cardDigits.trim().isEmpty)) a,
   ];
-  if (isPhoneService(s.sender, s.body)) return null;
-  if (senders[senderKey(s)] case final id?) return fits.where((a) => a.id == id).firstOrNull;
-  final holder = holderOf(s.sender, s.body);
+  if (isPhoneService(sender, body)) return null;
+  if (senders[_senderKey(sender)] case final id?) return fits.where((a) => a.id == id).firstOrNull;
+  final holder = holderOf(sender, body);
   if (holder == null) return null;
   var own = [for (final a in fits) if (brandOf(a.name) == holder) a];
   if (own.isEmpty && open.where((a) => a.type != AccountType.cash).length == 1) {
     own = [for (final a in fits) if (brandOf(a.name) == null) a];
   }
-  final credit = _creditCard.hasMatch(s.body);
+  final credit = _creditCard.hasMatch(body);
   if (credit || own.length > 1) own = [for (final a in own) if ((a.type == AccountType.card) == credit) a];
   return own.length == 1 ? own.single : null;
 }
@@ -197,7 +235,8 @@ Account? _guess(SmsItem s, BankSms p, List<Account> open, Map<String, int> sende
 final _creditCard = RegExp(r'credit card|[إا]?ئتمان', caseSensitive: false);
 
 /// What [Capture] is remembered by when only its sender says which account it is about.
-String senderKey(SmsItem s) => s.sender.trim().toLowerCase();
+String senderKey(SmsItem s) => _senderKey(s.sender);
+String _senderKey(String sender) => sender.trim().toLowerCase();
 
 /// Something only a real payment has. Banks and phone companies send offers with a price too.
 final _proof = RegExp(
@@ -207,9 +246,13 @@ final _offer = RegExp(r'%|٪|\boffer|\bdiscount|\bwin\b|\bup to\b|(?<![\u0621-\u
 
 Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Map<String, int> senders) {
   final firsts = _matches(open, p.cardDigits), seconds = _matches(open, p.otherDigits);
-  final guess = firsts.isEmpty && seconds.isEmpty ? _guess(s, p, open, senders) : null;
-  final first = firsts.firstOrNull ?? guess, second = seconds.where((a) => a.id != first?.id).firstOrNull;
   Account? byId(int? id) => open.where((a) => a.id == id).firstOrNull;
+  // The account that the user's word is for tells it as well as the sender does.
+  final told = firsts.isEmpty && seconds.isEmpty ? _guess(s.sender, s.body, p, open, senders) : null;
+  final guess = told ?? (firsts.isEmpty && seconds.isEmpty ? byId(rule?.onlyAccountId) : null);
+  // Another account at the same bank may just not have the word.
+  final alone = guess == null || told != null || _aboutWhich(s.sender, s.body, open, senders).length == 1;
+  final first = firsts.firstOrNull ?? guess, second = seconds.where((a) => a.id != first?.id).firstOrNull;
   // Two of the user's own accounts: whatever it is called, the money stayed.
   final bothMine = first != null && second != null && p.shape != SmsShape.purchase;
   final kind = rule?.kind ??
@@ -219,7 +262,7 @@ Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Ma
         _ => p.isIncome ? CaptureKind.income : CaptureKind.expense,
       };
   final matched = first ?? second;
-  var sure = firsts.length < 2 && seconds.length < 2 &&
+  var sure = alone && firsts.length < 2 && seconds.length < 2 &&
       (guess == null || !_offer.hasMatch(s.body) && (p.cardDigits != null || p.balance != null || _proof.hasMatch(asciiDigits(s.body))));
   final matchedSure = sure;
   Account? from = matched, to;

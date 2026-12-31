@@ -127,7 +127,8 @@ class PlanningRepository {
   /// bill is not waited for any more.
   Future<void> settleBill(int id) async {
     final t = await (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
-    final rule = ruleOf(t, await db.select(db.recurringRules).get());
+    final rule = ruleOf(t, await db.select(db.recurringRules).get(),
+        links: AppSettings(await db.settingsDao.readSettings()).repeatLinks);
     if (rule == null) return;
     await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(TransactionsCompanion(recurringId: Value(rule.id)));
     await setOccurrence(rule, rule.occurrence + 1);
@@ -188,6 +189,36 @@ class PlanningRepository {
         autoPost: const Value(false),
         isSubscription: const Value(true),
       ));
+
+  /// The payments found as [s] are of [rule], which has another name. Those recorded are put
+  /// under it, and the next ones tick it off.
+  Future<void> linkSuggestion(RecurringSuggestion s, RecurringRule rule) => db.transaction(() async {
+        final links = AppSettings(await db.settingsDao.readSettings()).repeatLinks;
+        await db.settingsDao.put('repeatLinks', jsonEncode({...links, s.key: rule.id}));
+        final past = await (db.select(db.transactions)
+              ..where((t) => t.workspaceId.equals(s.last.workspaceId) & t.type.equalsValue(TxType.expense) &
+                  t.currency.equals(s.last.currency) & t.recurringId.isNull() & t.debtId.isNull()))
+            .get();
+        final ids = [for (final t in past) if (repeatKey(t.title) == s.key) t.id];
+        await (db.update(db.transactions)..where((t) => t.id.isIn(ids))).write(TransactionsCompanion(recurringId: Value(rule.id)));
+        var n = rule.occurrence;
+        final paid = s.last.date.add(Duration(days: paidWithin(rule.frequency)));
+        while (!occurrenceDate(rule.startDate, rule.frequency, n).isAfter(paid)) {
+          n++;
+        }
+        // On another day of the month than the bill says: from now on the bill is due when it is paid.
+        final next = occurrenceDate(s.last.date, rule.frequency, 1);
+        final moved = daysBetween(occurrenceDate(rule.startDate, rule.frequency, n), next).abs() > paidWithin(rule.frequency);
+        final near = s.last.amount * 2 >= rule.amount && s.last.amount <= rule.amount * 2;
+        await (db.update(db.recurringRules)..where((r) => r.id.equals(rule.id))).write(RecurringRulesCompanion(
+          startDate: moved ? Value(s.last.date) : const Value.absent(),
+          occurrence: Value(moved ? 1 : n),
+          // Added by Mint and by the bank message too, it would count twice.
+          autoPost: const Value(false),
+          // One far from what is paid would never be recognised.
+          amount: near ? const Value.absent() : Value(s.last.amount),
+        ));
+      });
 
   /// Never suggests it again.
   Future<void> declineSuggestion(RecurringSuggestion s) => db.transaction(() async {

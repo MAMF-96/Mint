@@ -612,7 +612,7 @@ enum UpcomingKind { recurring, debt, card, maturity, circle, zakat, warranty }
 
 class Upcoming {
   Upcoming(this.kind, this.id, this._name, this.date, this.amount, this.currency,
-      {this.incoming = false, this.isSpending = false, this.step, this.card, this.categoryId, this._title = '{name}'});
+      {this.incoming = false, this.isSpending = false, this.isSubscription = false, this.step, this.card, this.categoryId, this._title = '{name}'});
   final UpcomingKind kind;
   final int id;
   final String _name, _title;
@@ -640,6 +640,7 @@ class Upcoming {
 
   /// Paying it will count as spending in reports. A transfer or loan will not.
   final bool isSpending;
+  final bool isSubscription;
 }
 
 /// How far ahead the app looks for bills.
@@ -709,6 +710,7 @@ List<Upcoming> upcomingItems({
       out.add(Upcoming(UpcomingKind.recurring, r.id, r.title, date, r.amount, r.currency,
           incoming: r.type == TxType.income,
           isSpending: r.type.isExpense,
+          isSubscription: r.isSubscription,
           categoryId: r.categoryId,
           card: r.type.isOut ? charge(r.accountId, date, r.amount, r.currency) : null));
     }
@@ -763,8 +765,8 @@ List<Upcoming> upcomingItems({
 }
 
 /// Money to spend: what is in open accounts that count. A credit card that owes is a debt,
-/// so it is in [owed] and does not lower [money].
-({int money, int owed, int overpaid, Set<String> missing}) moneyIn(Iterable<Account> accounts, Map<int, int> balances, Rates rates) {
+/// so it is in [owed] and does not lower [money]. An overdrawn account does, by [below].
+({int money, int below, int owed, int overpaid, Set<String> missing}) moneyIn(Iterable<Account> accounts, Map<int, int> balances, Rates rates) {
   final open = [for (final a in accounts) if (isCounted(a)) (a, balances[a.id] ?? 0)];
   bool owes((Account, int) x) => x.$1.type == AccountType.card && x.$2 < 0;
   bool credit((Account, int) x) => x.$1.creditLimit != null;
@@ -774,6 +776,7 @@ List<Upcoming> upcomingItems({
   final owed = sumInBase([for (final x in open) if (owes(x)) (-x.$2, x.$1.currency)], rates);
   return (
     money: money.total,
+    below: sumInBase([for (final x in open) if (!owes(x) && x.$2 < 0) (-x.$2, x.$1.currency)], rates).total,
     owed: owed.total,
     overpaid: overpaid.total,
     missing: {...money.missing, ...owed.missing, ...overpaid.missing},
@@ -821,10 +824,11 @@ String repeatKey(String title) => billerOf(title) ?? title.trim().toLowerCase();
 /// Finds charges that repeat, bills before the rest and then latest first: the last three with the same title and
 /// currency, evenly spaced, with amounts within 15% of the latest. Two are enough in
 /// a category of bills, by its icon in [icons], and one for a company that bills
-/// every month: there the amount may change. [declined] holds the keys to leave out.
+/// every month: there the amount may change. [declined] holds the keys to leave out,
+/// and [links] those that are payments of one of [rules].
 List<RecurringSuggestion> detectRecurring(List<Txn> txns, List<RecurringRule> rules, DateTime now,
-    {Map<int, String> icons = const {}, Set<String> declined = const {}}) {
-  final known = {...declined, for (final r in rules) repeatKey(r.title)};
+    {Map<int, String> icons = const {}, Set<String> declined = const {}, Map<String, int> links = const {}}) {
+  final known = {...declined, for (final r in rules) ...[repeatKey(r.title), for (final l in links.entries) if (l.value == r.id) l.key]};
   final groups = <(String, String), List<Txn>>{};
   for (final t in txns) {
     final key = repeatKey(t.title);
@@ -868,15 +872,20 @@ Frequency? _frequencyOf(List<int> gaps) {
   return null;
 }
 
+/// How many days before or after its date a bill can be paid.
+int paidWithin(Frequency f) => f == Frequency.weekly ? 2 : 6;
+
 /// The rule that [t], recorded from a bank message, is this time's payment of. Null
 /// when none is due then or several are. Those that Mint adds by itself are left out.
-RecurringRule? ruleOf(Txn t, List<RecurringRule> rules) {
+/// [links] tells which bill a title pays when the bill has another name.
+RecurringRule? ruleOf(Txn t, List<RecurringRule> rules, {Map<String, int> links = const {}}) {
   final key = repeatKey(t.title);
+  final link = rules.where((r) => r.id == links[key]).firstOrNull?.id;
   final fits = [
     for (final r in rules)
-      if (r.active && !r.autoPost && r.type == t.type && r.currency == t.currency && repeatKey(r.title) == key &&
+      if (r.active && !r.autoPost && r.type == t.type && r.currency == t.currency && (link == null ? repeatKey(r.title) == key : r.id == link) &&
           t.amount * 2 >= r.amount && t.amount <= r.amount * 2 &&
-          daysBetween(occurrenceDate(r.startDate, r.frequency, r.occurrence), t.date).abs() <= (r.frequency == Frequency.weekly ? 2 : 6))
+          daysBetween(occurrenceDate(r.startDate, r.frequency, r.occurrence), t.date).abs() <= paidWithin(r.frequency))
         r,
   ];
   return key.isEmpty || fits.length != 1 ? null : fits.single;

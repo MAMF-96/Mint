@@ -148,6 +148,93 @@ void main() {
       });
     }
 
+    testWidgets('link a repeat to a bill with another name', (tester) async {
+      Future<int> bill(String title, String currency) => db.into(db.recurringRules).insert(RecurringRulesCompanion.insert(
+          workspaceId: ws, title: title, type: TxType.expense, amount: 42900, currency: currency, accountId: cash.id,
+          frequency: Frequency.monthly, startDate: DateTime(2027, 4, 2)));
+      final mobile = (await tester.runAsync(() async {
+        await add(42900, title: 'Orange Egypt', date: DateTime(2027, 3, 2));
+        await bill('Dollars', 'USD');
+        return bill('My mobile', 'EGP');
+      }))!;
+      await start(tester);
+      await tab(tester, 'Plan');
+      await tap(tester, find.text('Repeats'));
+      await tap(tester, find.text('Link to one I already have'));
+      expect(find.text('Dollars').hitTestable(), findsNothing);
+      await tap(tester, find.text('My mobile').last);
+      expect(find.text('Which one is Orange Egypt?'), findsNothing);
+      expect(sections(tester), isNot(contains('Looks recurring')));
+      expect((await tester.runAsync(() => db.select(db.transactions).get()))!.single.recurringId, mobile);
+      await end(tester);
+    });
+
+    testWidgets('show accounts in the order the user gives them', (tester) async {
+      await tester.runAsync(bank);
+      await start(tester);
+      double left(String name) => tester.getTopLeft(inSection('Accounts', find.text(name)).first).dx;
+      expect(left('Cash'), lessThan(left('CIB')));
+      await tap(tester, find.text('Arrange'));
+      await tap(tester, find.byTooltip('Move CIB up'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(left('CIB'), lessThan(left('Cash')));
+      await end(tester);
+    });
+
+    testWidgets('of what is coming up are chosen by type in Plan', (tester) async {
+      await tester.runAsync(() async {
+        for (final (title, type, subscription) in [
+          ('Salary', TxType.income, false), ('Netflix', TxType.expense, true), ('Rent', TxType.expense, false), //
+        ]) {
+          await db.into(db.recurringRules).insert(RecurringRulesCompanion.insert(
+              workspaceId: ws, title: title, type: type, amount: 10000, currency: 'EGP', accountId: cash.id,
+              frequency: Frequency.yearly, startDate: DateTime(2027, 3, 20), isSubscription: Value(subscription)));
+        }
+      });
+      await start(tester);
+      await tab(tester, 'Plan');
+      List<String> shown() => [for (final t in ['Salary', 'Netflix', 'Rent']) if (inSection('Coming up', find.text(t)).evaluate().isNotEmpty) t];
+      expect(shown(), hasLength(3));
+      expect(find.widgetWithText(ChoiceChip, 'Cards'), findsNothing, reason: 'there is none');
+      for (final (chip, wanted) in [('Income', 'Salary'), ('Subscriptions', 'Netflix'), ('Bills', 'Rent')]) {
+        await tap(tester, find.widgetWithText(ChoiceChip, chip));
+        expect(shown(), [wanted]);
+      }
+      await tap(tester, find.widgetWithText(ChoiceChip, 'Everything'));
+      expect(shown(), hasLength(3));
+      await end(tester);
+    });
+
+    for (final arabic in [false, true]) {
+      testWidgets('Wealth tells what is had and what is owed${arabic ? ' in Arabic, large, on a small phone' : ''}', (tester) async {
+        useArabic = arabic;
+        await tester.runAsync(() async {
+          if (arabic) await db.settingsDao.put('language', 'ar');
+          await bank(opening: 100000);
+          final visa = await db.ledgerDao.account(await db.into(db.accounts).insert(AccountsCompanion.insert(
+              workspaceId: ws, name: 'Visa', type: AccountType.card, currency: 'EGP', creditLimit: const Value(500000))));
+          await add(30000, account: visa);
+          for (final (direction, amount) in [(DebtDirection.owedByMe, 20000), (DebtDirection.owedToMe, 5000)]) {
+            await db.into(db.debts).insert(DebtsCompanion.insert(
+                workspaceId: ws, title: direction.name, direction: direction, principal: amount, currency: 'EGP'));
+          }
+        });
+        await start(tester, scale: arabic ? 2 : 1, size: arabic ? const Size(320, 2400) : const Size(400, 2400));
+        await tab(tester, 'Wealth');
+        final worth = ProviderScope.containerOf(tester.element(find.byType(HomeShell))).read(netWorthProvider);
+        int sum(Map<WorthLine, int> m) => m.values.fold(0, (a, b) => a + b);
+        expect((sum(worth.has), sum(worth.owes), worth.total), (105000, 50000, 55000));
+        expect(find.text('Assets'.tr()), findsOneWidget);
+        expect(inSection('What you owe'.tr(), find.text('Credit cards'.tr())), findsOneWidget);
+        await tap(tester, find.text('Choose what counts'.tr()));
+        await tap(tester, find.widgetWithText(SwitchListTile, 'Loans & debts'.tr()));
+        final less = ProviderScope.containerOf(tester.element(find.byType(HomeShell))).read(netWorthProvider);
+        expect((sum(less.has), sum(less.owes), less.total), (100000, 30000, 70000));
+        await end(tester);
+      });
+    }
+
     testWidgets('are hidden, moved and put back', (tester) async {
       await start(tester);
       Future<void> saved(List<HomeCard> cards) => tester.runAsync(

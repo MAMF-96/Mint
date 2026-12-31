@@ -92,6 +92,33 @@ enum BillFilter {
       };
 }
 
+/// What Coming up in Plan can show alone.
+enum UpcomingType {
+  income('Income'),
+  interest('Interest & certificates'),
+  subscriptions('Subscriptions'),
+  bills('Bills'),
+  cards('Cards'),
+  debts('Installments & loans'),
+  circles("Gam'eyas"),
+  other('Other');
+
+  const UpcomingType(this._label);
+  final String _label;
+  String get label => _label.tr();
+
+  static UpcomingType of(Upcoming u) => switch (u.kind) {
+        UpcomingKind.debt => debts,
+        UpcomingKind.circle => circles,
+        UpcomingKind.card => cards,
+        UpcomingKind.maturity => interest,
+        UpcomingKind.recurring when u.incoming => income,
+        UpcomingKind.recurring when u.isSubscription => subscriptions,
+        UpcomingKind.recurring when u.isSpending => bills,
+        _ => other,
+      };
+}
+
 /// One thing that pays [amount] again and again: a salary or a certificate.
 class IncomeSource {
   IncomeSource.rule(RecurringRule this.rule, DateTime until)

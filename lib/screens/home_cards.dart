@@ -239,3 +239,57 @@ class _EditHomePageState extends ConsumerState<EditHomePage> {
         ),
       );
 }
+
+/// Orders the accounts of Home. Every change is kept at once.
+class ArrangeAccountsPage extends ConsumerStatefulWidget {
+  const ArrangeAccountsPage({super.key});
+  @override
+  ConsumerState<ArrangeAccountsPage> createState() => _ArrangeAccountsPageState();
+}
+
+class _ArrangeAccountsPageState extends ConsumerState<ArrangeAccountsPage> {
+  late final List<Account> _order = [...ref.read(homeAccountsProvider)];
+
+  void _move(int from, int to) {
+    setState(() => _order.insert(to, _order.removeAt(from)));
+    guarded(context, () => ref.read(dbProvider).settingsDao.put('accountOrder', _order.map((a) => a.id).join(',')));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text('Arrange accounts'.tr())),
+        body: ReorderableListView(
+          padding: pagePadding,
+          header: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text('This is their order on Home. Hold an account and drag it, or use the arrows.'.tr(),
+                style: Theme.of(context).textTheme.bodySmall),
+          ),
+          onReorderItem: _move,
+          children: [
+            for (final (i, a) in _order.indexed)
+              Padding(
+                key: ValueKey(a.id),
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: ListTile(
+                    contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+                    leading: Mark(accountEmoji[a.type]!, name: a.name),
+                    title: Text(a.name.tr()),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                          tooltip: 'Move {name} up'.tr({'name': a.name.tr()}),
+                          onPressed: i == 0 ? null : () => _move(i, i - 1),
+                          icon: const Icon(Icons.keyboard_arrow_up)),
+                      IconButton(
+                          tooltip: 'Move {name} down'.tr({'name': a.name.tr()}),
+                          onPressed: i == _order.length - 1 ? null : () => _move(i, i + 1),
+                          icon: const Icon(Icons.keyboard_arrow_down)),
+                    ]),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+}

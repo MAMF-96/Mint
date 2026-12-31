@@ -7912,6 +7912,20 @@ class $CaptureRulesTable extends CaptureRules
       'REFERENCES accounts (id) ON DELETE SET NULL',
     ),
   );
+  static const VerificationMeta _onlyAccountIdMeta = const VerificationMeta(
+    'onlyAccountId',
+  );
+  @override
+  late final GeneratedColumn<int> onlyAccountId = GeneratedColumn<int>(
+    'only_account_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accounts (id) ON DELETE CASCADE',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -7921,6 +7935,7 @@ class $CaptureRulesTable extends CaptureRules
     categoryId,
     accountId,
     toAccountId,
+    onlyAccountId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -7977,6 +7992,15 @@ class $CaptureRulesTable extends CaptureRules
         ),
       );
     }
+    if (data.containsKey('only_account_id')) {
+      context.handle(
+        _onlyAccountIdMeta,
+        onlyAccountId.isAcceptableOrUnknown(
+          data['only_account_id']!,
+          _onlyAccountIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -8016,6 +8040,10 @@ class $CaptureRulesTable extends CaptureRules
         DriftSqlType.int,
         data['${effectivePrefix}to_account_id'],
       ),
+      onlyAccountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}only_account_id'],
+      ),
     );
   }
 
@@ -8040,6 +8068,9 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
   final int? categoryId;
   final int? accountId;
   final int? toAccountId;
+
+  /// The account whose messages it is for. Null is for every message.
+  final int? onlyAccountId;
   const CaptureRule({
     required this.id,
     required this.workspaceId,
@@ -8048,6 +8079,7 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
     this.categoryId,
     this.accountId,
     this.toAccountId,
+    this.onlyAccountId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -8069,6 +8101,9 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
     if (!nullToAbsent || toAccountId != null) {
       map['to_account_id'] = Variable<int>(toAccountId);
     }
+    if (!nullToAbsent || onlyAccountId != null) {
+      map['only_account_id'] = Variable<int>(onlyAccountId);
+    }
     return map;
   }
 
@@ -8087,6 +8122,9 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
       toAccountId: toAccountId == null && nullToAbsent
           ? const Value.absent()
           : Value(toAccountId),
+      onlyAccountId: onlyAccountId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(onlyAccountId),
     );
   }
 
@@ -8105,6 +8143,7 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
       categoryId: serializer.fromJson<int?>(json['categoryId']),
       accountId: serializer.fromJson<int?>(json['accountId']),
       toAccountId: serializer.fromJson<int?>(json['toAccountId']),
+      onlyAccountId: serializer.fromJson<int?>(json['onlyAccountId']),
     );
   }
   @override
@@ -8120,6 +8159,7 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
       'categoryId': serializer.toJson<int?>(categoryId),
       'accountId': serializer.toJson<int?>(accountId),
       'toAccountId': serializer.toJson<int?>(toAccountId),
+      'onlyAccountId': serializer.toJson<int?>(onlyAccountId),
     };
   }
 
@@ -8131,6 +8171,7 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
     Value<int?> categoryId = const Value.absent(),
     Value<int?> accountId = const Value.absent(),
     Value<int?> toAccountId = const Value.absent(),
+    Value<int?> onlyAccountId = const Value.absent(),
   }) => CaptureRule(
     id: id ?? this.id,
     workspaceId: workspaceId ?? this.workspaceId,
@@ -8139,6 +8180,9 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
     accountId: accountId.present ? accountId.value : this.accountId,
     toAccountId: toAccountId.present ? toAccountId.value : this.toAccountId,
+    onlyAccountId: onlyAccountId.present
+        ? onlyAccountId.value
+        : this.onlyAccountId,
   );
   CaptureRule copyWithCompanion(CaptureRulesCompanion data) {
     return CaptureRule(
@@ -8155,6 +8199,9 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
       toAccountId: data.toAccountId.present
           ? data.toAccountId.value
           : this.toAccountId,
+      onlyAccountId: data.onlyAccountId.present
+          ? data.onlyAccountId.value
+          : this.onlyAccountId,
     );
   }
 
@@ -8167,7 +8214,8 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
           ..write('kind: $kind, ')
           ..write('categoryId: $categoryId, ')
           ..write('accountId: $accountId, ')
-          ..write('toAccountId: $toAccountId')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('onlyAccountId: $onlyAccountId')
           ..write(')'))
         .toString();
   }
@@ -8181,6 +8229,7 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
     categoryId,
     accountId,
     toAccountId,
+    onlyAccountId,
   );
   @override
   bool operator ==(Object other) =>
@@ -8192,7 +8241,8 @@ class CaptureRule extends DataClass implements Insertable<CaptureRule> {
           other.kind == this.kind &&
           other.categoryId == this.categoryId &&
           other.accountId == this.accountId &&
-          other.toAccountId == this.toAccountId);
+          other.toAccountId == this.toAccountId &&
+          other.onlyAccountId == this.onlyAccountId);
 }
 
 class CaptureRulesCompanion extends UpdateCompanion<CaptureRule> {
@@ -8203,6 +8253,7 @@ class CaptureRulesCompanion extends UpdateCompanion<CaptureRule> {
   final Value<int?> categoryId;
   final Value<int?> accountId;
   final Value<int?> toAccountId;
+  final Value<int?> onlyAccountId;
   const CaptureRulesCompanion({
     this.id = const Value.absent(),
     this.workspaceId = const Value.absent(),
@@ -8211,6 +8262,7 @@ class CaptureRulesCompanion extends UpdateCompanion<CaptureRule> {
     this.categoryId = const Value.absent(),
     this.accountId = const Value.absent(),
     this.toAccountId = const Value.absent(),
+    this.onlyAccountId = const Value.absent(),
   });
   CaptureRulesCompanion.insert({
     this.id = const Value.absent(),
@@ -8220,6 +8272,7 @@ class CaptureRulesCompanion extends UpdateCompanion<CaptureRule> {
     this.categoryId = const Value.absent(),
     this.accountId = const Value.absent(),
     this.toAccountId = const Value.absent(),
+    this.onlyAccountId = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        phrase = Value(phrase);
   static Insertable<CaptureRule> custom({
@@ -8230,6 +8283,7 @@ class CaptureRulesCompanion extends UpdateCompanion<CaptureRule> {
     Expression<int>? categoryId,
     Expression<int>? accountId,
     Expression<int>? toAccountId,
+    Expression<int>? onlyAccountId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -8239,6 +8293,7 @@ class CaptureRulesCompanion extends UpdateCompanion<CaptureRule> {
       if (categoryId != null) 'category_id': categoryId,
       if (accountId != null) 'account_id': accountId,
       if (toAccountId != null) 'to_account_id': toAccountId,
+      if (onlyAccountId != null) 'only_account_id': onlyAccountId,
     });
   }
 
@@ -8250,6 +8305,7 @@ class CaptureRulesCompanion extends UpdateCompanion<CaptureRule> {
     Value<int?>? categoryId,
     Value<int?>? accountId,
     Value<int?>? toAccountId,
+    Value<int?>? onlyAccountId,
   }) {
     return CaptureRulesCompanion(
       id: id ?? this.id,
@@ -8259,6 +8315,7 @@ class CaptureRulesCompanion extends UpdateCompanion<CaptureRule> {
       categoryId: categoryId ?? this.categoryId,
       accountId: accountId ?? this.accountId,
       toAccountId: toAccountId ?? this.toAccountId,
+      onlyAccountId: onlyAccountId ?? this.onlyAccountId,
     );
   }
 
@@ -8288,6 +8345,9 @@ class CaptureRulesCompanion extends UpdateCompanion<CaptureRule> {
     if (toAccountId.present) {
       map['to_account_id'] = Variable<int>(toAccountId.value);
     }
+    if (onlyAccountId.present) {
+      map['only_account_id'] = Variable<int>(onlyAccountId.value);
+    }
     return map;
   }
 
@@ -8300,7 +8360,8 @@ class CaptureRulesCompanion extends UpdateCompanion<CaptureRule> {
           ..write('kind: $kind, ')
           ..write('categoryId: $categoryId, ')
           ..write('accountId: $accountId, ')
-          ..write('toAccountId: $toAccountId')
+          ..write('toAccountId: $toAccountId, ')
+          ..write('onlyAccountId: $onlyAccountId')
           ..write(')'))
         .toString();
   }
@@ -13161,6 +13222,13 @@ abstract class _$MintDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'accounts',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('capture_rules', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'workspaces',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -14923,6 +14991,24 @@ final class $$AccountsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$CaptureRulesTable, List<CaptureRule>>
+  _captureWordsTable(_$MintDatabase db) => MultiTypedResultKey.fromTable(
+    db.captureRules,
+    aliasName: 'accounts__id__capture_rules__only_account_id',
+  );
+
+  $$CaptureRulesTableProcessedTableManager get captureWords {
+    final manager = $$CaptureRulesTableTableManager(
+      $_db,
+      $_db.captureRules,
+    ).filter((f) => f.onlyAccountId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_captureWordsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$AssetsTable, List<Asset>> _assetsRefsTable(
     _$MintDatabase db,
   ) => MultiTypedResultKey.fromTable(
@@ -15264,6 +15350,31 @@ class $$AccountsTableFilterComposer
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.captureRules,
       getReferencedColumn: (t) => t.toAccountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CaptureRulesTableFilterComposer(
+            $db: $db,
+            $table: $db.captureRules,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> captureWords(
+    Expression<bool> Function($$CaptureRulesTableFilterComposer f) f,
+  ) {
+    final $$CaptureRulesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.captureRules,
+      getReferencedColumn: (t) => t.onlyAccountId,
       builder:
           (
             joinBuilder, {
@@ -15739,6 +15850,31 @@ class $$AccountsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> captureWords<T extends Object>(
+    Expression<T> Function($$CaptureRulesTableAnnotationComposer a) f,
+  ) {
+    final $$CaptureRulesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.captureRules,
+      getReferencedColumn: (t) => t.onlyAccountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CaptureRulesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.captureRules,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> assetsRefs<T extends Object>(
     Expression<T> Function($$AssetsTableAnnotationComposer a) f,
   ) {
@@ -15789,6 +15925,7 @@ class $$AccountsTableTableManager
             bool templateTransfersIn,
             bool captureRulesRefs,
             bool captureTransfersIn,
+            bool captureWords,
             bool assetsRefs,
           })
         > {
@@ -15899,6 +16036,7 @@ class $$AccountsTableTableManager
                 templateTransfersIn = false,
                 captureRulesRefs = false,
                 captureTransfersIn = false,
+                captureWords = false,
                 assetsRefs = false,
               }) {
                 return PrefetchHooks(
@@ -15913,6 +16051,7 @@ class $$AccountsTableTableManager
                     if (templateTransfersIn) db.templates,
                     if (captureRulesRefs) db.captureRules,
                     if (captureTransfersIn) db.captureRules,
+                    if (captureWords) db.captureRules,
                     if (assetsRefs) db.assets,
                   ],
                   addJoins:
@@ -16127,6 +16266,26 @@ class $$AccountsTableTableManager
                           referencedColumn: 'to_account_id',
                           typedResults: items,
                         ),
+                      if (captureWords)
+                        await $_getPrefetchedDataByColumns<
+                          Account,
+                          $AccountsTable,
+                          CaptureRule,
+                          $CaptureRulesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountsTableReferences
+                              ._captureWordsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).captureWords,
+                          currentColumn: 'id',
+                          referencedColumn: 'only_account_id',
+                          typedResults: items,
+                        ),
                       if (assetsRefs)
                         await $_getPrefetchedDataByColumns<
                           Account,
@@ -16178,6 +16337,7 @@ typedef $$AccountsTableProcessedTableManager =
         bool templateTransfersIn,
         bool captureRulesRefs,
         bool captureTransfersIn,
+        bool captureWords,
         bool assetsRefs,
       })
     >;
@@ -24413,6 +24573,7 @@ typedef $$CaptureRulesTableCreateCompanionBuilder =
       Value<int?> categoryId,
       Value<int?> accountId,
       Value<int?> toAccountId,
+      Value<int?> onlyAccountId,
     });
 typedef $$CaptureRulesTableUpdateCompanionBuilder =
     CaptureRulesCompanion Function({
@@ -24423,6 +24584,7 @@ typedef $$CaptureRulesTableUpdateCompanionBuilder =
       Value<int?> categoryId,
       Value<int?> accountId,
       Value<int?> toAccountId,
+      Value<int?> onlyAccountId,
     });
 
 final class $$CaptureRulesTableReferences
@@ -24491,6 +24653,23 @@ final class $$CaptureRulesTableReferences
       $_db.accounts,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_toAccountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $AccountsTable _onlyAccountIdTable(_$MintDatabase db) =>
+      db.accounts.createAlias('capture_rules__only_account_id__accounts__id');
+
+  $$AccountsTableProcessedTableManager? get onlyAccountId {
+    final $_column = $_itemColumn<int>('only_account_id');
+    if ($_column == null) return null;
+    final manager = $$AccountsTableTableManager(
+      $_db,
+      $_db.accounts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_onlyAccountIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -24596,6 +24775,29 @@ class $$CaptureRulesTableFilterComposer
     final $$AccountsTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.toAccountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$AccountsTableFilterComposer get onlyAccountId {
+    final $$AccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.onlyAccountId,
       referencedTable: $db.accounts,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -24731,6 +24933,29 @@ class $$CaptureRulesTableOrderingComposer
     );
     return composer;
   }
+
+  $$AccountsTableOrderingComposer get onlyAccountId {
+    final $$AccountsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.onlyAccountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableOrderingComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$CaptureRulesTableAnnotationComposer
@@ -24842,6 +25067,29 @@ class $$CaptureRulesTableAnnotationComposer
     );
     return composer;
   }
+
+  $$AccountsTableAnnotationComposer get onlyAccountId {
+    final $$AccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.onlyAccountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$CaptureRulesTableTableManager
@@ -24862,6 +25110,7 @@ class $$CaptureRulesTableTableManager
             bool categoryId,
             bool accountId,
             bool toAccountId,
+            bool onlyAccountId,
           })
         > {
   $$CaptureRulesTableTableManager(_$MintDatabase db, $CaptureRulesTable table)
@@ -24884,6 +25133,7 @@ class $$CaptureRulesTableTableManager
                 Value<int?> categoryId = const Value.absent(),
                 Value<int?> accountId = const Value.absent(),
                 Value<int?> toAccountId = const Value.absent(),
+                Value<int?> onlyAccountId = const Value.absent(),
               }) => CaptureRulesCompanion(
                 id: id,
                 workspaceId: workspaceId,
@@ -24892,6 +25142,7 @@ class $$CaptureRulesTableTableManager
                 categoryId: categoryId,
                 accountId: accountId,
                 toAccountId: toAccountId,
+                onlyAccountId: onlyAccountId,
               ),
           createCompanionCallback:
               ({
@@ -24902,6 +25153,7 @@ class $$CaptureRulesTableTableManager
                 Value<int?> categoryId = const Value.absent(),
                 Value<int?> accountId = const Value.absent(),
                 Value<int?> toAccountId = const Value.absent(),
+                Value<int?> onlyAccountId = const Value.absent(),
               }) => CaptureRulesCompanion.insert(
                 id: id,
                 workspaceId: workspaceId,
@@ -24910,6 +25162,7 @@ class $$CaptureRulesTableTableManager
                 categoryId: categoryId,
                 accountId: accountId,
                 toAccountId: toAccountId,
+                onlyAccountId: onlyAccountId,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -24925,6 +25178,7 @@ class $$CaptureRulesTableTableManager
                 categoryId = false,
                 accountId = false,
                 toAccountId = false,
+                onlyAccountId = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -24989,6 +25243,17 @@ class $$CaptureRulesTableTableManager
                                 .id,
                           ) as T;
                         }
+                        if (onlyAccountId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.onlyAccountId,
+                            referencedTable: $$CaptureRulesTableReferences
+                                ._onlyAccountIdTable(db),
+                            referencedColumn: $$CaptureRulesTableReferences
+                                ._onlyAccountIdTable(db)
+                                .id,
+                          ) as T;
+                        }
 
                         return state;
                       },
@@ -25018,6 +25283,7 @@ typedef $$CaptureRulesTableProcessedTableManager =
         bool categoryId,
         bool accountId,
         bool toAccountId,
+        bool onlyAccountId,
       })
     >;
 typedef $$AssetsTableCreateCompanionBuilder = AssetsCompanion Function({

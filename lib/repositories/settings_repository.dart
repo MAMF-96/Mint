@@ -140,6 +140,12 @@ class AppSettings {
   Set<int> get askTransfers => {for (final id in (_v['askTransfers'] ?? '').split(',')) ?int.tryParse(id)};
   /// Repeats the user does not want to be asked about: see [repeatKey].
   Set<String> get notRepeats => {...?(jsonDecode(_v['notRepeats'] ?? 'null') as List?)?.cast<String>()};
+
+  /// Repeats the user linked to a bill they follow: [repeatKey] and the bill's id.
+  Map<String, int> get repeatLinks => {...?(jsonDecode(_v['repeatLinks'] ?? 'null') as Map?)?.cast<String, int>()};
+
+  /// The accounts of Home in the user's order, by id. Those not in it come after.
+  List<int> get accountOrder => [for (final id in (_v['accountOrder'] ?? '').split(',')) ?int.tryParse(id)];
   Set<int> get zakatPaid => {for (final id in (_v['zakatPaid'] ?? '').split(',')) ?int.tryParse(id)};
   DateTime? get zakatDue => DateTime.tryParse(_v['zakatDue'] ?? '');
 
@@ -228,9 +234,10 @@ class SettingsRepository {
         : (last.isAfter(now) ? now : last).subtract(const Duration(days: 1));
     final messages = await Native.readSms(since);
     final rules = await db.select(db.captureRules).get();
+    final accounts = await db.select(db.accounts).get();
     final rows = [
       for (final m in messages)
-        if (readMessage(rules, m.sender, m.body) != null)
+        if (readMessage(rules, m.sender, m.body, accounts: accounts, senders: s.smsSenders) != null)
           SmsItemsCompanion.insert(
             key: _key(m),
             sender: m.sender,

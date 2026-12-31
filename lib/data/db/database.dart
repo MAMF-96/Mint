@@ -27,7 +27,7 @@ class MintDatabase extends _$MintDatabase {
   MintDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'mint'));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// To change the schema: edit tables.dart, bump [schemaVersion], run
   /// `dart run drift_dev make-migrations`, then add the step below.
@@ -95,6 +95,9 @@ class MintDatabase extends _$MintDatabase {
                 await customStatement(i.createStatementsByDialect[SqlDialect.sqlite]!.replaceFirst('CREATE INDEX', 'CREATE INDEX IF NOT EXISTS'));
               }
               await customStatement('PRAGMA user_version = 7');
+            }), from7To8: (m, schema) => transaction(() async {
+              await m.addColumn(schema.captureRules, schema.captureRules.onlyAccountId);
+              await customStatement('PRAGMA user_version = 8');
             })),
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');

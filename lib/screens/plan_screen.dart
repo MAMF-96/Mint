@@ -33,6 +33,7 @@ class PlanScreen extends ConsumerStatefulWidget {
 class _PlanScreenState extends ConsumerState<PlanScreen> {
   static const _few = 6;
   bool _all = false;
+  UpcomingType? _type;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +42,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final rates = ref.watch(ratesProvider);
     final today = ref.watch(todayProvider);
     final upcoming = ref.watch(upcomingProvider);
+    final here = {for (final u in upcoming) UpcomingType.of(u)};
+    // The last one of a type may just have been paid.
+    final type = here.contains(_type) ? _type : null;
+    final shown = [for (final u in upcoming) if (type == null || UpcomingType.of(u) == type) u];
     final due = sumInBase([for (final u in upcoming) if (u.isPaid) (u.amount, u.currency)], rates);
     final rules = ref.watch(rulesProvider).value ?? const [];
     final monthly = sumInBase([
@@ -117,12 +122,28 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             action: 'Calendar'.tr(),
             onAction: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const BillsCalendarPage())),
             children: [
+          if (here.length > 1)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(spacing: 8, children: [
+                for (final t in [null, for (final t in UpcomingType.values) if (here.contains(t)) t])
+                  ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(t?.label ?? 'Everything'.tr()),
+                      selected: t == type,
+                      onSelected: (_) => setState(() {
+                            _type = t;
+                            _all = false;
+                          })),
+              ]),
+            ),
           if (upcoming.isEmpty) EmptyHint('Bills, installments and card payments will show here.'.tr()),
-          for (final u in upcoming.take(_all ? upcoming.length : _few)) UpcomingTile(u),
-          if (upcoming.length > _few)
+          for (final u in shown.take(_all ? shown.length : _few)) UpcomingTile(u),
+          if (shown.length > _few)
             TextButton(
                 onPressed: () => setState(() => _all = !_all),
-                child: Text(_all ? 'Show fewer'.tr() : 'Show all {n}'.tr({'n': upcoming.length}))),
+                child: Text(_all ? 'Show fewer'.tr() : 'Show all {n}'.tr({'n': shown.length}))),
         ]),
       ] else if (view == 1) ...[
         Section(

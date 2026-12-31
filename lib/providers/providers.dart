@@ -1,3 +1,4 @@
+
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -325,7 +326,16 @@ final suggestionsProvider = Provider((ref) => detectRecurring(
     countedTxns(ref.watch(_pastSpending).value ?? const [], ref.watch(refundsProvider).value ?? const []),
     ref.watch(rulesProvider).value ?? const [], ref.watch(todayProvider),
     icons: {for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: c.icon},
-    declined: ref.watch(settingsProvider).notRepeats));
+    declined: ref.watch(settingsProvider).notRepeats,
+    links: ref.watch(settingsProvider).repeatLinks));
+
+/// The open accounts in the order the user gave them on Home.
+final homeAccountsProvider = Provider((ref) {
+  final order = ref.watch(settingsProvider.select((s) => s.accountOrder.join(','))).split(',');
+  final open = [for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) if (!a.archived) a];
+  int place(Account a) => switch (order.indexOf('${a.id}')) { -1 => order.length, final i => i };
+  return [...open]..sort((a, b) => place(a) != place(b) ? place(a) - place(b) : open.indexOf(a) - open.indexOf(b));
+});
 
 /// Net worth in the base currency. [money] is what can be spent, [owed] is what
 /// credit cards are owed, and [total] leaves out the parts turned off.
@@ -339,24 +349,38 @@ final netWorthProvider = Provider((ref) {
     for (final part in [WorthPart.savings, WorthPart.property])
       sumInBase([for (final a in assets) if (a.kind.part == part) (assetValue(a), a.currency)], rates),
   ];
-  final debts = sumInBase([
-    for (final d in ref.watch(debtsProvider))
-      if (!d.isSettled)
-        (d.debt.direction == DebtDirection.owedToMe ? d.remaining : -d.remaining, d.debt.currency),
-    for (final c in ref.watch(circlesProvider)) (c.balance, c.circle.currency),
+  final open = ref.watch(debtsProvider).where((d) => !d.isSettled);
+  final circles = ref.watch(circlesProvider);
+  final lent = sumInBase([
+    for (final d in open) if (d.debt.direction == DebtDirection.owedToMe) (d.remaining, d.debt.currency),
+    for (final c in circles) if (c.balance > 0) (c.balance, c.circle.currency),
   ], rates);
+  final loans = sumInBase([for (final d in open) if (d.debt.direction != DebtDirection.owedToMe) (d.remaining, d.debt.currency)], rates);
+  final shares = sumInBase([for (final c in circles) if (c.balance < 0) (-c.balance, c.circle.currency)], rates);
   final parts = {
     WorthPart.money: cash.money + cash.overpaid - cash.owed,
     WorthPart.savings: savings.total,
     WorthPart.property: property.total,
-    WorthPart.debts: debts.total,
+    WorthPart.debts: lent.total - loans.total - shares.total,
   };
+  bool counts(WorthPart p) => !skip.contains(p.name);
   return (
+    // What is had and what is owed, which make [total] together.
+    has: {
+      if (counts(WorthPart.money)) WorthLine.accounts: cash.money + cash.overpaid + cash.below,
+      if (counts(WorthPart.savings)) WorthLine.savings: savings.total,
+      if (counts(WorthPart.property)) WorthLine.property: property.total,
+      if (counts(WorthPart.debts)) WorthLine.lent: lent.total,
+    },
+    owes: {
+      if (counts(WorthPart.money)) ...{WorthLine.overdrawn: cash.below, WorthLine.cards: cash.owed},
+      if (counts(WorthPart.debts)) ...{WorthLine.loans: loans.total, WorthLine.circles: shares.total},
+    },
     money: cash.money,
     owed: cash.owed,
     parts: parts,
     total: parts.entries.fold(0, (s, e) => skip.contains(e.key.name) ? s : s + e.value),
-    missing: {...cash.missing, ...savings.missing, ...property.missing, ...debts.missing},
+    missing: {...cash.missing, ...savings.missing, ...property.missing, ...lent.missing, ...loans.missing, ...shares.missing},
   );
 });
 

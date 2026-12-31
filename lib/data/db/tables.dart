@@ -286,6 +286,10 @@ class CaptureRules extends Table with InWorkspace {
   IntColumn get accountId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.setNull)();
   @ReferenceName('captureTransfersIn')
   IntColumn get toAccountId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.setNull)();
+
+  /// The account whose messages it is for. Null is for every message.
+  @ReferenceName('captureWords')
+  IntColumn get onlyAccountId => integer().nullable().references(Accounts, #id, onDelete: KeyAction.cascade)();
 }
 
 class Assets extends Table with InWorkspace {

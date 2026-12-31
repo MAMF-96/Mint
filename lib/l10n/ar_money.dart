@@ -278,7 +278,6 @@ const arMoney = <String, String>{
   'Certificates, gold, silver and investments': 'الشهادات والذهب والفضة والاستثمارات',
   'Homes, cars and other things you own': 'البيوت والسيارات وكل ما تملكه',
   "Loans, installments and gam'eyas": 'القروض والأقساط والجمعيات',
-  "What it's made of": 'مما تتكون',
   'Turn a part off to leave it out of the total.': 'أوقف أي جزء حتى لا يدخل في الإجمالي.',
   'Only: {list}': 'فقط: {list}',
   '{amount} of it is money you can use now': 'منها {amount} يمكنك استخدامها الآن',
