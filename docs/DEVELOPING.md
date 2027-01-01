@@ -51,7 +51,7 @@ Mint looks for a newer release each time it opens, and Android asks before it in
 | `lib/services` | PIN and biometrics, reminders, prices from the internet (`price_service.dart`), SMS and note parsing, bank message proposals (`capture.dart`), Kotlin channels |
 | `lib/services/backup` | JSON snapshot, CSV import and export |
 | `lib/l10n` | Arabic for each English text, by feature. The English text is the key |
-| `lib/screens`, `lib/widgets` | UI. Colours, type and icons are in `widgets/theme.dart`. `models/category_pictures.dart` chooses a category's picture from its name and keeps every category's picture different |
+| `lib/screens`, `lib/widgets` | UI. Colours, type and icons are in `widgets/theme.dart`. `models/category_pictures.dart` chooses a category's picture from its name and keeps every category's picture different, unless only an unrelated one is left |
 | `assets/logos` | Company logos, shown by name. `lib/models/brands.dart` lists the names. They are trademarks of their owners |
 | `assets/fonts` | Readex Pro (Latin and Arabic), bundled so nothing is fetched. SIL Open Font License |
 

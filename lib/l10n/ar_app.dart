@@ -117,6 +117,9 @@ const arApp = <String, String>{
   'law': 'محاماة',
   'farm': 'زراعة',
   'fine': 'مخالفات',
+  'transferin': 'تحويل وصلني', 'money': 'مال', 'wages': 'أجور', 'pension': 'معاش', 'carcare': 'العناية بالسيارة', //
+  'chart': 'رسم بياني', 'interest': 'أرباح وفوائد', 'certificate': 'شهادة', 'card': 'بطاقة', 'property': 'عقارات',
+  'security': 'أمن', 'gameya': 'جمعية',
   'lost': 'مفقود',
   'star': 'نجمة',
   'moon': 'قمر',

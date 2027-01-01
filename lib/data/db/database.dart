@@ -140,13 +140,20 @@ class MintDatabase extends _$MintDatabase {
   /// a picture of their own. Once, so what the user changes or deletes stays so.
   Future<void> addNewCategories() => transaction(() async {
         await _addNewCategories();
+        const done = "SELECT 1 FROM settings WHERE key = 'pictures19'";
+        if ((await customSelect(done).get()).isEmpty) {
+          await _repaint(fittingPictures);
+          await customStatement("INSERT INTO settings (key, value) VALUES ('pictures19', '1')");
+        }
         await separatePictures();
       });
 
   /// Gives a picture of its own to every category that shares one.
-  Future<void> separatePictures() async {
+  Future<void> separatePictures() => _repaint(uniquePictures);
+
+  Future<void> _repaint(List<NewPicture> Function(List<Pictured>) change) async {
     final all = await customSelect('SELECT id, name, icon, is_income, group_name FROM categories ORDER BY id').get();
-    final changes = uniquePictures([
+    final changes = change([
       for (final r in all)
         (id: r.read('id'), name: r.read('name'), icon: r.read('icon'), isIncome: r.read('is_income'), group: r.readNullable('group_name')),
     ]);

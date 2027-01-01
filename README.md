@@ -60,7 +60,7 @@ Do not want others to see? Tap the eye to hide every amount.
 
 <img align="right" src="docs/images/en-add.png" width="210" alt="Add transaction">
 
-- Type the amount, tap **Category** and choose from the pictures. The ones you use most come first. Each category has a picture of its own, the same everywhere in the app.
+- Type the amount, tap **Category** and choose from the pictures. The ones you use most come first. Each category has a picture that fits its name, the same everywhere in the app.
 - **Your own categories:** in **Settings**, **Categories & tags**, tap **Add** and type a name such as "Barber". Mint picks a picture that fits it. Tap another to change it.
 - Or type it the way you say it, under **More options**: "coffee 85" or "قهوة ٨٥".
 - **Photo of a receipt:** tap the camera next to the amount. Mint reads the total, the date and the shop on your phone, without internet, and you check them before you save. It reads receipts with numbers like 123, not ١٢٣.

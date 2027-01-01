@@ -70,20 +70,23 @@ const _groups = {
   'zakat': 'Family & gifts',
   'shipping': 'Shopping & fun',
   'fine': 'Getting around',
+  'carcare': 'Getting around',
+  'property': 'Home & bills',
+  'security': 'Home & bills',
 };
 
 /// The picture of a category that came from a file, by its name there.
 const pictureByName = {
-  'restaurants': 'restaurant', 'delivery': 'delivery', 'drinks': 'drinks', 'fuel': 'fuel', 'car care': 'car', 'car service': 'car', //
+  'restaurants': 'restaurant', 'delivery': 'delivery', 'drinks': 'drinks', 'fuel': 'fuel', 'car care': 'carcare', 'car service': 'car', //
   'clothes': 'clothes', 'laundry': 'laundry', 'pharmacy': 'pharmacy', 'gym & sports': 'sport', 'personal care': 'care',
   'work': 'business', 'freelance': 'freelance', 'salary': 'salary', 'bonus': 'bonus', 'donations': 'donation',
-  'transfer': 'transfer', 'refund': 'refund', 'cashback': 'cashback', 'investment': 'investment', 'certificates interests': 'investment',
+  'transfer': 'transfer', 'refund': 'refund', 'cashback': 'cashback', 'investment': 'investment', 'certificates interests': 'certificate',
 };
 
 /// The categories that came with 1.6: name, whether it is income, picture.
 const newCategories = [
   ('Restaurants', false, 'restaurant'), ('Delivery', false, 'delivery'), ('Drinks', false, 'drinks'), ('Fuel', false, 'fuel'),
-  ('Car Care', false, 'car'), ('Laundry', false, 'laundry'), ('Clothes', false, 'clothes'), ('Electronics', false, 'device'),
+  ('Car Care', false, 'carcare'), ('Laundry', false, 'laundry'), ('Clothes', false, 'clothes'), ('Electronics', false, 'device'),
   ('Pharmacy', false, 'pharmacy'), ('Gym & Sports', false, 'sport'), ('Personal Care', false, 'care'), ('Kids', false, 'kids'),
   ('Pets', false, 'pet'), ('Transfer', false, 'transfer'), ('Gifts', false, 'gift'), ('Donations', false, 'donation'), ('Work', false, 'business'),
   ('Freelance', true, 'freelance'), ('Bonus', true, 'bonus'), ('Cashback', true, 'cashback'), ('Refund', true, 'refund'),

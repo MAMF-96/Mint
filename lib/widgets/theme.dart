@@ -185,7 +185,7 @@ const categoryEmoji = <String, (String, Color)>{
   'delivery': ('🛵', Color(0xFFF59E0B)),
   'coffee': ('☕', Color(0xFFA16207)),
   'drinks': ('🥤', Color(0xFFEC4899)),
-  'transport': ('🚗', Color(0xFF3B82F6)),
+  'transport': ('🚇', Color(0xFF3B82F6)),
   'fuel': ('⛽', Color(0xFFEF4444)),
   'car': ('🔧', Color(0xFF64748B)),
   'home': ('🏠', Color(0xFF0A7EA4)),
@@ -291,6 +291,18 @@ const categoryEmoji = <String, (String, Color)>{
   'anchor': ('⚓', Color(0xFF0A7EA4)),
   'bell': ('🔔', Color(0xFF06B6D4)),
   'pin': ('📌', Color(0xFFEF4444)),
+  'transferin': ('📩', Color(0xFF10B981)),
+  'money': ('💸', Color(0xFF10B981)),
+  'wages': ('👷', Color(0xFFF59E0B)),
+  'pension': ('👴', Color(0xFF64748B)),
+  'carcare': ('🚘', Color(0xFFEF4444)),
+  'chart': ('📊', Color(0xFF3B82F6)),
+  'interest': ('💹', Color(0xFF10B981)),
+  'certificate': ('📜', Color(0xFFA16207)),
+  'card': ('💳', Color(0xFF6366F1)),
+  'property': ('🏗️', Color(0xFFF59E0B)),
+  'security': ('👮', Color(0xFF3B82F6)),
+  'gameya': ('🔗', Color(0xFFF59E0B)),
 };
 
 /// Money that only moved between the user's own accounts. The category above is for what left them.

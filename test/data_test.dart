@@ -59,7 +59,7 @@ void main() {
     final settings = {for (final s in got.remove('settings') as List) s['key']: s['value']};
     want.remove('settings');
     expect(got, want);
-    expect(settings, {'categories16': '1', 'language': 'ar', 'themeMode': 'dark'});
+    expect(settings, {'categories16': '1', 'pictures19': '1', 'language': 'ar', 'themeMode': 'dark'});
     // And it works from here on.
     await add(TxType.income, 700, account: await db.cash(await db.ws()));
     expect(await db.ledgerDao.watchBalances(await db.ws()).first, {(await db.cash(await db.ws())).id: 700});
@@ -507,7 +507,7 @@ void main() {
       await put(own);
       await backup.restoreJson(file);
       final now = await db.settingsDao.readSettings();
-      expect(now..remove('lastBackupAt')..remove('baseCurrency')..remove('categories16'), {...own, 'themeMode': 'dark'});
+      expect(now..remove('lastBackupAt')..remove('baseCurrency')..remove('categories16')..remove('pictures19'), {...own, 'themeMode': 'dark'});
     });
 
     test('rejects bad files and keeps current data', () async {
