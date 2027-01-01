@@ -17,10 +17,11 @@ void main() {
   test('a name finds its picture, in English and Arabic', () {
     String? of(String name, {bool income = false}) => picturesFor(name, isIncome: income).firstOrNull;
     expect({
-      for (final n in ['Barber', 'حلاقة', 'Electricity', 'كهرباء', 'أصحاب', 'صحة', 'Car insurance', 'Zakat', 'شوكولاتة', 'Bus', 'مدرسة الأولاد']) n: of(n),
+      for (final n in ['Barber', 'حلاقة', 'Electricity', 'كهرباء', 'أصحاب', 'صحة', 'Car insurance', 'Zakat', 'شوكولاتة', 'Bus', 'مدرسة الأولاد', 'جامعة', 'جواز سفر', 'Student loan', 'Petrol station', 'Food & drinks']) n: of(n),
     }, {
       'Barber': 'hair', 'حلاقة': 'hair', 'Electricity': 'electricity', 'كهرباء': 'electricity', 'أصحاب': 'friends', 'صحة': 'health', //
       'Car insurance': 'insurance', 'Zakat': 'zakat', 'شوكولاتة': 'sweets', 'Bus': 'bus', 'مدرسة الأولاد': 'school',
+      'جامعة': 'education', 'جواز سفر': 'paper', 'Student loan': 'loan', 'Petrol station': 'fuel', 'Food & drinks': 'food', //
     });
     expect((of('Gifts'), of('Gifts', income: true), of('Qwerty')), ('gift', 'present', null));
   });

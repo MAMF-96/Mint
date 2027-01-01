@@ -86,6 +86,7 @@ class _LogoFieldState extends ConsumerState<LogoField> {
   }
 
   void _open() {
+    _pause?.cancel();
     setState(() => _bubble = false);
     FocusScope.of(context).unfocus();
     final name = _name;
