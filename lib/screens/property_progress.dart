@@ -55,7 +55,7 @@ class _PropertyProgressState extends ConsumerState<PropertyProgress> {
     String change(int from, int to, String currency) => to == from
         ? 'No change'.tr()
         : '${formatMoney(to - from, currency, sign: true)}'
-            '${from <= 0 ? '' : ' ' + ltr('(${to > from ? '+' : '−'}${((to - from).abs() * 100 / from).toStringAsFixed(1)}%)')}';
+            '${from <= 0 ? '' : ' ${ltr('(${to > from ? '+' : '−'}${((to - from).abs() * 100 / from).toStringAsFixed(1)}%)')}'}';
     return Section('Home, car and belongings'.tr(), children: [
       Padding(
         padding: const EdgeInsets.all(16),
