@@ -519,6 +519,10 @@ class PlanningRepository {
               .write(AssetsCompanion(unitPrice: Value(price)));
           if (changed > 0 && !(automatic && await _replacePoint(id, price, now))) await _point(id, now: now);
           await db.settingsDao.put('priced.$id', now.toIso8601String());
+          // A yearly change goes on from the value the user gave.
+          await (db.update(db.assets)
+                ..where((a) => a.id.equals(id) & a.rate.isNotNull() & a.kind.equalsValue(AssetKind.certificate).not()))
+              .write(AssetsCompanion(start: Value(dayOf(now))));
         }
         for (final MapEntry(key: id, value: karat) in karats.entries) {
           await db.settingsDao.put('karat.$id', '$karat');
@@ -526,6 +530,30 @@ class PlanningRepository {
         if (gold24 != null) await db.settingsDao.put('goldPrice', '$gold24');
         for (final MapEntry(key: what, value: own) in typed.entries) {
           if (own != null) await db.settingsDao.put('typed.$what', '$own');
+        }
+      });
+
+  /// Moves each home and car with a yearly change to its value on the day of [now],
+  /// with a point for each day since the last time.
+  Future<void> growAssets(DateTime now) => db.transaction(() async {
+        final today = dayOf(now);
+        for (final a in await (db.select(db.assets)
+              ..where((a) => a.rate.isNotNull() & a.start.isSmallerThanValue(today) & a.quantity.isBiggerThanValue(0)))
+            .get()) {
+          if (a.kind.yearly == null) continue;
+          var price = a.unitPrice;
+          final points = <AssetPointsCompanion>[];
+          for (var i = 1; i <= daysBetween(a.start!, today); i++) {
+            final next = (a.unitPrice * pow(1 + a.rate! / 100, i / 365)).round();
+            if (next == price) continue;
+            price = next;
+            points.add(AssetPointsCompanion.insert(
+                assetId: a.id, date: DateTime(a.start!.year, a.start!.month, a.start!.day + i), quantity: a.quantity, unitPrice: price));
+          }
+          // Too little to show: the days add up until it does.
+          if (points.isEmpty) continue;
+          await db.batch((b) => b.insertAll(db.assetPoints, points));
+          await (db.update(db.assets)..where((x) => x.id.equals(a.id))).write(AssetsCompanion(unitPrice: Value(price), start: Value(today)));
         }
       });
 

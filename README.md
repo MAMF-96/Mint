@@ -164,7 +164,7 @@ Tap **Add** to add any of them.
 
 **Balance adjustment:** when you change the balance of an account, or a card follows its bank, Mint adds a transaction with the difference. It is not counted as spending or income. Delete it to go back to the balance before.
 
-**Gold, a flat, a car:** open it to see what you paid, what it is worth now, what you gained or lost, and how its value changed over time.
+**Gold, a flat, a car:** open it to see what you paid, what it is worth now, what you gained or lost, and how its value changed over time. For a home or a car, you can set how many percent its value goes up or down in a year. Mint shows an average to start from, or type your own, and the value then moves a little every day. It is an estimate, not a market price.
 
 **Bank certificates:** choose the bank, type in the amount, the interest and the dates, and choose an account. Mint adds the interest to it on each date. When the certificate ends, the money goes back to the account.
 

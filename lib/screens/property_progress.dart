@@ -68,6 +68,8 @@ class _PropertyProgressState extends ConsumerState<PropertyProgress> {
             Text('The line starts when you update the price on another day.'.tr())
           else
             BalanceLine(line, base, label: 'Its value, from {first} on {from} to {last} on {to}'.tr()),
+          if (owned.any((a) => a.rate != null))
+            Text('Values that move by a yearly percent are estimates.'.tr(), style: Theme.of(context).textTheme.bodySmall),
         ]),
       ),
       for (final a in owned)

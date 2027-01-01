@@ -14,6 +14,8 @@ import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import 'asset_sheets.dart';
 
+String yearlyText(double change) => ltr('${change < 0 ? '−' : '+'}${unitCount(change.abs())}%');
+
 int _worth(AssetPoint p) => (p.quantity * p.unitPrice).round();
 
 /// The value of [a] over time from its [points], oldest first, up to [today] or the day it was sold.
@@ -113,6 +115,8 @@ class AssetPage extends ConsumerWidget {
         else if (held)
           Section(single ? 'Where the value came from'.tr() : 'Price of one'.tr(), children: [
             if (!single) row('Price today, each'.tr(), money(a.unitPrice)),
+            if (a.rate case final change?)
+              row('Yearly change'.tr(), yearlyText(change), 'Your estimate, not a market price'.tr()),
             if (gain == null)
               EmptyHint('Add what you paid for it in Edit to see what it gained or lost.'.tr())
             else if (single) ...[

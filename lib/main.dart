@@ -119,6 +119,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
               trCount(posted, 'Mint recorded a planned payment.', 'Mint recorded {n} planned payments.'));
         }
       });
+      await _step('values', () => ref.read(planningProvider).growAssets(now));
       final settings = ref.read(settingsProvider);
       if (settings.smsImport) {
         await _step('alerts', () => askForAlerts(ref));

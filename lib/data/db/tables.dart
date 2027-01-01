@@ -303,12 +303,14 @@ class Assets extends Table with InWorkspace {
   TextColumn get currency => text()();
   DateTimeColumn get maturity => dateTime().nullable()();
 
-  // Bank certificates only.
-
-  /// Interest in percent a year, paid every [payout] counted from [start].
+  /// For a certificate, interest in percent a year, paid every [payout] counted from [start].
+  /// For a home or a car, how much its value moves in percent a year, below zero when it
+  /// falls, and [start] is the day [unitPrice] was worked out for.
   RealColumn get rate => real().nullable()();
   TextColumn get payout => textEnum<Frequency>().nullable()();
   DateTimeColumn get start => dateTime().nullable()();
+
+  // Bank certificates only.
 
   /// Payouts already recorded or passed over, as [RecurringRules.occurrence].
   IntColumn get payouts => integer().withDefault(const Constant(0))();

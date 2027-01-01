@@ -214,6 +214,11 @@ enum AssetKind {
   /// One thing with one value, not a number of units with a price each.
   bool get isSingle => const {certificate, property, vehicle, business}.contains(this);
 
+  /// How its value moves in an average year, in percent, for those that can follow one.
+  /// Homes: Egypt's index rose 121 to 136% in the 10 years to 2026. Cars: 42% lost in 5 years
+  /// in the iSeeCars study of 2026, from the US. Nothing like it was found for Egypt.
+  int? get yearly => const {property: 9, vehicle: -10}[this];
+
   /// For a list made before the language is known.
   String get english => _label;
   String get label => _label.tr();

@@ -76,7 +76,12 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
           ? ''
           : moneyToInput(_kind.isSingle && _from.quantity > 0 ? assetValue(_from) : _from.unitPrice, _currency));
   late final _cost = TextEditingController(text: a == null || a!.cost == 0 ? '' : moneyToInput(a!.cost, a!.currency));
-  late final _rate = TextEditingController(text: _from?.rate == null ? '' : unitCount(_from!.rate!));
+  late final _rate = TextEditingController(text: !_isCertificate || _from?.rate == null ? '' : unitCount(_from!.rate!));
+
+  /// How a home or a car moves in a year: up, down or, at zero, not at all.
+  late int _way = _from?.kind.yearly == null ? 0 : (_from!.rate ?? 0).sign.toInt();
+  late final _yearly = TextEditingController(text: _from?.rate == null || _from!.kind.yearly == null ? '' : unitCount(_from.rate!.abs()));
+  double? get _change => _kind.yearly == null || _way == 0 ? null : _way * (double.tryParse(plainNumber(_yearly.text)) ?? 0);
   late Frequency _payout = _from?.payout ?? Frequency.monthly;
   late DateTime? _start = a == null ? ref.read(todayProvider) : a!.start;
   late DateTime? _maturity = a?.maturity;
@@ -134,7 +139,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
 
   @override
   void dispose() {
-    for (final c in [_name, _quantity, _price, _cost, _rate]) {
+    for (final c in [_name, _quantity, _price, _cost, _rate, _yearly]) {
       c.dispose();
     }
     super.dispose();
@@ -177,6 +182,11 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
         throw RuleException('It must end after it starts.'.tr());
       }
     }
+    final change = _change;
+    if (change != null && (change == 0 || change.abs() >= 100)) {
+      throw RuleException('The yearly change is between 0 and 100 percent.'.tr());
+    }
+    final goesOn = a != null && a!.rate == change && a!.unitPrice == price && a!.kind == _kind;
     final row = AssetsCompanion(
       id: a == null ? const Value.absent() : Value(a!.id),
       workspaceId: Value(ref.workspaceId),
@@ -187,9 +197,9 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
       cost: Value(_isCertificate ? (gone ? 0 : price) : readMoney(_cost, _currency, allowZero: true, name: 'cost')),
       currency: Value(_currency),
       maturity: Value(_isCertificate ? _maturity : null),
-      rate: Value(_isCertificate && _percent > 0 ? _percent : null),
+      rate: Value(_isCertificate && _percent > 0 ? _percent : change),
       payout: Value(_isCertificate && _percent > 0 ? _payout : null),
-      start: Value(_isCertificate ? _start : null),
+      start: Value(_isCertificate ? _start : change == null ? null : goesOn ? a!.start : dayOf(DateTime.now())),
       accountId: Value(_isCertificate ? _into : null),
     );
     final planning = ref.read(planningProvider), rates = ref.read(ratesProvider);
@@ -318,6 +328,28 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
               style: small),
         ] else
           MoneyField(_cost, _currency, label: 'Total paid for it (optional)'.tr(), onChanged: (_) => setState(() {})),
+        if (_kind.yearly case final average?) ...[
+          Text('How its value moves'.tr(), style: Theme.of(context).textTheme.titleSmall),
+          PillTabs<int>(
+              items: {0: 'Stays'.tr(), 1: 'Goes up'.tr(), -1: 'Goes down'.tr()}, value: _way, onChanged: (v) => setState(() => _way = v)),
+          if (_way != 0)
+            TextInput(_yearly, 'Percent a year'.tr(),
+                hint: '${average.abs()}', keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() {})),
+          Text(
+              (_kind == AssetKind.property
+                      ? 'For reference: homes in Egypt went up about 9% a year on average over the last 10 years. Some years they fell.'
+                      : 'For reference: cars lose about 10% a year on average in a large study from the United States. We found no such figure for Egypt, where prices can also go up.')
+                  .tr(),
+              style: small),
+          if (_change != average)
+            OutlinedButton(
+                onPressed: () => setState(() {
+                      _way = average.sign;
+                      _yearly.text = '${average.abs()}';
+                    }),
+                child: Text('Use the average'.tr())),
+          if (_way != 0) Text('Mint moves the value a little every day. It is an estimate, not a market price.'.tr(), style: small),
+        ],
         if (a == null) ...[
           AccountField(
               label: 'Paid from'.tr(),
@@ -333,7 +365,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
         if (_online case final p?)
           WorldPriceNote(ref.watch(settingsProvider).prices!,
               onUse: amount == p ? null : () => setState(() => _price.text = _filled = moneyToInput(p, _currency)))
-        else if (!_isCertificate)
+        else if (!_isCertificate && _way == 0)
           Text(
               (_kind == AssetKind.gold && ref.watch(settingsProvider).prices != null
                       ? 'Choose the karat, and Mint can get the price from the internet.'
@@ -454,6 +486,8 @@ bool hasTypedValue(Asset a) => a.quantity > 0 && a.kind != AssetKind.certificate
 /// When that is not known, its first point in [points] tells.
 bool isStale(Asset a, AppSettings s, List<AssetPoint> points, DateTime today) {
   final at = s.pricedAt(a.id) ?? points.where((p) => p.assetId == a.id).firstOrNull?.date;
+  // Its value moves by itself.
+  if (a.rate != null) return false;
   return hasTypedValue(a) && at != null && daysBetween(at, today) > (hasMarketPrice(a) ? 30 : 180);
 }
 

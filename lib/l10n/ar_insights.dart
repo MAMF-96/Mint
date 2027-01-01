@@ -1,5 +1,21 @@
 const arInsights = <String, String>{
   'Year': 'السنة',
+  'The yearly change is between 0 and 100 percent.': 'يجب أن يكون التغير السنوي بين 0 و100%.',
+  'How its value moves': 'كيف تتغير قيمته',
+  'Stays': 'ثابتة',
+  'Goes up': 'تزيد',
+  'Goes down': 'تقل',
+  'Percent a year': 'النسبة في السنة',
+  'For reference: homes in Egypt went up about 9% a year on average over the last 10 years. Some years they fell.':
+      'للاسترشاد: زادت أسعار البيوت في مصر نحو 9% في السنة في المتوسط خلال آخر 10 سنوات، وانخفضت في بعض السنوات.',
+  'For reference: cars lose about 10% a year on average in a large study from the United States. We found no such figure for Egypt, where prices can also go up.':
+      'للاسترشاد: تفقد السيارة نحو 10% من قيمتها في السنة في المتوسط حسب دراسة كبيرة من الولايات المتحدة. ولم نجد رقمًا مماثلًا لمصر، حيث قد تزيد الأسعار أيضًا.',
+  'Use the average': 'استخدم المتوسط',
+  'Mint moves the value a little every day. It is an estimate, not a market price.':
+      'يغيّر Mint القيمة قليلًا كل يوم. هذا تقدير وليس سعر السوق.',
+  'Yearly change': 'التغير السنوي',
+  'Your estimate, not a market price': 'تقديرك، وليس سعر السوق',
+  'Values that move by a yearly percent are estimates.': 'القيم التي تتغير بنسبة سنوية تقديرية.',
   'All time': 'كل الفترة',
   'Home, car and belongings': 'البيت والسيارة والممتلكات',
   'Balance adjustment': 'تعديل الرصيد',

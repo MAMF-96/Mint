@@ -8733,7 +8733,9 @@ class Asset extends DataClass implements Insertable<Asset> {
   final String currency;
   final DateTime? maturity;
 
-  /// Interest in percent a year, paid every [payout] counted from [start].
+  /// For a certificate, interest in percent a year, paid every [payout] counted from [start].
+  /// For a home or a car, how much its value moves in percent a year, below zero when it
+  /// falls, and [start] is the day [unitPrice] was worked out for.
   final double? rate;
   final Frequency? payout;
   final DateTime? start;

@@ -189,6 +189,46 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> close(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a car takes the average yearly change and moves every day', (tester) async {
+      late Asset car, gold;
+      await tester.runAsync(() async {
+        car = await now(await db.into(db.assets).insert(row(AssetKind.vehicle, 1, 10000000)));
+        gold = await now(await db.into(db.assets).insert(row(AssetKind.gold, 1, 7000).copyWith(rate: const Value(5), start: Value(ago(9)))));
+      });
+      await open(tester, car);
+      await tester.tap(find.byTooltip('Edit'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Use the average'), 200, scrollable: find.byType(Scrollable).last);
+      await tester.tap(find.text('Use the average'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await close(tester);
+      await tester.runAsync(() async {
+        car = await now(car.id);
+        expect((car.rate, car.start, car.unitPrice), (-10, today, 10000000));
+        final planning = PlanningRepository(db, LedgerRepository(db));
+        Future<int> points() async => (await (db.select(db.assetPoints)..where((p) => p.assetId.equals(car.id))).get()).length;
+        final had = await points();
+        await planning.growAssets(today.add(const Duration(hours: 9)));
+        expect(((await now(car.id)).unitPrice, await points()), (10000000, had), reason: 'the same day');
+        final year = DateTime(today.year, today.month, today.day + 365, 9);
+        await planning.growAssets(year);
+        await planning.growAssets(year);
+        expect(((await now(car.id)).unitPrice, await points()), (9000000, had + 365));
+        // A value typed in is where it goes on from.
+        await planning.updatePrices({car.id: 12000000}, now: DateTime(year.year, year.month, year.day + 10));
+        await planning.growAssets(DateTime(year.year, year.month, year.day + 375));
+        expect((await now(car.id)).unitPrice, 10800000);
+        expect((await now(gold.id)).unitPrice, 7000);
+      });
+    });
+
     testWidgets('Insights shows how homes and cars moved', (tester) async {
       await tester.runAsync(() async {
         final id = await db.into(db.assets).insert(row(AssetKind.vehicle, 1, 60000));
@@ -209,11 +249,6 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     });
-
-    Future<void> close(WidgetTester tester) async {
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpAndSettle();
-    }
 
     /// Every text on the way to the end of the page.
     Future<Set<String>> read(WidgetTester tester) async {
