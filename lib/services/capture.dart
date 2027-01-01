@@ -119,7 +119,7 @@ List<String>? lastFours(String typed) {
 }
 
 /// Whether [digits] can be the end of a long number that Mint 1.9.8 and before cut into
-/// fours from its start, losing the last ones: 1000123457563 was kept as 1000,1234,5756.
+/// fours from its start, losing the last ones: 1000123457382 was kept as 1000,1234,5738.
 bool _wasCut(Account a, String? digits) {
   final kept = a.cardDigits.split(',');
   return digits != null && kept.length > 1 && kept.last.length == 4 &&

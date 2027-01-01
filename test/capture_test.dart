@@ -260,10 +260,10 @@ void main() {
         return (c.type, c.account?.id, c.parsed.amount, c.parsed.merchant, c.isPlain(oneAccount: false));
       }
 
-      expect(await one('Your credit card #5678 was charged for EGP 1099.99 at Some Shop b on 29/12/26  at 08:00. Available limit is  7000.50 and the available international limit to use is EGP 150000'),
-          (TxType.expense, visa.id, 109999, 'Some Shop b', true));
-      expect(await one('تم خصم 390 EGP  من بطاقة الخصم المباشر رقم 3344  عند GEIDEAE*CORNER HUB  يوم 25/12/26  الساعه 13:00  المتاح 5000.25EGP  للمزيد إتصل ب ١٩٦٢٣'),
-          (TxType.expense, nbe.id, 39000, 'CORNER HUB', true));
+      expect(await one('Your credit card #5678 was charged for EGP 1234.50 at Some Shop b on 29/12/26  at 08:00. Available limit is  7000.50 and the available international limit to use is EGP 150000'),
+          (TxType.expense, visa.id, 123450, 'Some Shop b', true));
+      expect(await one('تم خصم 310 EGP  من بطاقة الخصم المباشر رقم 3344  عند GEIDEAE*CORNER HUB  يوم 25/12/26  الساعه 13:00  المتاح 5000.25EGP  للمزيد إتصل ب ١٩٦٢٣'),
+          (TxType.expense, nbe.id, 31000, 'CORNER HUB', true));
       expect((await read()).single.parsed.balance?.amount, 500025);
       // These may be between the user's own accounts, so they wait.
       expect(await one('Your account ending with ********1122 is debited with amount EGP 17,000.06DR On 27 DEC 2026 with transfer to  another account.  For more information, please contact 19666. '),
@@ -276,8 +276,8 @@ void main() {
 
     test('the last 4 digits of what was typed', () {
       for (final (typed, kept) in [
-        ('1000123457563', ['7563']), ('1234 5678 9012 3456', ['3456']), ('1234, 5678', ['1234', '5678']), ('1234 5678', ['1234', '5678']), //
-        ('****7563', ['7563']), ('١٢٣٤', ['1234']), ('EG38 0019 0005 0000 0000 2631 8000 2', ['0002']), ('100-012-3457563، 9001', ['7563', '9001']),
+        ('1000123457382', ['7382']), ('1234 5678 9012 3456', ['3456']), ('1234, 5678', ['1234', '5678']), ('1234 5678', ['1234', '5678']), //
+        ('****7382', ['7382']), ('١٢٣٤', ['1234']), ('EG38 0019 0005 0000 0000 2631 8000 2', ['0002']), ('100-012-3457382، 9001', ['7382', '9001']),
         ('', <String>[]), ('123', null), ('1234, 56', null),
       ]) {
         expect(lastFours(typed), kept, reason: typed);
@@ -298,9 +298,9 @@ void main() {
         await noDigits(bank);
         expect(await run(), 1);
         expect(AppSettings(await db.settingsDao.readSettings()).askAccounts, isEmpty);
-        await message('تم خصم 390 EGP من بطاقة الخصم المباشر عند BIM المتاح 5000 EGP', sender: 'BanK-AlAhly');
+        await message('تم خصم 310 EGP من بطاقة الخصم المباشر عند BIM المتاح 5000 EGP', sender: 'BanK-AlAhly');
         expect(await run(), 1);
-        expect((await db.balance(bank), await db.balance(nbe)), (-8000, -39000));
+        expect((await db.balance(bank), await db.balance(nbe)), (-8000, -31000));
       });
 
       test('not for a credit card, an offer or another sender', () async {
@@ -317,11 +317,11 @@ void main() {
       });
 
       const real = [
-        ('CIB', 'Your credit card #5679 was charged for EGP 1099.99 at Some Shop b on 29/12/26  at 08:00. Available limit is  7000.50 and the available international limit to use is EGP 150000'),
-        ('CIB', 'Your account ending with ********7563 is debited with amount EGP 17,000.06DR On 27 DEC 2026 with transfer to  another account.  For more information, please contact 19666. '),
-        ('CIB', 'يرجى العلم انه تم تنفيذ تحويل لحظي بمبلغ 2000.00 جم إلى حسابك المنتهي بـ ********7563 من ***************** برقم مرجعي 12ab3456c7 بتاريخ 24-12-2026 20:12 للمزيد، برجاء الاتصال بـ 19666'),
-        ('BanK-AlAhly', 'تم خصم 390 EGP  من بطاقة الخصم المباشر رقم 3345  عند GEIDEAE*CORNER HUB  يوم 25/12/26  الساعه 13:00  المتاح 5000.25EGP  للمزيد إتصل ب ١٩٦٢٣'),
-        ('BanK-AlAhly', 'تم تنفيذ تحويل لحظي من حسابكم رقم 0300 بمبلغ 500.00 جم إلى Omar H* S**** رقم مرجعي 123456789012 يوم 12-25 الساعة 13:33 للمزيد اتصل بـ 19623'),
+        ('CIB', 'Your credit card #5679 was charged for EGP 1234.50 at Some Shop b on 29/12/26  at 08:00. Available limit is  7000.50 and the available international limit to use is EGP 150000'),
+        ('CIB', 'Your account ending with ********7382 is debited with amount EGP 17,000.06DR On 27 DEC 2026 with transfer to  another account.  For more information, please contact 19666. '),
+        ('CIB', 'يرجى العلم انه تم تنفيذ تحويل لحظي بمبلغ 2000.00 جم إلى حسابك المنتهي بـ ********7382 من ***************** برقم مرجعي 12ab3456c7 بتاريخ 24-12-2026 20:12 للمزيد، برجاء الاتصال بـ 19666'),
+        ('BanK-AlAhly', 'تم خصم 310 EGP  من بطاقة الخصم المباشر رقم 3345  عند GEIDEAE*CORNER HUB  يوم 25/12/26  الساعه 13:00  المتاح 5000.25EGP  للمزيد إتصل ب ١٩٦٢٣'),
+        ('BanK-AlAhly', 'تم تنفيذ تحويل لحظي من حسابكم رقم 0450 بمبلغ 500.00 جم إلى Omar H* S**** رقم مرجعي 123456789012 يوم 12-25 الساعة 13:33 للمزيد اتصل بـ 19623'),
       ];
       for (final MapEntry(key: how, value: accounts) in <String, List<(String, AccountType, String)>>{
         'without numbers': [('CIB', AccountType.bank, ''), ('NBE', AccountType.bank, '')],
@@ -350,11 +350,11 @@ void main() {
         expect(await run(), 2);
         Future<Map<int, ({int account, String key})>> asked() async => AppSettings(await db.settingsDao.readSettings()).askAccounts;
         final asks = await asked();
-        expect({for (final a in asks.values) a.key}, {'#7563'});
-        await CaptureRepository(db).answerAccount(asks.keys, '#7563', bank, egp);
+        expect({for (final a in asks.values) a.key}, {'#7382'});
+        await CaptureRepository(db).answerAccount(asks.keys, '#7382', bank, egp);
         expect(await asked(), isEmpty);
         expect((await db.balance(bank), await db.balance(other)), (200000 - 1700006, 0));
-        await message('Your account ending with ********7563 is debited with amount EGP 10.00 with transfer to another account', sender: 'CIB');
+        await message('Your account ending with ********7382 is debited with amount EGP 10.00 with transfer to another account', sender: 'CIB');
         expect(await run(), 1);
         expect(((await asked()).length, await db.balance(bank)), (0, 200000 - 1700006 - 1000));
       });
@@ -367,7 +367,7 @@ void main() {
 
       test('the end of a number that was cut before tells the likeliest account', () async {
         await account('CIB Savings', AccountType.bank, '');
-        final cut = await account('CIB Current', AccountType.bank, '1000,1234,5756');
+        final cut = await account('CIB Current', AccountType.bank, '1000,1234,5738');
         await message(real[1].$2, sender: 'CIB');
         expect(await run(), 1);
         expect(AppSettings(await db.settingsDao.readSettings()).askAccounts.values.single.account, cut.id);
@@ -964,21 +964,21 @@ void main() {
           await db.settingsDao.put('smsImport', 'true');
           await db.settingsDao.put('autoSmsSince', '0');
           for (final amount in [40, 50]) {
-            await message('InstaPay: You have sent EGP $amount to AHMED ALI from your account 7563', sender: 'CIB', at: DateTime.now());
+            await message('InstaPay: You have sent EGP $amount to AHMED ALI from your account 7382', sender: 'CIB', at: DateTime.now());
           }
           expect(await SettingsRepository(db).addClear(AppSettings(await db.settingsDao.readSettings()), ws, egp), 2);
         });
         addTearDown(() => useArabic = false);
         await start(tester, const Scaffold(body: SingleChildScrollView(child: Column(children: [AccountQuestionCard(), TransferQuestion()]))),
             direction: arabic ? TextDirection.rtl : TextDirection.ltr);
-        expect(find.textContaining('••7563'), findsOneWidget);
+        expect(find.textContaining('••7382'), findsOneWidget);
         expect(find.text('It is {account}'.tr({'account': 'CIB Savings'})), findsOneWidget);
         expect(find.text('Was this between your accounts?'.tr()), findsNothing, reason: 'its account first');
         await tester.tap(find.text('Another one'.tr()));
         await settle(tester);
         await tester.tap(find.text('CIB'));
         await settle(tester);
-        expect(find.textContaining('••7563'), findsNothing);
+        expect(find.textContaining('••7382'), findsNothing);
         expect(find.text('Was this between your accounts?'.tr()), findsOneWidget);
         expect({for (final t in await txns(tester)) t.accountId}, {bank.id});
         expect(savings.id, isNot(bank.id));
