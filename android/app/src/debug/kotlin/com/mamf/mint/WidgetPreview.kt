@@ -1,10 +1,12 @@
 package com.mamf.mint
 
 import android.app.Activity
+import android.app.ActivityOptions
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
@@ -28,7 +30,7 @@ class WidgetPreview : Activity() {
         if (intent.hasExtra("off")) return GlanceWidget.store(this, JSONObject().put("off", intent.getBooleanExtra("off", false)).toString())
         // Once it is on the screen, as a home screen is, and not again when Android makes this page anew.
         intent.getStringExtra("host")?.let { kind ->
-            if (state == null) window.decorView.postDelayed({ host(kind) }, 1000)
+            if (state == null) window.decorView.post { host(kind) }
             return
         }
         val rtl = intent.getBooleanExtra("rtl", false)
@@ -47,7 +49,11 @@ class WidgetPreview : Activity() {
         host.deleteHost()
         val id = host.allocateAppWidgetId()
         check(AppWidgetManager.getInstance(this).bindAppWidgetIdIfAllowed(id, ComponentName(this, "com.mamf.mint.$kind")))
-        host.startAppWidgetConfigureActivityForResult(this, id, 0, 7, null)
+        // Android 14 wants a home screen to say that it means to open a page of another app.
+        val options = if (Build.VERSION.SDK_INT >= 34) {
+            ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+        } else null
+        host.startAppWidgetConfigureActivityForResult(this, id, 0, 7, options)
     }
 
     @Deprecated("The host has no other way")
