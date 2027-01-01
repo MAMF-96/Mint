@@ -542,9 +542,10 @@ class Zakat {
 const zakatTitle = 'Zakat';
 
 /// A transaction's title on screen: those Mint gives itself are stored in English.
-String shownTitle(String title) => title == zakatTitle || title == adjustmentTitle ? title.tr() : title;
+String shownTitle(String title) => const {zakatTitle, adjustmentTitle, instapayFeeTitle}.contains(title) ? title.tr() : title;
 
 const adjustmentTitle = 'Balance adjustment';
+const instapayFeeTitle = 'InstaPay fee';
 
 /// Whether [t] only brought its account to the balance the user or the bank gave.
 bool isAdjustment(Txn t) => t.uncounted && t.title == adjustmentTitle;
@@ -837,7 +838,7 @@ List<RecurringSuggestion> detectRecurring(List<Txn> txns, List<RecurringRule> ru
   final groups = <(String, String), List<Txn>>{};
   for (final t in txns) {
     final key = repeatKey(t.title);
-    if (t.type != TxType.expense || t.accountId == null || key.isEmpty) continue;
+    if (t.type != TxType.expense || t.accountId == null || key.isEmpty || t.title == instapayFeeTitle) continue;
     if (t.recurringId != null || t.debtId != null || known.contains(key)) continue;
     groups.putIfAbsent((key, t.currency), () => []).add(t);
   }

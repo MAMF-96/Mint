@@ -333,6 +333,24 @@ void main() {
     await close(tester);
   });
 
+  for (final free in [false, true]) {
+    testWidgets('a transfer to another bank ${free ? 'adds no fee when the user said theirs are free' : 'adds what InstaPay takes by itself'}', (tester) async {
+      await tester.runAsync(() async {
+        if (free) await db.settingsDao.put('instapayFees', 'false');
+        await db.into(db.accounts).insert(AccountsCompanion.insert(workspaceId: ws, name: 'NBE', type: AccountType.bank, currency: 'EGP'));
+      });
+      await open(tester, QuickEntrySheet(type: TxType.transfer, account: bank.id));
+      await tester.enterText(find.widgetWithText(TextField, 'Amount'), '5000');
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('To account'));
+      await tap(tester, find.text('NBE (EGP)').last);
+      expect(find.widgetWithText(TextField, 'Fee'), free ? findsNothing : findsOneWidget);
+      await tap(tester, find.text('Save'));
+      await tester.runAsync(() async => expect(await db.balance(bank), 1000000 - 500000 - (free ? 0 : 500)));
+      await close(tester);
+    });
+  }
+
   testWidgets('an InstaPay transfer adds its fee', (tester) async {
     await open(tester, const QuickEntrySheet());
     await tester.enterText(find.widgetWithText(TextField, 'Amount'), '5000');

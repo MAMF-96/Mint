@@ -82,7 +82,7 @@ recorded() {
   rm -rf "$out/db"; "$adb" pull "$data/app_flutter" "$out/db" > /dev/null
   python3 - "$out/db/mint.sqlite" "$@" <<'PY' || fail=1
 import sqlite3, sys
-rows = [r[0] // 100 for r in sqlite3.connect(sys.argv[1]).execute('SELECT amount FROM transactions ORDER BY amount')]
+rows = [r[0] // 100 for r in sqlite3.connect(sys.argv[1]).execute("SELECT amount FROM transactions WHERE title <> 'InstaPay fee' ORDER BY amount")]
 print('Recorded from bank messages:', rows)
 sys.exit(rows != [int(a) for a in sys.argv[2:]])
 PY

@@ -6,6 +6,7 @@ import '../models/brands.dart';
 import '../models/home_card.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
+import '../services/capture.dart';
 import '../services/text_parser.dart';
 import 'settings_repository.dart';
 
@@ -95,12 +96,21 @@ class LedgerRepository {
               .tr({'amount': formatMoney(linked, old.currency)}));
         }
       }
+      final fee = await instapayFeeWith(old);
       // Its old value stays, unless it is in another currency now.
       final keeps = !row.baseRate.present && currency == old.currency;
       await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(keeps ? row : row.copyWith(baseRate: Value(row.baseRate.present ? row.baseRate.value : null)));
       await _setParts(id, amount, !type.isExpense && !type.isIncome ? const [] : parts ?? await _partsOf(id));
       if (tags != null) await _setTags(id, tags);
       if (row.categoryId.value != old.categoryId) await learnCategory(title, row.categoryId.value);
+      if (fee != null) {
+        final to = type == TxType.transfer ? toAccount : null;
+        final elsewhere = old.accountId != account?.id || old.toAccountId != to?.id;
+        account == null || !type.isOut || elsewhere && !instapayCharges(account, to)
+            ? await deleteTxn(fee)
+            // One the user typed stays as it is.
+            : await moveInstapayFee(fee, fee.amount == instapayFee(old.amount) ? instapayFee(amount) : fee.amount, account, date, rates);
+      }
       return id;
     });
   }
@@ -238,10 +248,14 @@ class LedgerRepository {
         await linkRefund(refund, {expense.id: amount});
       });
 
-  Future<void> deleteTxn(Txn t) => deleteTxns([t.id]);
+  Future<void> deleteTxn(Txn t, {bool withFee = true}) => deleteTxns([t.id], withFees: withFee);
 
-  /// In one go: a failure deletes none.
-  Future<void> deleteTxns(Iterable<int> ids) => db.transaction(() async {
+  /// In one go: a failure deletes none. What InstaPay took for a transfer goes with it.
+  Future<void> deleteTxns(Iterable<int> ids, {bool withFees = true}) => db.transaction(() async {
+        if (withFees) {
+          final going = await (db.select(db.transactions)..where((t) => t.id.isIn(ids))).get();
+          ids = {...ids, for (final t in going) ?(await instapayFeeWith(t))?.id};
+        }
         await dropDiscounts(ids.toSet());
         await db.batch((b) {
           for (final id in ids) {
@@ -249,6 +263,33 @@ class LedgerRepository {
           }
         });
       });
+
+  /// Adds what InstaPay took for a transfer out of [account]. The same moment and account tie the two.
+  Future<void> addInstapayFee(Account account, int fee, DateTime date, Rates rates) async {
+    final own = await (db.select(db.categories)
+          ..where((c) => c.workspaceId.equals(account.workspaceId) & c.isIncome.not() & c.icon.isIn(const ['fees', 'bills'])))
+        .get();
+    await saveTxn(
+        workspaceId: account.workspaceId, type: TxType.expense, amount: fee, currency: 'EGP', account: account, date: date,
+        categoryId: (own.where((c) => c.icon == 'fees').firstOrNull ?? own.firstOrNull)?.id, title: instapayFeeTitle, rates: rates);
+  }
+
+  /// What InstaPay took for [t], if that was added.
+  Future<Txn?> instapayFeeWith(Txn t) async => t.accountId == null || !t.type.isOut || t.title == instapayFeeTitle
+      ? null
+      : (db.select(db.transactions)
+            ..where((x) => x.title.equals(instapayFeeTitle) & x.accountId.equals(t.accountId!) & x.date.equals(t.date)))
+          .get()
+          // Two transfers in one minute, when the user changed their dates.
+          .then((all) => (all..sort((a, b) => (a.amount - instapayFee(t.amount)).abs().compareTo((b.amount - instapayFee(t.amount)).abs()))).firstOrNull);
+
+  /// Keeps [fee] with its transfer, which now leaves [from] at [date].
+  Future<void> moveInstapayFee(Txn fee, int amount, Account from, DateTime date, Rates rates) async {
+    if (fee.amount == amount && fee.accountId == from.id && fee.date == date) return;
+    await saveTxn(
+        id: fee.id, workspaceId: fee.workspaceId, type: fee.type, amount: amount, currency: fee.currency, account: from,
+        categoryId: fee.categoryId, date: date, title: fee.title, note: fee.note, rates: rates);
+  }
 
   /// Deletes what was let off for each of these payments that closed an
   /// installment plan early. It was saved right after its payment, so its id is

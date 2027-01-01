@@ -8,6 +8,8 @@ const arCards = <String, String>{
   'What did it pay back?': 'هذه الفلوس رجعت من أي مصروف؟',
   'Paid back': 'المبلغ الراجع',
   'InstaPay fee': 'رسوم إنستاباي',
+  'Add InstaPay fees to transfers': 'إضافة رسوم إنستاباي إلى التحويلات',
+  '0.1% of each transfer out of a bank account, from EGP 0.50 to EGP 20, as spending of its own. Turn it off if yours are free.': '0.1% من كل تحويل يخرج من حساب بنكي، من 0.50 إلى 20 جنيهًا، كمصروف منفصل. أوقفها إذا كانت تحويلاتك مجانية.',
   'Sent with InstaPay': 'تم التحويل بإنستاباي',
   'Adds its fee as separate spending': 'يضيف الرسوم كمصروف منفصل',
   'Fee': 'الرسوم',

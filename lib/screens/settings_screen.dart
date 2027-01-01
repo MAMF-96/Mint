@@ -255,6 +255,12 @@ class SettingsScreen extends ConsumerWidget {
                     await dao.put('autoSmsSince', on ? '${DateTime.now().millisecondsSinceEpoch}' : '');
                     await ref.read(captureProvider).applySettings();
                   })),
+        SwitchListTile(
+            secondary: const Icon(Icons.price_change_outlined),
+            title: Text('Add InstaPay fees to transfers'.tr()),
+            subtitle: Text('0.1% of each transfer out of a bank account, from EGP 0.50 to EGP 20, as spending of its own. Turn it off if yours are free.'.tr()),
+            value: s.instapayFees,
+            onChanged: (on) => guarded(context, () => dao.put('instapayFees', '$on'))),
         if (s.smsImport)
           SwitchListTile(
             secondary: const Icon(Icons.mark_chat_unread_outlined),

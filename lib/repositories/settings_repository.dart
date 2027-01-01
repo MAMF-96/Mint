@@ -119,6 +119,9 @@ class AppSettings {
   /// Why the last automatic backup failed. Null after one that worked.
   String? get autoBackupError => switch (_v['autoBackupError']) { null || '' => null, final e => e };
 
+  /// Adds what InstaPay takes to transfers, until the user says theirs are free.
+  bool get instapayFees => _v['instapayFees'] != 'false';
+
   /// Tell the user when a bank SMS arrives or is recorded. Needs [smsImport]. On with [autoSms]
   /// until the user says no, here or to Android.
   bool get liveSms => alertsUnasked ? autoSms : _v['liveSms'] == 'true';
@@ -426,6 +429,7 @@ class SettingsRepository {
     final account = t.accountId == null ? null : await db.ledgerDao.account(t.accountId!);
     final category = await _category(t.categoryId), spent = t.type.isExpense, may = spent || t.type.isIncome;
     final s = AppSettings(await db.settingsDao.readSettings());
+    final fee = await LedgerRepository(db).instapayFeeWith(t);
     return (
       outcome: Arrived.added,
       title: [
@@ -439,7 +443,10 @@ class SettingsRepository {
                   .tr({'category': moved.name.tr(), 'name': t.title})
               : s.askAccounts[t.id]?.account == t.accountId && t.accountId != null
                   ? 'Which account is it? Tap to choose.'.tr()
-                  : 'Recorded in {account}.'.tr({'account': account?.name.tr() ?? ''}),
+                  : [
+                      'Recorded in {account}.'.tr({'account': account?.name.tr() ?? ''}),
+                      if (fee != null) '${'InstaPay fee'.tr()}: ${formatMoney(fee.amount, fee.currency)}',
+                    ].join(' '),
       // Home asks about its account, so a tap goes there.
       txn: t.id,
       about: t.uncounted ? '' : category?.name.tr() ?? '',
@@ -483,6 +490,10 @@ class SettingsRepository {
         rates: rates,
       );
       await PlanningRepository(db, ledger).settleBill(id);
+      final fee = kind.isIncome ? 0 : instapayFeeOf(s, p, account, to);
+      if (fee > 0 && AppSettings(await db.settingsDao.readSettings()).instapayFees) {
+        await ledger.addInstapayFee(account, fee, s.date, rates);
+      }
       if (askAccount != null) await db.settingsDao.changeAskAccounts((asked) => asked['$id'] = [account.id, askAccount]);
       if (ask) await db.settingsDao.changeAskTransfers((ids) => ids..add(id));
       return true;
