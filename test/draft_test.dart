@@ -159,7 +159,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('Home keeps a card until each is confirmed, changed or removed', (tester) async {
+  testWidgets('Home keeps a notice until each is confirmed, changed or removed', (tester) async {
     await tester.runAsync(() async {
       await repo.add(lunch());
       await repo.add(lunch(title: 'Taxi'));
@@ -167,10 +167,10 @@ void main() {
     });
     await tester.pumpWidget(ProviderScope(
       overrides: [dbProvider.overrideWithValue(db)],
-      child: MaterialApp(theme: mintTheme(Brightness.light), home: const Scaffold(body: DraftsCard())),
+      child: MaterialApp(theme: mintTheme(Brightness.light), home: const Scaffold(body: DraftsNotice())),
     ));
     await settle(tester);
-    await tester.tap(find.text('3 additions wait for you'));
+    await tester.tap(find.text('3 additions from your home screen to confirm'));
     await settle(tester);
 
     await tester.tap(find.byTooltip('Remove').last);

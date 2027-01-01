@@ -164,25 +164,16 @@ class _DraftsSheetState extends ConsumerState<DraftsSheet> {
 }
 
 /// On Home while something waits in [DraftsSheet].
-class DraftsCard extends ConsumerWidget {
-  const DraftsCard({super.key});
+class DraftsNotice extends ConsumerWidget {
+  const DraftsNotice({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final n = ref.watch(settingsProvider).drafts.length;
     if (n == 0) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          leading: const Icon(Icons.pending_actions_outlined),
-          title: Text(trCount(n, '{n} addition waits for you', '{n} additions wait for you')),
-          subtitle: Text('Added from your home screen. Confirm to count it.'.tr()),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => showSheet<void>(context, const DraftsSheet()),
-        ),
-      ),
-    );
+    return Notice(
+        icon: Icons.pending_actions_outlined,
+        text: trCount(n, '{n} addition from your home screen to confirm', '{n} additions from your home screen to confirm'),
+        onTap: () => showSheet<void>(context, const DraftsSheet()));
   }
 }
