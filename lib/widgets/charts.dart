@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -403,42 +404,83 @@ class BalanceLine extends StatelessWidget {
   }
 }
 
-/// The budget month as an open dial, ticked like the edge of a coin. Spending fills it, bills still
-/// to come sit after that in shorter ticks, and the logo is today: a fill short of it is a month on track.
-class MonthArc extends StatelessWidget {
-  const MonthArc({super.key, required this.spent, required this.bills, required this.elapsed, required this.child});
-  final double spent, bills, elapsed;
+/// A part of the [MintDial]. A thin one is money that is not spent yet.
+typedef DialPart = ({double share, Color color, bool thin});
+
+/// The dial on Home: [parts] of a whole, drawn as ticks around [child].
+class MintDial extends StatelessWidget {
+  const MintDial({super.key, required this.parts, required this.label, required this.child, this.mark, this.onPart});
+  final List<DialPart> parts;
+
+  /// What a screen reader says for the drawing.
+  final String label;
   final Widget child;
 
+  /// Where the leaf sits, from 0 to 1.
+  final double? mark;
+  final ValueChanged<int>? onPart;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-        label: '{spent}% of the budget spent, {gone}% of the month gone'
-            .tr({'spent': (spent * 100).round(), 'gone': (elapsed * 100).round()}),
-        child: Center(
-          child: SizedBox(
-            width: 264,
-            height: 206,
+  Widget build(BuildContext context) {
+    final painter = _DialPainter(parts, mark?.clamp(0, 1), context.hero, rtl: Directionality.of(context) == TextDirection.rtl);
+    return Semantics(
+      label: label,
+      child: Center(
+        child: GestureDetector(
+          // A screen reader has no place to tap. It uses the names under the dial.
+          excludeFromSemantics: true,
+          onTapUp: onPart == null
+              ? null
+              : (d) {
+                  if (painter.partAt(d.localPosition, _size) case final i?) onPart!(i);
+                },
+          child: SizedBox.fromSize(
+            size: _size,
             child: CustomPaint(
-              painter: _MonthArcPainter(spent.clamp(0, 1), (spent + bills).clamp(0, 1), elapsed.clamp(0, 1), context.hero,
-                  rtl: Directionality.of(context) == TextDirection.rtl),
+              painter: painter,
               child: Padding(
                   padding: const EdgeInsets.fromLTRB(46, 40, 46, 10), child: FittedBox(fit: BoxFit.scaleDown, child: child)),
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
+
+  static const _size = Size(264, 206);
 }
 
-class _MonthArcPainter extends CustomPainter {
-  _MonthArcPainter(this.spent, this.committed, this.elapsed, this.colors, {required this.rtl});
+class _DialPainter extends CustomPainter {
+  _DialPainter(this.parts, this.mark, this.colors, {required this.rtl});
+  final List<DialPart> parts;
+  final double? mark;
   final bool rtl;
-  final double spent, committed, elapsed;
   final ({Color fill, Color ink, Color soft, Color button, Color accent, Color warm, Color warning, Color track}) colors;
 
   static const _start = math.pi * 0.86, _sweep = math.pi * 1.28, _tick = 16.0, _ticks = 54;
 
   /// Whole ticks for a share. A little always shows, and only a full one looks full.
-  static int _count(double share) => share <= 0 ? 0 : share >= 1 ? _ticks : (share * _ticks).round().clamp(1, _ticks - 1);
+  static int _count(double share) => share <= 0 ? 0 : share >= 0.9999 ? _ticks : (share * _ticks).round().clamp(1, _ticks - 1);
+
+  /// The part each tick belongs to. Past the last one it is empty.
+  late final List<int> _ends = () {
+    var sum = 0.0;
+    return [for (final p in parts) _count(sum += p.share)];
+  }();
+
+  int? _partOf(int tick) {
+    final i = _ends.indexWhere((end) => tick < end);
+    return i < 0 ? null : i;
+  }
+
+  static double _radius(Size size) => size.width / 2 - _tick;
+
+  int? partAt(Offset at, Size size) {
+    final from = (rtl ? Offset(size.width - at.dx, at.dy) : at) - Offset(size.width / 2, size.width / 2);
+    if (from.distance < _radius(size) - 24) return null;
+    final turn = (from.direction - _start) % (2 * math.pi) / _sweep;
+    return turn > 1 ? null : _partOf((turn * (_ticks - 1)).round());
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -448,33 +490,35 @@ class _MonthArcPainter extends CustomPainter {
         ..translate(size.width, 0)
         ..scale(-1, 1);
     }
-    final radius = size.width / 2 - _tick;
+    final radius = _radius(size);
     final center = Offset(size.width / 2, radius + _tick);
-    final green = _count(spent), warm = _count(committed);
     for (var i = 0; i < _ticks; i++) {
       final direction = Offset.fromDirection(_start + _sweep * i / (_ticks - 1));
+      final part = switch (_partOf(i)) { final p? => parts[p], _ => null };
       // Shorter, so bills differ from spending by shape too.
-      final half = i >= green && i < warm ? _tick * 0.3 : _tick / 2;
+      final half = part?.thin ?? false ? _tick * 0.3 : _tick / 2;
       canvas.drawLine(
           center + direction * (radius - half),
           center + direction * (radius + half),
           Paint()
-            ..color = i < green ? colors.accent : i < warm ? colors.warm : colors.track
+            ..color = part?.color ?? colors.track
             ..strokeWidth = 5
             ..strokeCap = StrokeCap.round);
     }
-    final today = center + Offset.fromDirection(_start + _sweep * elapsed) * radius;
-    canvas.drawCircle(today, 15.5, Paint()..color = colors.fill);
-    // The logo never mirrors.
-    canvas
-      ..save()
-      ..translate(today.dx, today.dy)
-      ..scale(rtl ? -1 : 1, 1);
-    paintMintMark(canvas, Offset.zero, 12.5);
-    canvas.restore();
+    if (mark case final mark?) {
+      final at = center + Offset.fromDirection(_start + _sweep * mark) * radius;
+      canvas
+        ..drawCircle(at, 15.5, Paint()..color = colors.fill)
+        ..save()
+        ..translate(at.dx, at.dy)
+        // The logo never mirrors.
+        ..scale(rtl ? -1 : 1, 1);
+      paintMintMark(canvas, Offset.zero, 12.5);
+      canvas.restore();
+    }
   }
 
   @override
-  bool shouldRepaint(_MonthArcPainter old) =>
-      old.rtl != rtl || old.spent != spent || old.committed != committed || old.elapsed != elapsed || old.colors != colors;
+  bool shouldRepaint(_DialPainter old) =>
+      old.rtl != rtl || old.mark != mark || old.colors != colors || !listEquals(old.parts, parts);
 }

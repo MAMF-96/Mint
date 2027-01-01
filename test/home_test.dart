@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mint/screens/transactions_screen.dart';
+import 'package:mint/widgets/charts.dart';
 import 'package:mint/data/db/database.dart';
 import 'package:mint/l10n/tr.dart';
 import 'package:mint/models/dates.dart';
@@ -111,6 +113,49 @@ void main() {
   List<String> sections(WidgetTester tester) => [for (final s in tester.widgetList<Section>(find.byType(Section))) s.title];
   Finder inSection(String title, Finder f) =>
       find.descendant(of: find.byWidgetPredicate((w) => w is Section && w.title == title), matching: f);
+
+  group('dial', () {
+    testWidgets('is there without a budget, changes with a swipe, and stays as it was left', (tester) async {
+      await tester.runAsync(() async {
+        await add(100000, type: TxType.income, title: 'Pay', date: DateTime(2027, 3, 1));
+        await add(25000, category: 'food');
+      });
+      await start(tester);
+      expect(find.text('Left from your income'), findsOneWidget);
+      expect(find.text('EGP 750'), findsWidgets);
+      expect(find.text('25% spent'), findsOneWidget);
+      await tap(tester, find.byTooltip('Next view'));
+      expect(find.textContaining('After one whole month'), findsOneWidget);
+      await tester.fling(find.byType(MintDial), const Offset(-200, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('After two weeks'), findsOneWidget);
+      await tester.fling(find.byType(MintDial), const Offset(-200, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('Eating out 100%'), findsOneWidget);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+
+      // The colour itself opens what it stands for.
+      await tester.tapAt(tester.getTopLeft(find.byType(MintDial)) + Offset((tester.getSize(find.byType(MintDial)).width) / 2, 18));
+      await tester.pumpAndSettle();
+      expect(find.byType(TransactionsScreen), findsOneWidget);
+      await tap(tester, find.byType(BackButton));
+      await end(tester);
+      await start(tester);
+      expect(find.text('Eating out 100%'), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('fits large text, in Arabic', (tester) async {
+      useArabic = true;
+      await tester.runAsync(() => add(25000, category: 'food', date: DateTime(2027, 1, 2)));
+      await start(tester, scale: 2, size: const Size(320, 2400));
+      for (var i = 0; i < 3; i++) {
+        await tap(tester, find.byTooltip('العرض التالي'));
+        expect(tester.takeException(), isNull);
+      }
+      await end(tester);
+    });
+  });
 
   group('cards', () {
     test('are read in order, once each, without names Mint does not know', () {

@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' show WidgetsBinding;
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/dial.dart';
 import '../models/home_card.dart';
 import '../models/money.dart';
 import '../models/payoff.dart';
@@ -53,6 +54,9 @@ class AppSettings {
 
   /// Looks for the logo of a company as its name is typed.
   bool get findLogos => _v['findLogos'] != 'false';
+
+  /// What the dial on Home was last left on.
+  DialView? get homeDial => DialView.values.asNameMap()[_v['homeDial']];
 
   /// Asks GitHub for a newer Mint when the app opens. Only this, [onlinePrices] and [findLogos] go online by themselves.
   bool get checkUpdates => _v['checkUpdates'] != 'false';

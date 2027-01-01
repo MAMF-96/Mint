@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
-import '../models/dates.dart';
 import '../models/home_card.dart';
 import '../models/money.dart';
 import '../models/plans.dart';
@@ -24,6 +23,7 @@ import 'asset_sheets.dart';
 import 'backup_screens.dart';
 import 'budgets_screen.dart';
 import 'home_cards.dart';
+import 'home_dial.dart';
 import 'home_shell.dart';
 import 'online_prices.dart';
 import 'settings_screen.dart';
@@ -76,7 +76,6 @@ class DashboardScreen extends ConsumerWidget {
     final month = ref.watch(summaryProvider(period));
     final worth = ref.watch(netWorthProvider);
     final budgets = ref.watch(budgetStatusProvider(period));
-    final overall = budgets.where((b) => b.isOverall).firstOrNull;
     final alerts = budgets.where((b) => b.state != BudgetState.ok);
     final upcoming = ref.watch(upcomingProvider);
     final categories = categoryMap(ref);
@@ -84,29 +83,14 @@ class DashboardScreen extends ConsumerWidget {
     final forecast = ref.watch(forecastProvider);
     final history = ref.watch(historyProvider).value;
     final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
-    final daysLeft = daysBetween(today, period.end);
     final account = ref.watch(homeAccountProvider);
     final shown = account == null ? (summary: month, currency: base) : ref.watch(accountMonthProvider(account));
 
     return HeroPage(
       header: WalletHeader(
         summary: account != null
-            ? _HeroNumber(account.name.tr(), formatMoney(ref.watch(balancesProvider).value?[account.id] ?? 0, account.currency),
-                action: ('Open account'.tr(), () => push(context, AccountPage(account.id))))
-            : overall == null
-            ? _HeroNumber('Money you can use'.tr(), formatMoney(worth.money, base),
-                // One question at a time: first the cash, then the first entry, then this.
-                action: history?.isEmpty ?? true
-                    ? null
-                    : ('Set a monthly budget to see what is safe to spend'.tr(), () => showSheet(context, const BudgetSheet())))
-            : _SafeToSpend(
-                overall: overall,
-                safe: safeToSpend(
-                    overall: overall, upcoming: upcoming, rates: rates, today: today, end: period.end),
-                bills: billsBefore(period.end, upcoming, rates),
-                elapsed: 1 - daysLeft / daysBetween(period.start, period.end),
-                daysLeft: daysLeft,
-                currency: base),
+            ? AccountDial(account, shown.summary)
+            : const HomeDial(),
         stats: [
           ('Income'.tr(), formatMoney(shown.summary.income, shown.currency)),
           ('Spent'.tr(), formatMoney(shown.summary.expense, shown.currency)),
@@ -223,7 +207,7 @@ class WalletHeader extends StatelessWidget {
       ]),
       const SizedBox(height: 20),
       summary,
-      const SizedBox(height: 20),
+      const SizedBox(height: 8),
       Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
         for (final (name, amount) in stats)
           Expanded(
@@ -237,83 +221,6 @@ class WalletHeader extends StatelessWidget {
         Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(note, style: text.bodySmall?.copyWith(color: context.hero.soft))),
-    ]);
-  }
-}
-
-/// A headline amount, with an optional next step under it.
-class _HeroNumber extends StatelessWidget {
-  const _HeroNumber(this.label, this.value, {this.action});
-  final String label, value;
-  final (String, VoidCallback)? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: text.bodyMedium?.copyWith(color: context.hero.soft)),
-      BigMoney(value, style: text.displaySmall?.copyWith(color: context.hero.ink)),
-      if (action case (final label, final onTap))
-        TextButton(
-            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary, padding: EdgeInsets.zero),
-            onPressed: onTap,
-            child: Text(label)),
-    ]);
-  }
-}
-
-/// The month at a glance: what is spent, what bills will take, what is free,
-/// and how far the month has gone.
-class _SafeToSpend extends StatelessWidget {
-  const _SafeToSpend({
-    required this.overall,
-    required this.safe,
-    required this.bills,
-    required this.elapsed,
-    required this.daysLeft,
-    required this.currency,
-  });
-  final BudgetStatus overall;
-  final int safe, bills, daysLeft;
-  final double elapsed;
-  final String currency;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final soft = text.bodyMedium?.copyWith(color: context.hero.soft);
-    final free = overall.remaining - bills;
-    final days = trCount(daysLeft, '{n} day left', '{n} days left');
-    return Column(children: [
-      MonthArc(
-        spent: overall.ratio,
-        bills: bills / overall.limit,
-        elapsed: elapsed,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(
-              (free < 0 ? (overall.remaining < 0 ? 'Over your plan by' : 'Bills will put you over by') : 'Safe to spend today').tr(),
-              style: soft),
-          Text(formatMoney(free < 0 ? -free : safe, currency),
-              style: text.displaySmall?.copyWith(color: free < 0 ? context.hero.warning : context.hero.ink)),
-          Text(days, style: soft),
-        ]),
-      ),
-      const SizedBox(height: 12),
-      Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 4, children: [
-        for (final (color, label) in [
-          (context.hero.accent, '{p}% spent'.tr({'p': (overall.ratio * 100).round()})),
-          if (bills > 0) (context.hero.warm, '{amount} for bills'.tr({'amount': formatMoney(bills, currency)})),
-          if (free > 0) (context.hero.track, '{amount} free'.tr({'amount': formatMoney(free, currency)})),
-        ])
-          Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-            Text(label, style: text.bodySmall?.copyWith(color: context.hero.soft)),
-          ]),
-        Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
-          const MintMark(size: 14),
-          Text('Today'.tr(), style: text.bodySmall?.copyWith(color: context.hero.soft)),
-        ]),
-      ]),
     ]);
   }
 }

@@ -17,6 +17,7 @@ Everything stays on your phone. No account, no ads, no tracking, and it works wi
 ## Why people like it
 
 - 🌿 **One number to look at.** "Safe to spend today" takes your bills into account, so there are no surprises at the end of the month.
+- 🎛️ **A dial that answers questions.** Swipe the dial on Home to see what is left from your income, if you spend more or less than usual, how many days your money lasts, and where it went. It works even without a budget.
 - 🔒 **Private.** Your data never leaves your phone.
 - ✍️ **Quick.** One tap adds your usual coffee.
 - 🇪🇬 **Made for life in Egypt.** Gam'eya, installments, gold, zakat, Ramadan and Eid savings, and bank messages.
