@@ -81,7 +81,7 @@ class _ShortcutStripState extends ConsumerState<ShortcutStrip> {
                         padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 14, 8),
                         child: Row(spacing: 10, children: [
                           transfer
-                              ? Mark(categoryEmoji['transfer']!, size: 32)
+                              ? const Mark(betweenLook, size: 32)
                               : Mark.category(category?.icon, size: 32, name: t.title),
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 160),

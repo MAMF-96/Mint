@@ -211,7 +211,7 @@ const categoryEmoji = <String, (String, Color)>{
   'pet': ('🐾', Color(0xFFA16207)),
   'device': ('💻', Color(0xFF6366F1)),
   'donation': ('🤲', Color(0xFF10B981)),
-  'transfer': ('💸', Color(0xFF3B82F6)),
+  'transfer': ('📤', Color(0xFF3B82F6)),
   'refund': ('↩️', Color(0xFFA855F7)),
   'investment': ('📈', Color(0xFF10B981)),
   'office': ('🏢', Color(0xFF0A7EA4)),
@@ -292,6 +292,9 @@ const categoryEmoji = <String, (String, Color)>{
   'bell': ('🔔', Color(0xFF06B6D4)),
   'pin': ('📌', Color(0xFFEF4444)),
 };
+
+/// Money that only moved between the user's own accounts. The category above is for what left them.
+const betweenLook = ('↔️', Color(0xFF3B82F6));
 
 /// What has no category yet.
 const _noCategory = ('❔', Color(0xFF64748B));

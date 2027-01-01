@@ -359,12 +359,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Text('Where did the money go?'.tr(), style: Theme.of(c).textTheme.headlineSmall)),
             ListTile(
-                leading: Mark(categoryEmoji['transfer']!),
+                leading: const Mark(betweenLook),
                 title: Text('Between my accounts'.tr()),
                 subtitle: Text('Not spending: the money is still yours'.tr()),
                 onTap: () => Navigator.pop(c, true)),
             ListTile(
-                leading: const Mark(('📤', Color(0xFFF59E0B))),
+                leading: Mark(categoryEmoji['transfer']!),
                 title: Text('To someone else'.tr()),
                 subtitle: Text('Counts as spending'.tr()),
                 onTap: () => Navigator.pop(c, false)),
