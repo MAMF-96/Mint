@@ -26,7 +26,11 @@ class WidgetPreview : Activity() {
         window.decorView.setBackgroundColor(0xFF7FA3A8.toInt())
         // As the app does when a PIN is turned on or off.
         if (intent.hasExtra("off")) return GlanceWidget.store(this, JSONObject().put("off", intent.getBooleanExtra("off", false)).toString())
-        intent.getStringExtra("host")?.let { return host(it) }
+        // Once it is on the screen, as a home screen is, and not again when Android makes this page anew.
+        intent.getStringExtra("host")?.let { kind ->
+            if (state == null) window.decorView.postDelayed({ host(kind) }, 1000)
+            return
+        }
         val rtl = intent.getBooleanExtra("rtl", false)
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 90, 0, 0) }
         for (shelf in Samples.shelves) {

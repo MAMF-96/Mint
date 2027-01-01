@@ -16,9 +16,8 @@ trap '"$adb" emu kill > /dev/null 2>&1 || true' EXIT
 timeout 300 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do "$adb" shell settings put global $s 0; done
 fail=0
-flutter test integration_test -d emulator-5554 || fail=1
-
 # What the home-screen widgets look like.
+flutter build apk --debug --target-platform android-x64
 "$adb" install -r build/app/outputs/flutter-apk/app-debug.apk > /dev/null
 for look in "no false light" "yes true dark"; do
   read -r night rtl name <<< "$look"
@@ -36,17 +35,21 @@ import re, sys
 m = re.search(r"(?:text|content-desc)=\"[^\"]*" + re.escape(sys.argv[2]) + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", open(sys.argv[1]).read(), re.I)
 print(*((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else "")' "$out/shade.xml" "$1"
 }
+sleep 2
 # A widget is added: its settings open, and what is chosen there is on the home screen after Save.
 "$adb" shell appwidget grantbind --package com.mamf.mint
-"$adb" shell am start -S -W -n com.mamf.mint/.WidgetPreview --es host SafeWidget > /dev/null; sleep 4
+"$adb" shell am start -S -W -n com.mamf.mint/.WidgetPreview --es host SafeWidget > /dev/null; sleep 6
 "$adb" exec-out screencap -p > "$out/widget-settings.png"
 for choice in "Rest of month" Green Save; do
   spot=$(spot_of "$choice")
+  if [ "$spot" = "0 0" ]; then spot="540 2250"; fi # Some Androids tell no place so near the edge.
   if [ -n "$spot" ]; then "$adb" shell input tap $spot; sleep 2; else echo "No $choice in the widget settings"; fail=1; fi
 done
 sleep 2; "$adb" exec-out screencap -p > "$out/widget-added.png"
 spot_of any > /dev/null
 grep -q "Left this month, " "$out/shade.xml" || { echo "The widget does not show what was chosen"; fail=1; }
+"$adb" logcat -d > "$out/widget.txt"
+[ "$fail" = 0 ] || { grep -i "mamf\|FATAL" -A3 "$out/widget.txt" | tail -80; exit 1; } # The rest takes half an hour.
 
 # With a PIN only the Add button can be added, and without one all can again.
 for try in "true 1" "false 6"; do
@@ -56,6 +59,9 @@ for try in "true 1" "false 6"; do
   echo "Widgets to add when the PIN is on ($off): $have"
   [ "$have" = "$want" ] || { echo "Wrong number of widgets"; fail=1; }
 done
+
+"$adb" uninstall com.mamf.mint > /dev/null || true
+flutter test integration_test -d emulator-5554 || fail=1
 
 # Random taps on the app as people get it, apart from the kind of processor.
 MINT_EMULATOR=1 flutter build apk --release --target-platform android-x64
