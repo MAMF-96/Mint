@@ -128,7 +128,7 @@ const arApp = <String, String>{
   'rocket': 'صاروخ',
   'sun': 'شمس',
   'anchor': 'مرساة',
-  'kite': 'طائرة ورقية',
+  'bell': 'جرس',
   'pin': 'دبوس',
   'other': 'أخرى',
 

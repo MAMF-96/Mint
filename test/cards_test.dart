@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' hide Column, isNull, isNotNull;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mint/data/db/database.dart';
@@ -29,6 +30,10 @@ import 'package:mint/widgets/txn_tile.dart';
 import 'helpers.dart';
 
 void main() {
+  // No logo is found, and no test waits for one.
+  setUp(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(const MethodChannel('mint/logos'), (_) async => const <Object>[]));
+
   late MintDatabase db;
   late LedgerRepository ledger;
   late int ws;

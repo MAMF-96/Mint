@@ -105,7 +105,7 @@ final _words = {
 };
 
 /// For names no picture fits.
-const sparePictures = ['star', 'moon', 'clover', 'balloon', 'puzzle', 'flag', 'rainbow', 'rocket', 'sun', 'anchor', 'kite', 'pin'];
+const sparePictures = ['star', 'moon', 'clover', 'balloon', 'puzzle', 'flag', 'rainbow', 'rocket', 'sun', 'anchor', 'bell', 'pin'];
 
 /// Those Mint counts by: two categories may share them, as moving one would change reports.
 const _counted = {'subscription', 'installment', 'phone', 'bills'};
