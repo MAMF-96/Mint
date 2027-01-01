@@ -429,15 +429,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         account != null && account.type != AccountType.cash && account.creditLimit == null;
   }
 
-  /// On by itself for a transfer that InstaPay takes a fee for, until the user says otherwise.
+  /// On by itself only for a bank message about one, until the user says otherwise.
   bool get _instapay => _sentInstapay ?? _feeExpected;
   bool get _feeExpected {
     final account = _account(_accountId);
     if (!_mayHaveFee || !ref.read(settingsProvider).instapayFees) return false;
     final to = _type == TxType.transfer ? _account(_toAccountId) : null;
-    if (widget.capture case final c?) return instapayFeeOf(c.sms, c.parsed, account!, to) > 0;
-    return account!.type == AccountType.bank && instapayCharges(account, to) &&
-        (_type == TxType.transfer ? to != null : _picture == 'transfer');
+    final c = widget.capture;
+    return c != null && instapayFeeOf(c.sms, c.parsed, account!, to) > 0;
   }
 
   void _amountChanged() {

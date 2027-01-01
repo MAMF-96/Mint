@@ -247,7 +247,7 @@ void main() {
       expect(await run(), 0);
       final guessed = AppSettings(await db.settingsDao.readSettings()).askAccounts.values.single;
       expect(guessed.key, '#9999');
-      expect((await db.balance(bank), await db.balance(cash)), (900000 - 100000 - 25000 - 70000 - 50000 - 50 - (guessed.account == bank.id ? 8000 : 0), 100000));
+      expect((await db.balance(bank), await db.balance(cash)), (900000 - 100000 - 25000 - 70000 - 50000 - (guessed.account == bank.id ? 8000 : 0), 100000));
       expect(await db.settingsDao.watchPendingSms().first, hasLength(5));
       final asked = AppSettings(await db.settingsDao.readSettings()).askTransfers;
       expect({for (final t in await db.ledgerDao.watchTransactions(ws).first) if (asked.contains(t.id)) t.amount}, {50000, 60000, 70000});
@@ -533,7 +533,7 @@ void main() {
     });
 
     group('what InstaPay takes', () {
-      const sent = 'InstaPay: You have sent EGP 5000 to AHMED ALI from your account 1122';
+      const sent = 'تم تنفيذ تحويل لحظي من حسابكم رقم 1122 بمبلغ 5000.00 جم إلى Omar H* S**** رقم مرجعي 123456789012';
       setUp(() async {
         await db.settingsDao.put('smsImport', 'true');
         await db.settingsDao.put('autoSmsSince', '0');
@@ -543,26 +543,27 @@ void main() {
       Future<List<(int?, int)>> fees() async => [for (final t in await all()) if (t.title == instapayFeeTitle) (t.accountId, t.amount)];
       Future<Txn> transfer() async => (await all()).singleWhere((t) => t.title != instapayFeeTitle);
 
-      test('is added only to money sent by InstaPay', () async {
+      test('is added only to money sent that the message calls تحويل لحظي', () async {
         final wallet = await account('Vodafone Cash', AccountType.wallet, '4455'), savings = await account('CIB Savings', AccountType.bank, '6677');
         expect(instapayCharges(bank, await account('HSBC', AccountType.bank, '', currency: 'USD')), isFalse);
         for (final (body, fee) in [
           (sent, 500),
-          ('EGP 30,000 was debited from your account 1122 by IPN transfer', 2000),
+          ('تم تنفيذ تحويل لحظي من حسابكم رقم 1122 بمبلغ 30000.00 جم إلى Omar H* S****', 2000),
+          ('InstaPay: You have sent EGP 5000 to AHMED ALI from your account 1122', 0),
+          ('EGP 750 was debited from your account 1122 by IPN', 0),
           ('Your account ending with ********1122 is debited with amount EGP 100.00DR On 27 DEC 2026 with transfer to  another account.', 0),
           ('تم تنفيذ تحويل لحظي من حسابكم رقم 3344 بمبلغ 2000.00 جم إلى Omar H* S**** رقم مرجعي 123456789012', 200),
           ('تم تنفيذ تحويل لحظي بمبلغ 2000.00 جم إلى حسابك المنتهي بـ ********1122 من ***** برقم مرجعي 12ab', 0),
-          ('Transfer of EGP 5000 from your account 1122 with fees of EGP 5', 0),
+          ('تم تنفيذ تحويل لحظي من حسابكم رقم 1122 بمبلغ 5000.00 جم والرسوم 5 جم', 0),
           ('EGP 900 purchase at KFC with card 1122', 0),
           ('ATM withdrawal of EGP 1000 from card 1122', 0),
           ('EGP 700 withdrawn from your account 1122', 0),
           ('You have sent USD 100 from your account 1122', 0),
           ('You have sent EGP 100 from your wallet 4455', 0),
-          ('InstaPay: you have sent EGP 100 from your wallet 4455', 50),
           ('تم التحويل اللحظي بمبلغ 2000.00 جم من حسابك رقم 1122', 200),
           ('تم تحويل مبلغ 2000.00 جم من حسابك رقم 1122', 0),
-          ('EGP 800 was transferred by InstaPay from your account 1122 to account 6677', 0), // One bank.
-          ('EGP 800 was transferred by InstaPay from your account 1122 to account 3344', 80),
+          ('تم تنفيذ تحويل لحظي من حسابكم رقم 1122 بمبلغ 800.00 جم إلى حساب رقم 6677', 0), // One bank.
+          ('تم تنفيذ تحويل لحظي من حسابكم رقم 1122 بمبلغ 800.00 جم إلى حساب رقم 3344', 80),
           ('EGP 800 was transferred from your account 1122 to account 3344', 0),
           ('EGP 800 was transferred between your accounts 1122 and 3344', 0),
         ]) {
@@ -644,7 +645,7 @@ void main() {
       expect((told.title, told.text), ('−EGP 90 · Cilantro', 'Recorded in CIB.'));
       expect(await arrive('EGP 80 purchase at KFC with card 9999'), Arrived.added);
       expect((told.title, told.text), ('−EGP 80 · KFC', 'Which account is it? Tap to choose.'));
-      expect(await arrive('InstaPay: You have sent EGP 2000 to AHMED ALI from your account 1122'), Arrived.added);
+      expect(await arrive('تم تنفيذ تحويل لحظي من حسابكم رقم 1122 بمبلغ 2000.00 جم إلى Omar H* S**** رقم مرجعي 123456789012'), Arrived.added);
       expect(told.text, 'Recorded in CIB. InstaPay fee: EGP 2');
       expect(await arrive('EGP 500 paid at our new branch'), Arrived.waiting);
       expect(await arrive('Your OTP is 1234 for EGP 50'), Arrived.nothing);
@@ -733,7 +734,7 @@ void main() {
       expect(shape(c), (CaptureKind.transfer, bank.id, nbe.id, false), reason: 'chance is possible, so it is only offered');
       expect(await read(apart: {c.sms.key}), hasLength(2));
       expect(await add(c), isTrue);
-      expect((await db.balance(bank), await db.balance(nbe)), (-75000 - 75, 75000));
+      expect((await db.balance(bank), await db.balance(nbe)), (-75000, 75000));
       expect(await db.settingsDao.watchPendingSms().first, isEmpty);
     });
 

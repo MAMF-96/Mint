@@ -102,7 +102,7 @@ class Capture {
   Account? get side => outOf ?? into;
 }
 
-final _instant = RegExp(r'instapay|[إا]نستا ?باي|\bIPN\b|instant (?:\w+ )?(?:transfer|payment)|(?:تحويل|حوال)\S* (?:ال)?لحظ', caseSensitive: false);
+final _instant = RegExp(r'تحويل\S* (?:ال)?لحظ');
 final _namesFee = RegExp(r'\b(?:fees?|charges?|commission)\b|رسوم|عمول[ةه]|مصاريف', caseSensitive: false);
 
 /// Whether InstaPay can charge for money sent from [from], to [to] or to someone else when that
@@ -113,7 +113,7 @@ bool instapayCharges(Account from, Account? to) =>
     (to == null || brandOf(from.name) == null || brandOf(from.name) != brandOf(to.name));
 
 /// What InstaPay took for the transfer out of [from] that [s] tells of, 0 when it is not one:
-/// only those that say InstaPay, or "تحويل لحظي" as the banks call it.
+/// only those that say "تحويل لحظي", as the user asked, and not any that name InstaPay.
 int instapayFeeOf(SmsItem s, BankSms p, Account from, Account? to) =>
     p.currency == 'EGP' && p.shape == SmsShape.other && instapayCharges(from, to) && _instant.hasMatch(s.body) &&
             // Its amount may have the fee in it already, or be the fee.
