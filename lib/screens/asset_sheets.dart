@@ -15,6 +15,7 @@ import '../repositories/settings_repository.dart';
 import '../services/price_service.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/logo_field.dart';
 import '../widgets/outcome.dart';
 import '../widgets/theme.dart';
 import 'asset_page.dart';
@@ -252,8 +253,11 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
               onTap: _pickBank,
             ),
           ),
-        TextInput(_name, 'Name'.tr(), hint: _kind == AssetKind.gold ? '21k bracelet'.tr() : _kind.label,
-            onChanged: (_) => setState(_fill)),
+        if (const {AssetKind.gold, AssetKind.silver}.contains(_kind))
+          TextInput(_name, 'Name'.tr(), hint: _kind == AssetKind.gold ? '21k bracelet'.tr() : _kind.label,
+              onChanged: (_) => setState(_fill))
+        else
+          LogoField(_name, 'Name'.tr(), assetEmoji[_kind]!, hint: _kind.label, onChanged: (_) => setState(_fill)),
         if (_kind == AssetKind.gold)
           Wrap(spacing: 8, children: [
             for (final k in goldKarats)

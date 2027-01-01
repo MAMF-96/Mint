@@ -14,6 +14,7 @@ import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/logo_field.dart';
 import '../widgets/outcome.dart';
 import '../widgets/theme.dart';
 import 'plan_screen.dart';
@@ -420,7 +421,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
           )
         else
           Text('Payments you recorded stay as they are.'.tr(), style: Theme.of(context).textTheme.bodySmall),
-        TextInput(_title, toMe ? 'Who owes you'.tr() : 'Who or what for'.tr(), hint: toMe ? null : 'Laptop, Ahmed, bank loan'.tr()),
+        LogoField(_title, toMe ? 'Who owes you'.tr() : 'Who or what for'.tr(), const ('📅', Color(0xFF6366F1)), offer: _installment, hint: toMe ? null : 'Laptop, Ahmed, bank loan'.tr()),
         if (d == null && _installment && !toMe) ...[
           _picks('What did you buy?'.tr(), {for (final (emoji, name) in _things) name.tr(): Text(emoji, textScaler: TextScaler.noScaling)}, _thing,
               (v) => _thing = v),

@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 /// Companies Mint has a logo for, in `assets/logos/<key>.webp`, with the names people
 /// write for them. A name that is also an everyday word is in [_wholeOnly] instead.
 const _names = <String, List<String>>{
@@ -227,7 +231,21 @@ const _wholeOnly = <String, String>{
 };
 
 /// Letters people write in more than one way become one, and anything else is a space.
-String _fold(String s) => s
+/// Logos the user found, by folded name. Every picture of a row looks here first.
+final ownLogos = ValueNotifier<Map<String, Uint8List>>(const {});
+
+/// Which of [logos] is for [name]: the longest one whose words are all in it, side by side.
+String? ownLogoKey(String name, Map<String, Object> logos) {
+  if (logos.isEmpty) return null;
+  final s = ' ${foldName(name)} ';
+  String? best;
+  for (final k in logos.keys) {
+    if (k.length > (best?.length ?? 0) && s.contains(' $k ')) best = k;
+  }
+  return best;
+}
+
+String foldName(String s) => s
     .toLowerCase()
     .replaceAll(RegExp('[\u064B-\u0652\u0640]'), '')
     .replaceAll(RegExp('[أإآ]'), 'ا')
@@ -240,7 +258,7 @@ String _fold(String s) => s
 
 final _keys = {
   for (final MapEntry(:key, :value) in _names.entries)
-    for (final n in value) _fold(n): key,
+    for (final n in value) foldName(n): key,
 };
 
 /// Longest first, so "Amazon Prime" is not taken for Amazon. Whole words only.
@@ -254,7 +272,7 @@ final _seen = <String, String?>{};
 String? brandOf(String name) {
   if (_seen.length > 2000) _seen.clear();
   return _seen.putIfAbsent(name, () {
-    final s = _fold(name);
+    final s = foldName(name);
     return _wholeOnly[s] ?? _keys[_pattern.stringMatch(s)];
   });
 }

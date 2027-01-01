@@ -170,6 +170,7 @@ Tap **Add** to add any of them.
 - **Zakat:** Mint works it out from what you choose to count, and reminds you when it is due.
 - **Warranties:** keep the receipt photo and get a reminder before the warranty ends.
 - **Prices from the internet:** Mint brings the world prices of currencies, gold and silver by itself, up to twice a day. Shops and banks in Egypt may differ, so you can type your own price and Mint keeps it. You can turn this off in **Settings**.
+- **Any logo you like:** if Mint does not know a bank, car, insurance company, subscription or shop, type its name and tap **Find its logo on the internet**. Tap the right picture, and everything with that name shows it. To change it later, tap the picture beside the name.
 
 <br clear="right">
 
@@ -201,7 +202,7 @@ When there is a new version, Home shows a notice. Tap it, tap **Update**, and An
 ## Questions
 
 **Does Mint need internet?**
-No. It goes online for two things only: to ask if there is a new version of Mint, and to bring the prices of currencies, gold and silver. Both only download. Your transactions, accounts, balances and everything you own never leave the phone. You can turn off each one in **Settings**.
+No. It goes online for three things only. Two of them only download: new versions of Mint, and the prices of currencies, gold and silver. You can turn off each in **Settings**. The third is the search for a logo. It happens only when you tap **Search**, and sends only the words in the search box, to Wikipedia's picture library and Apple's app list. Your transactions, amounts and balances never leave the phone.
 
 **Can anyone see my data?**
 Only someone who can open your phone and Mint. Turn on the PIN lock to be safer.
@@ -237,7 +238,7 @@ Open **Wealth**, tap that account, then the pencil, and choose **This is somethi
 
 | Permission | Why | When |
 | --- | --- | --- |
-| Internet, install apps | To get new versions and today's prices | You can turn off both |
+| Internet, install apps | To get new versions and today's prices, and to find logos | You can turn off the first two. Logos are searched only when you tap **Search** |
 | Notifications | To remind you of bills | Only if you turn it on |
 | SMS | To read bank messages | Only if you turn it on |
 | Notification access | To see payments from bank and wallet apps | Only if you turn it on |

@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mint/models/brands.dart';
 import 'package:mint/l10n/tr.dart';
 import 'package:mint/main.dart';
 import 'package:mint/providers/lock_provider.dart';
@@ -82,6 +83,21 @@ void main() {
     final s = AppSettings(await container.read(dbProvider).settingsDao.readSettings());
     expect(s.prices!.rate('USD', 'EGP'), inInclusiveRange(10, 1000));
     expect(s.goldPrice, inInclusiveRange(100000, 100000000));
+  });
+
+  testWidgets('a logo is found on the internet', (tester) async {
+    await launch(tester);
+    final logos = container.read(logoServiceProvider);
+    for (final words in ['Toyota', 'Allianz', 'بنك مصر', 'Misr Insurance']) {
+      final found = await logos.find(words);
+      debugPrint('Logos for $words: ${[for (final f in found) '${f.name} (${f.image.length})']}');
+      if (words == 'Toyota') {
+        expect(found, isNotEmpty);
+        await logos.keep(words, found.first.image);
+      }
+    }
+    await tester.pumpAndSettle();
+    expect(ownLogos.value.keys, contains('toyota'));
   });
 
   testWidgets('a receipt photo is read on the phone', (tester) async {

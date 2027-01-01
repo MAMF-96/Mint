@@ -17,6 +17,7 @@ import '../services/capture.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/logo_field.dart';
 import '../widgets/outcome.dart';
 import '../widgets/theme.dart';
 import 'add_menu.dart';
@@ -352,7 +353,7 @@ class _AssetTile extends ConsumerWidget {
     final interest = certificatePayout(a);
     final certificate = a.kind == AssetKind.certificate;
     return ListTile(
-      leading: Mark(assetEmoji[a.kind]!, name: certificate ? a.name : ''),
+      leading: Mark(assetEmoji[a.kind]!, name: const {AssetKind.gold, AssetKind.silver}.contains(a.kind) ? '' : a.name),
       title: Text(a.name),
       subtitle: Text([
         if (a.quantity == 0)
@@ -869,11 +870,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
               ChoiceChip(
                   showCheckmark: false, label: Text(t.label), selected: t == _type, onSelected: (_) => _rephrase(() => _type = t)),
           ]),
-          Row(spacing: 12, children: [
-            // The logo follows the name.
-            ListenableBuilder(listenable: _name, builder: (_, _) => Mark(accountEmoji[_type]!, name: _name.text, size: 48)),
-            Expanded(child: TextInput(_name, 'Name'.tr(), hint: 'CIB, Vodafone Cash, Wallet'.tr())),
-          ]),
+          LogoField(_name, 'Name'.tr(), accountEmoji[_type]!,
+              hint: 'CIB, Vodafone Cash, Wallet'.tr(), offer: _type != AccountType.cash),
           if (_type == AccountType.card)
             SwitchListTile(
                 contentPadding: EdgeInsets.zero,

@@ -16,6 +16,7 @@ import '../services/receipt_reader.dart';
 import '../services/text_parser.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/logo_field.dart';
 import '../widgets/outcome.dart';
 import '../widgets/photo_field.dart';
 import '../widgets/split_fields.dart';
@@ -750,7 +751,12 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               selected: _toAccountId,
               accounts: accounts,
               onChanged: (v) => setState(() => _toAccountId = v)),
-        TextInput(_title, _type == TxType.transfer ? 'Title (optional)'.tr() : 'Title or merchant'.tr(), onChanged: (_) => _suggest()),
+        if (_type == TxType.transfer)
+          TextInput(_title, 'Title (optional)'.tr(), onChanged: (_) => _suggest())
+        else
+          LogoField(_title, 'Title or merchant'.tr(), categoryEmoji[_picture] ?? categoryEmoji['other']!,
+              // In words only for what stays: a coffee needs no logo.
+              offer: _repeat != null, onChanged: (_) => _suggest()),
         DateField(_date, (d) => setState(() => (_date = d, _dateTouched = true))),
         if (widget.edit case final e? when e.type.isExpense || e.type.isIncome) _refund(e),
         if (widget.edit case final e? when _mayAddAgain)

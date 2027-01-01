@@ -377,4 +377,13 @@ const arApp = <String, String>{
   'Still paying for it?': 'ما زلت تدفع ثمنه؟',
   'Add what is left as installments': 'أضف الباقي كأقساط',
   'Its warranty': 'ضمانه',
+  'Find a logo': 'ابحث عن شعار',
+  'Find its logo on the internet': 'ابحث عن شعاره على الإنترنت',
+  'Could not search. Check your connection and try again.': 'تعذر البحث. تحقق من الاتصال وحاول مرة أخرى.',
+  'Name of the company': 'اسم الشركة',
+  'No logo was found. Try the name in English, or a shorter one.': 'لم نجد شعارًا. جرّب الاسم بالإنجليزية أو اسمًا أقصر.',
+  'Tap the right one': 'اضغط على الشعار الصحيح',
+  'Remove the logo you chose': 'أزل الشعار الذي اخترته',
+  'Only these words are sent, to Wikipedia\'s picture library and Apple\'s app list. Nothing about your money is.': 'تُرسل هذه الكلمات فقط، إلى مكتبة صور ويكيبيديا وقائمة تطبيقات Apple. ولا يُرسل أي شيء عن أموالك.',
+  'Search': 'بحث',
 };

@@ -81,12 +81,13 @@ Two things, and both only download:
 
 - The update check in `Updater.kt`: it reads this repository's newest release from GitHub and, if you agree, downloads its APK. GitHub sees your IP address, as with any visit. None of your data is sent. Turn it off in Settings, About & updates.
 - Exchange rates and gold and silver prices in `Prices.kt`: when Mint opens, at most every 12 hours, it reads one public file (`usd.min.json` of the free [currency-api](https://github.com/fawazahmed0/exchange-api), from jsDelivr or else Cloudflare Pages). Turn it off in Settings, Money & categories, Exchange rates.
+- Logos in `Logos.kt`: only when the user taps Search in `LogoSheet`, it sends the words of the search box to Wikidata and the iTunes Search API (`country=eg`), and draws the pictures again at 128 pixels. `LogoService` keeps the chosen ones in the `logos` setting, so they are in the backup too, and `Mark` shows them.
 
 **Transactions, accounts, balances, assets and investments never go online.** The price request is the same for every user. Keep it so: the file has every currency, and `PriceService` picks what is needed on the phone. Never put a currency, an amount or an id in the request.
 
 `tool/verify_offline.sh` checks the built APK and the code:
 
-- [ ] `INTERNET` is the only network permission, and only `Updater.kt` (GitHub) and `Prices.kt` (the two price files) have network code.
+- [ ] `INTERNET` is the only network permission, and only `Updater.kt` (GitHub), `Prices.kt` (the two price files) and `Logos.kt` (the words of a logo search) have network code.
 - [ ] `allowBackup` is false, so Android does not copy the database to Google Drive.
 - [ ] `lib/` has no HTTP, socket or URL code.
 - [ ] No network, ads or analytics package is a dependency.

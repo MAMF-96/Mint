@@ -247,6 +247,34 @@ const circleLook = ('🔗', Color(0xFFF59E0B));
 const zakatLook = ('🕌', Color(0xFF10B981));
 const warrantyLook = ('🧰', Color(0xFF3B82F6));
 
+/// A logo from the internet, in the shape of the ones Mint has.
+class LogoImage extends StatelessWidget {
+  const LogoImage(this.image, {super.key, required this.size, this.otherwise});
+  final Uint8List image;
+  final double size;
+
+  /// Stands in for a picture that cannot be read.
+  final Widget? otherwise;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = BorderRadius.circular(size * 0.27);
+    return Container(
+      width: size,
+      height: size,
+      foregroundDecoration: BoxDecoration(borderRadius: shape, border: Border.all(color: Theme.of(context).colorScheme.outlineVariant)),
+      child: ClipRRect(
+          borderRadius: shape,
+          child: Image.memory(image,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => otherwise ?? const SizedBox())),
+    );
+  }
+}
+
 /// The tinted coin leaf at the start of a row. Decoration: the row's text says
 /// what it is, so screen readers skip it.
 class Mark extends StatelessWidget {
@@ -259,7 +287,16 @@ class Mark extends StatelessWidget {
   final String name;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => name.isEmpty
+      ? _plain(context)
+      : ValueListenableBuilder(
+          valueListenable: ownLogos,
+          builder: (context, own, _) => switch (ownLogoKey(name, own)) {
+                final key? => LogoImage(own[key]!, size: size, otherwise: _plain(context)),
+                null => _plain(context),
+              });
+
+  Widget _plain(BuildContext context) {
     if (brandOf(name) case final brand?) {
       // Logos keep their own shape: the leaf would cut their corners.
       final shape = BorderRadius.circular(size * 0.27);

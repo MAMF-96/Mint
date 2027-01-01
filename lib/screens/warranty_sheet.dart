@@ -12,6 +12,8 @@ import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
+import '../widgets/logo_field.dart';
+import '../widgets/theme.dart';
 import '../widgets/photo_field.dart';
 
 /// Loads the picture first, so saving can never drop one that is not shown yet.
@@ -79,7 +81,7 @@ class _WarrantySheetState extends ConsumerState<WarrantySheet> {
             _photo == null ? null : base64Encode(_photo!));
       },
       children: [
-        TextInput(_name, 'Item'.tr(), hint: 'Washing machine'.tr()),
+        LogoField(_name, 'Item'.tr(), warrantyLook, hint: 'Washing machine'.tr()),
         TextInput(_store, 'Shop (optional)'.tr()),
         DateField(_bought, (d) => _cover(_years, dayOf(d)), label: 'Bought on'.tr()),
         Wrap(spacing: 8, children: [

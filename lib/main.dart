@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'data/db/database.dart';
 import 'l10n/tr.dart';
 import 'models/money.dart';
+import 'models/brands.dart';
+import 'services/logo_service.dart';
 import 'providers/glance_provider.dart';
 import 'providers/lock_provider.dart';
 import 'providers/providers.dart';
@@ -62,6 +64,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
       final db = ref.read(dbProvider);
       db.markTablesUpdated(db.allTables);
     });
+    ref.listenManual(logosProvider, (_, now) => ownLogos.value = readLogos(now), fireImmediately: true);
     // Once the settings and rates have loaded.
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
