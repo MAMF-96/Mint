@@ -157,6 +157,9 @@ class AppSettings {
   /// Transactions that may be one end of a transfer between the user's accounts: see TransferQuestion.
   Set<int> get askTransfers => {for (final id in (_v['askTransfers'] ?? '').split(',')) ?int.tryParse(id)};
 
+  /// Those of them that stayed in one bank: see [staysInBank].
+  Set<int> get oneBank => {for (final id in (_v['oneBank'] ?? '').split(',')) ?int.tryParse(id)};
+
   /// Transactions from bank messages that were put in the likeliest account, by id, with that
   /// account and what tells the right one: see accountKey.
   Map<int, ({int account, String key})> get askAccounts => {
@@ -495,7 +498,10 @@ class SettingsRepository {
         await ledger.addInstapayFee(account, fee, s.date, rates);
       }
       if (askAccount != null) await db.settingsDao.changeAskAccounts((asked) => asked['$id'] = [account.id, askAccount]);
-      if (ask) await db.settingsDao.changeAskTransfers((ids) => ids..add(id));
+      if (ask) {
+        await db.settingsDao.changeAskTransfers((ids) => ids..add(id));
+        if (staysInBank(s, p, account)) await db.settingsDao.changeAskTransfers((ids) => ids..add(id), key: 'oneBank');
+      }
       return true;
     });
   }

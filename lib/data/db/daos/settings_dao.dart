@@ -21,10 +21,10 @@ class SettingsDao extends DatabaseAccessor<MintDatabase> with _$SettingsDaoMixin
       into(settings).insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value));
 
   /// Reads and writes at once: a bank message can add one in the background.
-  Future<void> changeAskTransfers(Set<int> Function(Set<int>) change) => transaction(() async {
-        final row = await (select(settings)..where((s) => s.key.equals('askTransfers'))).getSingleOrNull();
+  Future<void> changeAskTransfers(Set<int> Function(Set<int>) change, {String key = 'askTransfers'}) => transaction(() async {
+        final row = await (select(settings)..where((s) => s.key.equals(key))).getSingleOrNull();
         final ids = {for (final id in (row?.value ?? '').split(',')) ?int.tryParse(id)};
-        await put('askTransfers', change(ids).join(','));
+        await put(key, change(ids).join(','));
       });
 
   /// The same for `askAccounts`: see AppSettings.askAccounts.

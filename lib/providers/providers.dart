@@ -147,11 +147,13 @@ final pendingSmsProvider = StreamProvider((ref) => ref.watch(dbProvider).setting
 
 /// Money sent or received whose other end may be another account of the user, newest
 /// first, with the account where the same amount moved the other way. Two that may be
-/// one transfer are asked about once.
+/// one transfer are asked about once. One that stayed in its bank is not asked about when the
+/// user has no other account there.
 final transferQuestionsProvider = Provider<List<({Txn txn, Account? likely})>>((ref) {
   final ids = ref.watch(settingsProvider.select((s) => s.askTransfers.join(',')));
   if (ids.isEmpty) return const [];
   final asked = {for (final id in ids.split(',')) int.parse(id)};
+  final oneBank = ref.watch(settingsProvider).oneBank;
   // One question at a time about each: its account first.
   final unsure = {for (final q in ref.watch(accountQuestionsProvider)) for (final t in q.txns) t.id};
   final waiting = readCaptures(
@@ -170,7 +172,9 @@ final transferQuestionsProvider = Provider<List<({Txn txn, Account? likely})>>((
     if (told.contains(t.id)) continue;
     final end = open.where((x) => !told.contains(x.id) && isOtherEndOf(x, t)).firstOrNull;
     if (end != null) told.add(end.id);
-    result.add((txn: t, likely: end == null ? otherEnd(t, waiting)?.side : accounts[end.accountId]));
+    final likely = end == null ? otherEnd(t, waiting)?.side : accounts[end.accountId], own = accounts[t.accountId];
+    if (likely == null && own != null && oneBank.contains(t.id) && !accounts.values.any((a) => mayShareBank(own, a))) continue;
+    result.add((txn: t, likely: likely));
   }
   return result;
 });

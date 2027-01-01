@@ -5,6 +5,7 @@ import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/money.dart';
 import '../providers/providers.dart';
+import '../services/capture.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import 'accounts_screen.dart';
@@ -200,6 +201,8 @@ class _WhichAccount extends ConsumerWidget {
       for (final a in ref.watch(accountsProvider).value ?? const <Account>[])
         if (!a.archived && a.id != about?.accountId && (about != null || a.type != AccountType.cash)) a,
     ];
+    final own = (ref.watch(accountsProvider).value ?? const <Account>[]).where((a) => a.id == about?.accountId).firstOrNull;
+    if (own != null && ref.watch(settingsProvider).oneBank.contains(about!.id)) open.retainWhere((a) => a.id == likely?.id || mayShareBank(own, a));
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

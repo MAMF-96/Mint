@@ -102,7 +102,7 @@ class Capture {
   Account? get side => outOf ?? into;
 }
 
-final _instant = RegExp(r'تحويل\S* (?:ال)?لحظ');
+final _instant = RegExp(r'تحويل\S* (?:ال)?لحظ|\bIPN\b', caseSensitive: false);
 final _namesFee = RegExp(r'\b(?:fees?|charges?|commission)\b|رسوم|عمول[ةه]|مصاريف', caseSensitive: false);
 
 /// Whether InstaPay can charge for money sent from [from], to [to] or to someone else when that
@@ -112,8 +112,20 @@ bool instapayCharges(Account from, Account? to) =>
     (to == null || to.currency == 'EGP' && to.type != AccountType.cash && to.type != AccountType.card) &&
     (to == null || brandOf(from.name) == null || brandOf(from.name) != brandOf(to.name));
 
+final _named = RegExp(r'instapay|[إا]نستا ?باي', caseSensitive: false);
+
+/// Whether [s] tells of a transfer that stayed in the bank of [account]: the banks write
+/// "تحويل لحظي" or IPN for those to or from another one.
+bool staysInBank(SmsItem s, BankSms p, Account account) =>
+    account.type == AccountType.bank && brandOf(account.name) != null && p.shape == SmsShape.other &&
+    saysTransfer(s.body) && !_instant.hasMatch(s.body) && !_named.hasMatch(s.body);
+
+/// Whether [other] can be at the bank of [account]. Its name may not tell.
+bool mayShareBank(Account account, Account other) =>
+    other.id != account.id && !other.archived && other.type == AccountType.bank && (brandOf(other.name) ?? brandOf(account.name)) == brandOf(account.name);
+
 /// What InstaPay took for the transfer out of [from] that [s] tells of, 0 when it is not one:
-/// only those that say "تحويل لحظي", as the user asked, and not any that name InstaPay.
+/// only those that say "تحويل لحظي" or IPN, as the user asked, and not any that name InstaPay.
 int instapayFeeOf(SmsItem s, BankSms p, Account from, Account? to) =>
     p.currency == 'EGP' && p.shape == SmsShape.other && instapayCharges(from, to) && _instant.hasMatch(s.body) &&
             // Its amount may have the fee in it already, or be the fee.

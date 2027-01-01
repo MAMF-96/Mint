@@ -550,7 +550,7 @@ void main() {
           (sent, 500),
           ('تم تنفيذ تحويل لحظي من حسابكم رقم 1122 بمبلغ 30000.00 جم إلى Omar H* S****', 2000),
           ('InstaPay: You have sent EGP 5000 to AHMED ALI from your account 1122', 0),
-          ('EGP 750 was debited from your account 1122 by IPN', 0),
+          ('EGP 750 was debited from your account 1122 by IPN', 75),
           ('Your account ending with ********1122 is debited with amount EGP 100.00DR On 27 DEC 2026 with transfer to  another account.', 0),
           ('تم تنفيذ تحويل لحظي من حسابكم رقم 3344 بمبلغ 2000.00 جم إلى Omar H* S**** رقم مرجعي 123456789012', 200),
           ('تم تنفيذ تحويل لحظي بمبلغ 2000.00 جم إلى حسابك المنتهي بـ ********1122 من ***** برقم مرجعي 12ab', 0),
@@ -734,7 +734,7 @@ void main() {
       expect(shape(c), (CaptureKind.transfer, bank.id, nbe.id, false), reason: 'chance is possible, so it is only offered');
       expect(await read(apart: {c.sms.key}), hasLength(2));
       expect(await add(c), isTrue);
-      expect((await db.balance(bank), await db.balance(nbe)), (-75000, 75000));
+      expect((await db.balance(bank), await db.balance(nbe)), (-75000 - 75, 75000));
       expect(await db.settingsDao.watchPendingSms().first, isEmpty);
     });
 
@@ -1212,6 +1212,33 @@ void main() {
         await tap('No');
         expect(find.byType(FilledButton), findsNothing);
         expect({for (final x in await txns(tester)) if (x.title != instapayFeeTitle) x.amount: x.type}, {50000: TxType.transfer, 4000: TxType.expense, 3000: TxType.income});
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+
+    for (final (what, sameBank, arrived) in [('someone else there', false, false), ('their own account there', true, false), ('another bank, when it arrived there', false, true)]) {
+      testWidgets('a transfer without the words of InstaPay stayed in its bank: $what', (tester) async {
+        late Account? savings;
+        await tester.runAsync(() async {
+          await open();
+          await db.settingsDao.put('smsImport', 'true');
+          await db.settingsDao.put('autoSmsSince', '0');
+          savings = sameBank ? await account('CIB Savings', AccountType.bank, '6677') : null;
+          final now = DateTime.now();
+          await message('Your account ending with ********1122 is debited with amount EGP 90.00DR with transfer to another account.', at: now.subtract(const Duration(minutes: 9)));
+          if (arrived) await message('EGP 90 was credited to your account 3344', at: now);
+          await SettingsRepository(db).addClear(AppSettings(await db.settingsDao.readSettings()), ws, egp);
+        });
+        await start(tester, const Scaffold(body: SingleChildScrollView(child: TransferQuestion())));
+        expect(find.byType(FilledButton), sameBank || arrived ? findsOneWidget : findsNothing);
+        if (sameBank) {
+          await tester.tap(find.byType(FilledButton));
+          await settle(tester);
+          expect(find.text('NBE'), findsNothing);
+          await tester.tap(find.text('CIB Savings'));
+          await settle(tester);
+          expect((await txns(tester)).single.toAccountId, savings!.id);
+        }
         await tester.pumpWidget(const SizedBox());
       });
     }

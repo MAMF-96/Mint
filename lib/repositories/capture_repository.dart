@@ -129,6 +129,7 @@ class CaptureRepository {
           asked.addAll(ids);
           return ids;
         });
+        await db.settingsDao.changeAskTransfers((ids) => ids..remove(t.id), key: 'oneBank');
         if (other == null) return;
         // As it is now: it may have been changed since the question was shown.
         final now = await (db.select(db.transactions)..where((x) => x.id.equals(t.id))).getSingleOrNull();
