@@ -355,10 +355,10 @@ void main() {
         expect({for (final a in asks.values) a.key}, {'#7382'});
         await CaptureRepository(db).answerAccount(asks.keys, '#7382', bank, egp);
         expect(await asked(), isEmpty);
-        expect((await db.balance(bank), await db.balance(other)), (200000 - 1700006 - 1700, 0), reason: 'with what InstaPay took');
+        expect((await db.balance(bank), await db.balance(other)), (200000 - 1700006, 0));
         await message('Your account ending with ********7382 is debited with amount EGP 10.00 with transfer to another account', sender: 'CIB');
         expect(await run(), 1);
-        expect(((await asked()).length, await db.balance(bank)), (0, 200000 - 1700006 - 1700 - 1000 - 50));
+        expect(((await asked()).length, await db.balance(bank)), (0, 200000 - 1700006 - 1000));
       });
 
       test('not twice when it was already entered in another account', () async {
@@ -543,13 +543,13 @@ void main() {
       Future<List<(int?, int)>> fees() async => [for (final t in await all()) if (t.title == instapayFeeTitle) (t.accountId, t.amount)];
       Future<Txn> transfer() async => (await all()).singleWhere((t) => t.title != instapayFeeTitle);
 
-      test('is added to transfers out of a bank account only', () async {
+      test('is added only to money sent by InstaPay', () async {
         final wallet = await account('Vodafone Cash', AccountType.wallet, '4455'), savings = await account('CIB Savings', AccountType.bank, '6677');
         expect(instapayCharges(bank, await account('HSBC', AccountType.bank, '', currency: 'USD')), isFalse);
         for (final (body, fee) in [
           (sent, 500),
           ('EGP 30,000 was debited from your account 1122 by IPN transfer', 2000),
-          ('Your account ending with ********1122 is debited with amount EGP 100.00DR On 27 DEC 2026 with transfer to  another account.', 50),
+          ('Your account ending with ********1122 is debited with amount EGP 100.00DR On 27 DEC 2026 with transfer to  another account.', 0),
           ('تم تنفيذ تحويل لحظي من حسابكم رقم 3344 بمبلغ 2000.00 جم إلى Omar H* S**** رقم مرجعي 123456789012', 200),
           ('تم تنفيذ تحويل لحظي بمبلغ 2000.00 جم إلى حسابك المنتهي بـ ********1122 من ***** برقم مرجعي 12ab', 0),
           ('Transfer of EGP 5000 from your account 1122 with fees of EGP 5', 0),
@@ -559,8 +559,11 @@ void main() {
           ('You have sent USD 100 from your account 1122', 0),
           ('You have sent EGP 100 from your wallet 4455', 0),
           ('InstaPay: you have sent EGP 100 from your wallet 4455', 50),
-          ('EGP 800 was transferred from your account 1122 to account 6677', 0), // One bank.
-          ('EGP 800 was transferred from your account 1122 to account 3344', 80),
+          ('تم التحويل اللحظي بمبلغ 2000.00 جم من حسابك رقم 1122', 200),
+          ('تم تحويل مبلغ 2000.00 جم من حسابك رقم 1122', 0),
+          ('EGP 800 was transferred by InstaPay from your account 1122 to account 6677', 0), // One bank.
+          ('EGP 800 was transferred by InstaPay from your account 1122 to account 3344', 80),
+          ('EGP 800 was transferred from your account 1122 to account 3344', 0),
           ('EGP 800 was transferred between your accounts 1122 and 3344', 0),
         ]) {
           final p = parseBankSms(body)!;

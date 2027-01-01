@@ -102,7 +102,7 @@ class Capture {
   Account? get side => outOf ?? into;
 }
 
-final _instant = RegExp(r'instapay|[إا]نستا ?باي|\bIPN\b|instant (?:\w+ )?(?:transfer|payment)|تحويل لحظ', caseSensitive: false);
+final _instant = RegExp(r'instapay|[إا]نستا ?باي|\bIPN\b|instant (?:\w+ )?(?:transfer|payment)|(?:تحويل|حوال)\S* (?:ال)?لحظ', caseSensitive: false);
 final _namesFee = RegExp(r'\b(?:fees?|charges?|commission)\b|رسوم|عمول[ةه]|مصاريف', caseSensitive: false);
 
 /// Whether InstaPay can charge for money sent from [from], to [to] or to someone else when that
@@ -112,17 +112,14 @@ bool instapayCharges(Account from, Account? to) =>
     (to == null || to.currency == 'EGP' && to.type != AccountType.cash && to.type != AccountType.card) &&
     (to == null || brandOf(from.name) == null || brandOf(from.name) != brandOf(to.name));
 
-/// What InstaPay took for the transfer out of [from] that [s] tells of, 0 when it is not one.
-/// Banks often leave the word InstaPay out, so any transfer from a bank account counts.
-int instapayFeeOf(SmsItem s, BankSms p, Account from, Account? to) {
-  final instant = _instant.hasMatch(s.body);
-  return p.currency == 'EGP' && p.shape == SmsShape.other && instapayCharges(from, to) &&
-          (instant || from.type == AccountType.bank && saysTransfer(s.body)) &&
-          // Its amount may have the fee in it already, or be the fee.
-          !_namesFee.hasMatch(s.body)
-      ? instapayFee(p.amount)
-      : 0;
-}
+/// What InstaPay took for the transfer out of [from] that [s] tells of, 0 when it is not one:
+/// only those that say InstaPay, or "تحويل لحظي" as the banks call it.
+int instapayFeeOf(SmsItem s, BankSms p, Account from, Account? to) =>
+    p.currency == 'EGP' && p.shape == SmsShape.other && instapayCharges(from, to) && _instant.hasMatch(s.body) &&
+            // Its amount may have the fee in it already, or be the fee.
+            !_namesFee.hasMatch(s.body)
+        ? instapayFee(p.amount)
+        : 0;
 
 /// The last 4 digits of each card or account number in what the user typed, whole numbers
 /// too. Null if one of them is too short.

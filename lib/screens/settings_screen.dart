@@ -258,7 +258,7 @@ class SettingsScreen extends ConsumerWidget {
         SwitchListTile(
             secondary: const Icon(Icons.price_change_outlined),
             title: Text('Add InstaPay fees to transfers'.tr()),
-            subtitle: Text('0.1% of each transfer out of a bank account, from EGP 0.50 to EGP 20, as spending of its own. Turn it off if yours are free.'.tr()),
+            subtitle: Text('0.1% of what you send, from EGP 0.50 to EGP 20, as spending of its own. From bank messages, only for those that say InstaPay or instant transfer.'.tr()),
             value: s.instapayFees,
             onChanged: (on) => guarded(context, () => dao.put('instapayFees', '$on'))),
         if (s.smsImport)
