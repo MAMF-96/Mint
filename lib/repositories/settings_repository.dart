@@ -374,7 +374,7 @@ class SettingsRepository {
   /// What to say about the transaction of [amount] recorded from the SMS of [date].
   Future<Arrival> _told(DateTime date, int amount) async {
     final t = await (db.select(db.transactions)
-          ..where((x) => x.date.equals(date) & x.amount.equals(amount) & x.title.equals(adjustmentTitle).not())
+          ..where((x) => x.date.equals(date) & (x.amount - x.fee).equals(amount) & x.title.equals(adjustmentTitle).not())
           ..orderBy([(x) => OrderingTerm.desc(x.id)])
           ..limit(1))
         .getSingleOrNull();
@@ -432,7 +432,6 @@ class SettingsRepository {
     final account = t.accountId == null ? null : await db.ledgerDao.account(t.accountId!);
     final category = await _category(t.categoryId), spent = t.type.isExpense, may = spent || t.type.isIncome;
     final s = AppSettings(await db.settingsDao.readSettings());
-    final fee = await LedgerRepository(db).instapayFeeWith(t);
     return (
       outcome: Arrived.added,
       title: [
@@ -448,7 +447,7 @@ class SettingsRepository {
                   ? 'Which account is it? Tap to choose.'.tr()
                   : [
                       'Recorded in {account}.'.tr({'account': account?.name.tr() ?? ''}),
-                      if (fee != null) '${'InstaPay fee'.tr()}: ${formatMoney(fee.amount, fee.currency)}',
+                      if (t.fee > 0) 'With a fee of {fee}.'.tr({'fee': formatMoney(t.fee, t.currency)}),
                     ].join(' '),
       // Home asks about its account, so a tap goes there.
       txn: t.id,
@@ -479,10 +478,12 @@ class SettingsRepository {
         throw RuleException('This message was already added or ignored.'.tr());
       }
       final chosen = categories.where((c) => c.id == categoryId && c.isIncome == kind.isIncome).firstOrNull;
+      final fee = !kind.isIncome && AppSettings(await db.settingsDao.readSettings()).instapayFees ? instapayFeeOf(s, p, account, to) : 0;
       final id = await ledger.saveTxn(
         workspaceId: account.workspaceId,
         type: kind,
-        amount: p.amount,
+        amount: p.amount + fee,
+        fee: fee,
         currency: p.currency,
         account: account,
         toAccount: to,
@@ -493,10 +494,6 @@ class SettingsRepository {
         rates: rates,
       );
       await PlanningRepository(db, ledger).settleBill(id);
-      final fee = kind.isIncome ? 0 : instapayFeeOf(s, p, account, to);
-      if (fee > 0 && AppSettings(await db.settingsDao.readSettings()).instapayFees) {
-        await ledger.addInstapayFee(account, fee, s.date, rates);
-      }
       if (askAccount != null) await db.settingsDao.changeAskAccounts((asked) => asked['$id'] = [account.id, askAccount]);
       if (ask) {
         await db.settingsDao.changeAskTransfers((ids) => ids..add(id));

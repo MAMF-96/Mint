@@ -11,6 +11,7 @@ import '../models/category_pictures.dart';
 import '../models/dates.dart';
 import '../models/draft.dart';
 import '../models/money.dart';
+import '../models/reports.dart' show SentAmount;
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
 import '../services/capture.dart';
@@ -212,11 +213,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _accountId = e == null ? first?.id : e.accountId;
     _currency = e?.currency ?? first?.currency ?? ref.read(settingsProvider).baseCurrency;
     if (e != null) {
-      _amount.text = moneyToInput(e.amount, e.currency);
+      _amount.text = moneyToInput(e.sent, e.currency);
+      if (e.fee > 0) _fee.text = moneyToInput(e.fee, 'EGP');
+      _feeTouched = e.fee > 0 && e.fee != instapayFee(e.sent);
       _title.text = e.title;
       _note.text = e.note;
       _toAccountId = e.toAccountId;
-      _categoryId = e.categoryId;
+      _categoryId = e.type == TxType.transfer ? null : e.categoryId;
       _categoryTouched = true;
       _loadPhoto(e.id);
     }
@@ -426,16 +429,20 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   /// Transfer apps move money out of bank accounts and wallets, in pounds.
   bool get _mayHaveFee {
     final account = _account(_accountId);
-    return widget.edit == null && _repeat == null && _type != TxType.income && _currency == 'EGP' &&
+    return _repeat == null && _type != TxType.income && _currency == 'EGP' &&
         account != null && account.type != AccountType.cash && account.creditLimit == null;
   }
 
-  /// On by itself only for a bank message about one, until the user says otherwise.
+  /// On by itself only for a bank message about one and what was saved with one, until the user says otherwise.
   bool get _instapay => _sentInstapay ?? _feeExpected;
   bool get _feeExpected {
     final account = _account(_accountId);
-    if (!_mayHaveFee || !ref.read(settingsProvider).instapayFees) return false;
+    if (!_mayHaveFee) return false;
     final to = _type == TxType.transfer ? _account(_toAccountId) : null;
+    if (widget.edit case final e?) {
+      return e.fee > 0 && (e.accountId == _accountId && e.toAccountId == to?.id || instapayCharges(account!, to));
+    }
+    if (!ref.read(settingsProvider).instapayFees) return false;
     final c = widget.capture;
     return c != null && instapayFeeOf(c.sms, c.parsed, account!, to) > 0;
   }
@@ -513,8 +520,9 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     }
     // An unchanged cross-currency transfer keeps the amount it arrived with.
     final e = widget.edit;
+    final fee = _instapay && _mayHaveFee ? readMoney(_fee, 'EGP', allowZero: true) : 0;
     final sameTransfer = e != null &&
-        e.amount == amount && e.currency == _currency && e.toAccountId == _toAccountId && e.accountId == _accountId;
+        e.sent == amount && e.fee == fee && e.currency == _currency && e.toAccountId == _toAccountId && e.accountId == _accountId;
     final db = ref.read(dbProvider), ledger = ref.read(ledgerProvider), ws = ref.workspaceId;
     final owed = [for (final p in _canShare ? _people : const <PersonInput>[]) (readText(p.name, 'name'), readMoney(p.amount, _currency))];
     final mine = owed.fold(amount, (s, p) => s - p.$2);
@@ -538,7 +546,8 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           id: e?.id,
           workspaceId: ws,
           type: _type,
-          amount: mine,
+          amount: mine + fee,
+          fee: fee,
           currency: _currency,
           account: account,
           accountAmount: sameTransfer ? e.accountAmount : null,
@@ -560,10 +569,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                 workspaceId: ws, title: name, direction: DebtDirection.owedToMe, principal: share, currency: _currency,
                 note: Value(_title.text.trim())),
             account: account, date: _date, rates: rates);
-      }
-      if (_instapay && _mayHaveFee) {
-        final fee = readMoney(_fee, 'EGP', allowZero: true);
-        if (fee > 0) await ledger.addInstapayFee(account!, fee, _date, rates);
       }
       if (_shortcut && _mayBeShortcut) {
         final transfer = _type == TxType.transfer;
@@ -654,7 +659,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('Sent with InstaPay'.tr()),
-            subtitle: Text('Adds its fee as separate spending'.tr()),
+            subtitle: Text('Adds its fee to the amount'.tr()),
             value: _instapay,
             onChanged: (v) => setState(() {
                   _sentInstapay = v;

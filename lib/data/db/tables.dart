@@ -170,6 +170,9 @@ class Transactions extends Table with InWorkspace {
   /// What one minor unit of [amount] was worth in minor units of the base
   /// currency, so past months do not change with today's rate. Null follows it.
   RealColumn get baseRate => real().nullable()();
+
+  /// What InstaPay took, in pounds like [amount], which has it in it already.
+  IntColumn get fee => integer().withDefault(const Constant(0))();
 }
 
 /// Money that came in ([refundId]) for something paid before ([expenseId]).

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mint/data/db/daos/ledger_dao.dart' show TxFilter;
 import 'package:mint/data/db/database.dart';
 import 'package:mint/l10n/tr.dart';
 import 'package:mint/providers/lock_provider.dart';
@@ -468,14 +469,12 @@ void main() {
       });
       Future<Set<int>> asked() async => AppSettings(await db.settingsDao.readSettings()).askTransfers;
       Future<int> run() async => SettingsRepository(db).addClear(AppSettings(await db.settingsDao.readSettings()), ws, egp);
-      Future<List<Txn>> everything() => db.ledgerDao.watchTransactions(ws).first;
-      Future<List<Txn>> all() async => [for (final t in await everything()) if (t.title != instapayFeeTitle) t];
+      Future<List<Txn>> all() => db.ledgerDao.watchTransactions(ws).first;
       Future<Txn> of(TxType type) async => (await all()).singleWhere((t) => t.type == type);
       Future<void> moved(Account from, Account to) async {
         final t = (await all()).single;
         expect((t.type, t.accountId, t.toAccountId, t.title), (TxType.transfer, from.id, to.id, 'Omar H* S****'));
         expect((await db.balance(from), await db.balance(to)), (-50000 - 50, 50000), reason: 'and what InstaPay took');
-        expect((await everything()).length, 2);
         expect(((await asked()).length, (await read()).length), (0, 0));
       }
 
@@ -555,8 +554,8 @@ void main() {
       });
       Future<void> run() async => SettingsRepository(db).addClear(AppSettings(await db.settingsDao.readSettings()), ws, egp);
       Future<List<Txn>> all() => db.ledgerDao.watchTransactions(ws).first;
-      Future<List<(int?, int)>> fees() async => [for (final t in await all()) if (t.title == instapayFeeTitle) (t.accountId, t.amount)];
-      Future<Txn> transfer() async => (await all()).singleWhere((t) => t.title != instapayFeeTitle);
+      Future<List<(int?, int)>> fees() async => [for (final t in await all()) if (t.fee > 0) (t.accountId, t.fee)];
+      Future<Txn> transfer() async => (await all()).single;
 
       test('is added only to money sent that the message calls تحويل لحظي', () async {
         final wallet = await account('Vodafone Cash', AccountType.wallet, '4455'), savings = await account('CIB Savings', AccountType.bank, '6677');
@@ -599,6 +598,7 @@ void main() {
         await run();
         expect(await fees(), [(bank.id, 75)]);
         expect(await db.balance(bank), -75000 - 75);
+        expect((await transfer()).amount, 75075, reason: 'one transaction');
         expect(AppSettings(await db.settingsDao.readSettings()).askTransfers, isEmpty);
       });
 
@@ -607,10 +607,13 @@ void main() {
         await run();
         expect(await fees(), [(bank.id, 500)]);
         final t = await transfer();
-        Future<void> change({int? amount, Account? from, TxType type = TxType.expense, DateTime? at}) => LedgerRepository(db).saveTxn(
-            id: t.id, workspaceId: ws, type: type, amount: amount ?? t.amount, currency: 'EGP', account: from ?? bank, date: at ?? t.date, title: t.title, rates: egp);
-        await change(amount: 1000000, from: nbe, at: _day.add(const Duration(days: 1)));
-        expect(await fees(), [(nbe.id, 1000)]);
+        Future<void> change({Account? from, DateTime? at}) => LedgerRepository(db).saveTxn(
+            id: t.id, workspaceId: ws, type: TxType.expense, amount: t.amount, currency: 'EGP', account: from ?? bank, date: at ?? t.date, title: t.title, rates: egp);
+        await change(from: nbe, at: _day.add(const Duration(days: 1)));
+        expect(((await fees()).single, await db.balance(nbe), await db.balance(bank)), ((nbe.id, 500), -500500, 0));
+        final savings = await account('NBE Savings', AccountType.bank, '8899');
+        await LedgerRepository(db).saveTxn(id: t.id, workspaceId: ws, type: TxType.transfer, amount: 500500, currency: 'EGP', account: nbe, toAccount: savings, date: t.date, rates: egp);
+        expect(((await fees()).length, await db.balance(nbe), await db.balance(savings)), (0, -500000, 500000), reason: 'free inside one bank');
         await LedgerRepository(db).deleteTxn(await transfer());
         expect(await all(), isEmpty);
       });
@@ -620,13 +623,28 @@ void main() {
         await run();
         await message('EGP 5 purchase at KFC with card 1122', at: _day.add(const Duration(hours: 1)));
         await run();
-        expect({for (final t in await all()) t.amount: t.title}.length, 2, reason: 'the fee and the purchase are both 5 pounds');
-        expect(await all(), hasLength(3));
+        expect({for (final t in await all()) t.amount: t.title}, {500500: 'Omar H* S****', 500: 'KFC'}, reason: 'the fee and the purchase are both 5 pounds');
         await message('EGP 5 InstaPay fee was debited from your account 1122', at: _day.add(const Duration(minutes: 1)));
         expect((await read()).single.isDuplicate, isTrue);
         final lent = await spend(100000, type: TxType.debtOut);
         await LedgerRepository(db).deleteTxns([lent]);
         expect(await fees(), [(bank.id, 500)]);
+      });
+
+      test('is the only part of a transfer between two banks that was spent', () async {
+        await message(sent);
+        await run();
+        await CaptureRepository(db).answerTransfer(await transfer(), nbe, egp);
+        final t = await transfer();
+        expect((t.type, t.amount, t.toAmount, t.fee), (TxType.transfer, 500500, 500000, 500));
+        expect((await db.balance(bank), await db.balance(nbe)), (-500500, 500000));
+        final counted = countedTxns([t], const []);
+        expect((Summary(counted, egp).expense, wholeTxns(counted).length), (500, 2));
+        expect(await db.ledgerDao.watchTransactions(ws, TxFilter(types: const {TxType.expense}, categoryId: t.categoryId)).first, hasLength(1));
+        await LedgerRepository(db).addAgain(t, egp);
+        expect((await db.balance(bank), await db.balance(nbe)), (-1001000, 1000000));
+        await message('تم إضافة مبلغ 5000 جنيه الى حسابكم رقم 3344', at: _day.add(const Duration(hours: 1)));
+        expect((await read()).single.isDuplicate, isTrue);
       });
 
       test('goes when the money stayed in one bank', () async {
@@ -673,7 +691,7 @@ void main() {
       expect(await arrive('EGP 80 purchase at KFC with card 9999'), Arrived.added);
       expect((told.title, told.text), ('−EGP 80 · KFC', 'Which account is it? Tap to choose.'));
       expect(await arrive('تم تنفيذ تحويل لحظي من حسابكم رقم 1122 بمبلغ 2000.00 جم إلى Omar H* S**** رقم مرجعي 123456789012'), Arrived.added);
-      expect(told.text, 'Recorded in CIB. InstaPay fee: EGP 2');
+      expect(told.text, 'Recorded in CIB. With a fee of EGP 2.');
       expect(await arrive('EGP 500 paid at our new branch'), Arrived.waiting);
       expect(await arrive('Your OTP is 1234 for EGP 50'), Arrived.nothing);
       expect(await db.balance(bank), -25000 - 9000 - 8000 - 200000 - 200);
@@ -1238,7 +1256,7 @@ void main() {
         await tap('Leave it as income');
         await tap('No');
         expect(find.byType(FilledButton), findsNothing);
-        expect({for (final x in await txns(tester)) if (x.title != instapayFeeTitle) x.amount: x.type}, {50000: TxType.transfer, 4000: TxType.expense, 3000: TxType.income});
+        expect({for (final x in await txns(tester)) x.sent: x.type}, {50000: TxType.transfer, 4000: TxType.expense, 3000: TxType.income});
         await tester.pumpWidget(const SizedBox());
       });
     }

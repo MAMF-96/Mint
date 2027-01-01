@@ -4,7 +4,7 @@ import '../data/db/database.dart';
 import '../models/brands.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
-import '../models/reports.dart' show instapayFeeTitle, isAdjustment;
+import '../models/reports.dart' show SentAmount, isAdjustment;
 import 'text_parser.dart';
 
 /// What Mint proposes to add for a bank message, or for two messages that are
@@ -463,13 +463,13 @@ Capture? otherEnd(Txn t, List<Capture> waiting, {Account? account}) {
 bool isOtherEndOf(Txn x, Txn t) =>
     x.accountId != null && x.accountId != t.accountId &&
     (x.type == TxType.expense && t.type == TxType.income || x.type == TxType.income && t.type == TxType.expense) &&
-    x.amount == t.amount && x.currency == t.currency &&
+    x.sent == t.sent && x.currency == t.currency &&
     x.date.difference(t.date).abs() <= const Duration(days: 1);
 
 bool _isOtherEnd(Capture c, Txn t) =>
     (t.type == TxType.expense ? c.into != null && c.outOf == null : t.type == TxType.income && c.outOf != null && c.into == null) &&
     c.side!.id != t.accountId &&
-    c.parsed.amount == t.amount && c.parsed.currency == t.currency &&
+    c.parsed.amount == t.sent && c.parsed.currency == t.currency &&
     c.sms.date.difference(t.date).abs() <= const Duration(days: 1);
 
 const _duplicateDays = 2;
@@ -519,17 +519,17 @@ bool _isAnother(Capture c, Txn t, Set<DateTime> recorded) =>
 
 bool _isSame(Capture c, Txn t) {
   if (daysBetween(c.sms.date, t.date).abs() > _duplicateDays) return false;
-  // A payment of as much as the fee, unless the bank tells of the fee itself.
-  if (t.title == instapayFeeTitle && !_namesFee.hasMatch(c.sms.body)) return false;
+  // The bank tells of the fee by itself.
+  if (t.fee > 0 && t.fee == c.parsed.amount && t.accountId == c.outOf?.id && _namesFee.hasMatch(c.sms.body)) return true;
   bool amount(Account? a, int? moved) =>
-      (t.amount == c.parsed.amount && t.currency == c.parsed.currency) ||
+      (t.sent == c.parsed.amount && t.currency == c.parsed.currency) ||
       (a?.currency == c.parsed.currency && moved == c.parsed.amount);
   final out = c.outOf, into = c.into;
   if (c.guessed || out == null && into == null) {
     // The account is not known, so any will do.
     return amount(null, null) && t.type != TxType.transfer && t.type.isOut == !c.parsed.isIncome;
   }
-  return (out != null && t.type.isOut && t.accountId == out.id && amount(out, t.accountAmount)) ||
+  return (out != null && t.type.isOut && t.accountId == out.id && amount(out, t.fee > 0 ? null : t.accountAmount)) ||
       (into != null && t.toAccountId == into.id && amount(into, t.toAmount)) ||
       (into != null && !t.type.isOut && t.accountId == into.id && amount(into, t.accountAmount));
 }

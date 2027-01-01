@@ -140,38 +140,35 @@ class CaptureRepository {
             if (!isAdjustment(x) && isOtherEndOf(x, now)) x,
         ];
         final end = same.where((x) => asked.contains(x.id)).firstOrNull;
-        final fee = sent || end == null ? null : await ledger.instapayFeeWith(end);
         if (end != null) {
-          await ledger.deleteTxn(end, withFee: false);
+          await ledger.deleteTxn(end);
           await db.settingsDao.changeAskTransfers((ids) => ids..remove(end.id));
         } else if (same.isNotEmpty) {
           throw RuleException('The same amount is already recorded in {account}. Delete it there first, so it is not counted twice.'
               .tr({'account': other.name.tr()}));
         }
         final account = await db.ledgerDao.account(now.accountId!);
+        final settings = AppSettings(await db.settingsDao.readSettings());
+        final message = end != null
+            ? null
+            : otherEnd(now, account: other, readCaptures(
+                items: await db.settingsDao.pendingSms(),
+                accounts: await db.select(db.accounts).get(),
+                rules: await db.select(db.captureRules).get(),
+                senders: settings.smsSenders,
+                txns: const []));
+        if (message != null) await db.settingsDao.setSmsStatus(message.sms.key, SmsStatus.imported);
+        // What the message about the money going out says it cost.
+        final fee = sent
+            ? now.fee
+            : end != null
+                ? (instapayCharges(other, account) ? end.fee : 0)
+                : message != null && settings.instapayFees ? instapayFeeOf(message.sms, message.parsed, other, account) : 0;
         await ledger.saveTxn(
-            id: now.id, workspaceId: now.workspaceId, type: TxType.transfer, amount: now.amount, currency: now.currency,
+            id: now.id, workspaceId: now.workspaceId, type: TxType.transfer, amount: sent ? now.amount : now.amount + fee, fee: sent ? null : fee, currency: now.currency,
             account: sent ? account : other, accountAmount: sent ? now.accountAmount : null,
             toAccount: sent ? other : account, toAmount: sent ? null : now.accountAmount,
             date: now.date, title: now.title.isEmpty ? end?.title ?? '' : now.title, note: now.note, rates: rates);
-        if (fee != null) {
-          instapayCharges(other, account)
-              ? await ledger.moveInstapayFee(fee, fee.amount, other, now.date, rates)
-              : await ledger.deleteTxn(fee);
-        }
-        if (end != null) return;
-        final settings = AppSettings(await db.settingsDao.readSettings());
-        final waiting = readCaptures(
-            items: await db.settingsDao.pendingSms(),
-            accounts: await db.select(db.accounts).get(),
-            rules: await db.select(db.captureRules).get(),
-            senders: settings.smsSenders,
-            txns: const []);
-        final message = otherEnd(now, waiting, account: other);
-        if (message == null) return;
-        await db.settingsDao.setSmsStatus(message.sms.key, SmsStatus.imported);
-        final took = sent || !settings.instapayFees ? 0 : instapayFeeOf(message.sms, message.parsed, other, account);
-        if (took > 0) await ledger.addInstapayFee(other, took, now.date, rates);
       });
 
   // Payment notifications

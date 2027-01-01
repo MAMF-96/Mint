@@ -54,12 +54,22 @@ class LedgerRepository {
     bool? uncounted,
     List<({int? categoryId, int amount})>? parts,
     Set<int>? tags,
+    int? fee,
     required Rates rates,
   }) async {
     if (amount <= 0) throw RuleException('Enter an amount above zero.'.tr());
     if (type == TxType.transfer) {
       if (toAccount == null) throw RuleException('Choose the account to transfer to.'.tr());
       if (toAccount.id == account?.id) throw RuleException('Choose two different accounts.'.tr());
+    }
+    if (id != null && fee == null) {
+      final old = await (db.select(db.transactions)..where((t) => t.id.equals(id))).getSingle();
+      final to = type == TxType.transfer ? toAccount : null;
+      final elsewhere = old.accountId != account?.id || old.toAccountId != to?.id;
+      fee = old.fee;
+      if (fee > 0 && (account == null || !type.isOut || elsewhere && !instapayCharges(account, to))) {
+        (amount, accountAmount, fee) = (amount - fee, null, 0);
+      }
     }
     final moved = accountAmount ?? (account == null ? amount : inCurrencyOf(account, amount, currency, rates));
     final row = TransactionsCompanion(
@@ -72,8 +82,10 @@ class LedgerRepository {
       baseRate: baseRate(account, amount, moved, currency, rates),
       toAccountId: Value(type == TxType.transfer ? toAccount!.id : null),
       toAmount: Value(
-          type == TxType.transfer ? toAmount ?? inCurrencyOf(toAccount!, amount, currency, rates) : null),
-      categoryId: Value(type.isExpense || type.isIncome ? categoryId : null),
+          type == TxType.transfer ? toAmount ?? inCurrencyOf(toAccount!, amount - (fee ?? 0), currency, rates) : null),
+      // That of a transfer is for its fee, the only part that is spending.
+      categoryId: Value(type.isExpense || type.isIncome ? categoryId : (fee ?? 0) > 0 ? await _feeCategory(workspaceId) : null),
+      fee: Value(fee ?? 0),
       date: Value(date),
       title: Value(title.trim()),
       note: Value(note.trim()),
@@ -96,21 +108,12 @@ class LedgerRepository {
               .tr({'amount': formatMoney(linked, old.currency)}));
         }
       }
-      final fee = await instapayFeeWith(old);
       // Its old value stays, unless it is in another currency now.
       final keeps = !row.baseRate.present && currency == old.currency;
       await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(keeps ? row : row.copyWith(baseRate: Value(row.baseRate.present ? row.baseRate.value : null)));
       await _setParts(id, amount, !type.isExpense && !type.isIncome ? const [] : parts ?? await _partsOf(id));
       if (tags != null) await _setTags(id, tags);
-      if (row.categoryId.value != old.categoryId) await learnCategory(title, row.categoryId.value);
-      if (fee != null) {
-        final to = type == TxType.transfer ? toAccount : null;
-        final elsewhere = old.accountId != account?.id || old.toAccountId != to?.id;
-        account == null || !type.isOut || elsewhere && !instapayCharges(account, to)
-            ? await deleteTxn(fee)
-            // One the user typed stays as it is.
-            : await moveInstapayFee(fee, fee.amount == instapayFee(old.amount) ? instapayFee(amount) : fee.amount, account, date, rates);
-      }
+      if (type != TxType.transfer && row.categoryId.value != old.categoryId) await learnCategory(title, row.categoryId.value);
       return id;
     });
   }
@@ -163,7 +166,7 @@ class LedgerRepository {
         workspaceId: t.workspaceId, type: t.type, amount: t.amount, currency: t.currency,
         account: t.accountId == null ? null : await db.ledgerDao.account(t.accountId!),
         toAccount: t.toAccountId == null ? null : await db.ledgerDao.account(t.toAccountId!),
-        categoryId: t.categoryId, date: DateTime.now(), title: t.title, note: t.note, uncounted: t.uncounted,
+        categoryId: t.categoryId, date: DateTime.now(), title: t.title, note: t.note, uncounted: t.uncounted, fee: t.fee,
         parts: await _partsOf(t.id),
         tags: {for (final x in await (db.select(db.txnTags)..where((x) => x.txnId.equals(t.id))).get()) x.tagId},
         rates: rates);
@@ -248,14 +251,10 @@ class LedgerRepository {
         await linkRefund(refund, {expense.id: amount});
       });
 
-  Future<void> deleteTxn(Txn t, {bool withFee = true}) => deleteTxns([t.id], withFees: withFee);
+  Future<void> deleteTxn(Txn t) => deleteTxns([t.id]);
 
-  /// In one go: a failure deletes none. What InstaPay took for a transfer goes with it.
-  Future<void> deleteTxns(Iterable<int> ids, {bool withFees = true}) => db.transaction(() async {
-        if (withFees) {
-          final going = await (db.select(db.transactions)..where((t) => t.id.isIn(ids))).get();
-          ids = {...ids, for (final t in going) ?(await instapayFeeWith(t))?.id};
-        }
+  /// In one go: a failure deletes none.
+  Future<void> deleteTxns(Iterable<int> ids) => db.transaction(() async {
         await dropDiscounts(ids.toSet());
         await db.batch((b) {
           for (final id in ids) {
@@ -264,31 +263,11 @@ class LedgerRepository {
         });
       });
 
-  /// Adds what InstaPay took for a transfer out of [account]. The same moment and account tie the two.
-  Future<void> addInstapayFee(Account account, int fee, DateTime date, Rates rates) async {
+  Future<int?> _feeCategory(int ws) async {
     final own = await (db.select(db.categories)
-          ..where((c) => c.workspaceId.equals(account.workspaceId) & c.isIncome.not() & c.icon.isIn(const ['fees', 'bills'])))
+          ..where((c) => c.workspaceId.equals(ws) & c.isIncome.not() & c.icon.isIn(const ['fees', 'bills'])))
         .get();
-    await saveTxn(
-        workspaceId: account.workspaceId, type: TxType.expense, amount: fee, currency: 'EGP', account: account, date: date,
-        categoryId: (own.where((c) => c.icon == 'fees').firstOrNull ?? own.firstOrNull)?.id, title: instapayFeeTitle, rates: rates);
-  }
-
-  /// What InstaPay took for [t], if that was added.
-  Future<Txn?> instapayFeeWith(Txn t) async => t.accountId == null || t.type != TxType.expense && t.type != TxType.transfer || t.title == instapayFeeTitle
-      ? null
-      : (db.select(db.transactions)
-            ..where((x) => x.title.equals(instapayFeeTitle) & x.accountId.equals(t.accountId!) & x.date.equals(t.date)))
-          .get()
-          // Two transfers in one minute, when the user changed their dates.
-          .then((all) => (all..sort((a, b) => (a.amount - instapayFee(t.amount)).abs().compareTo((b.amount - instapayFee(t.amount)).abs()))).firstOrNull);
-
-  /// Keeps [fee] with its transfer, which now leaves [from] at [date].
-  Future<void> moveInstapayFee(Txn fee, int amount, Account from, DateTime date, Rates rates) async {
-    if (fee.amount == amount && fee.accountId == from.id && fee.date == date) return;
-    await saveTxn(
-        id: fee.id, workspaceId: fee.workspaceId, type: fee.type, amount: amount, currency: fee.currency, account: from,
-        categoryId: fee.categoryId, date: date, title: fee.title, note: fee.note, rates: rates);
+    return (own.where((c) => c.icon == 'fees').firstOrNull ?? own.firstOrNull)?.id;
   }
 
   /// Deletes what was let off for each of these payments that closed an
@@ -413,7 +392,7 @@ class LedgerRepository {
     final allowed = categories.where((c) => c.isIncome == isIncome);
     final last = await db.ledgerDao.lastWithTitle(ws, title.trim());
     final recent = await (db.select(db.transactions)
-          ..where((t) => t.workspaceId.equals(ws) & t.categoryId.isNotNull() & t.title.length.isBiggerThanValue(0))
+          ..where((t) => t.workspaceId.equals(ws) & t.categoryId.isNotNull() & t.type.equalsValue(TxType.transfer).not() & t.title.length.isBiggerThanValue(0))
           ..orderBy([(t) => OrderingTerm.desc(t.date)])
           ..limit(500))
         .get();

@@ -5,6 +5,7 @@ import '../../l10n/ar.dart';
 import '../../models/category_pictures.dart';
 import '../../models/enums.dart';
 import '../../models/money.dart';
+import '../../models/reports.dart' show instapayFeeTitle;
 import 'daos/ledger_dao.dart';
 import 'daos/planning_dao.dart';
 import 'daos/settings_dao.dart';
@@ -28,7 +29,7 @@ class MintDatabase extends _$MintDatabase {
   MintDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'mint'));
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   /// To change the schema: edit tables.dart, bump [schemaVersion], run
   /// `dart run drift_dev make-migrations`, then add the step below.
@@ -99,6 +100,10 @@ class MintDatabase extends _$MintDatabase {
             }), from7To8: (m, schema) => transaction(() async {
               await m.addColumn(schema.captureRules, schema.captureRules.onlyAccountId);
               await customStatement('PRAGMA user_version = 8');
+            }), from8To9: (m, schema) => transaction(() async {
+              await m.addColumn(schema.transactions, schema.transactions.fee);
+              await joinInstapayFees();
+              await customStatement('PRAGMA user_version = 9');
             })),
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -149,6 +154,32 @@ class MintDatabase extends _$MintDatabase {
       });
 
   /// Gives a picture of its own to every category that shares one.
+  /// Before version 9 what InstaPay took was a transaction of its own. Puts each into the one it was for,
+  /// which has the same account and moment. One that the user wrote or linked something to stays.
+  Future<void> joinInstapayFees() async {
+    final free = [
+      for (final (table, column) in const [('refunds', 'refund_id'), ('refunds', 'expense_id'), ('txn_parts', 'txn_id'), ('txn_tags', 'txn_id'), ('txn_photos', 'txn_id')])
+        'AND NOT EXISTS (SELECT 1 FROM $table x WHERE x.$column = f.id)',
+    ].join(' ');
+    final pairs = await customSelect('SELECT f.id, f.amount, f.account_amount AS moved, f.category_id, t.id AS txn, t.type, t.amount AS sent '
+        'FROM transactions f JOIN transactions t ON t.account_id = f.account_id AND t.date = f.date AND t.title <> f.title '
+        "WHERE f.title = '$instapayFeeTitle' AND f.type = 'expense' AND f.currency = 'EGP' AND f.note = '' $free "
+        "AND t.type IN ('expense', 'transfer') AND t.currency = 'EGP' AND t.fee = 0").get();
+    int off(QueryRow r) => (r.read<int>('amount') - instapayFee(r.read<int>('sent'))).abs();
+    final done = <int>{}, joined = <int>{};
+    for (final r in pairs..sort((a, b) => off(a).compareTo(off(b)))) {
+      final fee = r.read<int>('id'), txn = r.read<int>('txn');
+      if (done.contains(fee) || joined.contains(txn)) continue;
+      done.add(fee);
+      joined.add(txn);
+      await customStatement(
+          'UPDATE transactions SET amount = amount + ?1, account_amount = account_amount + ?2, fee = ?1, '
+          "category_id = CASE type WHEN 'transfer' THEN ?3 ELSE category_id END WHERE id = ?4",
+          [r.read<int>('amount'), r.read<int>('moved'), r.read<int?>('category_id'), txn]);
+      await customStatement('DELETE FROM transactions WHERE id = ?', [fee]);
+    }
+  }
+
   Future<void> separatePictures() => _repaint(uniquePictures);
 
   Future<void> _repaint(List<NewPicture> Function(List<Pictured>) change) async {

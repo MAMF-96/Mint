@@ -14,6 +14,9 @@ import 'money.dart';
 ///
 /// With [parts], one split between categories comes back once for each, with the
 /// same id and its part of the amount. [wholeTxns] undoes that.
+///
+/// What InstaPay took for money that does not count, such as a transfer between the user's
+/// accounts, was spent all the same: it comes as spending with the same id.
 List<Txn> countedTxns(Iterable<Txn> txns, Iterable<Refund> refunds, [Iterable<TxnPart> parts = const []]) {
   final split = <int, List<TxnPart>>{};
   for (final p in parts) {
@@ -27,11 +30,14 @@ List<Txn> countedTxns(Iterable<Txn> txns, Iterable<Refund> refunds, [Iterable<Tx
     }
   }
   return [
-    for (final t in txns)
+    for (final t in txns) ...[
+      if (t.fee > 0 && (t.uncounted || !t.type.isExpense))
+        t.copyWith(type: TxType.expense, amount: t.fee, title: instapayFeeTitle, toAccountId: const Value(null), uncounted: false),
       if (!t.type.isExpense && !t.type.isIncome)
         t
       else if (!t.uncounted && t.amount > (back[t.id] ?? 0))
         ..._split(t, t.amount - (back[t.id] ?? 0), split[t.id] ?? const []),
+    ],
   ];
 }
 
@@ -50,12 +56,17 @@ Iterable<Txn> _split(Txn t, int counted, List<TxnPart> parts) sync* {
 
 /// [counted] with the parts of each transaction added up again.
 List<Txn> wholeTxns(Iterable<Txn> counted) {
-  final out = <int, Txn>{};
+  final out = <(int, TxType), Txn>{};
   for (final t in counted) {
     // The last one has the transaction's own category.
-    out[t.id] = switch (out[t.id]) { final other? => t.copyWith(amount: t.amount + other.amount), _ => t };
+    out[(t.id, t.type)] = switch (out[(t.id, t.type)]) { final other? => t.copyWith(amount: t.amount + other.amount), _ => t };
   }
   return out.values.toList();
+}
+
+extension SentAmount on Txn {
+  /// Without what InstaPay took: the amount in the bank's message.
+  int get sent => amount - fee;
 }
 
 extension TxnValue on Rates {

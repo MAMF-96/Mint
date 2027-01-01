@@ -149,6 +149,7 @@ class BackupService {
         }
         await db.select(db.workspaces).getSingle();
         await db.addNewCategories();
+        await db.joinInstapayFees();
         await db.keepOldRates(DateTime.now());
         for (final MapEntry(:key, :value) in before.entries) {
           // A new phone has no list of apps never to read, so there the file's stays.

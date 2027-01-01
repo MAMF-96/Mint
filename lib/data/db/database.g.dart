@@ -4189,6 +4189,16 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _feeMeta = const VerificationMeta('fee');
+  @override
+  late final GeneratedColumn<int> fee = GeneratedColumn<int>(
+    'fee',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4209,6 +4219,7 @@ class $TransactionsTable extends Transactions
     recurringId,
     uncounted,
     baseRate,
+    fee,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4343,6 +4354,12 @@ class $TransactionsTable extends Transactions
         baseRate.isAcceptableOrUnknown(data['base_rate']!, _baseRateMeta),
       );
     }
+    if (data.containsKey('fee')) {
+      context.handle(
+        _feeMeta,
+        fee.isAcceptableOrUnknown(data['fee']!, _feeMeta),
+      );
+    }
     return context;
   }
 
@@ -4426,6 +4443,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.double,
         data['${effectivePrefix}base_rate'],
       ),
+      fee: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fee'],
+      )!,
     );
   }
 
@@ -4466,6 +4487,9 @@ class Txn extends DataClass implements Insertable<Txn> {
   /// What one minor unit of [amount] was worth in minor units of the base
   /// currency, so past months do not change with today's rate. Null follows it.
   final double? baseRate;
+
+  /// What InstaPay took, in pounds like [amount], which has it in it already.
+  final int fee;
   const Txn({
     required this.id,
     required this.workspaceId,
@@ -4485,6 +4509,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     this.recurringId,
     required this.uncounted,
     this.baseRate,
+    required this.fee,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4527,6 +4552,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     if (!nullToAbsent || baseRate != null) {
       map['base_rate'] = Variable<double>(baseRate);
     }
+    map['fee'] = Variable<int>(fee);
     return map;
   }
 
@@ -4566,6 +4592,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       baseRate: baseRate == null && nullToAbsent
           ? const Value.absent()
           : Value(baseRate),
+      fee: Value(fee),
     );
   }
 
@@ -4595,6 +4622,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       recurringId: serializer.fromJson<int?>(json['recurringId']),
       uncounted: serializer.fromJson<bool>(json['uncounted']),
       baseRate: serializer.fromJson<double?>(json['baseRate']),
+      fee: serializer.fromJson<int>(json['fee']),
     );
   }
   @override
@@ -4621,6 +4649,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       'recurringId': serializer.toJson<int?>(recurringId),
       'uncounted': serializer.toJson<bool>(uncounted),
       'baseRate': serializer.toJson<double?>(baseRate),
+      'fee': serializer.toJson<int>(fee),
     };
   }
 
@@ -4643,6 +4672,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     Value<int?> recurringId = const Value.absent(),
     bool? uncounted,
     Value<double?> baseRate = const Value.absent(),
+    int? fee,
   }) => Txn(
     id: id ?? this.id,
     workspaceId: workspaceId ?? this.workspaceId,
@@ -4662,6 +4692,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     recurringId: recurringId.present ? recurringId.value : this.recurringId,
     uncounted: uncounted ?? this.uncounted,
     baseRate: baseRate.present ? baseRate.value : this.baseRate,
+    fee: fee ?? this.fee,
   );
   Txn copyWithCompanion(TransactionsCompanion data) {
     return Txn(
@@ -4693,6 +4724,7 @@ class Txn extends DataClass implements Insertable<Txn> {
           : this.recurringId,
       uncounted: data.uncounted.present ? data.uncounted.value : this.uncounted,
       baseRate: data.baseRate.present ? data.baseRate.value : this.baseRate,
+      fee: data.fee.present ? data.fee.value : this.fee,
     );
   }
 
@@ -4716,7 +4748,8 @@ class Txn extends DataClass implements Insertable<Txn> {
           ..write('circleId: $circleId, ')
           ..write('recurringId: $recurringId, ')
           ..write('uncounted: $uncounted, ')
-          ..write('baseRate: $baseRate')
+          ..write('baseRate: $baseRate, ')
+          ..write('fee: $fee')
           ..write(')'))
         .toString();
   }
@@ -4741,6 +4774,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     recurringId,
     uncounted,
     baseRate,
+    fee,
   );
   @override
   bool operator ==(Object other) =>
@@ -4763,7 +4797,8 @@ class Txn extends DataClass implements Insertable<Txn> {
           other.circleId == this.circleId &&
           other.recurringId == this.recurringId &&
           other.uncounted == this.uncounted &&
-          other.baseRate == this.baseRate);
+          other.baseRate == this.baseRate &&
+          other.fee == this.fee);
 }
 
 class TransactionsCompanion extends UpdateCompanion<Txn> {
@@ -4785,6 +4820,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
   final Value<int?> recurringId;
   final Value<bool> uncounted;
   final Value<double?> baseRate;
+  final Value<int> fee;
   const TransactionsCompanion({
     this.id = const Value.absent(),
     this.workspaceId = const Value.absent(),
@@ -4804,6 +4840,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.recurringId = const Value.absent(),
     this.uncounted = const Value.absent(),
     this.baseRate = const Value.absent(),
+    this.fee = const Value.absent(),
   });
   TransactionsCompanion.insert({
     this.id = const Value.absent(),
@@ -4824,6 +4861,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.recurringId = const Value.absent(),
     this.uncounted = const Value.absent(),
     this.baseRate = const Value.absent(),
+    this.fee = const Value.absent(),
   }) : workspaceId = Value(workspaceId),
        type = Value(type),
        amount = Value(amount),
@@ -4849,6 +4887,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Expression<int>? recurringId,
     Expression<bool>? uncounted,
     Expression<double>? baseRate,
+    Expression<int>? fee,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4869,6 +4908,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       if (recurringId != null) 'recurring_id': recurringId,
       if (uncounted != null) 'uncounted': uncounted,
       if (baseRate != null) 'base_rate': baseRate,
+      if (fee != null) 'fee': fee,
     });
   }
 
@@ -4891,6 +4931,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Value<int?>? recurringId,
     Value<bool>? uncounted,
     Value<double?>? baseRate,
+    Value<int>? fee,
   }) {
     return TransactionsCompanion(
       id: id ?? this.id,
@@ -4911,6 +4952,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       recurringId: recurringId ?? this.recurringId,
       uncounted: uncounted ?? this.uncounted,
       baseRate: baseRate ?? this.baseRate,
+      fee: fee ?? this.fee,
     );
   }
 
@@ -4973,6 +5015,9 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     if (baseRate.present) {
       map['base_rate'] = Variable<double>(baseRate.value);
     }
+    if (fee.present) {
+      map['fee'] = Variable<int>(fee.value);
+    }
     return map;
   }
 
@@ -4996,7 +5041,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
           ..write('circleId: $circleId, ')
           ..write('recurringId: $recurringId, ')
           ..write('uncounted: $uncounted, ')
-          ..write('baseRate: $baseRate')
+          ..write('baseRate: $baseRate, ')
+          ..write('fee: $fee')
           ..write(')'))
         .toString();
   }
@@ -19527,6 +19573,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<int?> recurringId,
       Value<bool> uncounted,
       Value<double?> baseRate,
+      Value<int> fee,
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
     TransactionsCompanion Function({
@@ -19548,6 +19595,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<int?> recurringId,
       Value<bool> uncounted,
       Value<double?> baseRate,
+      Value<int> fee,
     });
 
 final class $$TransactionsTableReferences
@@ -19831,6 +19879,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<double> get baseRate => $composableBuilder(
     column: $table.baseRate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fee => $composableBuilder(
+    column: $table.fee,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -20185,6 +20238,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get fee => $composableBuilder(
+    column: $table.fee,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkspacesTableOrderingComposer get workspaceId {
     final $$WorkspacesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -20390,6 +20448,9 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<double> get baseRate =>
       $composableBuilder(column: $table.baseRate, builder: (column) => column);
+
+  GeneratedColumn<int> get fee =>
+      $composableBuilder(column: $table.fee, builder: (column) => column);
 
   $$WorkspacesTableAnnotationComposer get workspaceId {
     final $$WorkspacesTableAnnotationComposer composer = $composerBuilder(
@@ -20737,6 +20798,7 @@ class $$TransactionsTableTableManager
                 Value<int?> recurringId = const Value.absent(),
                 Value<bool> uncounted = const Value.absent(),
                 Value<double?> baseRate = const Value.absent(),
+                Value<int> fee = const Value.absent(),
               }) => TransactionsCompanion(
                 id: id,
                 workspaceId: workspaceId,
@@ -20756,6 +20818,7 @@ class $$TransactionsTableTableManager
                 recurringId: recurringId,
                 uncounted: uncounted,
                 baseRate: baseRate,
+                fee: fee,
               ),
           createCompanionCallback:
               ({
@@ -20777,6 +20840,7 @@ class $$TransactionsTableTableManager
                 Value<int?> recurringId = const Value.absent(),
                 Value<bool> uncounted = const Value.absent(),
                 Value<double?> baseRate = const Value.absent(),
+                Value<int> fee = const Value.absent(),
               }) => TransactionsCompanion.insert(
                 id: id,
                 workspaceId: workspaceId,
@@ -20796,6 +20860,7 @@ class $$TransactionsTableTableManager
                 recurringId: recurringId,
                 uncounted: uncounted,
                 baseRate: baseRate,
+                fee: fee,
               ),
           withReferenceMapper: (p0) => p0
               .map(

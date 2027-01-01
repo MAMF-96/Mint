@@ -64,7 +64,7 @@ void main() {
 
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 8);
+    await verifier.migrateAndValidate(db, 9);
     expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
     final tables = jsonDecode(await BackupService(db).exportJson())['tables'] as Map;
     expect({for (final e in tables.entries) e.key: (e.value as List).length}, {
@@ -97,9 +97,37 @@ void main() {
     await old.close();
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 8);
+    await verifier.migrateAndValidate(db, 9);
     final budget = await db.select(db.budgets).getSingle();
     expect((budget.amount, budget.name), (500, null));
+  });
+
+  test('version 9 puts what InstaPay took into the transaction it was for', () async {
+    final schema = await verifier.schemaAt(8);
+    String txn(int id, String type, int amount, String title, {int date = 100, int? to, String note = ''}) =>
+        'INSERT INTO transactions (id, workspace_id, type, amount, currency, account_id, account_amount, to_account_id, to_amount, category_id, date, title, note) '
+        "VALUES ($id, 1, '$type', $amount, 'EGP', 1, $amount, $to, ${to == null ? null : amount}, ${type == 'transfer' ? null : 1}, $date, '$title', '$note')";
+    for (final sql in [
+      "INSERT INTO workspaces (id, name) VALUES (1, 'Personal')",
+      "INSERT INTO accounts (id, workspace_id, name, type, currency) VALUES (1, 1, 'CIB', 'bank', 'EGP'), (2, 1, 'NBE', 'bank', 'EGP')",
+      "INSERT INTO categories (id, workspace_id, name) VALUES (1, 1, 'Fees')",
+      txn(1, 'expense', 500000, 'Omar'), txn(2, 'expense', 500, 'InstaPay fee'), //
+      txn(3, 'transfer', 200000, '', to: 2), txn(4, 'expense', 200, 'InstaPay fee'),
+      txn(5, 'expense', 300, 'InstaPay fee', date: 200), // Its payment is gone.
+      txn(6, 'expense', 70000, 'Shop', date: 300), txn(7, 'expense', 70, 'InstaPay fee', date: 300, note: 'mine'),
+    ]) {
+      schema.rawDatabase.execute(sql);
+    }
+    final db = MintDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 9);
+    Future<List<Object?>> all() async => [for (final t in await (db.select(db.transactions)..orderBy([(t) => OrderingTerm(expression: t.id)])).get()) (t.id, t.amount, t.accountAmount, t.toAmount, t.fee, t.categoryId)];
+    final after = [
+      (1, 500500, 500500, null, 500, 1), (3, 200200, 200200, 200000, 200, 1), (5, 300, 300, null, 0, 1), (6, 70000, 70000, null, 0, 1), (7, 70, 70, null, 0, 1),
+    ];
+    expect(await all(), after);
+    await db.joinInstapayFees();
+    expect(await all(), after, reason: 'once');
   });
 
   test('version 8 keeps the words there are, for every account', () async {
@@ -109,7 +137,7 @@ void main() {
       ..execute("INSERT INTO capture_rules (workspace_id, phrase, kind) VALUES (1, 'shop', 'expense')");
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 8);
+    await verifier.migrateAndValidate(db, 9);
     final word = await db.select(db.captureRules).getSingle();
     expect((word.phrase, word.onlyAccountId), ('shop', null));
   });
@@ -119,7 +147,7 @@ void main() {
     final db = MintDatabase(schema.newConnection());
     addTearDown(db.close);
     schema.rawDatabase.execute('CREATE INDEX txn_debt ON transactions (debt_id)');
-    await verifier.migrateAndValidate(db, 8);
+    await verifier.migrateAndValidate(db, 9);
     Future<String> plan(String sql) async =>
         (await db.customSelect('EXPLAIN QUERY PLAN $sql').get()).map((r) => r.read<String>('detail')).join('; ');
     expect(await plan("SELECT * FROM transactions WHERE workspace_id = 1 AND LOWER(title) = 'x' AND category_id IS NOT NULL ORDER BY date DESC LIMIT 1"),
@@ -138,7 +166,7 @@ void main() {
       final schema = await verifier.schemaAt(5);
       schema.rawDatabase.execute(setup);
       final db = MintDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 8);
+      await verifier.migrateAndValidate(db, 9);
       expect((await db.settingsDao.readSettings())['onlinePrices'], wanted, reason: setup);
       await db.close();
     }

@@ -367,8 +367,27 @@ void main() {
     await tap(tester, find.text('Leave out of totals'));
     await tap(tester, find.text('Save'));
     await tester.runAsync(() async {
-      expect([for (final t in await txns()) (t.title, t.amount, t.uncounted)], containsAll([('InstaPay fee', 500, false), ('', 500000, true)]));
+      expect([for (final t in await txns()) (t.title, t.amount, t.uncounted)], [('', 500500, true)]);
       expect(await db.balance(bank), 1000000 - 500500);
+      expect((await summary()).expense, 500, reason: 'the fee was spent, whoever got the rest');
+    });
+    await close(tester);
+    final t = (await tester.runAsync(txns))!.single;
+    await open(tester, QuickEntrySheet(edit: t));
+    expect(find.widgetWithText(TextField, '5000'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Amount'), '6000');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Save'));
+    await tester.runAsync(() async {
+      expect([for (final t in await txns()) (t.amount, t.fee)], [(600600, 600)]);
+    });
+    await close(tester);
+    await open(tester, QuickEntrySheet(edit: (await tester.runAsync(txns))!.single));
+    await tap(tester, find.text('Sent with InstaPay'));
+    await tap(tester, find.text('Save'));
+    await tester.runAsync(() async {
+      expect([for (final t in await txns()) (t.amount, t.fee)], [(600000, 0)]);
+      expect(await db.balance(bank), 400000);
     });
     await close(tester);
   });

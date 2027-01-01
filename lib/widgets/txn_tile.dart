@@ -88,8 +88,9 @@ class TxnTile extends ConsumerWidget {
               Text([
                 if (!isAdjustment(t)) '${category?.name.tr() ?? t.type.label}${parts == 0 ? '' : ltr(' +$parts')}',
                 if (links.isEmpty) ?linked,
+                if (t.fee > 0) 'With a fee of {fee}'.tr({'fee': formatMoney(t.fee, t.currency)}),
                 ...tags,
-              ].join(' · '), maxLines: linked == null && tags.isEmpty ? 1 : 2,
+              ].join(' · '), maxLines: linked == null && tags.isEmpty && t.fee == 0 ? 1 : 2,
                   overflow: TextOverflow.ellipsis, style: text.bodySmall),
               Row(children: [
                 Container(

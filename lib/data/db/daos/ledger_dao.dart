@@ -73,7 +73,10 @@ class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
   // shortcut: loads every matching row; page it if lists pass ~20k rows.
   Stream<List<Txn>> watchTransactions(int ws, [TxFilter f = const TxFilter()]) {
     final q = select(transactions)..where((t) => t.workspaceId.equals(ws));
-    if (f.types.isNotEmpty) q.where((t) => t.type.isInValues(f.types));
+    if (f.types.isNotEmpty) {
+      // What InstaPay took for a transfer is spending too.
+      q.where((t) => f.types.contains(TxType.expense) ? t.type.isInValues(f.types) | t.fee.isBiggerThanValue(0) : t.type.isInValues(f.types));
+    }
     if (f.accountId case final id?) q.where((t) => t.accountId.equals(id) | t.toAccountId.equals(id));
     final parts = attachedDatabase.txnParts, tagged = attachedDatabase.txnTags;
     Expression<bool> hasPart(IntColumn id, Expression<bool> where) =>
@@ -186,7 +189,7 @@ class LedgerDao extends DatabaseAccessor<MintDatabase> with _$LedgerDaoMixin {
 
   /// The most recent categorised transaction with this exact title.
   Future<Txn?> lastWithTitle(int ws, String title) => (select(transactions)
-        ..where((t) => t.workspaceId.equals(ws) & t.title.lower().equals(title.toLowerCase()) & t.categoryId.isNotNull())
+        ..where((t) => t.workspaceId.equals(ws) & t.title.lower().equals(title.toLowerCase()) & t.categoryId.isNotNull() & t.type.equalsValue(TxType.transfer).not())
         ..orderBy([(t) => OrderingTerm.desc(t.date)])
         ..limit(1))
       .getSingleOrNull();
