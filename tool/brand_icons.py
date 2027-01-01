@@ -38,9 +38,17 @@ def line(color, width, path):
             f' android:strokeLineJoin="round" android:pathData="{path}" />\n')
 
 
-def colored(cx, cy, r):
+def coin(cx, cy, r):
     return (fill('#D8A548', outline(cx, cy, r, 36, .035)) + fill('#F0CF87', outline(cx, cy, r * .885))
-            + fill('#3C7D67', outline(cx, cy, r * .84)) + line('#F3F7F1', r * .085, veins(cx, cy, r * .76)))
+            + fill('#3C7D67', outline(cx, cy, r * .84)))
+
+
+def colored(cx, cy, r):
+    return coin(cx, cy, r) + line('#F3F7F1', r * .085, veins(cx, cy, r * .76))
+
+
+def plus(cx, cy, r):
+    return coin(cx, cy, r) + line('#F3F7F1', r * .185, f'M{cx - r * .426:.2f},{cy}H{cx + r * .426:.2f}M{cx},{cy - r * .426:.2f}V{cy + r * .426:.2f}')
 
 
 def lines(cx, cy, r):
@@ -58,4 +66,5 @@ def write(name, size, view, body, tint=''):
 write('ic_launcher_foreground', 108, 108, colored(50.5, 57.5, 27))
 write('ic_launcher_mono', 108, 108, lines(50.5, 57.5, 26))
 write('ic_mark', 18, 24, colored(11.6, 12.4, 10.8))
+write('ic_add', 64, 24, plus(11.6, 12.4, 10.8))
 write('ic_notification', 24, 24, lines(11.6, 12.4, 10), 'android:tint="#3C7D67" ')

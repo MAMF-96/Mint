@@ -49,6 +49,12 @@ class WidgetPreview : Activity() {
         show(BillsWidget(), bills, 180, 89)
         show(AccountsWidget(), null, 192, 89, "Hidden. Tap to open Mint.")
         show(SafeWidget(), safe, 126, 110, "As of 1 Jan. Open Mint to update")
+        val add = FrameLayout(this)
+        layoutInflater.inflate(R.layout.add_widget, add)
+        grid.addView(add, GridLayout.LayoutParams().apply {
+            width = (72 * resources.displayMetrics.density).toInt()
+            height = width
+        })
         setContentView(ScrollView(this).apply { addView(grid); setBackgroundColor(0xFF5B6B7B.toInt()); setPadding(0, 90, 0, 0) })
     }
 

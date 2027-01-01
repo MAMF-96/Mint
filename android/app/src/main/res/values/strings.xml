@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">Mint</string>
     <string name="add_transaction">Add transaction</string>
-    <string name="widget_label">+ Add to Mint</string>
     <string name="tile_label">Add to Mint</string>
     <string name="widget_safe">Safe to spend today</string>
     <string name="widget_bills">Next bills</string>

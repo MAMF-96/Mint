@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="add_transaction">إضافة معاملة</string>
-    <string name="widget_label">+ أضف إلى Mint</string>
     <string name="tile_label">أضف إلى Mint</string>
     <string name="widget_safe">المتاح للصرف اليوم</string>
     <string name="widget_bills">الفواتير القادمة</string>

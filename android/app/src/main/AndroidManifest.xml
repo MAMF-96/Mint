@@ -32,7 +32,7 @@
         <receiver
             android:name=".AddWidget"
             android:exported="false"
-            android:label="@string/add_transaction">
+            android:label="@string/tile_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

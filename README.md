@@ -199,7 +199,7 @@ Light and dark, English and Arabic. Mint follows your phone, or you choose in **
 
 **Widgets** put your balance, accounts, next bills, goal and what is left to spend on your phone's home screen. They update by themselves after a bank message and every new day. Make one larger to see more. These widgets do not work with a PIN: they disappear when you turn it on, and you can add them again after you turn it off.
 
-**Add to Mint** is a button for your home screen, and another for the quick settings you pull down from the top of the screen. It opens the add form over what you are doing, without opening Mint. It works with a PIN too. Then it shows nothing of your data and adds only to your cash account, and a notice on Home asks you to confirm what you added.
+**Add to Mint** is a small button for your home screen, the Mint leaf with a plus, and another for the quick settings you pull down from the top of the screen. It opens the add form over what you are doing, without opening Mint. It works with a PIN too. Then it shows nothing of your data and adds only to your cash account, and a notice on Home asks you to confirm what you added.
 
 ## Updates
 
