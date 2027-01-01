@@ -334,7 +334,8 @@ void main() {
       await open(tester, const RatesScreen());
       expect(find.text('الأسعار من الإنترنت'), findsOneWidget);
       // How far down it is depends on today: an older price has its year too.
-      await tester.scrollUntilVisible(find.text('من الإنترنت').first, 200);
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
       expect(find.text('من الإنترنت'), findsWidgets);
       await close(tester);
     });
