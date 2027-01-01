@@ -160,7 +160,7 @@ class _RangeReportScreenState extends ConsumerState<RangeReportScreen> {
                 _By.category => Mark.category(categories[s.key]?.icon, size: 36),
                 _By.account => Mark(accountEmoji[accounts[s.key]?.type] ?? categoryEmoji['other']!, size: 36, name: accounts[s.key]?.name ?? ''),
                 _By.tag => const Mark(('🏷️', Color(0xFF6366F1)), size: 36),
-                _By.title => Mark(const ('🏪', Color(0xFFEC4899)), size: 36, name: s.label),
+                _By.title => Mark(const ('🏬', Color(0xFFEC4899)), size: 36, name: s.label),
               },
               label: nameOf(s),
               value: formatMoney(s.total, base),

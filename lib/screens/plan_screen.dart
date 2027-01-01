@@ -13,6 +13,7 @@ import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
+import '../widgets/budgets_screen.dart';
 import 'add_menu.dart';
 import 'bills_calendar.dart';
 import 'circle_sheets.dart';
@@ -154,7 +155,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             if (rules.isEmpty) EmptyHint('Rent, salary, subscriptions and anything that repeats.'.tr()),
             for (final r in rules)
               ListTile(
-                leading: Mark((r.active ? '🔁' : '⏸️', const Color(0xFF06B6D4)), name: r.active ? r.title : ''),
+                leading: Mark(r.active ? categoryEmoji[categoryMap(ref)[r.categoryId]?.icon] ?? (r.type.isIncome ? categoryEmoji['salary']! : categoryEmoji['subscription']!) : const ('⏸️', Color(0xFF06B6D4)), name: r.active ? r.title : ''),
                 title: Text(r.title),
                 subtitle: Text(r.active
                     ? (r.autoPost ? '{frequency}, next {date}' : '{frequency}, next {date}, confirm by hand').tr({

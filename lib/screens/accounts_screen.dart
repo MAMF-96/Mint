@@ -826,12 +826,12 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
   Widget? _next() {
     final id = _created, name = _name.text.trim();
     if (id == null || widget.onAdded != null || widget.digits.isNotEmpty || _type == AccountType.cash) return null;
-    final bill = (const ('🧾', Color(0xFF06B6D4)), 'A bill paid from it', 'Rent, electricity, internet',
+    final bill = (categoryEmoji['bills']!, 'A bill paid from it', 'Rent, electricity, internet',
         QuickEntrySheet(type: TxType.expense, repeat: Frequency.monthly, account: id));
     return NextSheet(name, [
       if (_owing) ...[
         (const ('📅', Color(0xFF6366F1)), 'Installments on this card', 'What you pay back in parts', DebtSheet(installment: true, card: id)),
-        (const ('📺', Color(0xFF8B5CF6)), 'A subscription paid with it', 'Paid again and again until you stop it', SubscriptionSheet(account: id)),
+        (categoryEmoji['subscription']!, 'A subscription paid with it', 'Paid again and again until you stop it', SubscriptionSheet(account: id)),
       ] else ...[
         (const ('💰', Color(0xFF10B981)), 'Salary or income that comes to it', 'Money that comes again and again',
             QuickEntrySheet(type: TxType.income, repeat: Frequency.monthly, account: id)),

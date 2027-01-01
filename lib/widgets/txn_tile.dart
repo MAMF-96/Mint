@@ -31,7 +31,7 @@ class TxnTile extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final account = accounts[t.accountId] ?? 'No account'.tr();
     final mark = switch (t.type) {
-      TxType.transfer => const Mark(('🔄', Color(0xFF0A7EA4))),
+      TxType.transfer => Mark(categoryEmoji['transfer']!),
       TxType.debtIn || TxType.debtOut => Mark(const ('🤝', Color(0xFFF59E0B)), name: t.title),
       TxType.circleIn || TxType.circleOut => const Mark(circleLook),
       _ => Mark.category(category?.icon, name: t.title),

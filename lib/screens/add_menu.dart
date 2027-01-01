@@ -121,9 +121,9 @@ class _AddMenuState extends State<_AddMenu> {
         (assetEmoji[kind]!, kind.english, about, kind == AssetKind.certificate ? const ['NBE', 'Banque Misr', 'CIB'] : const [], AssetSheet(kind: kind)),
     ],
     AddTab.plan: [
-      (const ('📺', Color(0xFF8B5CF6)), 'Subscription', 'Paid again and again until you stop it',
+      (categoryEmoji['subscription']!, 'Subscription', 'Paid again and again until you stop it',
           const ['Netflix', 'Spotify', 'YouTube Premium'], const SubscriptionSheet()),
-      (const ('🧾', Color(0xFF06B6D4)), 'Bill that repeats', 'Rent, electricity, internet', const [],
+      (categoryEmoji['bills']!, 'Bill that repeats', 'Rent, electricity, internet', const [],
           const QuickEntrySheet(type: TxType.expense, repeat: Frequency.monthly)),
       (const ('💰', Color(0xFF10B981)), 'Salary or income', 'Money that comes again and again', const [],
           const QuickEntrySheet(type: TxType.income, repeat: Frequency.monthly)),

@@ -120,7 +120,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
         Section('Top shops and titles'.tr(), children: [
           for (final s in y.shops.take(5))
             ShareRow(
-              leading: Mark(const ('🏪', Color(0xFFEC4899)), size: 36, name: s.label),
+              leading: Mark(const ('🏬', Color(0xFFEC4899)), size: 36, name: s.label),
               label: shownTitle(s.label),
               value: formatMoney(s.total, base),
               fraction: s.total / y.total.expense,
@@ -132,7 +132,7 @@ class _YearScreenState extends ConsumerState<YearScreen> {
       Section('Highlights'.tr(), children: [
         if (day != null)
           ListTile(
-            leading: const Mark(('💸', Color(0xFFEF4444)), size: 36),
+            leading: const Mark(('🔺', Color(0xFFEF4444)), size: 36),
             title: Text('Priciest day'.tr()),
             subtitle: Text(shortDate(day.key)),
             trailing: RowMoney(formatMoney(day.total, base)),
