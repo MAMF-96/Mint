@@ -134,7 +134,8 @@ class _PayZakatSheet extends ConsumerStatefulWidget {
 class _PayZakatSheetState extends ConsumerState<_PayZakatSheet> {
   late final _currency = ref.read(settingsProvider).baseCurrency;
   late final _amount = TextEditingController(text: widget.amount == 0 ? '' : moneyToInput(widget.amount, _currency));
-  late final _accounts = [
+  // Read each time: one can be added from this form.
+  List<Account> get _accounts => [
     for (final a in ref.read(accountsProvider).value ?? const <Account>[]) if (!a.archived) a,
   ];
   late int? _account = _accounts.firstOrNull?.id;
@@ -161,7 +162,7 @@ class _PayZakatSheetState extends ConsumerState<_PayZakatSheet> {
           MoneyField(_amount, _currency),
           AccountField(
               label: 'Paid from'.tr(),
-              accounts: _accounts,
+              accounts: ref.watch(accountsProvider).value ?? const [],
               selected: _account,
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (d) => setState(() => _date = d)),

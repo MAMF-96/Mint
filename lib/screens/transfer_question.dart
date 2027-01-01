@@ -23,12 +23,13 @@ class _AccountQuestionCardState extends ConsumerState<AccountQuestionCard> {
 
   Future<void> _answer(AccountQuestion q, Account account) => guarded(context, () async {
         setState(() => _busy = true);
+        final bool learned;
         try {
-          await ref.read(captureProvider).answerAccount([for (final t in q.txns) t.id], q.key, account, ref.read(ratesProvider));
+          learned = await ref.read(captureProvider).answerAccount([for (final t in q.txns) t.id], q.key, account, ref.read(ratesProvider));
         } finally {
           if (mounted) setState(() => _busy = false);
         }
-        if (mounted) toast(context, 'Done. The next ones go to {account}.'.tr({'account': account.name.tr()}));
+        if (mounted) toast(context, (learned ? 'Done. The next ones go to {account}.' : 'Recorded in {account}.').tr({'account': account.name.tr()}));
       });
 
   Future<void> _choose(AccountQuestion q) async {

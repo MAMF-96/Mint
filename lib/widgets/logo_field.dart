@@ -81,10 +81,11 @@ class _LogoSheetState extends ConsumerState<LogoSheet> {
         }
       });
 
-  /// For "Toyota" found while adding "Toyota Corolla", every Toyota gets it.
+  /// For "Toyota" found while adding "Toyota Corolla", every Toyota gets it. Only the first
+  /// words count: "bill" in "Water bill" is in the names of others too.
   Future<void> _keep(FoundLogo? logo) => guarded(context, () async {
         final words = _words.text.trim(), name = widget.name;
-        final shared = name.isEmpty || ownLogoKey(name, {foldName(words): 0}) != null;
+        final shared = '${foldName(name)} '.startsWith('${foldName(words)} ') || foldName(name).isEmpty;
         await ref.read(logoServiceProvider).keep(shared && logo != null ? words : name, logo?.image);
         if (mounted) Navigator.pop(context);
       });

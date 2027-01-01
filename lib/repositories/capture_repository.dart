@@ -101,8 +101,8 @@ class CaptureRepository {
   }
 
   /// Says that [txns], which Mint put in the likeliest account, are about [account].
-  /// Messages like them go there from now on.
-  Future<void> answerAccount(Iterable<int> txns, String key, Account account, Rates rates) => db.transaction(() async {
+  /// Returns whether messages like them go there from now on.
+  Future<bool> answerAccount(Iterable<int> txns, String key, Account account, Rates rates) => db.transaction(() async {
         final ledger = LedgerRepository(db);
         for (final id in txns) {
           final t = await (db.select(db.transactions)..where((x) => x.id.equals(id))).getSingleOrNull();
@@ -112,8 +112,9 @@ class CaptureRepository {
               toAccount: t.toAccountId == null ? null : await db.ledgerDao.account(t.toAccountId!), toAmount: t.toAmount,
               categoryId: t.categoryId, date: t.date, title: t.title, note: t.note, rates: rates);
         }
-        if (key.isNotEmpty) await _learn(key, account);
+        final learned = key.isNotEmpty && await _learn(key, account);
         await db.settingsDao.changeAskAccounts((asked) => asked.removeWhere((id, _) => txns.contains(int.parse(id))));
+        return learned;
       });
 
   // Transfers

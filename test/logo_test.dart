@@ -93,6 +93,17 @@ void main() {
     await tester.pumpAndSettle();
     expect((await tester.runAsync(kept)), isEmpty);
     expect(find.byType(LogoImage), findsNothing);
+
+    // A word that others have too is not enough: the whole name gets it.
+    messenger.setMockMethodCallHandler(channel, (_) async => [{'name': 'Corolla', 'image': _dot}]);
+    await tester.tap(find.text('Find its logo on the internet'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name of the company'), 'Corolla');
+    await tester.tap(find.byTooltip('Search'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Corolla').last);
+    await tester.pumpAndSettle();
+    expect((await tester.runAsync(kept))!.keys, {'toyota corolla'});
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   });

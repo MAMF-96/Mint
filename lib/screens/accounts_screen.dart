@@ -865,7 +865,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                 return false;
               },
         children: [
-          Wrap(spacing: 8, children: [
+          // The form that asked for a card needs a card.
+          if (widget.onAdded == null || widget.type != AccountType.card) Wrap(spacing: 8, children: [
             for (final t in AccountType.values)
               ChoiceChip(
                   showCheckmark: false, label: Text(t.label), selected: t == _type, onSelected: (_) => _rephrase(() => _type = t)),
