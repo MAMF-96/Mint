@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/category_pictures.dart';
 import '../models/money.dart';
 import '../providers/lock_provider.dart';
 import '../providers/providers.dart';
@@ -313,6 +314,12 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: Text('It asks for the newest version and sends none of your data.'.tr()),
             value: s.checkUpdates,
             onChanged: (on) => guarded(context, () => dao.put('checkUpdates', '$on'))),
+        SwitchListTile(
+            secondary: const Icon(Icons.image_search_outlined),
+            title: Text('Find logos by itself'.tr()),
+            subtitle: Text('While you add a company Mint does not know, it sends the name you type and nothing else.'.tr()),
+            value: s.findLogos,
+            onChanged: (on) => guarded(context, () => dao.put('findLogos', '$on'))),
       ],
       SettingsPart.backup => const <Widget>[],
     };
@@ -740,7 +747,8 @@ class _CategorySheet extends ConsumerStatefulWidget {
 
 class _CategorySheetState extends ConsumerState<_CategorySheet> {
   late final _name = TextEditingController(text: widget.edit?.name.tr());
-  late String _icon = widget.edit?.icon ?? 'other';
+  /// The one tapped. Until then a new category gets what its name suggests.
+  String? _picked;
 
   /// Null follows the icon, and [_newGroup] is one still to be typed.
   late String? _group = widget.edit?.groupName;
@@ -758,7 +766,10 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
   Widget build(BuildContext context) {
     final db = ref.read(dbProvider);
     final c = widget.edit;
-    final groups = groupsIn(ref.watch(categoriesProvider).value ?? const []);
+    final all = ref.watch(categoriesProvider).value ?? const <Category>[];
+    final groups = groupsIn(all);
+    final used = {for (final o in all) if (o.id != c?.id) o.icon};
+    final icon = _picked ?? c?.icon ?? freePicture(_name.text, used, isIncome: widget.isIncome);
     return FormSheet(
       title: (c == null ? 'New category' : 'Edit category').tr(),
       onSave: () async {
@@ -768,7 +779,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
             workspaceId: Value(ref.workspaceId),
             // A name shown in Arabic stays as it was, so it still follows the language.
             name: Value(name == c?.name.tr() ? c!.name : name),
-            icon: Value(_icon),
+            icon: Value(_picked ?? c?.icon ?? freePicture(name, used, isIncome: widget.isIncome)),
             isIncome: Value(widget.isIncome),
             // A group typed again is the one that is there.
             groupName: Value(typed == null
@@ -791,22 +802,24 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
               return true;
             },
       children: [
-        TextInput(_name, 'Name'.tr()),
+        TextInput(_name, 'Name'.tr(), onChanged: (_) => setState(() {})),
+        Text('Each category has a picture of its own. Those in use are not shown.'.tr(), style: Theme.of(context).textTheme.bodySmall),
         Wrap(children: [
           for (final e in categoryEmoji.entries)
+            if (!used.contains(e.key) || e.key == icon)
             IconButton(
                 tooltip: e.key.tr(),
-                isSelected: e.key == _icon,
-                style: e.key == _icon
+                isSelected: e.key == icon,
+                style: e.key == icon
                     ? IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.secondaryContainer)
                     : null,
-                onPressed: () => setState(() => _icon = e.key),
+                onPressed: () => setState(() => _picked = e.key),
                 icon: Text(e.value.$1, textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 22))),
         ]),
         if (!widget.isIncome) ...[
           Picker<String>(
               label: 'Group'.tr(),
-              value: _group ?? groupOf(null, _icon),
+              value: _group ?? groupOf(null, icon),
               items: {for (final g in groups) g: g.tr(), _newGroup: 'New group'.tr()},
               onChanged: (g) => setState(() => _group = g)),
           if (_group == _newGroup) TextInput(_groupName, 'Name of the group'.tr()),

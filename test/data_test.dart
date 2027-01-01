@@ -568,7 +568,7 @@ void main() {
     });
     // Coffee, and the three above are not added twice.
     expect(await using((db) => db.select(db.categories).get()), hasLength(1 + newCategories.length));
-    expect((await picture('Fuel'), await picture('Laundry'), await picture('Drinks')), ('fuel', 'laundry', 'gift'));
+    expect((await picture('Fuel'), await picture('Laundry'), await picture('Drinks')), ('fuel', 'laundry', 'drinks'));
     await using((db) => db.customStatement("DELETE FROM categories WHERE name = 'Pets'"));
     await using((db) => db.customStatement("UPDATE categories SET icon = 'transport' WHERE name = 'Fuel'"));
     expect(await picture('Fuel'), 'transport', reason: 'chosen since');

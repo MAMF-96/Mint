@@ -393,7 +393,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     );
   }
 
-  /// Cashback has the same picture, but pays nothing back.
+  /// Cashback had the same picture before, but pays nothing back.
   static bool _isRefund(Category c) => c.isIncome && c.icon == 'refund' && c.name != 'Cashback';
 
   /// The picture of the chosen category, which says what else to ask.

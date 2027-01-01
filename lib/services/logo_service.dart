@@ -32,8 +32,32 @@ class LogoService {
         final key = foldName(name);
         if (key.isEmpty) return;
         image == null ? all.remove(ownLogoKey(name, all)) : all[key] = image;
-        await db.settingsDao.put('logos', jsonEncode({for (final e in all.entries) e.key: base64Encode(e.value)}));
+        await _save(all);
       });
+
+  /// Keeps the logo Mint found by itself for exactly [name], or forgets it when null.
+  Future<void> suggest(String name, Uint8List? image) => db.transaction(() async {
+        final all = readLogos((await db.settingsDao.readSettings())['logos']);
+        final key = '=${foldName(name)}';
+        image == null ? all.remove(key) : all[key] = image;
+        await _save(all);
+      });
+
+  Future<void> _save(Map<String, Uint8List> all) => db.settingsDao.put('logos', jsonEncode({for (final e in all.entries) e.key: base64Encode(e.value)}));
+}
+
+/// The words of [name] to search for by itself: never a long number, which may be an account's or a phone's.
+String logoWords(String name) =>
+    name.split(RegExp(r'\s+')).where((w) => !RegExp(r'[\d٠-٩][\d٠-٩-]{2,}').hasMatch(w)).join(' ').trim();
+
+/// The one that carries all of [words] in its name, or null when none is a likely match.
+FoundLogo? likelyLogo(String words, List<FoundLogo> found) {
+  final w = foldName(words);
+  if (w.isEmpty) return null;
+  String named(FoundLogo f) => ' ${foldName(f.name)} ';
+  return found.where((f) => const ['', 'logo'].any((end) => named(f).trim() == '$w $end'.trim())).firstOrNull ??
+      found.where((f) => named(f).startsWith(' $w ')).firstOrNull ??
+      found.where((f) => named(f).contains(' $w ')).firstOrNull;
 }
 
 /// Nothing, rather than an error, for what a damaged backup may hold.

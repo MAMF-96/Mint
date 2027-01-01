@@ -235,9 +235,12 @@ const _wholeOnly = <String, String>{
 final ownLogos = ValueNotifier<Map<String, Uint8List>>(const {});
 
 /// Which of [logos] is for [name]: the longest one whose words are all in it, side by side.
+/// One that Mint chose by itself starts with "=" and is for that exact name only: a wrong
+/// guess for "Salary" must not reach every row with that word.
 String? ownLogoKey(String name, Map<String, Object> logos) {
   if (logos.isEmpty) return null;
-  final s = ' ${foldName(name)} ';
+  final s = ' ${foldName(name)} ', exact = '=${foldName(name)}';
+  if (logos.containsKey(exact)) return exact;
   String? best;
   for (final k in logos.keys) {
     if (k.length > (best?.length ?? 0) && s.contains(' $k ')) best = k;

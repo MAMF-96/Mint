@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../data/db/database.dart';
 import '../../l10n/tr.dart';
+import '../../models/category_pictures.dart';
 import '../../models/dates.dart';
 import '../../models/money.dart';
 import '../../repositories/ledger_repository.dart';
@@ -339,10 +340,11 @@ class LedgerImport {
           }
         }
         for (final (name, income) in _categories) {
-          final icon = pictureByName[name.toLowerCase()];
+          final icon = pictureByName[name.toLowerCase()] ?? picturesFor(name, isIncome: income).firstOrNull;
           await db.into(db.categories).insert(CategoriesCompanion.insert(
               workspaceId: ws, name: name, isIncome: Value(income), icon: icon == null ? const Value.absent() : Value(icon)));
         }
+        await db.separatePictures();
         final categories = await db.ledgerDao.watchCategories(ws).first;
         await db.batch((b) => b.insertAll(db.transactions, [
               for (final r in _rows)

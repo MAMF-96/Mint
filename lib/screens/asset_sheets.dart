@@ -257,7 +257,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
           TextInput(_name, 'Name'.tr(), hint: _kind == AssetKind.gold ? '21k bracelet'.tr() : _kind.label,
               onChanged: (_) => setState(_fill))
         else
-          LogoField(_name, 'Name'.tr(), assetEmoji[_kind]!, hint: _kind.label, onChanged: (_) => setState(_fill)),
+          LogoField(_name, 'Name'.tr(), assetEmoji[_kind]!, hint: _kind.label, offer: _kind != AssetKind.property, onChanged: (_) => setState(_fill)),
         if (_kind == AssetKind.gold)
           Wrap(spacing: 8, children: [
             for (final k in goldKarats)

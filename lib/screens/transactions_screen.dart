@@ -366,6 +366,7 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
               label: 'Category'.tr(),
               value: _category,
               items: {null: 'All categories'.tr(), for (final Category c in categories) c.id: c.name.tr()},
+              marks: categoryMarks(categories),
               onChanged: (v) => setState(() => _category = v)),
           if (tags.isNotEmpty)
             Picker<int?>(

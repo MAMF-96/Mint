@@ -51,7 +51,10 @@ class AppSettings {
   }
   bool get smsImport => _v['smsImport'] == 'true';
 
-  /// Asks GitHub for a newer Mint when the app opens. Only this and [onlinePrices] go online.
+  /// Looks for the logo of a company as its name is typed.
+  bool get findLogos => _v['findLogos'] != 'false';
+
+  /// Asks GitHub for a newer Mint when the app opens. Only this, [onlinePrices] and [findLogos] go online by themselves.
   bool get checkUpdates => _v['checkUpdates'] != 'false';
 
   /// Downloads exchange rates and metal prices when the app opens.

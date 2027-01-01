@@ -444,6 +444,7 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
             _several: (_dates ? 'Some categories' : 'Several categories together').tr(),
             if (!_dates) for (final c in categories) c.id: c.name.tr(),
           },
+          marks: categoryMarks(categories),
           onChanged: widget.edit != null && !_dates
               ? null
               : (v) => setState(() {
@@ -456,6 +457,8 @@ class _BudgetSheetState extends ConsumerState<BudgetSheet> {
           Wrap(spacing: 8, runSpacing: 4, children: [
             for (final c in categories)
               FilterChip(
+                  avatar: Mark.category(c.icon, size: 24),
+                  showCheckmark: false,
                   label: Text(c.name.tr()),
                   selected: _members.contains(c.id),
                   onSelected: (on) => setState(() => on ? _members.add(c.id) : _members.remove(c.id))),

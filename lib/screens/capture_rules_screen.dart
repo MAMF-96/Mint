@@ -179,6 +179,7 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
               label: 'Category'.tr(),
               value: _category,
               items: {null: 'No change'.tr(), ...categories},
+              marks: categoryMarks(ref.watch(categoriesProvider).value ?? const []),
               onChanged: (v) => setState(() => _category = v)),
         if (_hasAccount)
           AccountField(

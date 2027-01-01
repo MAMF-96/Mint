@@ -113,10 +113,11 @@ class CountField extends StatelessWidget {
 }
 
 class Picker<T> extends StatelessWidget {
-  const Picker({super.key, required this.label, required this.value, required this.items, required this.onChanged});
+  const Picker({super.key, required this.label, required this.value, required this.items, required this.onChanged, this.marks = const {}});
   final String label;
   final T value;
   final Map<T, String> items;
+  final Map<T, Widget> marks;
   final ValueChanged<T>? onChanged;
 
   @override
@@ -128,7 +129,9 @@ class Picker<T> extends StatelessWidget {
         decoration: InputDecoration(labelText: label),
         items: [
           for (final e in items.entries)
-            DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(
+                value: e.key,
+                child: Row(spacing: 12, children: [?marks[e.key], Expanded(child: Text(e.value, overflow: TextOverflow.ellipsis))])),
         ],
         onChanged: onChanged == null ? null : (v) => onChanged!(v as T),
       );
@@ -136,6 +139,9 @@ class Picker<T> extends StatelessWidget {
 
 /// Room for a currency code at the user's text size.
 double currencyWidth(BuildContext context) => 60 + MediaQuery.textScalerOf(context).scale(44);
+
+/// The pictures of [categories], for [Picker.marks].
+Map<int?, Widget> categoryMarks(Iterable<Category> categories) => {for (final c in categories) c.id: Mark.category(c.icon, size: 28)};
 
 class CurrencyPicker extends StatelessWidget {
   const CurrencyPicker(this.value, this.onChanged, {super.key, this.label = 'Currency'});

@@ -83,7 +83,7 @@ class PlanningRepository {
     if (a.quantity <= 0) return 0;
     final title = '{name} interest'.tr({'name': a.name});
     final last = await db.ledgerDao.lastWithTitle(a.workspaceId, title);
-    final category = last?.categoryId ?? await _categoryWith('other', income: true);
+    final category = last?.categoryId ?? await _categoryWith('income', income: true) ?? await _categoryWith('other', income: true);
     var posted = 0;
     for (final date in payoutDates(a, until: DateTime(now.year, now.month, now.day + 1))) {
       await ledger.saveTxn(

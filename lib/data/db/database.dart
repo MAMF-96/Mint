@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../l10n/ar.dart';
+import '../../models/category_pictures.dart';
 import '../../models/enums.dart';
 import '../../models/money.dart';
 import 'daos/ledger_dao.dart';
@@ -138,6 +139,24 @@ class MintDatabase extends _$MintDatabase {
   /// Adds the categories of 1.6 to data from before it, and gives imported ones
   /// a picture of their own. Once, so what the user changes or deletes stays so.
   Future<void> addNewCategories() => transaction(() async {
+        await _addNewCategories();
+        await separatePictures();
+      });
+
+  /// Gives a picture of its own to every category that shares one.
+  Future<void> separatePictures() async {
+    final all = await customSelect('SELECT id, name, icon, is_income, group_name FROM categories ORDER BY id').get();
+    final changes = uniquePictures([
+      for (final r in all)
+        (id: r.read('id'), name: r.read('name'), icon: r.read('icon'), isIncome: r.read('is_income'), group: r.readNullable('group_name')),
+    ]);
+    for (final c in changes) {
+      await customUpdate('UPDATE categories SET icon = ?, group_name = ? WHERE id = ?',
+          variables: [Variable(c.icon), Variable(c.group), Variable(c.id)], updates: {categories});
+    }
+  }
+
+  Future<void> _addNewCategories() => transaction(() async {
         const done = "SELECT 1 FROM settings WHERE key = 'categories16'";
         if ((await customSelect(done).get()).isNotEmpty) return;
         for (final MapEntry(key: name, value: picture) in pictureByName.entries) {
@@ -176,7 +195,7 @@ class MintDatabase extends _$MintDatabase {
   }
 
   /// Settings about this phone rather than the user's money, and prices anyone can download.
-  static const _keptOnReset = {'language', 'themeMode', 'flipToHide', 'checkUpdates', 'onlinePrices', 'prices', 'pricesAt'};
+  static const _keptOnReset = {'language', 'themeMode', 'flipToHide', 'checkUpdates', 'onlinePrices', 'findLogos', 'prices', 'pricesAt'};
 
   /// Deletes everything and leaves the app as it is on its first day, except for
   /// [_keptOnReset]. So reading of messages and the automatic backup are off after it.
@@ -211,7 +230,7 @@ class MintDatabase extends _$MintDatabase {
       'health': 'Health', 'education': 'Education', 'fun': 'Entertainment', 'subscription': 'Subscriptions',
       'installment': 'Installments', 'family': 'Family & gifts', 'travel': 'Travel', 'other': 'Other',
     };
-    const income = {'salary': 'Salary', 'business': 'Business', 'gift': 'Gifts', 'other': 'Other income'};
+    const income = {'salary': 'Salary', 'store': 'Business', 'present': 'Gifts', 'income': 'Other income'};
     final ws = await into(workspaces).insert(WorkspacesCompanion.insert(name: 'Personal'));
     await into(accounts).insert(AccountsCompanion.insert(
         workspaceId: ws, name: 'Cash', type: AccountType.cash, currency: 'EGP'));

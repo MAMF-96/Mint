@@ -51,7 +51,7 @@ Mint looks for a newer release each time it opens, and Android asks before it in
 | `lib/services` | PIN and biometrics, reminders, prices from the internet (`price_service.dart`), SMS and note parsing, bank message proposals (`capture.dart`), Kotlin channels |
 | `lib/services/backup` | JSON snapshot, CSV import and export |
 | `lib/l10n` | Arabic for each English text, by feature. The English text is the key |
-| `lib/screens`, `lib/widgets` | UI. Colours, type and icons are in `widgets/theme.dart` |
+| `lib/screens`, `lib/widgets` | UI. Colours, type and icons are in `widgets/theme.dart`. `models/category_pictures.dart` chooses a category's picture from its name and keeps every category's picture different |
 | `assets/logos` | Company logos, shown by name. `lib/models/brands.dart` lists the names. They are trademarks of their owners |
 | `assets/fonts` | Readex Pro (Latin and Arabic), bundled so nothing is fetched. SIL Open Font License |
 
@@ -81,7 +81,7 @@ Two things, and both only download:
 
 - The update check in `Updater.kt`: it reads this repository's newest release from GitHub and, if you agree, downloads its APK. GitHub sees your IP address, as with any visit. None of your data is sent. Turn it off in Settings, About & updates.
 - Exchange rates and gold and silver prices in `Prices.kt`: when Mint opens, at most every 12 hours, it reads one public file (`usd.min.json` of the free [currency-api](https://github.com/fawazahmed0/exchange-api), from jsDelivr or else Cloudflare Pages). Turn it off in Settings, Money & categories, Exchange rates.
-- Logos in `Logos.kt`: only when the user taps Search in `LogoSheet`, it sends the words of the search box to Wikimedia Commons and the iTunes Search API (`country=eg`), and draws the pictures again at 128 pixels. `LogoService` keeps the chosen ones in the `logos` setting, so they are in the backup too, and `Mark` shows them.
+- Logos in `Logos.kt`: it sends the words of a name to Wikimedia Commons and the iTunes Search API (`country=eg`), and draws the pictures again at 128 pixels. `LogoField` searches by itself when typing stops, only where a company is named (`offer`), never with a long number in it (`logoWords`), and not when **Find logos by itself** is off. Elsewhere it waits for Search in `LogoSheet`. `LogoService` keeps the logos in the `logos` setting, so they are in the backup too, and `Mark` shows them. One that Mint chose itself has a key that starts with `=` and is for that exact name only.
 
 **Transactions, accounts, balances, assets and investments never go online.** The price request is the same for every user. Keep it so: the file has every currency, and `PriceService` picks what is needed on the phone. Never put a currency, an amount or an id in the request.
 

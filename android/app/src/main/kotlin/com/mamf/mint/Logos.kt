@@ -21,8 +21,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * The Android side of logo_service.dart: looks for the logo of a company, only when the
- * user taps Search. The words in the search box are all that is sent. Never add anything else.
+ * The Android side of logo_service.dart: looks for the logo of a company while its name
+ * is typed, or when the user taps Search. The words of that name are all that is sent. Never add anything else.
  */
 class Logos(private val activity: Activity, messenger: BinaryMessenger) {
     private class Found(val name: String, val url: String)

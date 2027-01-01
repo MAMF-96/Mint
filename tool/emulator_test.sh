@@ -63,11 +63,20 @@ grep -q "EGP 222 · KFC" "$out/notifications.txt" || { echo "No notification abo
 "$adb" exec-out screencap -p > "$out/sms.png"
 # A button of the notification, while the app is closed.
 "$adb" shell 'kill -9 $(pidof com.mamf.mint)'; sleep 2
-"$adb" shell uiautomator dump /sdcard/shade.xml > /dev/null; "$adb" pull /sdcard/shade.xml "$out/shade.xml" > /dev/null
-spot=$(python3 -c '
+# The middle of what carries this text, or nothing.
+spot_of() {
+  "$adb" shell uiautomator dump /sdcard/shade.xml > /dev/null; "$adb" pull /sdcard/shade.xml "$out/shade.xml" > /dev/null
+  python3 -c '
 import re, sys
-m = re.search(r"text=\"not an expense\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", open(sys.argv[1]).read(), re.I)
-print((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else None' "$out/shade.xml")
+m = re.search(r"text=\"[^\"]*" + re.escape(sys.argv[2]) + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", open(sys.argv[1]).read(), re.I)
+print(*((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else "")' "$out/shade.xml" "$1"
+}
+spot=$(spot_of "not an expense")
+if [ -z "$spot" ]; then # Folded: pulled open by its title.
+  read -r x y <<< "$(spot_of "EGP 222 · KFC")"
+  "$adb" shell input swipe "$x" "$y" "$x" $((y + 500)) 600; sleep 2
+  spot=$(spot_of "not an expense")
+fi
 if [ -n "$spot" ]; then "$adb" shell input tap $spot; sleep 12; else echo "No notification button"; fail=1; fi
 "$adb" exec-out screencap -p > "$out/sms-answered.png"
 recorded 111 222 333 444 555 777
