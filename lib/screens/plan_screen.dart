@@ -13,7 +13,7 @@ import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/theme.dart';
 import '../widgets/upcoming_tile.dart';
-import '../widgets/budgets_screen.dart';
+import 'budgets_screen.dart';
 import 'add_menu.dart';
 import 'bills_calendar.dart';
 import 'circle_sheets.dart';

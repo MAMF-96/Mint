@@ -171,7 +171,7 @@ Tap **Add** to add any of them.
 - **Zakat:** Mint works it out from what you choose to count, and reminds you when it is due.
 - **Warranties:** keep the receipt photo and get a reminder before the warranty ends.
 - **Prices from the internet:** Mint brings the world prices of currencies, gold and silver by itself, up to twice a day. Shops and banks in Egypt may differ, so you can type your own price and Mint keeps it. You can turn this off in **Settings**.
-- **Any logo you like:** if Mint does not know a bank, car, insurance company, subscription or shop, type its name and wait a second. Mint finds its logo on the internet and puts it beside the name. Not the right one? Tap the bubble under it to see every logo Mint found, and choose. To change a logo later, tap it.
+- **Any logo you like:** if Mint does not know a bank, car, insurance company, subscription or shop, type its name and wait a second. Mint finds its logo on the internet and puts it beside the name. Not the right one? Tap the small bubble under it, or the picture itself, to see every logo Mint found, and choose.
 
 <br clear="right">
 

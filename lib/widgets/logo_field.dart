@@ -30,8 +30,8 @@ class LogoField extends ConsumerStatefulWidget {
 }
 
 class _LogoFieldState extends ConsumerState<LogoField> {
-  Timer? _pause;
-  bool _busy = false;
+  Timer? _pause, _hide;
+  bool _busy = false, _bubble = false;
 
   /// What was found, and for which name.
   ({String name, List<FoundLogo> logos})? _found;
@@ -45,6 +45,7 @@ class _LogoFieldState extends ConsumerState<LogoField> {
   @override
   void dispose() {
     _pause?.cancel();
+    _hide?.cancel();
     super.dispose();
   }
 
@@ -74,7 +75,10 @@ class _LogoFieldState extends ConsumerState<LogoField> {
     setState(() => _busy = false);
     // Typed on, or chose one, while it searched.
     if (logos == null || name != _name) return;
-    setState(() => _found = (name: name, logos: logos!));
+    setState(() => (_found = (name: name, logos: logos!), _bubble = logos.isNotEmpty));
+    // The pencil on the picture stays.
+    _hide?.cancel();
+    _hide = Timer(const Duration(seconds: 4), () => setState(() => _bubble = false));
     final best = likelyLogo(words, logos);
     if (best == null || ownLogoKey(name, ownLogos.value) != null) return;
     _given = name;
@@ -82,6 +86,7 @@ class _LogoFieldState extends ConsumerState<LogoField> {
   }
 
   void _open() {
+    setState(() => _bubble = false);
     FocusScope.of(context).unfocus();
     final name = _name;
     showSheet<void>(context, LogoSheet(name, widget.look, found: _found?.name == name ? _found!.logos : null, auto: _auto));
@@ -93,7 +98,6 @@ class _LogoFieldState extends ConsumerState<LogoField> {
       builder: (context, _) {
         final name = _name, colors = Theme.of(context).colorScheme;
         final has = brandOf(name) != null || ownLogoKey(name, ownLogos.value) != null;
-        final found = _found?.name == name ? _found!.logos.length : 0;
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(spacing: 12, children: [
             Semantics(
@@ -124,12 +128,8 @@ class _LogoFieldState extends ConsumerState<LogoField> {
             ),
             Expanded(child: TextInput(widget.controller, widget.label, hint: widget.hint, onChanged: _typed)),
           ]),
-          if (found > 0)
-            _Bubble(
-                has
-                    ? 'Not the right logo? Tap to change it.'.tr()
-                    : trCount(found, 'Mint found 1 picture. Is it the right one?', 'Mint found {n} pictures. Tap to choose.'),
-                _open)
+          if (_bubble && _found?.name == name)
+            _Bubble((has ? 'Wrong logo?' : 'Choose a logo').tr(), _open)
           else if (widget.offer && !_busy && name.length > 1 && !has)
             TextButton.icon(
                 onPressed: _open, icon: const Icon(Icons.image_search_outlined), label: Text('Find its logo on the internet'.tr())),
@@ -151,9 +151,9 @@ class _Bubble extends StatelessWidget {
       button: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
-          padding: const EdgeInsetsDirectional.only(start: 16, top: 8),
+          padding: const EdgeInsetsDirectional.only(start: 18, top: 6),
           child: ClipPath(
-              clipper: const _Tip(), child: Container(width: 16, height: 8, color: colors.primaryContainer)),
+              clipper: const _Tip(), child: Container(width: 12, height: 6, color: colors.primaryContainer)),
         ),
         Material(
           color: colors.primaryContainer,
@@ -162,12 +162,8 @@ class _Bubble extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             onTap: onTap,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-                Flexible(child: Text(text, style: TextStyle(color: colors.onPrimaryContainer))),
-                Icon(Icons.chevron_right, size: 20, color: colors.onPrimaryContainer),
-              ]),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Text(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: colors.onPrimaryContainer)),
             ),
           ),
         ),

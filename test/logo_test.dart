@@ -95,7 +95,7 @@ void main() {
     expect(find.byType(LogoImage), findsOneWidget);
 
     // All of them, without another search.
-    await tester.tap(find.text('Not the right logo? Tap to change it.'));
+    await tester.tap(find.text('Wrong logo?'));
     await tester.pumpAndSettle();
     expect((find.text('Sand').evaluate().length, find.text('Acme Motors').evaluate().length, sent.length), (1, 1, 1));
     await tester.tap(find.text('Sand'));
@@ -111,7 +111,10 @@ void main() {
     await type('Zeta');
     await wait();
     expect(await tester.runAsync(kept), isEmpty);
-    expect(find.text('Mint found 2 pictures. Tap to choose.'), findsOneWidget);
+    expect(find.text('Choose a logo'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a logo'), findsNothing, reason: 'gone by itself');
 
     // Known already, or turned off.
     final before = sent.length;
