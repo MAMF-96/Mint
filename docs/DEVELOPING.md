@@ -81,7 +81,7 @@ Two things, and both only download:
 
 - The update check in `Updater.kt`: it reads this repository's newest release from GitHub and, if you agree, downloads its APK. GitHub sees your IP address, as with any visit. None of your data is sent. Turn it off in Settings, About & updates.
 - Exchange rates and gold and silver prices in `Prices.kt`: when Mint opens, at most every 12 hours, it reads one public file (`usd.min.json` of the free [currency-api](https://github.com/fawazahmed0/exchange-api), from jsDelivr or else Cloudflare Pages). Turn it off in Settings, Money & categories, Exchange rates.
-- Logos in `Logos.kt`: only when the user taps Search in `LogoSheet`, it sends the words of the search box to Wikidata and the iTunes Search API (`country=eg`), and draws the pictures again at 128 pixels. `LogoService` keeps the chosen ones in the `logos` setting, so they are in the backup too, and `Mark` shows them.
+- Logos in `Logos.kt`: only when the user taps Search in `LogoSheet`, it sends the words of the search box to Wikimedia Commons and the iTunes Search API (`country=eg`), and draws the pictures again at 128 pixels. `LogoService` keeps the chosen ones in the `logos` setting, so they are in the backup too, and `Mark` shows them.
 
 **Transactions, accounts, balances, assets and investments never go online.** The price request is the same for every user. Keep it so: the file has every currency, and `PriceService` picks what is needed on the phone. Never put a currency, an amount or an id in the request.
 
@@ -104,7 +104,7 @@ Two things, and both only download:
 
 What each optional part keeps:
 
-- **SMS alert**: nothing of its own. When a bank message arrives, `Arrivals` in `Capture.kt` starts `smsArrived` in `main.dart` without a screen, which reads it from the inbox and records it if it is clear. When the inbox does not have it yet or the phone is slow, `RecordJob` tries once more seconds later. A payment whose account is not known goes to the likeliest one (`_likely` in `capture.dart`) and `AccountQuestionCard` asks on Home. The rest wait until you open Mint.
+- **SMS alert**: nothing of its own. When a bank message arrives, `Arrivals` in `Capture.kt` starts `smsArrived` in `main.dart` without a screen, which reads it from the inbox and records it if it is clear. When the inbox does not have it yet or the phone is slow, `RecordJob` tries once more seconds later. The buttons of the notification go the same way, through `TrackedReceiver`, to `answerTracked` in `settings_repository.dart`. `suggestCategory` then finds the corrected category for the next payment at that shop. A payment whose account is not known goes to the likeliest one (`_likely` in `capture.dart`) and `AccountQuestionCard` asks on Home. The rest wait until you open Mint.
 - **Notification access**: Android lets Mint see every notification. Mint drops at once all that have no amount and no word such as "paid", and all that mention a code or password. Known SMS, chat and mail apps are never read. The rest (200 at most, 30 days at most) waits in Mint's private storage until you open the app. Turning it off deletes what is waiting. "Never read this app" blocks one app.
 
 Android 13 and later may block SMS or notification access for an app installed from an APK. Open App info for Mint, tap the menu, and choose "Allow restricted settings".

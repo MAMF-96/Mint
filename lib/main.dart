@@ -34,15 +34,14 @@ Future<void> smsArrived() async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
   const channel = MethodChannel('mint/arrived');
-  Map<String, String>? result;
+  Map<String, Object?>? result;
   final db = MintDatabase();
   try {
     // For the text of the notification. The app does this in providers.dart.
     final s = AppSettings(await db.settingsDao.readSettings());
     useArabic = s.arabic;
     hideAmounts = s.amountsHidden;
-    result = await CaptureNative.answer((await channel.invokeMethod<Map>('message'))!,
-        (body, minutes) => SettingsRepository(db).recordArrived(body, minutes: minutes));
+    result = await CaptureNative.answer((await channel.invokeMethod<Map>('message'))!, SettingsRepository(db));
   } finally {
     await db.close();
     await channel.invokeMethod('done', result);
@@ -60,7 +59,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    CaptureNative.listen(arrived: (body, minutes) => ref.read(settingsRepoProvider).recordArrived(body, minutes: minutes), changed: () {
+    CaptureNative.listen(repository: () => ref.read(settingsRepoProvider), changed: () {
       final db = ref.read(dbProvider);
       db.markTablesUpdated(db.allTables);
     });
@@ -139,8 +138,10 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
         await capture.applySettings();
         if (settings.notificationImport) await capture.drainNotifications();
         if (await CaptureNative.takeReviewRequest()) _reviewRequested = true;
+        _tracked = await CaptureNative.takeTracked() ?? _tracked;
       });
       _openReview();
+      await _openTracked();
       await _step('shortcut', () async {
         if (await Native.takeAddRequest()) _addRequested = true;
       });
@@ -170,6 +171,20 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     navigator.push(MaterialPageRoute<void>(builder: (_) => const SmsReviewScreen()));
   }
 
+  int? _tracked;
+  Future<void> _openTracked() async {
+    final id = _tracked;
+    if (id == null || ref.read(workspaceProvider) == null || ref.read(lockProvider).status != LockStatus.unlocked) return;
+    _tracked = null;
+    final db = ref.read(dbProvider);
+    final t = await (db.select(db.transactions)..where((x) => x.id.equals(id))).getSingleOrNull();
+    final context = navigatorKey.currentContext;
+    if (t == null || context == null || !context.mounted) return;
+    // Home asks which account it is.
+    if (ref.read(settingsProvider).askAccounts[id]?.account == t.accountId) return;
+    if (t.type.isExpense || t.type.isIncome || t.type == TxType.transfer) showSheet(context, QuickEntrySheet(edit: t));
+  }
+
   bool _addRequested = false;
   void _openAdd() {
     final context = navigatorKey.currentContext;
@@ -184,6 +199,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     final locked = ref.watch(lockProvider.select((s) => s.status)) != LockStatus.unlocked;
     ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openAdd()));
     ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openReview()));
+    ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openTracked()));
     // Keep reminders in step with every change to bills and debts.
     ref.listen(
         reminderPlanProvider,

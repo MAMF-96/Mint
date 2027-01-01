@@ -13,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 /** The Android side of capture_native.dart. */
 class CaptureChannel(private val activity: Activity) {
     private var reviewRequested = false
+    private var tracked: Int? = null
     private var channel: MethodChannel? = null
     private var asked: MethodChannel.Result? = null
 
@@ -33,6 +34,10 @@ class CaptureChannel(private val activity: Activity) {
                     result.success(reviewRequested)
                     reviewRequested = false
                 }
+                "takeTracked" -> {
+                    result.success(tracked)
+                    tracked = null
+                }
                 "hasNotificationAccess" -> result.success(Capture.hasNotificationAccess(activity))
                 "openNotificationAccess" -> openNotificationAccess(result)
                 "readNotifications" -> result.success(Capture.read(activity))
@@ -51,6 +56,7 @@ class CaptureChannel(private val activity: Activity) {
 
     fun onIntent(intent: Intent?) {
         if (intent?.action == Capture.ACTION_REVIEW) reviewRequested = true
+        intent?.getIntExtra(Capture.TXN, 0)?.takeIf { it != 0 }?.let { tracked = it }
     }
 
     private fun hasLiveSms() =

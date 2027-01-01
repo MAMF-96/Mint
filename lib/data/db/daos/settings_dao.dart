@@ -35,6 +35,21 @@ class SettingsDao extends DatabaseAccessor<MintDatabase> with _$SettingsDaoMixin
         await put('askAccounts', jsonEncode(asked));
       });
 
+  /// Categories the user chose in place of another: folded title to the category and when it was chosen.
+  Future<Map<String, (int, DateTime)>> learntCategories() async {
+    final row = await (select(settings)..where((s) => s.key.equals('learntCategories'))).getSingleOrNull();
+    return {
+      for (final MapEntry(:key, :value) in (jsonDecode(row?.value ?? '{}') as Map<String, dynamic>).entries)
+        key: ((value as List)[0] as int, DateTime.fromMillisecondsSinceEpoch(value[1] as int)),
+    };
+  }
+
+  Future<void> learnCategory(String title, int category) => transaction(() async {
+        final learnt = await learntCategories()
+          ..[title] = (category, DateTime.now());
+        await put('learntCategories', jsonEncode({for (final e in learnt.entries) e.key: [e.value.$1, e.value.$2.millisecondsSinceEpoch]}));
+      });
+
   Stream<Map<String, double>> watchRates() =>
       select(exchangeRates).watch().map((rows) => {for (final r in rows) r.currency: r.rate});
 

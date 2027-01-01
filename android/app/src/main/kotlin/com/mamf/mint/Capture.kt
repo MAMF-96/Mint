@@ -17,6 +17,7 @@ import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
@@ -35,6 +36,7 @@ import java.io.File
 /** What bank messages and payment notifications share. Dart decides what is on and sends it here. */
 object Capture {
     const val ACTION_REVIEW = "com.mamf.mint.REVIEW"
+    const val TXN = "txn"
     private const val ALERT = 4310
     private const val ADDED = 4311
     private const val CHANNEL = "bank_messages"
@@ -119,10 +121,10 @@ object Capture {
         prefs(context).getStringSet("keywords", null).orEmpty().any { text.contains(it, ignoreCase = true) }
 
     /**
-     * Says that a bank message came, or what was [recorded]: its title and text. A locked phone that
-     * hides private notifications shows neither amount nor name.
+     * Says that a bank message came, or what was [recorded], as the map of CaptureNative.answer. A locked phone
+     * that hides private notifications shows neither amount nor name. [tag] replaces an earlier one.
      */
-    fun alert(context: Context, recorded: Pair<String, String>? = null) {
+    fun alert(context: Context, recorded: Map<*, *>? = null, tag: String? = null) {
         val added = recorded != null
         if (!prefs(context).getBoolean("alerts", true)) return
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -135,13 +137,16 @@ object Capture {
                 NotificationManager.IMPORTANCE_DEFAULT,
             ),
         )
+        val txn = (recorded?.get("txn") as? Number)?.toInt()
         val open = PendingIntent.getActivity(
             context,
-            if (added) 2 else 1,
+            // One for each transaction, or the newest would replace what the others open.
+            if (added) 10 + (txn ?: 0) else 1,
             // CLEAR_TOP closes a camera or picker over MainActivity, which then gets this in onNewIntent.
             Intent(context, MainActivity::class.java)
                 .setAction(if (added) Intent.ACTION_MAIN else ACTION_REVIEW)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .apply { if (txn != null) putExtra(TXN, txn) },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         fun build(title: String, text: String) = Notification.Builder(context, CHANNEL)
@@ -156,12 +161,30 @@ object Capture {
         ).build()
         if (recorded == null) return manager.notify(ALERT, plain)
         // Each of its own, so one payment does not hide another.
-        manager.notify(
-            "${System.nanoTime()}",
-            ADDED,
-            build(recorded.first, recorded.second).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(plain).build(),
-        )
+        val name = tag ?: "${System.nanoTime()}"
+        val text = "${recorded["text"]}"
+        val shown = build("${recorded["title"]}", text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(plain)
+            .setOnlyAlertOnce(true)
+        (recorded["about"] as? String)?.takeIf { it.isNotEmpty() }?.let { shown.setSubText(it) }
+        if (txn != null) for (a in (recorded["actions"] as? List<*>).orEmpty()) {
+            val action = a as? Map<*, *> ?: continue
+            val tap = Intent(context, TrackedReceiver::class.java)
+                // Makes each button an intent of its own.
+                .setData(Uri.parse("mint://tracked/$txn/${action["id"]}"))
+                .putExtra(TXN, txn).putExtra("answer", "${action["id"]}").putExtra("tag", name)
+            val send = PendingIntent.getBroadcast(context, 0, tap, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val button = Notification.Action.Builder(null, "${action["label"]}", send)
+            // Nobody else changes it on a locked phone.
+            if (Build.VERSION.SDK_INT >= 31) button.setAuthenticationRequired(true)
+            shown.addAction(button.build())
+        }
+        manager.notify(name, ADDED, shown.build())
     }
+
+    fun clear(context: Context, tag: String?) = context.getSystemService(NotificationManager::class.java).cancel(tag, ADDED)
 
     fun canReadSms(context: Context) =
         context.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
@@ -238,7 +261,14 @@ object Arrivals {
     /** Of the open app, or null. */
     var app: MethodChannel? = null
     /** [again] is the second try, by [RecordJob]. */
-    private class Message(val context: Context, val text: String, val again: Boolean, val done: () -> Unit)
+    private class Message(
+        val context: Context,
+        val question: Map<String, Any>,
+        val again: Boolean,
+        val done: () -> Unit,
+        /** Of the notification whose button was tapped, or null for a message. */
+        val tag: String? = null,
+    )
 
     private val waiting = ArrayDeque<Message>()
     private var busy = false
@@ -248,7 +278,12 @@ object Arrivals {
     private const val LIMIT_AGAIN = 60_000L
 
     fun add(context: Context, text: String, again: Boolean, done: () -> Unit) {
-        waiting.add(Message(context, text, again, done))
+        waiting.add(Message(context, mapOf("text" to text, "minutes" to if (again) 15 else 1), again, done))
+        next()
+    }
+
+    fun answer(context: Context, txn: Int, answer: String, tag: String, done: () -> Unit) {
+        waiting.add(Message(context, mapOf("txn" to txn, "answer" to answer), false, done, tag))
         next()
     }
 
@@ -256,7 +291,7 @@ object Arrivals {
         if (busy) return
         val message = waiting.removeFirstOrNull() ?: return
         val context = message.context
-        val question = mapOf("text" to message.text, "minutes" to if (message.again) 15 else 1)
+        val question = message.question
         busy = true
         val main = Handler(Looper.getMainLooper())
         var engine: FlutterEngine? = null
@@ -267,12 +302,16 @@ object Arrivals {
             over = true
             main.removeCallbacksAndMessages(null)
             val told = answer as? Map<*, *>
-            when (told?.get("outcome")) {
+            // A button that could not do its work leaves its notification, to be tapped again.
+            if (message.tag != null) {
+                if (told?.get("outcome") == "added") Capture.alert(context, told, message.tag)
+                if (told?.get("outcome") == "nothing") Capture.clear(context, message.tag)
+            } else when (told?.get("outcome")) {
                 "nothing" -> {}
-                "added" -> Capture.alert(context, "${told["title"]}" to "${told["text"]}")
+                "added" -> Capture.alert(context, told)
                 "waiting" -> Capture.alert(context)
                 // A slow phone, or its SMS app has not saved the message yet.
-                else -> if (message.again || !RecordJob.schedule(context, message.text)) Capture.alert(context)
+                else -> if (message.again || !RecordJob.schedule(context, "${question["text"]}")) Capture.alert(context)
             }
             if (engine != null) app?.invokeMethod("changed", null)
             // Not inside a call from the engine itself.
@@ -332,6 +371,17 @@ class SmsReceiver : BroadcastReceiver() {
         if (!Capture.prefs(context).getBoolean("auto", false) || !Capture.canReadSms(context)) return Capture.alert(context)
         val pending = goAsync()
         Arrivals.add(context.applicationContext, text, again = false) { pending.finish() }
+    }
+}
+
+/** A button of the notification about a recorded payment. */
+class TrackedReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val answer = intent.getStringExtra("answer") ?: return
+        val pending = goAsync()
+        Arrivals.answer(context.applicationContext, intent.getIntExtra(Capture.TXN, 0), answer, intent.getStringExtra("tag").orEmpty()) {
+            pending.finish()
+        }
     }
 }
 

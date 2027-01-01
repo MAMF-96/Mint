@@ -17,7 +17,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Callable
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -45,10 +44,10 @@ class Logos(private val activity: Activity, messenger: BinaryMessenger) {
 
     /** Fails only when no source could be reached: finding nothing is an answer. */
     private fun find(words: String): List<Map<String, Any>> {
-        val pool = Executors.newFixedThreadPool(8)
+        val pool = Executors.newFixedThreadPool(6)
         try {
             val q = URLEncoder.encode(words, "UTF-8")
-            val sources = listOf(Callable { companies(q, pool) }, Callable { apps(q) }).map { pool.submit(it) }
+            val sources = listOf(Callable { companies(q) }, Callable { apps(q, words) }).map { pool.submit(it) }
             var failure: Exception? = null
             val lists = sources.mapNotNull { s ->
                 try { s.get(25, TimeUnit.SECONDS) } catch (e: Exception) { failure = e; null }
@@ -62,37 +61,23 @@ class Logos(private val activity: Activity, messenger: BinaryMessenger) {
         }
     }
 
-    /** Companies with a logo in Wikidata, as small pictures. */
-    private fun companies(q: String, pool: ExecutorService): List<Found> {
-        val pages = JSONObject(text("$WIKIDATA&gsrsearch=$q%20haswbstatement:P154")).optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
-        // One small question for each: all that Wikidata knows about a company can be megabytes.
-        val files = pages.keys().asSequence().map { pages.getJSONObject(it) }.sortedBy { it.optInt("index") }.toList().map { page ->
-            page to pool.submit(Callable {
-                val claims = JSONObject(text("$CLAIMS&entity=${page.getString("title")}")).getJSONObject("claims").getJSONArray("P154")
-                // The newest logo is marked as preferred, or stands last.
-                val all = (0 until claims.length()).map { claims.getJSONObject(it) }
-                (all.firstOrNull { it.optString("rank") == "preferred" } ?: all.last())
-                    .getJSONObject("mainsnak").getJSONObject("datavalue").getString("value")
-            })
-        }.mapNotNull { (page, file) ->
-            try {
-                val f = file.get(12, TimeUnit.SECONDS)
-                "File:$f" to (page.optJSONObject("terms")?.optJSONArray("label")?.optString(0) ?: f.substringBeforeLast('.'))
-            } catch (e: Exception) { null }
-        }
-        if (files.isEmpty()) return emptyList()
-        val info = JSONObject(text("$COMMONS&titles=${files.joinToString("%7C") { URLEncoder.encode(it.first, "UTF-8") }}"))
-            .getJSONObject("query").getJSONObject("pages")
-        val urls = info.keys().asSequence().map { info.getJSONObject(it) }
-            .associate { it.getString("title") to it.optJSONArray("imageinfo")?.optJSONObject(0)?.optString("thumburl") }
-        return files.mapNotNull { (file, label) -> urls[file.replace('_', ' ')]?.let { Found(label, it) } }
+    /** Logos in Wikimedia Commons. One question for all of them: it turns away who asks many at once. */
+    private fun companies(q: String): List<Found> {
+        val pages = JSONObject(text("$COMMONS&gsrsearch=$q%20logo")).optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
+        return pages.keys().asSequence().map { pages.getJSONObject(it) }.sortedBy { it.optInt("index") }.mapNotNull { page ->
+            val url = page.optJSONArray("imageinfo")?.optJSONObject(0)?.optString("thumburl").orEmpty()
+            val name = page.getString("title").removePrefix("File:").substringBeforeLast('.').replace('_', ' ')
+            if (url.isEmpty()) null else Found(name, url)
+        }.toList()
     }
 
     /** The icons of apps in Egypt. */
-    private fun apps(q: String): List<Found> {
+    private fun apps(q: String, words: String): List<Found> {
         val list = JSONObject(text("$APPS&term=$q")).getJSONArray("results")
         return (0 until list.length()).map { list.getJSONObject(it) }
             .map { Found(it.getString("trackName"), it.getString("artworkUrl100").replace("100x100bb", "256x256bb")) }
+            // The search adds popular apps that only share a word with the description.
+            .sortedByDescending { it.name.contains(words, ignoreCase = true) }
     }
 
     private fun text(url: String) = read(url, MAX_TEXT).toString(Charsets.UTF_8)
@@ -149,10 +134,8 @@ class Logos(private val activity: Activity, messenger: BinaryMessenger) {
         const val SIDE = 128
         const val MAX_TEXT = 1_000_000
         const val MAX_IMAGE = 1_000_000
-        val HOSTS = listOf("www.wikidata.org", "commons.wikimedia.org", "upload.wikimedia.org", "itunes.apple.com", "mzstatic.com")
-        const val WIKIDATA = "https://www.wikidata.org/w/api.php?action=query&format=json&generator=search&gsrlimit=6&prop=pageterms&wbptterms=label&wbptlanguage=en"
-const val CLAIMS = "https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&property=P154"
-        const val COMMONS = "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url&iiurlwidth=256"
+        val HOSTS = listOf("commons.wikimedia.org", "upload.wikimedia.org", "itunes.apple.com", "mzstatic.com")
+        const val COMMONS = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=250"
         const val APPS = "https://itunes.apple.com/search?entity=software&country=eg&limit=12"
     }
 }

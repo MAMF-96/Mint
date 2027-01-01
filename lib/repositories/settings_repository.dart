@@ -190,8 +190,14 @@ class AppSettings {
 /// What became of an SMS that just came. [late] is one that the inbox does not have yet.
 enum Arrived { added, waiting, nothing, late }
 
-/// With the title and text of the notification about what was added.
-typedef Arrival = ({Arrived outcome, String title, String text});
+/// A button of that notification. [id] goes to [SettingsRepository.answerTracked].
+typedef TrackedAction = ({String id, String label, String? icon});
+
+/// With the notification about what was added: [txn] and its category in [about].
+typedef Arrival = ({Arrived outcome, String title, String text, int? txn, String about, List<TrackedAction> actions});
+
+Arrival _only(Arrived outcome, {String title = '', String text = ''}) =>
+    (outcome: outcome, title: title, text: text, txn: null, about: '', actions: const []);
 
 class SettingsRepository {
   SettingsRepository(this.db);
@@ -318,10 +324,9 @@ class SettingsRepository {
 
   /// Handles the SMS with this [body], which arrived in the last [minutes]. Says what became of it.
   Future<Arrival> recordArrived(String body, {int minutes = 1, Duration wait = const Duration(milliseconds: 700)}) async {
-    Arrival only(Arrived outcome) => (outcome: outcome, title: '', text: '');
     final s = AppSettings(await db.settingsDao.readSettings());
-    if (!s.smsImport || !s.autoSms) return only(Arrived.waiting);
-    if (parseBankSms(body, keyword: CaptureKind.expense) == null) return only(Arrived.nothing);
+    if (!s.smsImport || !s.autoSms) return _only(Arrived.waiting);
+    if (parseBankSms(body, keyword: CaptureKind.expense) == null) return _only(Arrived.nothing);
     String plain(String t) => t.replaceAll(RegExp(r'\s+'), ' ').trim();
     // The phone's SMS app may still be saving it. An older one with the same words is another message.
     for (var i = 0; i < 8; i++) {
@@ -335,11 +340,11 @@ class SettingsRepository {
       final row = await (db.select(db.smsItems)..where((x) => x.key.equals(_key(found)))).getSingleOrNull();
       return switch (row?.status) {
         SmsStatus.imported => await _told(found.date, parseBankSms(body, keyword: CaptureKind.expense)!.amount),
-        SmsStatus.pending => only(Arrived.waiting),
-        _ => only(Arrived.nothing),
+        SmsStatus.pending => _only(Arrived.waiting),
+        _ => _only(Arrived.nothing),
       };
     }
-    return only(Arrived.late);
+    return _only(Arrived.late);
   }
 
   /// What to say about the transaction of [amount] recorded from the SMS of [date].
@@ -349,9 +354,59 @@ class SettingsRepository {
           ..orderBy([(x) => OrderingTerm.desc(x.id)])
           ..limit(1))
         .getSingleOrNull();
-    final account = t?.accountId == null ? null : await db.ledgerDao.account(t!.accountId!);
     // The other message of the same transfer may have been recorded in its place.
-    if (t == null) return (outcome: Arrived.added, title: 'Mint recorded a bank message'.tr(), text: 'Tap to open Mint.'.tr());
+    if (t == null) return _only(Arrived.added, title: 'Mint recorded a bank message'.tr(), text: 'Tap to open Mint.'.tr());
+    return _describe(t);
+  }
+
+  /// The answer to a button of the notification about [txn]: another category, or whether it counts.
+  Future<Arrival> answerTracked(int txn, String answer) => db.transaction(() async {
+        Future<Txn?> find() => (db.select(db.transactions)..where((x) => x.id.equals(txn))).getSingleOrNull();
+        final t = await find();
+        if (t == null || !(t.type.isExpense || t.type.isIncome)) return _only(Arrived.nothing);
+        final change = switch (answer) {
+          'skip' => const TransactionsCompanion(uncounted: Value(true)),
+          'count' => const TransactionsCompanion(uncounted: Value(false)),
+          _ => TransactionsCompanion(categoryId: Value(int.parse(answer))),
+        };
+        final category = change.categoryId.present ? await _category(change.categoryId.value) : null;
+        // Deleted since.
+        if (change.categoryId.present && category?.isIncome != t.type.isIncome) return _describe(t);
+        await (db.update(db.transactions)..where((x) => x.id.equals(txn))).write(change);
+        await LedgerRepository(db).learnCategory(t.title, category?.id);
+        return _describe((await find())!, moved: category);
+      });
+
+  Future<Category?> _category(int? id) async =>
+      id == null ? null : await (db.select(db.categories)..where((c) => c.id.equals(id))).getSingleOrNull();
+
+  /// The two categories most likely meant when [t] got the wrong one: those used most.
+  Future<List<Category>> _others(Txn t) async {
+    final all = [
+      for (final c in await db.ledgerDao.watchCategories(t.workspaceId).first)
+        if (c.isIncome == t.type.isIncome && c.id != t.categoryId) c,
+    ];
+    final recent = await (db.select(db.transactions)
+          ..where((x) => x.workspaceId.equals(t.workspaceId) & x.categoryId.isNotNull())
+          ..orderBy([(x) => OrderingTerm.desc(x.date)])
+          ..limit(200))
+        .get();
+    final uses = <int, int>{};
+    for (final x in recent) {
+      uses[x.categoryId!] = (uses[x.categoryId!] ?? 0) + 1;
+    }
+    const usual = ['shopping', 'food', 'groceries', 'bills', 'salary', 'other'];
+    int rank(Category c) => usual.contains(c.icon) ? usual.indexOf(c.icon) : usual.length;
+    all.sort((a, b) {
+      final byUse = (uses[b.id] ?? 0).compareTo(uses[a.id] ?? 0);
+      return byUse != 0 ? byUse : rank(a).compareTo(rank(b));
+    });
+    return all.take(2).toList();
+  }
+
+  Future<Arrival> _describe(Txn t, {Category? moved}) async {
+    final account = t.accountId == null ? null : await db.ledgerDao.account(t.accountId!);
+    final category = await _category(t.categoryId), spent = t.type.isExpense, may = spent || t.type.isIncome;
     final s = AppSettings(await db.settingsDao.readSettings());
     return (
       outcome: Arrived.added,
@@ -359,9 +414,25 @@ class SettingsRepository {
         formatMoney(t.type.isOut ? -t.amount : t.amount, t.currency, sign: true),
         if (t.title.isNotEmpty) t.title else t.type.label.tr(),
       ].join(' · '),
-      text: s.askAccounts.containsKey(t.id)
-          ? 'Which account is it? Tap to choose.'.tr()
-          : 'Recorded in {account}.'.tr({'account': account?.name.tr() ?? ''}),
+      text: t.uncounted
+          ? (spent ? 'Not counted as spending. The balance still changed.' : 'Not counted as income. The balance still changed.').tr()
+          : moved != null
+              ? (t.title.isEmpty ? 'Moved to {category}.' : 'Moved to {category}. Next time {name} goes there by itself.')
+                  .tr({'category': moved.name.tr(), 'name': t.title})
+              : s.askAccounts[t.id]?.account == t.accountId && t.accountId != null
+                  ? 'Which account is it? Tap to choose.'.tr()
+                  : 'Recorded in {account}.'.tr({'account': account?.name.tr() ?? ''}),
+      // Home asks about its account, so a tap goes there.
+      txn: t.id,
+      about: t.uncounted ? '' : category?.name.tr() ?? '',
+      actions: [
+        if (may && t.uncounted)
+          (id: 'count', label: (spent ? 'Count it as spending' : 'Count it as income').tr(), icon: null)
+        else if (may) ...[
+          for (final c in await _others(t)) (id: '${c.id}', label: c.name.tr(), icon: c.icon),
+          (id: 'skip', label: (spent ? 'Not an expense' : 'Not income').tr(), icon: null),
+        ],
+      ],
     );
   }
 

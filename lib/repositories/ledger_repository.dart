@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/brands.dart';
 import '../models/home_card.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
@@ -99,6 +100,7 @@ class LedgerRepository {
       await (db.update(db.transactions)..where((t) => t.id.equals(id))).write(keeps ? row : row.copyWith(baseRate: Value(row.baseRate.present ? row.baseRate.value : null)));
       await _setParts(id, amount, !type.isExpense && !type.isIncome ? const [] : parts ?? await _partsOf(id));
       if (tags != null) await _setTags(id, tags);
+      if (row.categoryId.value != old.categoryId) await learnCategory(title, row.categoryId.value);
       return id;
     });
   }
@@ -333,12 +335,44 @@ class LedgerRepository {
     if (name != null) throw RuleException('{name} uses this account. Choose another account for it first.'.tr({'name': name}));
   }
 
-  /// The category used last time for this title, else a keyword match.
+  /// Which shop a title is about: branches and terminals add numbers and a place after its name.
+  static String _shop(String title) => foldName(title).replaceAll(RegExp(r'\S*\d\S*'), ' ').replaceAll(RegExp(' +'), ' ').trim();
+
+  /// Uber and Uber Eats, or a phone company and its wallet, are not one shop.
+  static final _branchOfBrand = RegExp(r'\b(?:eats|cash|pay|wallet)\b|كاش');
+
+  static bool _sameShop(String a, String b) {
+    final x = foldName(a), y = foldName(b);
+    if (x == y) return true;
+    if (_branchOfBrand.hasMatch(x) != _branchOfBrand.hasMatch(y)) return false;
+    final brand = brandOf(a);
+    if (brand != null && brandOf(b) == brand) return true;
+    final shops = [_shop(a), _shop(b)]..sort((m, n) => m.length.compareTo(n.length));
+    return shops[0].length > 3 && '${shops[1]} '.startsWith('${shops[0]} ');
+  }
+
+  /// Keeps the category the user chose for this title, for [suggestCategory].
+  Future<void> learnCategory(String title, int? category) async {
+    if (category != null && title.trim().isNotEmpty) await db.settingsDao.learnCategory(foldName(title), category);
+  }
+
+  /// The category chosen or used last for this title or another branch of the shop, else a keyword match.
   Future<int?> suggestCategory(int ws, String title, List<Category> categories, {required bool isIncome}) async {
     if (title.trim().isEmpty) return null;
     final allowed = categories.where((c) => c.isIncome == isIncome);
     final last = await db.ledgerDao.lastWithTitle(ws, title.trim());
-    if (allowed.any((c) => c.id == last?.categoryId)) return last!.categoryId;
+    final recent = await (db.select(db.transactions)
+          ..where((t) => t.workspaceId.equals(ws) & t.categoryId.isNotNull() & t.title.length.isBiggerThanValue(0))
+          ..orderBy([(t) => OrderingTerm.desc(t.date)])
+          ..limit(500))
+        .get();
+    final known = [
+      for (final e in (await db.settingsDao.learntCategories()).entries) (title: e.key, category: e.value.$1, at: e.value.$2),
+      for (final t in [?last, ...recent]) (title: t.title, category: t.categoryId!, at: t.date),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    for (final k in known) {
+      if (allowed.any((c) => c.id == k.category) && _sameShop(title, k.title)) return k.category;
+    }
     final icon = guessCategoryIcon(title);
     return allowed.where((c) => c.icon == icon).firstOrNull?.id;
   }

@@ -17,6 +17,7 @@ import 'package:mint/screens/settings_screen.dart';
 import 'package:mint/screens/sms_review_screen.dart';
 import 'package:mint/screens/transfer_question.dart';
 import 'package:mint/services/capture.dart';
+import 'package:mint/services/capture_native.dart';
 import 'package:mint/services/text_parser.dart';
 import 'package:mint/widgets/fields.dart';
 import 'package:mint/widgets/theme.dart';
@@ -558,6 +559,53 @@ void main() {
       expect(await db.balance(bank), -25000 - 9000 - 8000);
       expect((await repo.recordArrived('EGP 10 purchase at KFC with card 1122', wait: Duration.zero)).outcome, Arrived.late,
           reason: 'never reached the inbox');
+    });
+
+    test('the notification changes the category, which the shop keeps, or leaves it out', () async {
+      final now = DateTime.now(), repo = SettingsRepository(db);
+      final inbox = <Map<String, Object?>>[];
+      const native = MethodChannel('mint/native');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(native, (_) async => inbox);
+      addTearDown(() => messenger.setMockMethodCallHandler(native, null));
+      await db.settingsDao.put('smsImport', 'true');
+      await db.settingsDao.put('autoSmsSince', '${now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch}');
+      Future<Map<String, Object?>> arrive(int amount, String shop) {
+        final body = 'EGP $amount purchase at $shop with card 1122';
+        inbox.add({'sender': 'CIB', 'body': body, 'date': now.millisecondsSinceEpoch + inbox.length});
+        return CaptureNative.answer({'text': body, 'minutes': 1}, repo);
+      }
+
+      Future<Map<String, Object?>> tap(Object? txn, String id) => CaptureNative.answer({'txn': txn, 'answer': id}, repo);
+      List<String> buttons(Map<String, Object?> told) => [for (final a in told['actions']! as List) (a as Map)['label'] as String];
+      String id(Map<String, Object?> told, String label) =>
+          (told['actions']! as List).cast<Map>().singleWhere((a) => (a['label'] as String).contains(label))['id'] as String;
+
+      var told = await arrive(213, 'Corner Shop 12');
+      expect((told['about'], buttons(told).length, buttons(told).last), ('', 3, 'Not an expense'));
+      told = await tap(told['txn'], id(told, 'Shopping'));
+      expect((told['about'], told['text']), ('Shopping', 'Moved to Shopping. Next time Corner Shop goes there by itself.'));
+      expect(buttons(told).where((b) => b.contains('Shopping')), isEmpty);
+
+      // Another till of the same shop, and another shop.
+      expect((await arrive(70, 'CORNER SHOP 7'))['about'], 'Shopping');
+      expect((await arrive(71, 'Cornish Tools'))['about'], '');
+
+      // The newest choice wins, also when it was made on an older payment.
+      final older = await arrive(1, 'Uber'), newer = await arrive(2, 'Uber');
+      expect((older['about'], newer['about']), ('Transport', 'Transport'));
+      await tap(older['txn'], id(older, 'Shopping'));
+      expect((await arrive(3, 'UBER'))['about'], 'Shopping');
+      expect((await arrive(4, 'Uber Eats'))['about'], isNot('Shopping'));
+
+      told = await arrive(60, 'Corner Shop 12');
+      told = await tap(told['txn'], 'skip');
+      expect(buttons(told), ['Count it as spending']);
+      final t = await (db.select(db.transactions)..where((x) => x.id.equals(told['txn']! as int))).getSingle();
+      expect((t.uncounted, await db.balance(bank)), (true, -21300 - 7000 - 7100 - 1000 - 6000));
+      told = await tap(t.id, 'count');
+      expect((told['about'], buttons(told).length), ('Shopping', 3));
+      expect((await tap(9999, 'skip'))['outcome'], 'nothing', reason: 'deleted since');
     });
 
     test('a withdrawal is not certain with two cash accounts or loose wording', () async {

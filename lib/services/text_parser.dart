@@ -251,7 +251,7 @@ final _notBalance = RegExp(r'limit|\b(?:on|at|as of|dated|card|account|ending|du
 const _categoryKeywords = {
   'groceries': r'carrefour|spinneys|seoudi|metro market|kazyon|\bbim\b|hyper|grocer|supermarket|بقال|سوبر|خضار|كازيون',
   'coffee': r'coffee|cafe|starbucks|costa|cilantro|قهوة|كافيه',
-  'food': r'restaurant|talabat|elmenus|mcdonald|kfc|pizza|burger|lunch|dinner|breakfast|مطعم|اكل|أكل|غدا|عشا|فطار|طلبات',
+  'food': r'restaurant|tabali|zooba|felfela|cook door|bazooka|hardee|papa john|koshary|kosheri|shawerma|shawarma|كشري|شاورما|طبلي|talabat|elmenus|mcdonald|kfc|pizza|burger|lunch|dinner|breakfast|مطعم|اكل|أكل|غدا|عشا|فطار|طلبات',
   'fuel': r'\bfuel|petrol|gas station|بنزين|سولار',
   'transport': r'uber|careem|indrive|didi|taxi|metro|parking|اوبر|أوبر|تاكسي|مواصلات|مترو',
   'phone': r'vodafone|orange|etisalat|e&|\bwe\b|internet|فودافون|اورنج|انترنت|شحن|^وي$',

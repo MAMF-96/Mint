@@ -61,6 +61,19 @@ recorded 111 222 333 444 555 777
 grep -q "EGP 222 · KFC" "$out/notifications.txt" || { echo "No notification about EGP 222"; fail=1; }
 "$adb" shell cmd statusbar expand-notifications; sleep 2
 "$adb" exec-out screencap -p > "$out/sms.png"
+# A button of the notification, while the app is closed.
+"$adb" shell 'kill -9 $(pidof com.mamf.mint)'; sleep 2
+"$adb" shell uiautomator dump /sdcard/shade.xml > /dev/null; "$adb" pull /sdcard/shade.xml "$out/shade.xml" > /dev/null
+spot=$(python3 -c '
+import re, sys
+m = re.search(r"text=\"not an expense\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", open(sys.argv[1]).read(), re.I)
+print((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else None' "$out/shade.xml")
+if [ -n "$spot" ]; then "$adb" shell input tap $spot; sleep 12; else echo "No notification button"; fail=1; fi
+"$adb" exec-out screencap -p > "$out/sms-answered.png"
+recorded 111 222 333 444 555 777
+left_out=$(python3 -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute("SELECT count(*) FROM transactions WHERE uncounted").fetchone()[0])' "$out/db/mint.sqlite")
+echo "Left out by the notification button: $left_out"
+[ "$left_out" = 1 ] || { echo "No notification answer"; fail=1; }
 "$adb" shell cmd statusbar collapse
 "$adb" shell content query --uri content://sms/inbox --projection address:body:date > "$out/sms.txt" || true
 

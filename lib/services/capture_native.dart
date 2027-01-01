@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/tr.dart';
 import '../repositories/settings_repository.dart';
+import '../widgets/theme.dart';
 
 /// New bank messages and payment notifications. See Capture.kt.
 abstract final class CaptureNative {
@@ -25,19 +26,26 @@ abstract final class CaptureNative {
         'channel': 'Bank messages'.tr(),
       });
 
-  /// Calls [arrived] with the text of a bank SMS that came within some minutes while the app is alive, and
+  /// Lets [repository] record a bank SMS that came while the app is alive, or answer a button, and calls
   /// [changed] after one was recorded while it was not.
-  static void listen({required Future<Arrival> Function(String body, int minutes) arrived, required void Function() changed}) =>
+  static void listen({required SettingsRepository Function() repository, required void Function() changed}) =>
       _channel.setMethodCallHandler((call) async {
-        if (call.method == 'arrived') return await answer(call.arguments as Map, arrived);
+        if (call.method == 'arrived') return await answer(call.arguments as Map, repository());
         if (call.method == 'changed') changed();
         return null;
       });
 
-  /// What [arrived] made of a message from Capture.kt, in the form it reads.
-  static Future<Map<String, String>> answer(Map message, Future<Arrival> Function(String body, int minutes) arrived) async {
-    final a = await arrived(message['text'] as String, message['minutes'] as int);
-    return {'outcome': a.outcome.name, 'title': a.title, 'text': a.text};
+  /// What became of a message, or of a button tapped, from Capture.kt, in the form it reads.
+  static Future<Map<String, Object?>> answer(Map message, SettingsRepository repository) async {
+    final a = message['answer'] == null
+        ? await repository.recordArrived(message['text'] as String, minutes: message['minutes'] as int)
+        : await repository.answerTracked(message['txn'] as int, message['answer'] as String);
+    return {
+      'outcome': a.outcome.name, 'title': a.title, 'text': a.text, 'txn': a.txn, 'about': a.about, //
+      'actions': [
+        for (final x in a.actions) {'id': x.id, 'label': x.icon == null ? x.label : '${(categoryEmoji[x.icon] ?? categoryEmoji['other']!).$1} ${x.label}'},
+      ],
+    };
   }
 
   /// Asks to be told when an SMS arrives. False when the user refuses.
@@ -46,6 +54,9 @@ abstract final class CaptureNative {
 
   /// True once if the app was opened from the "New bank message" alert.
   static Future<bool> takeReviewRequest() async => await _channel.invokeMethod<bool>('takeReviewRequest') ?? false;
+
+  /// The transaction whose notification opened the app, once.
+  static Future<int?> takeTracked() => _channel.invokeMethod<int>('takeTracked');
 
   static Future<bool> hasNotificationAccess() async =>
       await _channel.invokeMethod<bool>('hasNotificationAccess') ?? false;

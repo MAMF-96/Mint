@@ -138,6 +138,9 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".TrackedReceiver"
+            android:exported="false" />
         <service
             android:name=".RecordJob"
             android:exported="false"

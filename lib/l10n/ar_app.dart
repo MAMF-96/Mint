@@ -386,4 +386,12 @@ const arApp = <String, String>{
   'Remove the logo you chose': 'أزل الشعار الذي اخترته',
   'Only these words are sent, to Wikipedia\'s picture library and Apple\'s app list. Nothing about your money is.': 'تُرسل هذه الكلمات فقط، إلى مكتبة صور ويكيبيديا وقائمة تطبيقات Apple. ولا يُرسل أي شيء عن أموالك.',
   'Search': 'بحث',
+  'Not counted as spending. The balance still changed.': 'لا تُحسب من المصروفات. وتغيّر الرصيد كما هو.',
+  'Not counted as income. The balance still changed.': 'لا تُحسب من الدخل. وتغيّر الرصيد كما هو.',
+  'Moved to {category}.': 'نُقلت إلى {category}.',
+  'Moved to {category}. Next time {name} goes there by itself.': 'نُقلت إلى {category}. وفي المرة القادمة توضع {name} فيه تلقائيًا.',
+  'Count it as spending': 'احسبها من المصروفات',
+  'Count it as income': 'احسبها من الدخل',
+  'Not an expense': 'ليست مصروفًا',
+  'Not income': 'ليست دخلًا',
 };
