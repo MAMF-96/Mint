@@ -257,8 +257,8 @@ class SettingsScreen extends ConsumerWidget {
                   })),
         SwitchListTile(
             secondary: const Icon(Icons.price_change_outlined),
-            title: Text('Add InstaPay fees to transfers'.tr()),
-            subtitle: Text('For bank messages about money you sent that say “تحويل لحظي” or “IPN outward”. 0.1%, from EGP 0.50 to EGP 20, as spending of its own.'.tr()),
+            title: Text('Add InstaPay fees'.tr()),
+            subtitle: Text('For bank messages about money you sent that say “تحويل لحظي”, “IPN outward” or “IPN purchase”. 0.1%, from EGP 0.50 to EGP 20, as spending of its own.'.tr()),
             value: s.instapayFees,
             onChanged: (on) => guarded(context, () => dao.put('instapayFees', '$on'))),
         if (s.smsImport)

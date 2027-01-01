@@ -103,6 +103,7 @@ class Capture {
 }
 
 final _instant = RegExp(r'تحويل\S* (?:ال)?لحظ|\bIPN[ -]+outward', caseSensitive: false);
+final _ipnPurchase = RegExp(r'\bIPN[ -]+purchase', caseSensitive: false);
 final _namesFee = RegExp(r'\b(?:fees?|charges?|commission)\b|رسوم|عمول[ةه]|مصاريف', caseSensitive: false);
 
 /// Whether InstaPay can charge for money sent from [from], to [to] or to someone else when that
@@ -124,10 +125,11 @@ bool staysInBank(SmsItem s, BankSms p, Account account) =>
 bool mayShareBank(Account account, Account other) =>
     other.id != account.id && !other.archived && other.type == AccountType.bank && (brandOf(other.name) ?? brandOf(account.name)) == brandOf(account.name);
 
-/// What InstaPay took for the transfer out of [from] that [s] tells of, 0 when it is not one:
-/// only those that say "تحويل لحظي" or "IPN outward", as the user asked, and not any that name InstaPay.
+/// What InstaPay took for the money out of [from] that [s] tells of, 0 when it took none:
+/// only for those that say "تحويل لحظي", "IPN outward" or "IPN purchase", as the user asked, and not any that name InstaPay.
 int instapayFeeOf(SmsItem s, BankSms p, Account from, Account? to) =>
-    p.currency == 'EGP' && p.shape == SmsShape.other && instapayCharges(from, to) && _instant.hasMatch(s.body) &&
+    p.currency == 'EGP' && instapayCharges(from, to) &&
+            (p.shape == SmsShape.other && _instant.hasMatch(s.body) || _ipnPurchase.hasMatch(s.body)) &&
             // Its amount may have the fee in it already, or be the fee.
             !_namesFee.hasMatch(s.body)
         ? instapayFee(p.amount)

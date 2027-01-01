@@ -569,7 +569,7 @@ void main() {
           ('IPN outward transfer of EGP 750 from your account 1122', 75),
           ('Your account 1122 was debited with EGP 750 for IPN Outward', 75),
           ('IPN inward transfer of EGP 750 to your account 1122', 0),
-          ('IPN purchase of EGP 750 at Vodafone from your account 1122', 0),
+          ('IPN purchase of EGP 750 at Vodafone from your account 1122', 75),
           ('Your account ending with ********1122 is debited with amount EGP 100.00DR On 27 DEC 2026 with transfer to  another account.', 0),
           ('تم تنفيذ تحويل لحظي من حسابكم رقم 3344 بمبلغ 2000.00 جم إلى Omar H* S**** رقم مرجعي 123456789012', 200),
           ('تم تنفيذ تحويل لحظي بمبلغ 2000.00 جم إلى حسابك المنتهي بـ ********1122 من ***** برقم مرجعي 12ab', 0),
@@ -592,6 +592,14 @@ void main() {
           expect(p.isIncome ? 0 : instapayFeeOf(SmsItem(key: '', sender: 'BANK', body: body, date: _day, status: SmsStatus.pending), p, from, matchAccount(accounts, p.otherDigits)),
               fee, reason: body);
         }
+      });
+
+      test('is added to a bill paid by InstaPay, which Home does not ask about', () async {
+        await message('IPN purchase of EGP 750 at Vodafone from your account 1122');
+        await run();
+        expect(await fees(), [(bank.id, 75)]);
+        expect(await db.balance(bank), -75000 - 75);
+        expect(AppSettings(await db.settingsDao.readSettings()).askTransfers, isEmpty);
       });
 
       test('follows the transfer', () async {
