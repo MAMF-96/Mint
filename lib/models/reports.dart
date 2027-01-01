@@ -497,8 +497,8 @@ class Zakat {
       v == null ? missing.add(currency) : parts[part] = (parts[part] ?? 0) + v;
     }
 
-    // Also those left out of the totals: zakat may be due on them.
-    for (final a in accounts.where((a) => !a.archived)) {
+    // Also those left out of the totals: zakat may be due on them. A credit card is the bank's money.
+    for (final a in accounts.where((a) => !a.archived && a.creditLimit == null && a.dueDay == null)) {
       final balance = balances[a.id] ?? 0;
       add(ZakatPart.accounts, balance, a.currency);
       add(ZakatPart.owedByMe, -balance, a.currency);

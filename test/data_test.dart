@@ -353,6 +353,15 @@ void main() {
     expect((zakat(gold: null).due, zakat(gold: null).nisab), (0, null));
     final overdrawn = zakat(balance: -1000000, skip: const {});
     expect(overdrawn.total, 20000000 - 1000000);
+
+    // Neither what a credit card owes nor what was paid too much on it. A prepaid card holds the user's own money.
+    final credit = cash.copyWith(id: 2, type: AccountType.card, creditLimit: const Value(5000000));
+    final prepaid = cash.copyWith(id: 3, type: AccountType.card);
+    for (final balance in [-700000, 700000]) {
+      final z = Zakat(accounts: [credit, prepaid], balances: {2: balance, 3: 300000}, assets: const [],
+          debts: const [], circles: const [], rates: egp, goldPrice: 600000, skip: const {});
+      expect(z.parts, {ZakatPart.accounts: 300000});
+    }
   });
 
   test('paying zakat is spending and moves the date a lunar year', () async {
