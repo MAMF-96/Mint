@@ -287,6 +287,12 @@ object Arrivals {
         next()
     }
 
+    /** Has the widgets' numbers worked out again. */
+    fun refreshWidgets(context: Context, done: () -> Unit) {
+        waiting.add(Message(context, mapOf("widgets" to true), true, done))
+        next()
+    }
+
     private fun next() {
         if (busy) return
         val message = waiting.removeFirstOrNull() ?: return
@@ -302,8 +308,11 @@ object Arrivals {
             over = true
             main.removeCallbacksAndMessages(null)
             val told = answer as? Map<*, *>
+            if ("widgets" in question) {
+                // The open app may have hidden the amounts meanwhile.
+                if (app == null) (told?.get("glance") as? String)?.let { GlanceWidget.store(context, it) }
+            } else if (message.tag != null) {
             // A button that could not do its work leaves its notification, to be tapped again.
-            if (message.tag != null) {
                 if (told?.get("outcome") == "added") Capture.alert(context, told, message.tag)
                 if (told?.get("outcome") == "nothing") Capture.clear(context, message.tag)
             } else when (told?.get("outcome")) {
@@ -313,6 +322,7 @@ object Arrivals {
                 // A slow phone, or its SMS app has not saved the message yet.
                 else -> if (message.again || !RecordJob.schedule(context, "${question["text"]}")) Capture.alert(context)
             }
+            if (told?.get("outcome") == "added" || message.tag != null) WidgetJob.schedule(context)
             if (engine != null) app?.invokeMethod("changed", null)
             // Not inside a call from the engine itself.
             main.post {
@@ -358,6 +368,31 @@ object Arrivals {
         } catch (e: Throwable) {
             finish(null)
         }
+    }
+}
+
+/** Keeps the widgets true while the app is closed: after a bank message, and when their day is over. */
+class WidgetJob : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        Arrivals.refreshWidgets(applicationContext) { jobFinished(params, false) }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters) = false
+
+    companion object {
+        fun schedule(context: Context) {
+            if (!GlanceWidget.showsAmounts(context)) return
+            runCatching {
+                val job = JobInfo.Builder(ID, ComponentName(context, WidgetJob::class.java))
+                    .setMinimumLatency(1_000)
+                    .setOverrideDeadline(10_000)
+                    .build()
+                context.getSystemService(JobScheduler::class.java).schedule(job)
+            }
+        }
+
+        private const val ID = 7301
     }
 }
 

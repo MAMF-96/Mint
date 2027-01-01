@@ -28,8 +28,13 @@ abstract final class CaptureNative {
 
   /// Lets [repository] record a bank SMS that came while the app is alive, or answer a button, and calls
   /// [changed] after one was recorded while it was not.
-  static void listen({required SettingsRepository Function() repository, required void Function() changed}) =>
+  static void listen({required SettingsRepository Function() repository, required void Function() changed, required void Function() newDay}) =>
       _channel.setMethodCallHandler((call) async {
+        if (call.method == 'arrived' && (call.arguments as Map)['widgets'] == true) {
+          // The app keeps the widgets right itself. It only has to hear of a new day.
+          newDay();
+          return null;
+        }
         if (call.method == 'arrived') return await answer(call.arguments as Map, repository());
         if (call.method == 'changed') changed();
         return null;

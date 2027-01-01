@@ -195,7 +195,9 @@ Tap **Add** to add any of them.
 <img src="docs/images/en-settings.png" width="210" alt="Settings">
 </p>
 
-Light and dark, English and Arabic. Mint follows your phone, or you choose in **Settings**. Widgets put your balance, your next bills and an add button on your home screen.
+Light and dark, English and Arabic. Mint follows your phone, or you choose in **Settings**.
+
+**Widgets** put your balance, accounts, next bills, goal and what is left to spend on your phone's home screen. They update by themselves after a bank message and every new day. Make one larger to see more. If you use a PIN, tap a widget once and choose **Show** to let it show your amounts.
 
 ## Updates
 

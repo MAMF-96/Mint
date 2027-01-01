@@ -18,6 +18,17 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
 fail=0
 flutter test integration_test -d emulator-5554 || fail=1
 
+# What the home-screen widgets look like.
+"$adb" install -r build/app/outputs/flutter-apk/app-debug.apk > /dev/null
+for look in "no false light" "yes true dark"; do
+  read -r night rtl name <<< "$look"
+  "$adb" shell cmd uimode night "$night" > /dev/null; sleep 2
+  "$adb" shell am start -S -W -n com.mamf.mint/.WidgetPreview --ez rtl "$rtl" > /dev/null; sleep 3
+  "$adb" shell pidof com.mamf.mint > /dev/null || { echo "The widgets cannot be drawn"; fail=1; }
+  "$adb" exec-out screencap -p > "$out/widgets-$name.png"
+done
+"$adb" shell cmd uimode night no > /dev/null
+
 # Random taps on the app as people get it, apart from the kind of processor.
 MINT_EMULATOR=1 flutter build apk --release --target-platform android-x64
 "$adb" uninstall com.mamf.mint > /dev/null || true

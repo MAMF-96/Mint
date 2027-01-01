@@ -144,19 +144,14 @@ class _HomeDialState extends ConsumerState<HomeDial> {
         action: action,
       );
     }
-    final free = income.amount - month.expense - bills, spent = (month.expense * 100 / income.amount).round();
+    final left = leftOf(income, month.expense, bills), spent = (month.expense * 100 / income.amount).round();
     return _Dial(
       parts: _spentAndBills(shareOf(month.expense, income.amount), shareOf(bills, income.amount)),
       mark: elapsed,
       label: '{spent}% of the income spent, {gone}% of the month gone'.tr({'spent': spent, 'gone': (elapsed * 100).round()}),
-      title: (free >= 0
-              ? (income.last ? "Left from last month's income" : 'Left from your income')
-              : month.expense > income.amount
-                  ? (income.last ? "Over last month's income by" : 'Over your income by')
-                  : 'Bills will put you over by')
-          .tr(),
-      value: _money(free.abs()),
-      warning: free < 0,
+      title: left.title.tr(),
+      value: _money(left.amount.abs()),
+      warning: left.amount < 0,
       note: _daysLeft(period, today),
       legend: [
         (context.hero.accent, '{p}% spent'.tr({'p': spent}), null),

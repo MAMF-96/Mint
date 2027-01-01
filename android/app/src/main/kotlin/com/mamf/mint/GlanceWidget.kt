@@ -9,20 +9,26 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * Home-screen widgets with data. They show the strings the app last sent
  * (glance_provider.dart) and count nothing themselves. After the time those are
- * true for, they ask the user to open Mint.
+ * true for, they ask Mint for new ones, and say from when theirs are until then.
  */
 abstract class GlanceWidget(private val kind: String, private val label: Int) : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
-            ACTION_EXPIRED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> refresh(context)
+            ACTION_EXPIRED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+                refresh(context)
+                // Also when the clock went from one day to another inside the time they are true for.
+                WidgetJob.schedule(context)
+            }
         }
     }
 
@@ -32,69 +38,107 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
         draw(context, manager, intArrayOf(id))
 
-    fun refresh(context: Context) {
+    fun refresh(context: Context, ask: Boolean = true) {
         val manager = AppWidgetManager.getInstance(context)
-        draw(context, manager, manager.getAppWidgetIds(ComponentName(context, javaClass)))
+        draw(context, manager, manager.getAppWidgetIds(ComponentName(context, javaClass)), ask)
     }
 
-    private fun draw(context: Context, manager: AppWidgetManager, ids: IntArray) {
+    /** [ask] for new numbers when these are out of date. Not with numbers that just came, or it would never end. */
+    private fun draw(context: Context, manager: AppWidgetManager, ids: IntArray, ask: Boolean = true) {
         if (ids.isEmpty()) return
         val all = JSONObject(prefs(context).getString(DATA, null) ?: "{}")
-        val hidden = all.optJSONObject("widgets") == null
-        val now = System.currentTimeMillis()
         val data = all.optJSONObject("widgets")?.optJSONObject(kind)
-            // Before "from" the phone's clock was moved back.
-            ?.takeIf { now >= it.getLong("from") && now < it.getLong("until") }
-        if (data != null) scheduleExpiry(context, data.getLong("until"))
-        val message = if (data != null) "" else all.optString(if (hidden) "hidden" else "stale", context.getString(R.string.widget_open))
-        for (id in ids) manager.updateAppWidget(id, views(context, all.optBoolean("rtl"), data, message, room(context, manager, id)))
+        val now = System.currentTimeMillis()
+        // Before "from" the phone's clock was moved back.
+        val fresh = data != null && now >= data.getLong("from") && now < data.getLong("until")
+        if (fresh) scheduleExpiry(context, data!!.getLong("until")) else if (ask) WidgetJob.schedule(context)
+        val message = when {
+            fresh -> null
+            data != null -> all.optString("stale")
+            else -> all.optString("hidden", context.getString(R.string.widget_open))
+        }
+        // Only a PIN hides them. Without any data yet the app just opens.
+        val tab = if (all.has("hidden")) "Amounts" else "Home"
+        for (id in ids) {
+            val (width, height) = size(context, manager, id)
+            manager.updateAppWidget(id, views(context, all.optBoolean("rtl"), data, message, data?.optString("tab") ?: tab, width, height))
+        }
     }
 
-    private fun views(context: Context, rtl: Boolean, data: JSONObject?, message: String, room: Int): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.glance_widget)
+    /** What fits in [width] by [height] dp. [message] takes the place of the note. */
+    fun views(context: Context, rtl: Boolean, data: JSONObject?, message: String?, tab: String, width: Int, height: Int): RemoteViews {
+        val dial = kind == "safe" && data?.has("bar") == true && width >= 150 && height >= 140
+        val views = RemoteViews(context.packageName, if (dial) R.layout.glance_dial else R.layout.glance_widget)
         val title = data?.getString("title") ?: context.getString(label)
         val big = data?.optString("big").orEmpty()
-        val note = data?.optString("note") ?: message
-        val spoken = mutableListOf(title, big, note)
+        var note = message ?: data?.optString("note").orEmpty()
+        val spoken = mutableListOf(title, big)
         views.setInt(R.id.glance, "setLayoutDirection", if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR)
         views.setTextViewText(R.id.glance_title, title)
         views.setTextViewText(R.id.glance_big, big)
-        views.setViewVisibility(R.id.glance_big, if (big.isEmpty()) View.GONE else View.VISIBLE)
+        views.setTextColor(R.id.glance_big, context.getColor(if (data?.optBoolean("warning") == true) R.color.glance_warm else R.color.glance_ink))
+        val bar = data?.optInt("bar", -1) ?: -1
+        if (dial) {
+            val side = minOf(width - 28, height - 44)
+            views.setImageViewBitmap(R.id.glance_dial, GlanceArt.dial(context, side, bar, data!!.optInt("bills"), data.optInt("mark"), rtl))
+        } else {
+            val scale = context.resources.configuration.fontScale
+            // What is left for lines under the title, the headline and the bar.
+            var left = height - 16 - 20 * scale
+            if (big.isNotEmpty()) left -= 32
+            views.setViewVisibility(R.id.glance_big, if (big.isEmpty()) View.GONE else View.VISIBLE)
+            val barred = bar >= 0 && left >= 14
+            if (barred) left -= 14
+            views.setViewVisibility(R.id.glance_bar, if (barred) View.VISIBLE else View.GONE)
+            views.setInt(R.id.glance_bar, "setProgress", maxOf(bar, 0))
+            views.setInt(R.id.glance_bar, "setSecondaryProgress", data?.optInt("mark") ?: 0)
+
+            val rows = data?.getJSONArray("rows")
+            val count = rows?.length() ?: 0
+            val dated = (0 until count).any { rows!!.getJSONArray(it).optString(1).isNotEmpty() }
+            val line = (if (dated) 38 else 28) * scale
+            if (message != null && count > 0) left -= 18 * scale
+            val fit = if (count == 0) 0 else minOf(count, (left / line).toInt())
+            // A headline with no room for its lines says the first of them in short. A list shows one whatever happens.
+            val shown = if (fit == 0 && big.isEmpty() && count > 0) 1 else fit
+            if (shown == 0 && note.isEmpty()) note = data?.optString("brief").orEmpty()
+            views.removeAllViews(R.id.glance_rows)
+            for (i in 0 until shown) {
+                val cells = rows!!.getJSONArray(i)
+                views.addView(R.id.glance_rows, row(context, cells))
+                for (n in 0..2) spoken.add(cells.optString(n))
+            }
+            views.setInt(R.id.glance, "setGravity", if (shown > 0) Gravity.TOP else Gravity.CENTER_VERTICAL)
+        }
+        spoken.add(note)
         views.setTextViewText(R.id.glance_note, note)
         views.setViewVisibility(R.id.glance_note, if (note.isEmpty()) View.GONE else View.VISIBLE)
-        val bar = data?.optInt("bar", -1) ?: -1
-        views.setViewVisibility(R.id.glance_bar, if (bar < 0) View.GONE else View.VISIBLE)
-        views.setInt(R.id.glance_bar, "setProgress", maxOf(bar, 0))
-        views.setInt(R.id.glance_bar, "setSecondaryProgress", data?.optInt("mark") ?: 0)
-        views.removeAllViews(R.id.glance_rows)
-        val rows = data?.getJSONArray("rows")
-        // Lines already taken by the title and the headline.
-        val fit = maxOf(1, room - if (big.isEmpty()) 1 else 3)
-        for (i in 0 until minOf(rows?.length() ?: 0, fit)) {
-            val cells = rows!!.getJSONArray(i)
-            val row = RemoteViews(context.packageName, R.layout.glance_row)
-            for ((n, cell) in listOf(R.id.row_name, R.id.row_date, R.id.row_amount).withIndex()) {
-                val text = cells.optString(n)
-                row.setTextViewText(cell, text)
-                row.setViewVisibility(cell, if (text.isEmpty()) View.GONE else View.VISIBLE)
-                spoken.add(text)
-            }
-            views.addView(R.id.glance_rows, row)
-        }
         views.setContentDescription(R.id.glance, spoken.filter { it.isNotEmpty() }.joinToString(", "))
-        views.setOnClickPendingIntent(R.id.glance, open(context, data?.getString("tab") ?: "Home"))
+        views.setOnClickPendingIntent(R.id.glance, open(context, tab))
         return views
     }
 
-    /** How many lines of text fit, at the user's text size. */
-    private fun room(context: Context, manager: AppWidgetManager, id: Int): Int {
+    private fun row(context: Context, cells: JSONArray): RemoteViews {
+        val row = RemoteViews(context.packageName, R.layout.glance_row)
+        for ((n, cell) in listOf(R.id.row_name, R.id.row_date, R.id.row_amount).withIndex()) {
+            val text = cells.optString(n)
+            row.setTextViewText(cell, text)
+            row.setViewVisibility(cell, if (text.isEmpty()) View.GONE else View.VISIBLE)
+        }
+        val picture = GlanceArt.picture(context, cells.optString(3), cells.optInt(4), cells.optString(5))
+        if (picture != null) row.setImageViewBitmap(R.id.row_picture, picture)
+        row.setViewVisibility(R.id.row_picture, if (picture == null) View.GONE else View.VISIBLE)
+        return row
+    }
+
+    /** In dp. */
+    private fun size(context: Context, manager: AppWidgetManager, id: Int): Pair<Int, Int> {
         val options = manager.getAppWidgetOptions(id)
         val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
-        val height = options.getInt(
-            if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
-        )
-        if (height == 0) return 5 // Not known yet.
-        return ((height - 20) / (25 * context.resources.configuration.fontScale)).toInt()
+        val width = options.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+        val height = options.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+        // Not known yet.
+        return if (width == 0 || height == 0) 180 to 110 else width to height
     }
 
     private fun open(context: Context, tab: String): PendingIntent = PendingIntent.getActivity(
@@ -127,8 +171,16 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
 
         fun prefs(context: Context) = context.getSharedPreferences("glance", Context.MODE_PRIVATE)
 
+        fun showsAmounts(context: Context) = JSONObject(prefs(context).getString(DATA, null) ?: "{}").has("widgets")
+
+        fun store(context: Context, data: String) {
+            // commit: what was hidden must be off the disk before the app goes on.
+            prefs(context).edit().putString(DATA, data).commit()
+            refreshAll(context)
+        }
+
         fun refreshAll(context: Context) =
-            listOf(SafeWidget(), BillsWidget(), BalanceWidget(), AccountsWidget(), GoalWidget()).forEach { it.refresh(context) }
+            listOf(SafeWidget(), BillsWidget(), BalanceWidget(), AccountsWidget(), GoalWidget()).forEach { it.refresh(context, ask = false) }
     }
 }
 

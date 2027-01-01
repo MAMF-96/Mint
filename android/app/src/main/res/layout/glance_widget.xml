@@ -7,7 +7,7 @@
     android:gravity="center_vertical"
     android:orientation="vertical"
     android:paddingHorizontal="14dp"
-    android:paddingVertical="10dp">
+    android:paddingVertical="8dp">
 
     <TextView
         android:id="@+id/glance_title"
@@ -26,7 +26,7 @@
     <TextView
         android:id="@+id/glance_big"
         android:layout_width="match_parent"
-        android:layout_height="34dp"
+        android:layout_height="32dp"
         android:autoSizeMaxTextSize="26sp"
         android:autoSizeMinTextSize="12sp"
         android:autoSizeTextType="uniform"
@@ -42,7 +42,7 @@
         style="@android:style/Widget.ProgressBar.Horizontal"
         android:layout_width="match_parent"
         android:layout_height="8dp"
-        android:layout_marginVertical="4dp"
+        android:layout_marginVertical="3dp"
         android:importantForAccessibility="no"
         android:max="100"
         android:mirrorForRtl="true"

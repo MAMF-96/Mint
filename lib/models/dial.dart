@@ -12,6 +12,19 @@ enum DialView { budget, income, usual, lasts, spending }
 ({int amount, bool last}) dialIncome(int current, int last) =>
     current * 2 >= last ? (amount: current, last: false) : (amount: last, last: true);
 
+/// What is left of an [income] once what is [spent] and the [bills] to come are off, and what to call it.
+({int amount, String title}) leftOf(({int amount, bool last}) income, int spent, int bills) {
+  final free = income.amount - spent - bills;
+  return (
+    amount: free,
+    title: free >= 0
+        ? (income.last ? "Left from last month's income" : 'Left from your income')
+        : spent > income.amount
+            ? (income.last ? "Over last month's income by" : 'Over your income by')
+            : 'Bills will put you over by',
+  );
+}
+
 /// Spending in a usual month, and by this day of it, over the last three budget
 /// months. Null until Mint has seen most of one whole month.
 ({int month, int byToday})? usualSpending({

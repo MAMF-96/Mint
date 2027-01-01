@@ -1,12 +1,13 @@
 const arGlance = <String, String>{
   // Widgets
-  'Open Mint to update': 'افتح Mint للتحديث',
-  'Hidden. Tap to open Mint.': 'مخفي. اضغط لفتح Mint.',
+  'As of {d}. Open Mint to update': 'حتى {d}. افتح Mint للتحديث',
+  'Spent this month: {amount}': 'مصروفات الشهر: {amount}',
+  'Tap to show your amounts here': 'اضغط لإظهار مبالغك هنا',
+  'Show': 'إظهار',
   '{c} not included. Set the exchange rate.': '{c} غير محسوبة. حدد سعر الصرف.',
   'Safe to spend today': 'المتاح للصرف اليوم',
   'Over your plan by': 'تجاوزت خطتك بمبلغ',
   'Bills will put you over by': 'الفواتير ستجعلك تتجاوز بمبلغ',
-  'Set a monthly budget in Mint': 'حدد ميزانية شهرية في Mint',
   '{p}% spent, {n} days left':
       'صرفت {p}%، باقي يوم واحد|صرفت {p}%، باقي يومان|صرفت {p}%، باقي {n} أيام|صرفت {p}%، باقي {n} يومًا',
   'Next bills': 'الفواتير القادمة',

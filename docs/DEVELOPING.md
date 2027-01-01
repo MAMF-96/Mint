@@ -114,5 +114,5 @@ Android 13 and later may block SMS or notification access for an app installed f
 - The database is protected by the lock screen and Android's storage encryption. It has no encryption of its own.
 - Receipt photos are shrunk, kept in the database and included in backups, so many photos make the file large. Taking a photo opens the phone's own camera app, so Mint has no camera permission.
 - A backup without a passphrase is plain text. Anyone with the file can read it. One with a passphrase (AES-256-GCM, PBKDF2) cannot be opened if you forget the passphrase.
-- Alerts, widgets and the weekly backup are worked out when you open Mint. Reminders reach 45 days ahead and survive a restart of the phone. A widget says "Open Mint to update" once its numbers are out of date.
+- Alerts and the weekly backup are worked out when you open Mint. Reminders reach 45 days ahead and survive a restart of the phone. `WidgetJob` in `Capture.kt` has `glanceNow` work out the widgets again after a bank message and when their day is over. If Android holds that up, a widget keeps its numbers and says from which day they are. The debug app draws every widget in `WidgetPreview.kt`.
 - Google Play restricts `READ_SMS`, `RECEIVE_SMS` and notification access. Remove them from the manifest if you publish there.

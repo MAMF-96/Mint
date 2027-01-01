@@ -28,7 +28,7 @@ import 'widgets/theme.dart';
 
 void main() => runApp(const ProviderScope(child: MintApp()));
 
-/// Started by Capture.kt, without a screen, when a bank SMS comes while the app is closed.
+/// Started by Capture.kt, without a screen, when a bank SMS comes or the widgets are out of date while the app is closed.
 @pragma('vm:entry-point')
 Future<void> smsArrived() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,7 +41,8 @@ Future<void> smsArrived() async {
     final s = AppSettings(await db.settingsDao.readSettings());
     useArabic = s.arabic;
     hideAmounts = s.amountsHidden;
-    result = await CaptureNative.answer((await channel.invokeMethod<Map>('message'))!, SettingsRepository(db));
+    final message = (await channel.invokeMethod<Map>('message'))!;
+    result = message['widgets'] == true ? {'glance': await glanceNow(db)} : await CaptureNative.answer(message, SettingsRepository(db));
   } finally {
     await db.close();
     await channel.invokeMethod('done', result);
@@ -62,7 +63,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     CaptureNative.listen(repository: () => ref.read(settingsRepoProvider), changed: () {
       final db = ref.read(dbProvider);
       db.markTablesUpdated(db.allTables);
-    });
+    }, newDay: () => ref.read(todayProvider.notifier).refresh());
     ref.listenManual(logosProvider, (_, now) => ownLogos.value = readLogos(now), fireImmediately: true);
     // Once the settings and rates have loaded.
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
@@ -145,7 +146,16 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
       await _step('shortcut', () async {
         if (await Native.takeAddRequest()) _addRequested = true;
       });
-      await _step('tab', () async => tabRequest.value = await GlanceNative.takeTab() ?? tabRequest.value);
+      await _step('tab', () async {
+        final tab = await GlanceNative.takeTab();
+        // A widget whose amounts are hidden was tapped.
+        if (tab == 'Amounts') {
+          _amountsAsked = true;
+        } else {
+          tabRequest.value = tab ?? tabRequest.value;
+        }
+      });
+      await _askAmounts();
       _openAdd();
       await _step('backup', () => ref.read(autoBackupProvider).run(DateTime.now()));
     } finally {
@@ -185,6 +195,18 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     if (t.type.isExpense || t.type.isIncome || t.type == TxType.transfer) showSheet(context, QuickEntrySheet(edit: t));
   }
 
+  bool _amountsAsked = false;
+  Future<void> _askAmounts() async {
+    final context = navigatorKey.currentContext;
+    if (!_amountsAsked || context == null || ref.read(workspaceProvider) == null) return;
+    if (ref.read(lockProvider).status != LockStatus.unlocked) return;
+    _amountsAsked = false;
+    if (ref.read(settingsProvider).widgetAmounts || !ref.read(lockProvider).hasPin) return;
+    final show = await confirm(context, 'Show amounts on widgets'.tr(),
+        'Anyone holding this phone can see them on the home screen without the PIN.'.tr(), action: 'Show');
+    if (show) await ref.read(dbProvider).settingsDao.put('widgetAmounts', 'true');
+  }
+
   bool _addRequested = false;
   void _openAdd() {
     final context = navigatorKey.currentContext;
@@ -199,7 +221,10 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     final locked = ref.watch(lockProvider.select((s) => s.status)) != LockStatus.unlocked;
     ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openAdd()));
     ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openReview()));
-    ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openTracked()));
+    ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) {
+          _openTracked();
+          _askAmounts();
+        }));
     // Keep reminders in step with every change to bills and debts.
     ref.listen(
         reminderPlanProvider,

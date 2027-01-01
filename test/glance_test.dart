@@ -22,6 +22,7 @@ import 'package:mint/repositories/ledger_repository.dart';
 import 'package:mint/repositories/settings_repository.dart';
 import 'package:mint/screens/alerts_screen.dart';
 import 'package:mint/screens/backup_screens.dart';
+import 'package:mint/services/auth_service.dart';
 import 'package:mint/services/auto_backup.dart';
 import 'package:mint/services/backup/backup_service.dart';
 import 'package:mint/services/backup/sealed.dart';
@@ -211,14 +212,56 @@ void main() {
       final daily = 3000000 ~/ daysBetween(today, period.end);
       expect(w['safe']['big'], contains(formatMoney(daily, 'EGP')));
       expect(w['safe']['bar'], 3);
-      expect([for (final r in w['bills']['rows'] as List) r[0]], ['Bill 0', 'Bill 1', 'Bill 2']);
+      expect([for (final r in w['bills']['rows'] as List) r[0]], ['Bill 0', 'Bill 1', 'Bill 2', 'Bill 3']);
       expect(w['bills']['until'], DateTime(today.year, today.month, today.day + 33).millisecondsSinceEpoch);
       // No rate for the dollar, so it is named instead of counted.
       expect(w['balance']['big'], contains('−EGP 1,000'));
       expect(w['balance']['note'], contains('USD'));
       expect(w['balance']['until'], period.end.millisecondsSinceEpoch);
-      expect(w['accounts']['rows'], hasLength(4));
+      expect(w['accounts']['rows'], hasLength(5));
+      expect((w['accounts']['rows'] as List).first[3], '💵');
       expect((w['goal']['title'], w['goal']['bar']), ('Trip', 25));
+    });
+
+    test('without a budget the dial is about the income, as on Home', () async {
+      final ws = await db.ws(), cash = await db.cash(ws), today = dayOf(DateTime.now());
+      for (final (type, amount) in [(TxType.income, 100000), (TxType.expense, 25000)]) {
+        await LedgerRepository(db).saveTxn(
+            workspaceId: ws, type: type, amount: amount, currency: 'EGP', account: cash, date: today, title: 'x', rates: egp);
+      }
+      await start(_open);
+      final safe = (last()['widgets'] as Map)['safe'] as Map;
+      expect((safe['title'], safe['bar']), ('Left from your income', 25));
+      expect(safe['big'], contains('EGP 750'));
+    });
+
+    test('are worked out without the app, and stay hidden behind a PIN', () async {
+      expect(jsonDecode((await glanceNow(db))!), contains('widgets'));
+      await AuthService().setPin('1234');
+      expect(jsonDecode((await glanceNow(db))!), isNot(contains('widgets')));
+      await db.settingsDao.put('widgetAmounts', 'true');
+      expect(jsonDecode((await glanceNow(db))!), contains('widgets'));
+    });
+
+    testWidgets('a tap on a hidden one offers to show the amounts', (tester) async {
+      messenger.setMockMethodCallHandler(const MethodChannel('mint/capture'), (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(const MethodChannel('mint/capture'), null));
+      messenger.setMockMethodCallHandler(
+          const MethodChannel('mint/glance'), (c) async => c.method == 'takeTab' ? 'Amounts' : fake(c));
+      await tester.pumpWidget(ProviderScope(overrides: [
+        dbProvider.overrideWithValue(db),
+        lockProvider.overrideWith(() => _FakeLock(const AppLock(LockStatus.unlocked, hasPin: true))),
+        reminderProvider.overrideWithValue(_FakeReminders()),
+      ], child: const MintApp()));
+      for (var i = 0; i < 20 && find.text('Show').evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show'));
+      await tester.pumpAndSettle();
+      expect(AppSettings((await tester.runAsync(db.settingsDao.readSettings))!).widgetAmounts, isTrue);
+      await tester.pumpWidget(const SizedBox());
     });
 
     test('a PIN keeps amounts off the phone until the user allows them', () async {

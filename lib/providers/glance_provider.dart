@@ -1,20 +1,27 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/brands.dart';
 import '../models/dates.dart';
+import '../models/dial.dart';
 import '../models/money.dart';
 import '../models/plans.dart';
 import '../models/reports.dart';
 import '../repositories/settings_repository.dart';
+import '../services/auth_service.dart';
 import '../services/auto_backup.dart';
 import '../services/glance_native.dart';
+import '../services/logo_service.dart';
 import '../services/reminder_service.dart';
 import '../widgets/common.dart';
+import '../widgets/theme.dart';
+import '../widgets/upcoming_tile.dart';
 import 'lock_provider.dart';
 import 'providers.dart';
 
@@ -32,19 +39,67 @@ final glanceProvider = Provider<String?>((ref) {
   ref.watch(hideAmountsProvider);
   return jsonEncode({
     'rtl': useArabic,
-    'stale': 'Open Mint to update'.tr(),
-    'hidden': 'Hidden. Tap to open Mint.'.tr(),
+    'stale': 'As of {d}. Open Mint to update'.tr({'d': shortDate(ref.watch(todayProvider))}),
+    'hidden': 'Tap to show your amounts here'.tr(),
     if (!hidden) 'widgets': _widgets(ref),
   });
 });
 
+/// The logos the user chose, by name.
+final _chosenLogos = Provider((ref) => readLogos(ref.watch(logosProvider)));
+
+/// [glanceProvider] worked out once without a screen, when Android asks for it. Null if that takes too long.
+Future<String?> glanceNow(MintDatabase db) async {
+  AppLock lock;
+  try {
+    final hasPin = await AuthService().hasPin();
+    lock = AppLock(hasPin ? LockStatus.locked : LockStatus.unlocked, hasPin: hasPin);
+  } catch (_) {
+    lock = const AppLock(LockStatus.storageError);
+  }
+  final container = ProviderContainer(
+      overrides: [dbProvider.overrideWithValue(db), lockProvider.overrideWith(() => _KnownLock(lock))]);
+  final settled = Completer<String?>();
+  Timer? quiet;
+  final limit = Timer(const Duration(seconds: 30), () => settled.complete(null));
+  try {
+    container.listen(glanceProvider, fireImmediately: true, (_, next) {
+      // The numbers load one after the other.
+      quiet?.cancel();
+      if (next != null) quiet = Timer(const Duration(seconds: 1), () => settled.isCompleted ? null : settled.complete(next));
+    });
+    return await settled.future;
+  } finally {
+    quiet?.cancel();
+    limit.cancel();
+    container.dispose();
+  }
+}
+
+class _KnownLock extends LockNotifier {
+  _KnownLock(this._lock);
+  final AppLock _lock;
+  @override
+  AppLock build() => _lock;
+}
+
 /// [from] and [until] bound the time a widget is true for: after that it says so instead.
 Map<String, Object?> _widget(String tab, String title, DateTime from, DateTime until,
-        {String? big, String? note, int? bar, int? mark, List<List<String>> rows = const []}) =>
+        {String? big, String? note, String? brief, int? bar, int? bills, int? mark, bool warning = false, List<List<Object>> rows = const []}) =>
     {
       'tab': tab, 'title': title, 'from': from.millisecondsSinceEpoch, 'until': until.millisecondsSinceEpoch, //
-      'big': ?big, 'note': ?note, 'bar': ?bar, 'mark': ?mark, 'rows': rows,
+      'big': ?big, 'note': ?note, 'brief': ?brief, 'bar': ?bar, 'bills': ?bills, 'mark': ?mark, 'warning': warning, 'rows': rows,
     };
+
+/// A line of a widget: its name, date and amount, then its picture as an emoji, a colour and a logo.
+List<Object> _row(Map<String, Uint8List> own, String name, String date, String amount, (String, Color) look) => [
+      name, date, amount, look.$1, look.$2.toARGB32(), //
+      switch ((ownLogoKey(name, own), brandOf(name))) {
+        (final key?, _) => 'data:${base64Encode(own[key]!)}',
+        (_, final brand?) => 'assets/logos/$brand.webp',
+        _ => '',
+      },
+    ];
 
 /// Keeps an amount in one piece inside Arabic text.
 String _money(int minor, String currency) => '\u2066${formatMoney(minor, currency)}\u2069';
@@ -61,6 +116,9 @@ Map<String, Object?> _widgets(Ref ref) {
   final upcoming = ref.watch(upcomingProvider);
   final balances = ref.watch(balancesProvider).value ?? const {};
   final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
+  final own = ref.watch(_chosenLogos);
+  final icons = {for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: c.icon};
+  final elapsed = (100 * (1 - daysBetween(today, period.end) / daysBetween(period.start, period.end))).round();
   DateTime dayAfter(DateTime d) => DateTime(d.year, d.month, d.day + 1);
 
   Map<String, Object?> safe() {
@@ -68,10 +126,24 @@ Map<String, Object?> _widgets(Ref ref) {
         .watch(budgetStatusProvider(period))
         .where((b) => b.budget.categoryId == null && b.budget.name == null)
         .firstOrNull;
+    final bills = billsBefore(period.end, upcoming, rates);
     if (overall == null) {
-      return _widget('Home', 'Safe to spend today'.tr(), today, period.end, note: 'Set a monthly budget in Mint'.tr());
+      // As the dial on Home does without a budget.
+      final income = dialIncome(month.income, ref.watch(summaryProvider(period.shift(-1))).income);
+      final money = moneyIn(accounts, balances, rates).money;
+      final whole = income.amount > 0 ? income.amount : month.expense + (money > 0 ? money : 0);
+      final left = income.amount > 0 ? leftOf(income, month.expense, bills) : (amount: money, title: 'Money you can use');
+      final spent = whole == 0 ? 0 : (month.expense * 100 / whole).round();
+      return _widget('Home', left.title.tr(), today, dayAfter(today),
+          big: _money(income.amount > 0 ? left.amount.abs() : left.amount, base),
+          bar: spent.clamp(0, 100),
+          bills: income.amount > 0 ? (bills * 100 / whole).round().clamp(0, 100) : 0,
+          mark: elapsed,
+          warning: left.amount < 0,
+          note: _missing(month.missingRates) ??
+              trCount(daysBetween(today, period.end), '{p}% spent, 1 day left', '{p}% spent, {n} days left', {'p': spent}));
     }
-    final free = overall.remaining - billsBefore(period.end, upcoming, rates);
+    final free = overall.remaining - bills;
     final daysLeft = daysBetween(today, period.end);
     final spent = (overall.ratio * 100).round();
     return _widget(
@@ -88,7 +160,9 @@ Map<String, Object?> _widgets(Ref ref) {
             free < 0 ? -free : safeToSpend(overall: overall, upcoming: upcoming, rates: rates, today: today, end: period.end),
             base),
         bar: spent.clamp(0, 100),
-        mark: (100 * (1 - daysLeft / daysBetween(period.start, period.end))).round(),
+        bills: overall.limit == 0 ? 0 : (bills * 100 / overall.limit).round().clamp(0, 100),
+        mark: elapsed,
+        warning: free < 0,
         note: _missing({
               ...month.missingRates,
               for (final u in upcoming)
@@ -98,7 +172,7 @@ Map<String, Object?> _widgets(Ref ref) {
   }
 
   Map<String, Object?> bills() {
-    final next = [for (final u in upcoming) if (!u.incoming && u.kind != UpcomingKind.warranty) u].take(3).toList();
+    final next = [for (final u in upcoming) if (!u.incoming && u.kind != UpcomingKind.warranty) u].take(6).toList();
     final ahead = next.where((u) => !u.date.isBefore(today)).firstOrNull;
     return _widget('Plan', 'Next bills'.tr(), today,
         // Whether the next one was paid is not known after its day.
@@ -106,11 +180,8 @@ Map<String, Object?> _widgets(Ref ref) {
         note: next.isEmpty ? 'No bills coming up'.tr() : null,
         rows: [
           for (final u in next)
-            [
-              u.title.tr(),
-              u.date.isBefore(today) ? 'Late, {d}'.tr({'d': shortDate(u.date)}) : shortDate(u.date),
-              if (u.amount > 0) _money(u.amount, u.currency),
-            ],
+            _row(own, u.title.tr(), u.date.isBefore(today) ? 'Late, {d}'.tr({'d': shortDate(u.date)}) : shortDate(u.date),
+                u.amount > 0 ? _money(u.amount, u.currency) : '', upcomingMark(u, icon: icons[u.categoryId]).look),
         ]);
   }
 
@@ -119,6 +190,7 @@ Map<String, Object?> _widgets(Ref ref) {
     return _widget('Home', 'Balance'.tr(), today, period.end,
         big: _money(cash.money, base),
         note: _missing({...cash.missing, ...month.missingRates}),
+        brief: 'Spent this month: {amount}'.tr({'amount': _money(month.expense, base)}),
         rows: [
           ['Spent this month'.tr(), '', _money(month.expense, base)],
           if (cash.owed > 0) ['You owe on cards'.tr(), '', _money(cash.owed, base)],
@@ -156,7 +228,8 @@ Map<String, Object?> _widgets(Ref ref) {
     'bills': bills(),
     'balance': balance(),
     'accounts': _widget('Wealth', 'Accounts'.tr(), today, period.end, rows: [
-      for (final a in accounts.where((a) => !a.archived).take(4)) [a.name.tr(), '', _money(balances[a.id] ?? 0, a.currency)],
+      for (final a in accounts.where((a) => !a.archived).take(8))
+        _row(own, a.name.tr(), '', _money(balances[a.id] ?? 0, a.currency), accountEmoji[a.type]!),
     ]),
     'goal': goal(),
   };

@@ -46,9 +46,7 @@ class Glance(private val activity: MainActivity, messenger: BinaryMessenger) :
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "push" -> {
-                // commit: what was hidden must be off the disk before the app goes on.
-                prefs.edit().putString(GlanceWidget.DATA, call.arguments as String).commit()
-                GlanceWidget.refreshAll(activity)
+                GlanceWidget.store(activity, call.arguments as String)
                 result.success(null)
             }
             "takeTab" -> {
