@@ -59,6 +59,7 @@ class _ShortcutStripState extends ConsumerState<ShortcutStrip> {
   Widget build(BuildContext context) {
     final all = ref.watch(templatesProvider).value ?? const <Template>[];
     final categories = {for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: c};
+    final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
     final text = Theme.of(context).textTheme;
     if (all.isEmpty) return const SizedBox.shrink();
     return SingleChildScrollView(
@@ -81,7 +82,7 @@ class _ShortcutStripState extends ConsumerState<ShortcutStrip> {
                         padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 14, 8),
                         child: Row(spacing: 10, children: [
                           transfer
-                              ? const Mark(betweenLook, size: 32)
+                              ? Mark(transferLook(accounts.where((a) => a.id == t.toAccountId).firstOrNull?.type), size: 32)
                               : Mark.category(category?.icon, size: 32, name: t.title),
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 160),

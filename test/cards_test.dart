@@ -312,6 +312,27 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('each transfer and a balance put right have their own picture', (tester) async {
+    await tester.runAsync(() async {
+      Future<int> account(String name, AccountType type) =>
+          db.into(db.accounts).insert(AccountsCompanion.insert(workspaceId: ws, name: name, type: type, currency: 'EGP'));
+      final from = await account('Main', AccountType.bank);
+      for (final (title, to) in [('Settled', await account('Visa', AccountType.card)), ('Moved', await account('Box', AccountType.cash))]) {
+        await add(TxType.expense, 5000, title: title);
+        await (db.update(db.transactions)..where((t) => t.title.equals(title))).write(TransactionsCompanion(type: const Value(TxType.transfer), accountId: Value(from), toAccountId: Value(to)));
+      }
+      await add(TxType.expense, 100, title: adjustmentTitle);
+      await (db.update(db.transactions)..where((t) => t.title.equals(adjustmentTitle))).write(const TransactionsCompanion(uncounted: Value(true)));
+    });
+    late List<Txn> all;
+    await tester.runAsync(() async => all = await txns());
+    await open(tester, Column(children: [for (final t in all) TxnTile(t)]));
+    for (final look in ['💳', '↔️', '🧮']) {
+      expect(find.text(look), findsOneWidget);
+    }
+    await close(tester);
+  });
+
   testWidgets('income linked to several expenses, at twice the text size', (tester) async {
     late Txn back;
     await tester.runAsync(() async {

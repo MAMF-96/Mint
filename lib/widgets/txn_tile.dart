@@ -24,16 +24,17 @@ class TxnTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a.name.tr()};
+    final all = ref.watch(accountsProvider).value ?? const <Account>[];
+    final accounts = {for (final a in all) a.id: a.name.tr()};
     final category =
         (ref.watch(categoriesProvider).value ?? const []).where((c) => c.id == t.categoryId && (t.type.isExpense || t.type.isIncome)).firstOrNull;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final account = accounts[t.accountId] ?? 'No account'.tr();
     final mark = switch (t.type) {
-      TxType.transfer => const Mark(betweenLook),
+      TxType.transfer => Mark(transferLook(all.where((a) => a.id == t.toAccountId).firstOrNull?.type)),
       TxType.debtIn || TxType.debtOut => Mark(const ('🤝', Color(0xFFF59E0B)), name: t.title),
-      _ when isAdjustment(t) => const Mark(('⚖️', Color(0xFF64748B))),
+      _ when isAdjustment(t) => const Mark(adjustmentLook),
       TxType.circleIn || TxType.circleOut => const Mark(circleLook),
       _ => Mark.category(category?.icon, name: t.title),
     };

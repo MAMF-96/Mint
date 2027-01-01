@@ -324,6 +324,11 @@ const moveLook = <MoneyMove, (String, Color)>{
   MoneyMove.loan: ('🤝', Color(0xFF10B981)),
 };
 
+/// A transfer between the user's own accounts, by the kind of account it went to.
+(String, Color) transferLook(AccountType? to) => to == AccountType.card ? moveLook[MoneyMove.cardPayment]! : betweenLook;
+
+/// A balance counted again and put right.
+const adjustmentLook = ('🧮', Color(0xFF0A7EA4));
 const circleLook = ('🔗', Color(0xFFF59E0B));
 const zakatLook = ('🕌', Color(0xFF10B981));
 const warrantyLook = ('🧰', Color(0xFF3B82F6));
