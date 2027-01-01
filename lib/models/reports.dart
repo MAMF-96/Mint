@@ -541,8 +541,13 @@ class Zakat {
 
 const zakatTitle = 'Zakat';
 
-/// A transaction's title on screen: zakat is stored in English.
-String shownTitle(String title) => title == zakatTitle ? title.tr() : title;
+/// A transaction's title on screen: those Mint gives itself are stored in English.
+String shownTitle(String title) => title == zakatTitle || title == adjustmentTitle ? title.tr() : title;
+
+const adjustmentTitle = 'Balance adjustment';
+
+/// Whether [t] only brought its account to the balance the user or the bank gave.
+bool isAdjustment(Txn t) => t.uncounted && t.title == adjustmentTitle;
 
 /// Expected money in every account but credit cards, for each day from [today]
 /// until [until]: known bills and income, plus everyday spending at the pace of

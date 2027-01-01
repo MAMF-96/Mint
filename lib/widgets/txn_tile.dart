@@ -33,6 +33,7 @@ class TxnTile extends ConsumerWidget {
     final mark = switch (t.type) {
       TxType.transfer => Mark(categoryEmoji['transfer']!),
       TxType.debtIn || TxType.debtOut => Mark(const ('🤝', Color(0xFFF59E0B)), name: t.title),
+      _ when isAdjustment(t) => const Mark(('⚖️', Color(0xFF64748B))),
       TxType.circleIn || TxType.circleOut => const Mark(circleLook),
       _ => Mark.category(category?.icon, name: t.title),
     };
@@ -84,7 +85,7 @@ class TxnTile extends ConsumerWidget {
                       color: Theme.of(context).colorScheme.onSurfaceVariant),
               ]),
               Text([
-                '${category?.name.tr() ?? t.type.label}${parts == 0 ? '' : ltr(' +$parts')}',
+                if (!isAdjustment(t)) '${category?.name.tr() ?? t.type.label}${parts == 0 ? '' : ltr(' +$parts')}',
                 if (links.isEmpty) ?linked,
                 ...tags,
               ].join(' · '), maxLines: linked == null && tags.isEmpty ? 1 : 2,

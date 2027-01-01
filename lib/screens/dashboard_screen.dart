@@ -249,8 +249,8 @@ class _StartSheetState extends ConsumerState<StartSheet> {
   @override
   Widget build(BuildContext context) => FormSheet(
         title: 'How much cash do you have now?'.tr(),
-        onSave: () => ref.read(ledgerProvider).correctBalance(widget.cash,
-            current: ref.read(balancesProvider).value?[widget.cash.id] ?? 0, target: readMoney(_amount, widget.cash.currency, allowZero: true)),
+        onSave: () => ref.read(ledgerProvider).moveOpening(
+            widget.cash, readMoney(_amount, widget.cash.currency, allowZero: true) - (ref.read(balancesProvider).value?[widget.cash.id] ?? 0)),
         children: [
           MoneyField(_amount, widget.cash.currency, large: true, autofocus: true),
           Text('In your pocket or at home. You can add your bank and cards after.'.tr(), style: Theme.of(context).textTheme.bodySmall),

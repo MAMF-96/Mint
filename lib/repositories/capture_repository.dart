@@ -7,14 +7,15 @@ import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/money.dart';
+import '../models/reports.dart';
 import '../services/capture.dart';
 import '../services/capture_native.dart';
 import '../services/text_parser.dart';
 import 'ledger_repository.dart';
 import 'settings_repository.dart';
 
-/// What a bank says is left in an account.
-typedef ToldBalance = ({DateTime at, int amount});
+/// What a bank says is left in an account or, when [available], to spend on a credit card.
+typedef ToldBalance = ({DateTime at, int amount, bool available});
 
 /// Rules about bank messages, payment notifications and balances told by banks.
 class CaptureRepository {
@@ -135,7 +136,7 @@ class CaptureRepository {
         final ledger = LedgerRepository(db), sent = now.type == TxType.expense;
         final same = [
           for (final x in await (db.select(db.transactions)..where((x) => x.accountId.equals(other.id))).get())
-            if (isOtherEndOf(x, now)) x,
+            if (!isAdjustment(x) && isOtherEndOf(x, now)) x,
         ];
         final end = same.where((x) => asked.contains(x.id)).firstOrNull;
         if (end != null) {
@@ -255,21 +256,61 @@ class CaptureRepository {
 
   /// How far off Mint is from the [told] balance of [accountId]. Null when they
   /// agree, or when something newer was added, so the two cannot be compared.
-  Future<({Account account, int current})?> balanceGap(int accountId, ToldBalance told) async {
+  Future<({Account account, int current, int target})?> balanceGap(int accountId, ToldBalance told, Rates rates) async {
     final account = await db.ledgerDao.account(accountId);
     final since = await db.ledgerDao
         .watchTransactions(account.workspaceId, TxFilter(accountId: accountId, from: told.at))
         .first;
     if (since.any((t) => t.date.isAfter(told.at))) return null;
     final current = (await db.ledgerDao.watchBalances(account.workspaceId).first)[accountId]!;
-    return current == told.amount ? null : (account: account, current: current);
+    final target = told.available ? told.amount - (account.creditLimit ?? 0) + await _heldOn(account, rates) : told.amount;
+    return current == target ? null : (account: account, current: current, target: target);
+  }
+
+  /// The part of the limit that installments not charged yet take.
+  Future<int> _heldOn(Account card, Rates rates) async {
+    final plans = await (db.select(db.debts)..where((d) => d.cardId.equals(card.id))).get();
+    final payments = await (db.select(db.transactions)..where((t) => t.debtId.isIn(plans.map((d) => d.id)))).get();
+    return heldOn(card, [for (final d in plans) DebtStatus(d, payments)], rates);
+  }
+
+  /// Brings each credit card in [told] to what its bank says is left to spend, and takes it
+  /// out of [told]. Those in [busy] wait: a message about them is still to be added.
+  Future<void> followLimits(Map<int, ToldBalance> told, Set<int?> busy, Rates rates) async {
+    for (final id in [for (final e in told.entries) if (e.value.available && !busy.contains(e.key)) e.key]) {
+      final at = told.remove(id)!;
+      final gap = await balanceGap(id, at, rates);
+      // More than the whole limit: the bank raised it, and Mint does not know to what.
+      if (gap == null || at.amount > gap.account.creditLimit!) continue;
+      await LedgerRepository(db).correctBalance(gap.account, current: gap.current, target: gap.target, at: at.at);
+    }
   }
 }
 
-/// The balance in the bank's message, with the account it is about. Null for a
-/// credit card, where banks tell what is left to spend.
+/// The balance in the bank's message, with the account it is about. For a credit card
+/// it is what is left to spend.
 (Account, ToldBalance)? toldBalance(SmsItem s, BankSms p, Account? account) {
+  if (account == null) return null;
+  if (account.type == AccountType.card) {
+    final left = p.available;
+    if (left == null || (account.creditLimit ?? 0) <= 0 || (left.currency ?? account.currency) != account.currency) return null;
+    // Read as hundredths, which these are not.
+    if (left.currency == null && minorUnits(account.currency) != 100) return null;
+    return (account, (at: s.date, amount: left.amount, available: true));
+  }
   final b = p.balance;
-  if (b == null || account == null || account.type == AccountType.card || account.currency != b.currency) return null;
-  return (account, (at: s.date, amount: b.amount));
+  return b == null || account.currency != b.currency ? null : (account, (at: s.date, amount: b.amount, available: false));
 }
+
+/// Keeps the newest balance of each account in [all].
+void noteBalance(Map<int, ToldBalance> all, SmsItem s, BankSms p, Account? account) {
+  if (toldBalance(s, p, account) case (final a, final told)?) {
+    if (all[a.id]?.at.isAfter(told.at) != true) all[a.id] = told;
+  }
+}
+
+/// The accounts that [waiting] messages are about.
+Set<int?> accountsOf(Iterable<Capture> waiting) => {
+      for (final c in waiting)
+        for (final x in [c, ?c.other]) ...[x.matched?.id, x.account?.id, x.to?.id],
+    };

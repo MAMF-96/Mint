@@ -16,6 +16,7 @@ import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/insight_widgets.dart';
 import '../widgets/theme.dart';
+import 'property_progress.dart';
 import 'range_report_screen.dart';
 import 'settings_screen.dart';
 import 'transactions_screen.dart';
@@ -257,6 +258,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
           if (_showFinished) for (final b in finished) dateRow(b),
         ]),
       ] else ...[
+        const PropertyProgress(),
         Section('Look back'.tr(), children: [
           for (final (icon, title, page) in const <(IconData, String, Widget)>[
             (Icons.view_week_outlined, 'Weekly review', WeekScreen()),

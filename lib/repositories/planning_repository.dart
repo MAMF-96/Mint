@@ -279,7 +279,7 @@ class PlanningRepository {
           // Each installment brings its part back when it is charged.
           final card = await db.ledgerDao.account(d.cardId!);
           final left = LedgerRepository.inCurrencyOf(card, status.remaining, d.currency, rates);
-          await ledger.correctBalance(card, current: 0, target: left);
+          await ledger.moveOpening(card, left);
           await (db.update(db.debts)..where((x) => x.id.equals(debtId))).write(DebtsCompanion(corrected: Value(left)));
         }
         return;
@@ -291,7 +291,7 @@ class PlanningRepository {
   /// Takes back [amount] of what [d] took off its card's debt.
   Future<void> _uncorrect(Debt d, int amount) async {
     if (amount == 0 || d.cardId == null) return;
-    await ledger.correctBalance(await db.ledgerDao.account(d.cardId!), current: amount, target: 0);
+    await ledger.moveOpening(await db.ledgerDao.account(d.cardId!), -amount);
     await (db.update(db.debts)..where((x) => x.id.equals(d.id))).write(DebtsCompanion(corrected: Value(d.corrected - amount)));
   }
 

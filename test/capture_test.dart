@@ -17,6 +17,7 @@ import 'package:mint/screens/settings_screen.dart';
 import 'package:mint/screens/sms_review_screen.dart';
 import 'package:mint/screens/transfer_question.dart';
 import 'package:mint/services/capture.dart';
+import 'package:mint/models/reports.dart';
 import 'package:mint/services/capture_native.dart';
 import 'package:mint/services/text_parser.dart';
 import 'package:mint/widgets/fields.dart';
@@ -933,18 +934,66 @@ void main() {
     setUp(open);
     tearDown(() => db.close());
 
-    test('is compared only when nothing newer was added, and never for a card', () async {
+    test('is compared only when nothing newer was added', () async {
       await message('EGP 100 debited from card 1122 at KFC. Available balance 5,230');
       final c = (await read()).single;
       await add(c);
       final (account, told) = toldBalance(c.sms, c.parsed, c.matched)!;
       final repo = CaptureRepository(db);
-      expect((await repo.balanceGap(account.id, told))?.current, -10000);
+      expect((await repo.balanceGap(account.id, told, egp))?.current, -10000);
       await LedgerRepository(db).correctBalance(account, current: -10000, target: told.amount);
-      expect(await repo.balanceGap(account.id, told), isNull);
+      expect(await repo.balanceGap(account.id, told, egp), isNull);
       await spend(500, at: _day.add(const Duration(hours: 1)));
-      expect(await repo.balanceGap(account.id, told), isNull);
-      expect(toldBalance(c.sms, c.parsed, visa), isNull);
+      expect(await repo.balanceGap(account.id, told, egp), isNull);
+      expect(toldBalance(c.sms, c.parsed, visa), isNull, reason: 'the message gives no limit for it');
+      expect([for (final t in await db.ledgerDao.watchTransactions(ws).first) if (isAdjustment(t)) (t.type, t.amount)], [(TxType.income, 533000)]);
+    });
+
+    test('what is left to spend on a credit card', () {
+      for (final (body, left) in [
+        ('Your credit card #5678 was charged for EGP 1234.50 at Some Shop b on 29/12/26  at 08:00. Available limit is  7000.50 and the available international limit to use is EGP 150000', (700050, null)),
+        ('EGP 100 debited from card 1234 at NOON. Available limit EGP 5,230', (523000, 'EGP')),
+        ('تم خصم 100 جنيه من بطاقة 1234 عند نون الحد المتاح 5000 جنيه', (500000, 'EGP')),
+        ('تم خصم 310 EGP من بطاقة الائتمان رقم 3344 عند BIM المتاح 5000.25EGP للمزيد اتصل', (500025, 'EGP')),
+        ('USD 10 purchase at STEAM with card 5678. Avl. limit: EGP 900', (90000, 'EGP')),
+        ('EGP 100 purchase at NOON. Your credit limit is EGP 50,000', null),
+        ('EGP 100 purchase at NOON. Available international limit EGP 50,000', null),
+        ('EGP 100 purchase at NOON. Available limit on 12/11 is EGP 50,000', null),
+        ('EGP 100 purchase at NOON. International available limit EGP 50,000', null),
+        ('EGP 100 purchase at NOON with card 5678', null),
+      ]) {
+        final a = parseBankSms(body)!.available;
+        expect(a == null ? null : (a.amount, a.currency), left, reason: body);
+      }
+    });
+
+    test('a credit card follows the limit its bank tells, with a transaction that says so', () async {
+      await db.settingsDao.put('smsImport', 'true');
+      await db.settingsDao.put('autoSmsSince', '0');
+      await (db.update(db.accounts)..where((a) => a.id.equals(visa.id))).write(const AccountsCompanion(creditLimit: Value(1000000)));
+      Future<int> run() async => SettingsRepository(db).addClear(AppSettings(await db.settingsDao.readSettings()), ws, egp);
+      Future<List<(TxType, int)>> adjusted() async =>
+          [for (final t in await db.ledgerDao.watchTransactions(ws).first) if (isAdjustment(t)) (t.type, t.amount)];
+      String buy(int amount, int left) => 'Your credit card #5678 was charged for EGP $amount at Shop$amount on 29/12/26. Available limit is $left';
+
+      await message(buy(100, 9500), at: _day);
+      expect(await run(), 1);
+      expect((await db.balance(visa), (await adjusted()).single), (-50000, (TxType.expense, 40000)), reason: 'EGP 400 was spent before');
+      // The same amount as the adjustment is still a payment of its own.
+      await message(buy(400, 9100), at: _day.add(const Duration(hours: 1)));
+      expect(await run(), 1);
+      expect((await db.balance(visa), (await adjusted()).length), (-90000, 1), reason: 'they agree');
+      await message(buy(50, 20000), at: _day.add(const Duration(hours: 2)));
+      expect(await run(), 1);
+      expect((await db.balance(visa), (await adjusted()).length), (-95000, 1), reason: 'more than the limit in Mint');
+      // Installments still to come are out of the limit, not owed yet.
+      await db.into(db.debts).insert(DebtsCompanion.insert(
+          workspaceId: ws, title: 'TV', direction: DebtDirection.owedByMe, principal: 100000, currency: 'EGP',
+          isInstallment: const Value(true), installments: const Value(10), cardId: Value(visa.id)));
+      await message(buy(10, 8040), at: _day.add(const Duration(hours: 3)));
+      expect(await run(), 1);
+      expect((await db.balance(visa), (await adjusted()).length), (-96000, 1));
+      expect(countedTxns(await db.ledgerDao.watchTransactions(ws).first, const []), hasLength(4), reason: 'adjustments are not spending');
     });
   });
 
@@ -998,7 +1047,7 @@ void main() {
       await tester.tap(find.text('Same one'));
       await settle(tester);
       expect(find.text('Same one'), findsNothing);
-      expect(await txns(tester), hasLength(2));
+      expect((await txns(tester)).where((t) => !isAdjustment(t)), hasLength(2));
       await tester.pumpWidget(const SizedBox());
     });
 

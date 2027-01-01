@@ -4,6 +4,7 @@ import '../data/db/database.dart';
 import '../models/brands.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
+import '../models/reports.dart' show isAdjustment;
 import 'text_parser.dart';
 
 /// What Mint proposes to add for a bank message, or for two messages that are
@@ -232,6 +233,7 @@ List<Capture> readCaptures({
     same == null ? told.add(c) : c.sameAsMessage = same.sms;
   }
   final result = _pair(all, apart);
+  txns = [for (final t in txns) if (!isAdjustment(t)) t];
   final paid = _withShares(txns);
   for (final c in result) {
     c.sameAs = paid.where((t) => _isSame(c, t) && !_isAnother(c, t, recorded)).firstOrNull;

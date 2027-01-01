@@ -485,7 +485,7 @@ void main() {
     await tester.runAsync(() async {
       visa = await db.ledgerDao.account(visa.id);
       expect((visa.creditLimit, await db.balance(visa)), (10000000, -3000000));
-      await ledger.correctBalance(visa, current: -3000000, target: 7000000);
+      await ledger.moveOpening(visa, 10000000);
       visa = await db.ledgerDao.account(visa.id);
     });
     await close(tester);
@@ -495,7 +495,13 @@ void main() {
     expect(find.widgetWithText(TextField, '170000'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Left to spend now'), '70000');
     await tap(tester, find.text('Save'));
-    await tester.runAsync(() async => expect(await db.balance(await db.ledgerDao.account(visa.id)), -3000000));
+    await tester.runAsync(() async {
+      expect(await db.balance(await db.ledgerDao.account(visa.id)), -3000000);
+      // Each change is written down.
+      final all = await db.ledgerDao.watchTransactions(ws).first;
+      expect([for (final t in all) (t.title, t.type, t.amount, t.uncounted)],
+          List.filled(2, ('Balance adjustment', TxType.expense, 10000000, true)));
+    });
     await close(tester);
   });
 

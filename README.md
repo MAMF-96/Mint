@@ -142,6 +142,7 @@ Choose **Month**, **Budgets** or **Reports** at the top.
 - **Budgets** for the whole month or for one category, with a warning before you go over. What is left can move to the next month.
 - **Budgets for other dates:** set a limit for a trip or a wedding, or for every week.
 - **Next 45 days:** how much money you will probably have.
+- **Home, car and belongings:** how their value moved in the last month, the last year or since you added them. It is under **Reports**.
 - A **weekly review** and a **year in review**.
 
 <br clear="right">
@@ -159,7 +160,9 @@ The first page shows your net worth, all you have (**Assets**) and all you owe (
 
 Tap **Add** to add any of them.
 
-**Credit cards:** type what you owe or what is left to spend, whichever your bank shows you. Mint tells you the last bill, what is left of it, and what goes on the next one.
+**Credit cards:** type what you owe or what is left to spend, whichever your bank shows you. Mint tells you the last bill, what is left of it, and what goes on the next one. When a bank message says what is left to spend, Mint brings the card to that amount. It needs the card's **Credit limit**, so change it in Mint if your bank raises it.
+
+**Balance adjustment:** when you change the balance of an account, or a card follows its bank, Mint adds a transaction with the difference. It is not counted as spending or income. Delete it to go back to the balance before.
 
 **Gold, a flat, a car:** open it to see what you paid, what it is worth now, what you gained or lost, and how its value changed over time.
 

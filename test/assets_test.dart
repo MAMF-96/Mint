@@ -15,6 +15,7 @@ import 'package:mint/repositories/planning_repository.dart';
 import 'package:mint/repositories/settings_repository.dart';
 import 'package:mint/screens/asset_page.dart';
 import 'package:mint/screens/asset_sheets.dart';
+import 'package:mint/screens/property_progress.dart';
 import 'package:mint/services/backup/backup_service.dart';
 import 'package:mint/widgets/charts.dart';
 import 'package:mint/widgets/common.dart';
@@ -187,6 +188,27 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('Insights shows how homes and cars moved', (tester) async {
+      await tester.runAsync(() async {
+        final id = await db.into(db.assets).insert(row(AssetKind.vehicle, 1, 60000));
+        for (final (days, price) in [(100, 50000), (10, 60000)]) {
+          await db.into(db.assetPoints).insert(AssetPointsCompanion.insert(assetId: id, date: ago(days), quantity: 1, unitPrice: price));
+        }
+        await db.into(db.assets).insert(row(AssetKind.gold, 1, 7000));
+      });
+      await tester.pumpWidget(ProviderScope(
+          overrides: [dbProvider.overrideWithValue(db)],
+          child: MaterialApp(theme: mintTheme(Brightness.light), home: const Scaffold(body: SingleChildScrollView(child: PropertyProgress())))));
+      await tester.pumpAndSettle();
+      expect(find.text('EGP 600'), findsNWidgets(2), reason: 'the total and the car, without the gold');
+      expect(find.text('+EGP 100 (+20.0%)'), findsNWidgets(2));
+      await tester.tap(find.text('All time'));
+      await tester.pumpAndSettle();
+      expect(find.text('+EGP 100 (+20.0%)'), findsNWidgets(2));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
 
     Future<void> close(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox());

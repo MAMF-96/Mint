@@ -297,10 +297,20 @@ class LedgerRepository {
     return old.id;
   }
 
-  /// Makes the current balance equal [target] without adding a transaction.
-  Future<void> correctBalance(Account a, {required int current, required int target}) =>
-      (db.update(db.accounts)..where((x) => x.id.equals(a.id)))
-          .write(AccountsCompanion(openingBalance: Value(a.openingBalance + target - current)));
+  /// Makes the current balance equal [target] with a transaction that says so. It is not
+  /// spending or income.
+  Future<void> correctBalance(Account a, {required int current, required int target, DateTime? at}) async {
+    if (target == current) return;
+    final amount = (target - current).abs();
+    await db.into(db.transactions).insert(TransactionsCompanion.insert(
+        workspaceId: a.workspaceId, type: target > current ? TxType.income : TxType.expense, amount: amount, currency: a.currency,
+        accountId: Value(a.id), accountAmount: amount, date: at ?? DateTime.now(), title: const Value(adjustmentTitle),
+        uncounted: const Value(true)));
+  }
+
+  /// Moves the balance [a] started with, for what was true from the start.
+  Future<void> moveOpening(Account a, int by) => (db.update(db.accounts)..where((x) => x.id.equals(a.id)))
+      .write(AccountsCompanion(openingBalance: Value(a.openingBalance + by)));
 
   /// Adds last-4 [digits] to those that find [a] in bank messages.
   Future<void> addDigits(Account a, String digits) => (db.update(db.accounts)..where((x) => x.id.equals(a.id)))

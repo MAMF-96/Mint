@@ -60,7 +60,8 @@ enum SmsShape { purchase, withdrawal, cardPayment, ownTransfer, other }
 
 /// [otherDigits] is the second account of a transfer, and [intoCard] says that
 /// the money went to [cardDigits]. [sure] is false when the wording leaves the
-/// kind open. [balance] is what the bank says is left.
+/// kind open. [balance] is what the bank says is left, and [available] what is left to
+/// spend on a credit card; its currency is null when the message does not say.
 /// [known] is false when only a keyword of the user says that money moved.
 typedef BankSms = ({
   int amount,
@@ -74,6 +75,7 @@ typedef BankSms = ({
   bool sure,
   bool known,
   ({int amount, String currency})? balance,
+  ({int amount, String? currency})? available,
 });
 
 final _ignore = RegExp(
@@ -211,6 +213,7 @@ BankSms? parseBankSms(String body, {CaptureKind? keyword}) {
     sure: sure,
     known: known,
     balance: _readBalance(text, amounts, amount.currency),
+    available: _readAvailable(text, amounts),
   );
 }
 
@@ -246,6 +249,28 @@ final _notBalance = RegExp(r'limit|\b(?:on|at|as of|dated|card|account|ending|du
   if (m == null || _notBalance.hasMatch(m[1]!)) return null;
   final amount = parseMoney(m[2]!, currency);
   return amount == null ? null : (amount: amount, currency: currency);
+}
+
+final _available = RegExp(
+    '(?:\\b(?:available|avail|avl|remaining)\\b\\.?\\s*(?:(?:credit|card)\\s*)?(?:limit|credit|balance)\\b|\\blimit (?:available|remaining)\\b'
+    '|(?:(?:الحد|الرصيد|رصيدك|حدك)\\s+(?:الائتمان[يى]\\s+)?)?(?<![\\u0621-\\u064A])المتاح(?![\\u0621-\\u064A]))([^\\d\\n]{0,25})($_number)(?![\\d/:-]|[.,]\\d)',
+    caseSensitive: false);
+
+/// Words that make it a part of the limit, such as what can be spent abroad.
+final _notAvailable = RegExp(r'\b(?:international|intl|abroad|cash|total|for|before)\b|دولي|خارج|نقد', caseSensitive: false);
+
+/// What is left to spend on the credit card the message is about.
+({int amount, String? currency})? _readAvailable(
+    String text, List<({int start, int end, int amount, String currency})> amounts) {
+  for (final m in _available.allMatches(text)) {
+    final before = text.substring(0, m.start), last = before.substring(before.length > 15 ? before.length - 15 : 0);
+    if (_notBalance.hasMatch(m[1]!) || _notAvailable.hasMatch(m[1]!) || _notAvailable.hasMatch(last)) continue;
+    final number = m.end - m[2]!.length;
+    if (amounts.where((a) => a.start < m.end && number < a.end).firstOrNull case final a?) return (amount: a.amount, currency: a.currency);
+    final amount = parseMoney(m[2]!, 'EGP');
+    if (amount != null) return (amount: amount, currency: null);
+  }
+  return null;
 }
 
 const _categoryKeywords = {

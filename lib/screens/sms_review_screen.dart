@@ -331,24 +331,20 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
   }
 
   void _tell(Capture c, Account? account) {
-    if (toldBalance(c.sms, c.parsed, account) case (final a, final told)?) {
-      if (_told[a.id]?.at.isAfter(told.at) != true) _told[a.id] = told;
-    }
+    noteBalance(_told, c.sms, c.parsed, account);
   }
 
-  /// Offers to correct each account whose bank tells another balance, once no
+  /// Brings credit cards to what their bank says, and offers to correct each other account whose bank tells another balance, once no
   /// message about it is waiting: those would move the balance again.
   Future<void> _offerBalances() async {
     if (_told.isEmpty) return;
     final capture = ref.read(captureProvider);
     final waiting = _read(await ref.read(dbProvider).settingsDao.watchPendingSms().first);
-    final busy = {
-      for (final c in waiting)
-        for (final x in [c, ?c.other]) ...[x.matched?.id, x.account?.id, x.to?.id],
-    };
+    final busy = accountsOf(waiting), rates = ref.read(ratesProvider);
+    await capture.followLimits(_told, busy, rates);
     for (final id in _told.keys.where((id) => !busy.contains(id)).toList()) {
       final told = _told.remove(id)!;
-      final gap = await capture.balanceGap(id, told);
+      final gap = await capture.balanceGap(id, told, rates);
       if (gap == null || !mounted) continue;
       final currency = gap.account.currency;
       if (await confirm(
@@ -359,7 +355,7 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
             'mint': formatMoney(gap.current, currency),
           }),
           action: 'Correct it'.tr())) {
-        await ref.read(ledgerProvider).correctBalance(gap.account, current: gap.current, target: told.amount);
+        await ref.read(ledgerProvider).correctBalance(gap.account, current: gap.current, target: gap.target, at: told.at);
       }
     }
   }

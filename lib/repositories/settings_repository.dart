@@ -12,11 +12,13 @@ import '../models/draft.dart';
 import '../models/dial.dart';
 import '../models/home_card.dart';
 import '../models/money.dart';
+import '../models/reports.dart';
 import '../models/payoff.dart';
 import '../models/prices.dart';
 import '../services/capture.dart';
 import '../services/native.dart';
 import '../services/text_parser.dart';
+import 'capture_repository.dart';
 import 'ledger_repository.dart';
 import 'planning_repository.dart';
 
@@ -293,7 +295,7 @@ class SettingsRepository {
       return 0;
     }
     final accounts = await db.ledgerDao.watchAccounts(ws).first;
-    final captures = readCaptures(
+    Future<List<Capture>> read() async => readCaptures(
       items: await db.settingsDao.watchPendingSms().first,
       accounts: accounts,
       rules: await db.select(db.captureRules).get(),
@@ -302,6 +304,7 @@ class SettingsRepository {
       recorded: await db.settingsDao.recordedSms(since.subtract(const Duration(days: 7))),
       guess: true,
     );
+    final captures = await read();
     final categories = await db.ledgerDao.watchCategories(ws).first;
     final oneAccount = accounts.where((a) => !a.archived && a.type != AccountType.cash).length == 1;
     var added = 0;
@@ -314,6 +317,7 @@ class SettingsRepository {
           ],
     ];
     if (clear.isEmpty) return 0;
+    final told = <int, ToldBalance>{};
     await db.transaction(() async {
       for (final (c, ask) in clear) {
         try {
@@ -323,12 +327,16 @@ class SettingsRepository {
               : await importSms(c.sms, c.parsed, c.account!, categories, rates,
                   type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms, askAccount: c.guessed ? accountKey(c) ?? '' : null)) {
             added++;
+            for (final x in [c, if (!ask) ?c.other]) {
+              if (!x.guessed) noteBalance(told, x.sms, x.parsed, x.matched ?? x.side);
+            }
           }
         } on Exception {
           // Such as a missing exchange rate: it waits, and does not hold up the others.
         }
       }
     });
+    if (told.isNotEmpty) await CaptureRepository(db).followLimits(told, accountsOf(await read()), rates);
     return added;
   }
 
@@ -360,7 +368,7 @@ class SettingsRepository {
   /// What to say about the transaction of [amount] recorded from the SMS of [date].
   Future<Arrival> _told(DateTime date, int amount) async {
     final t = await (db.select(db.transactions)
-          ..where((x) => x.date.equals(date) & x.amount.equals(amount))
+          ..where((x) => x.date.equals(date) & x.amount.equals(amount) & x.title.equals(adjustmentTitle).not())
           ..orderBy([(x) => OrderingTerm.desc(x.id)])
           ..limit(1))
         .getSingleOrNull();

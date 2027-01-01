@@ -1,4 +1,8 @@
 const arInsights = <String, String>{
+  'Year': 'السنة',
+  'All time': 'كل الفترة',
+  'Home, car and belongings': 'البيت والسيارة والممتلكات',
+  'Balance adjustment': 'تعديل الرصيد',
   // Receipt photos
   'The camera could not be opened. Choose a photo instead.': 'تعذر فتح الكاميرا. اختر صورة بدلًا من ذلك.',
   'This picture cannot be read.': 'لا يمكن قراءة هذه الصورة.',
