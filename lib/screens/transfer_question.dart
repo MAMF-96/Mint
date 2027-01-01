@@ -11,6 +11,68 @@ import 'accounts_screen.dart';
 import 'quick_entry_sheet.dart';
 import 'refund_sheets.dart';
 
+/// Asks on Home which account bank messages are about, when Mint had to guess it.
+class AccountQuestionCard extends ConsumerStatefulWidget {
+  const AccountQuestionCard({super.key});
+  @override
+  ConsumerState<AccountQuestionCard> createState() => _AccountQuestionCardState();
+}
+
+class _AccountQuestionCardState extends ConsumerState<AccountQuestionCard> {
+  bool _busy = false;
+
+  Future<void> _answer(AccountQuestion q, Account account) => guarded(context, () async {
+        setState(() => _busy = true);
+        try {
+          await ref.read(captureProvider).answerAccount([for (final t in q.txns) t.id], q.key, account, ref.read(ratesProvider));
+        } finally {
+          if (mounted) setState(() => _busy = false);
+        }
+        if (mounted) toast(context, 'Done. The next ones go to {account}.'.tr({'account': account.name.tr()}));
+      });
+
+  Future<void> _choose(AccountQuestion q) async {
+    final account = await showSheet<Account>(
+        context, _WhichAccount(title: 'Which account is it?', digits: q.key.startsWith('#') ? q.key.substring(1) : ''));
+    if (account != null && mounted) await _answer(q, account);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = ref.watch(accountQuestionsProvider).firstOrNull;
+    if (q == null) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme, t = q.txns.first;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
+            Text(
+                q.key.startsWith('#')
+                    ? 'Which account is number {digits}?'.tr({'digits': '\u2066••${q.key.substring(1)}\u2069'})
+                    : 'Which account is this from?'.tr(),
+                style: text.titleMedium),
+            Text([formatMoney(t.amount, t.currency), if (t.title.isNotEmpty) t.title, shortDate(t.date)].join(' · ')),
+            Text(
+                trCount(q.txns.length, 'Recorded in {account} for now. Choose once and Mint remembers.',
+                    '{n} payments are recorded in {account} for now. Choose once and Mint remembers.',
+                    {'account': ref.watch(accountsProvider).value?.where((a) => a.id == t.accountId).firstOrNull?.name.tr() ?? ''}),
+                style: text.bodySmall),
+            Row(spacing: 8, children: [
+              Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _choose(q), child: Text('Another one'.tr(), textAlign: TextAlign.center))),
+              Expanded(
+                  child: FilledButton(
+                      onPressed: _busy ? null : () => _answer(q, q.likely),
+                      child: Text('It is {account}'.tr({'account': q.likely.name.tr()}), textAlign: TextAlign.center))),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Asks on Home whether money in a bank message moved between the user's own
 /// accounts. One at a time, the newest first.
 class TransferQuestion extends ConsumerStatefulWidget {
@@ -120,16 +182,22 @@ class _WhatWasIt extends StatelessWidget {
 }
 
 class _WhichAccount extends ConsumerWidget {
-  const _WhichAccount({required this.about, this.likely});
-  final Txn about;
+  const _WhichAccount({this.about, this.likely, this.title, this.digits = ''});
+
+  /// The transfer whose other end is asked for, or null for the account of a bank message.
+  final Txn? about;
+  final String? title;
+
+  /// The card number of a new account.
+  final String digits;
   final Account? likely;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final came = about.type == TxType.income;
+    final came = about?.type == TxType.income;
     final open = [
       for (final a in ref.watch(accountsProvider).value ?? const <Account>[])
-        if (!a.archived && a.id != about.accountId) a,
+        if (!a.archived && a.id != about?.accountId && (about != null || a.type != AccountType.cash)) a,
     ];
     return SafeArea(
       child: SingleChildScrollView(
@@ -137,7 +205,7 @@ class _WhichAccount extends ConsumerWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-              child: Text((came ? 'Which account did it come from?' : 'Which account did it go to?').tr(), style: Theme.of(context).textTheme.headlineSmall)),
+              child: Text((title ?? (came ? 'Which account did it come from?' : 'Which account did it go to?')).tr(), style: Theme.of(context).textTheme.headlineSmall)),
           Card(
             child: Column(children: divided([
               for (final a in [...open.where((a) => a.id == likely?.id), ...open.where((a) => a.id != likely?.id)])
@@ -152,7 +220,7 @@ class _WhichAccount extends ConsumerWidget {
                   // The question is still there when it is made.
                   onTap: () {
                     Navigator.pop(context);
-                    showSheet<void>(context, const AccountSheet());
+                    showSheet<void>(context, AccountSheet(digits: digits));
                   }),
             ])),
           ),

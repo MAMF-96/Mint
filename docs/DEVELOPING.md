@@ -98,12 +98,12 @@ Two things, and both only download:
 | `USE_BIOMETRIC` | Fingerprint or face unlock |
 | `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` | Due date reminders. Off until you turn them on |
 | `READ_SMS` | Bank SMS import. Off until you turn it on |
-| `RECEIVE_SMS` | Recording clear bank messages as they arrive, and an alert without the amount or any name. Off until you turn it on |
+| `RECEIVE_SMS` | Recording clear bank messages as they arrive, and a notification that says what was recorded, whose lock screen version has no amount or name. Off until you turn on reading bank SMS |
 | Notification access (`BIND_NOTIFICATION_LISTENER_SERVICE`) | Payments that bank and wallet apps tell you about in a notification. Off until you turn it on in Mint and in Android |
 
 What each optional part keeps:
 
-- **SMS alert**: nothing of its own. When a bank message arrives, `Arrivals` in `Capture.kt` starts `smsArrived` in `main.dart` without a screen, which reads it from the inbox and records it if it is clear. The rest wait until you open Mint.
+- **SMS alert**: nothing of its own. When a bank message arrives, `Arrivals` in `Capture.kt` starts `smsArrived` in `main.dart` without a screen, which reads it from the inbox and records it if it is clear. When the inbox does not have it yet or the phone is slow, `RecordJob` tries once more seconds later. A payment whose account is not known goes to the likeliest one (`_likely` in `capture.dart`) and `AccountQuestionCard` asks on Home. The rest wait until you open Mint.
 - **Notification access**: Android lets Mint see every notification. Mint drops at once all that have no amount and no word such as "paid", and all that mention a code or password. Known SMS, chat and mail apps are never read. The rest (200 at most, 30 days at most) waits in Mint's private storage until you open the app. Turning it off deletes what is waiting. "Never read this app" blocks one app.
 
 Android 13 and later may block SMS or notification access for an app installed from an APK. Open App info for Mint, tap the menu, and choose "Allow restricted settings".

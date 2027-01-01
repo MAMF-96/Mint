@@ -16,6 +16,7 @@ class Capture {
     this.kindSure = true,
     this.accountsSure = true,
     this.sideSure = true,
+    this.guessed = false,
     this.account,
     this.to,
     this.matched,
@@ -32,6 +33,9 @@ class Capture {
 
   /// Whether [side] is known, though the other end of a transfer may not be.
   final bool sideSure;
+
+  /// Whether [side] is only the likeliest account, for Home to ask about.
+  final bool guessed;
 
   /// Where the money moved or, for a transfer, where it came from.
   final Account? account;
@@ -95,6 +99,31 @@ class Capture {
 
   /// The account the message is about, when it tells one end only.
   Account? get side => outOf ?? into;
+}
+
+/// The last 4 digits of each card or account number in what the user typed, whole numbers
+/// too. Null if one of them is too short.
+List<String>? lastFours(String typed) {
+  final result = <String>{};
+  for (final part in asciiDigits(typed).split(RegExp('[,،;/\n]'))) {
+    final groups = [for (final m in RegExp(r'\d+').allMatches(part)) m[0]!];
+    if (groups.isEmpty) continue;
+    // "1234 5678" is two cards, "1234 5678 1234 5678" is one.
+    final apart = groups.length < 4 && groups.every((g) => g.length == 4);
+    for (final n in apart ? groups : [groups.join()]) {
+      if (n.length < 4) return null;
+      result.add(n.substring(n.length - 4));
+    }
+  }
+  return [...result];
+}
+
+/// Whether [digits] can be the end of a long number that Mint 1.9.8 and before cut into
+/// fours from its start, losing the last ones: 1000123457563 was kept as 1000,1234,5756.
+bool _wasCut(Account a, String? digits) {
+  final kept = a.cardDigits.split(',');
+  return digits != null && kept.length > 1 && kept.last.length == 4 &&
+      (digits.startsWith(kept.last.substring(1)) || digits.startsWith(kept.last.substring(2)));
 }
 
 /// The account whose card digits include [digits].
@@ -168,7 +197,8 @@ BankSms? readMessage(List<CaptureRule> rules, String sender, String body,
 /// "always ignore" rule are left out. [apart] holds the keys of messages the
 /// user said are not one transfer, [asked] the transactions Home asks about.
 /// [senders] tells whose account a sender writes about, as the user chose before, and
-/// [recorded] when the messages already added came.
+/// [recorded] when the messages already added came. With [guess], a payment whose account
+/// is not known gets the likeliest one.
 List<Capture> readCaptures({
   required List<SmsItem> items,
   required List<Account> accounts,
@@ -178,12 +208,13 @@ List<Capture> readCaptures({
   Set<int> asked = const {},
   Map<String, int> senders = const {},
   Set<DateTime> recorded = const {},
+  bool guess = false,
 }) {
   final open = [for (final a in accounts) if (!a.archived) a];
   final all = [
     for (final s in items)
       if (readMessage(rules, s.sender, s.body, accounts: open, senders: senders) case final p?)
-        _propose(s, p, open, ruleFor(rules, s.sender, s.body, accounts: open, senders: senders), senders),
+        _propose(s, p, open, ruleFor(rules, s.sender, s.body, accounts: open, senders: senders), senders, guess),
   ];
   // The same payment told by SMS and by the bank's app: the SMS stays.
   for (final c in all) {
@@ -223,13 +254,49 @@ Account? _guess(String sender, String body, BankSms p, List<Account> open, Map<S
   if (senders[_senderKey(sender)] case final id?) return fits.where((a) => a.id == id).firstOrNull;
   final holder = holderOf(sender, body);
   if (holder == null) return null;
-  var own = [for (final a in fits) if (brandOf(a.name) == holder) a];
-  if (own.isEmpty && open.where((a) => a.type != AccountType.cash).length == 1) {
-    own = [for (final a in fits) if (brandOf(a.name) == null) a];
-  }
+  final all = [for (final a in open) if (a.type != AccountType.cash) a];
+  var own = [for (final a in all) if (brandOf(a.name) == holder) a];
+  if (own.isEmpty && all.length == 1) own = [for (final a in all) if (brandOf(a.name) == null) a];
   final credit = _creditCard.hasMatch(body);
   if (credit || own.length > 1) own = [for (final a in own) if ((a.type == AccountType.card) == credit) a];
-  return own.length == 1 ? own.single : null;
+  // With two at the bank, the number may be one that the user did not write in the other.
+  return own.length == 1 && fits.contains(own.single) ? own.single : null;
+}
+
+/// The likeliest account for a payment when nothing tells it for sure: one at the bank that
+/// wrote, of the right kind, the main one first.
+Account? _likely(String sender, String body, BankSms p, List<Account> open) {
+  final holder = holderOf(sender, body);
+  if (!p.known || _offer.hasMatch(body) || isPhoneService(sender, body)) return null;
+  if (p.cardDigits == null && p.balance == null && (holder == null || !_proof.hasMatch(asciiDigits(body)))) return null;
+  var fits = [for (final a in open) if (a.type != AccountType.cash) a];
+  final credit = _creditCard.hasMatch(body);
+  for (final better in <bool Function(Account)>[
+    (a) => _wasCut(a, p.cardDigits) && (brandOf(a.name) ?? holder) == (holder ?? brandOf(a.name)),
+    (a) => holder == null || (brandOf(a.name) ?? holder) == holder,
+    if (credit) (a) => a.type == AccountType.card,
+    (a) => brandOf(a.name) == holder,
+    (a) => (a.type == AccountType.card) == credit,
+    (a) => a.cardDigits.trim().isEmpty,
+    (a) => a.isDefault,
+  ]) {
+    final some = [for (final a in fits) if (better(a)) a];
+    if (some.isNotEmpty) fits = some;
+  }
+  return fits.firstOrNull;
+}
+
+/// What tells the account of messages like [c]: "#" and the card number in it, else "@" and its
+/// sender. Null when neither does.
+String? accountKey(Capture c) {
+  if (c.sms.app != null || isPhoneService(c.sms.sender, c.sms.body)) return null;
+  final digits = c.parsed.cardDigits;
+  if (digits == null) return '@${senderKey(c.sms)}';
+  // A transfer can name the account of who got the money, so there it has to say "your account".
+  final mine = !saysTransfer(c.sms.body) ||
+      RegExp('(?:your|حساب(?:ك|كم)|بطاقت(?:ك|كم)|محفظت(?:ك|كم))(?:(?!\\bto\\b|إلى|الى)[^.\n]){0,40}$digits', caseSensitive: false)
+          .hasMatch(asciiDigits(c.sms.body));
+  return mine ? '#$digits' : null;
 }
 
 final _creditCard = RegExp(r'credit card|[إا]?ئتمان', caseSensitive: false);
@@ -244,15 +311,19 @@ final _proof = RegExp(
     r'|\b(?:was|were|has been|is) (?:successfully )?(?:debited|charged|credited|deducted|withdrawn)\b|(?<![\u0621-\u064A])تم (?:خصم|سحب|[إا]يداع|[إا]ضافة|شراء)', caseSensitive: false);
 final _offer = RegExp(r'%|٪|\boffer|\bdiscount|\bwin\b|\bup to\b|(?<![\u0621-\u064A])(?:عرض|عروض|العرض|اكسب|اشترك|حتى)(?![\u0621-\u064A])', caseSensitive: false);
 
-Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Map<String, int> senders) {
+Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Map<String, int> senders, bool guessing) {
   final firsts = _matches(open, p.cardDigits), seconds = _matches(open, p.otherDigits);
   Account? byId(int? id) => open.where((a) => a.id == id).firstOrNull;
   // The account that the user's word is for tells it as well as the sender does.
   final told = firsts.isEmpty && seconds.isEmpty ? _guess(s.sender, s.body, p, open, senders) : null;
   final guess = told ?? (firsts.isEmpty && seconds.isEmpty ? byId(rule?.onlyAccountId) : null);
+  final likely = guessing && guess == null && firsts.isEmpty && seconds.isEmpty && byId(rule?.accountId) == null
+      ? _likely(s.sender, s.body, p, open)
+      : null;
   // Another account at the same bank may just not have the word.
   final alone = guess == null || told != null || _aboutWhich(s.sender, s.body, open, senders).length == 1;
-  final first = firsts.firstOrNull ?? guess, second = seconds.where((a) => a.id != first?.id).firstOrNull;
+  final guessed = likely != null || guessing && !alone;
+  final first = firsts.firstOrNull ?? guess ?? likely, second = seconds.where((a) => a.id != first?.id).firstOrNull;
   // Two of the user's own accounts: whatever it is called, the money stayed.
   final bothMine = first != null && second != null && p.shape != SmsShape.purchase;
   final kind = rule?.kind ??
@@ -262,7 +333,7 @@ Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Ma
         _ => p.isIncome ? CaptureKind.income : CaptureKind.expense,
       };
   final matched = first ?? second;
-  var sure = alone && firsts.length < 2 && seconds.length < 2 &&
+  var sure = (alone || guessed) && firsts.length < 2 && seconds.length < 2 &&
       (guess == null || !_offer.hasMatch(s.body) && (p.cardDigits != null || p.balance != null || _proof.hasMatch(asciiDigits(s.body))));
   final matchedSure = sure;
   Account? from = matched, to;
@@ -301,7 +372,8 @@ Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Ma
     sideSure: sure || matchedSure && matched != null && (from ?? to)?.id == matched.id,
     account: from,
     to: to,
-    matched: guess == null ? matched : null,
+    matched: guess == null && likely == null ? matched : null,
+    guessed: guessed,
     categoryId: rule?.categoryId,
   );
 }
@@ -310,7 +382,7 @@ Capture _propose(SmsItem s, BankSms p, List<Account> open, CaptureRule? rule, Ma
 /// about it reaching another, at most a day apart.
 List<Capture> _pair(List<Capture> all, Set<String> apart) {
   bool fits(Capture c) =>
-      c.sameAsMessage == null && !apart.contains(c.sms.key) && !(c.kindFromRule && !c.isTransfer) && c.parsed.shape != SmsShape.purchase;
+      c.sameAsMessage == null && !c.guessed && !apart.contains(c.sms.key) && !(c.kindFromRule && !c.isTransfer) && c.parsed.shape != SmsShape.purchase;
   final outs = [for (final c in all) if (fits(c) && c.outOf != null && c.into == null) c];
   final ins = [for (final c in all) if (fits(c) && c.into != null && c.outOf == null) c];
   Duration apartBy(Capture a, Capture b) => a.sms.date.difference(b.sms.date).abs();
@@ -416,7 +488,7 @@ bool _isSame(Capture c, Txn t) {
       (t.amount == c.parsed.amount && t.currency == c.parsed.currency) ||
       (a?.currency == c.parsed.currency && moved == c.parsed.amount);
   final out = c.outOf, into = c.into;
-  if (out == null && into == null) {
+  if (c.guessed || out == null && into == null) {
     // The account is not known, so any will do.
     return amount(null, null) && t.type != TxType.transfer && t.type.isOut == !c.parsed.isIncome;
   }

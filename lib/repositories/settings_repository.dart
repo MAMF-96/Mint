@@ -107,8 +107,11 @@ class AppSettings {
   /// Why the last automatic backup failed. Null after one that worked.
   String? get autoBackupError => switch (_v['autoBackupError']) { null || '' => null, final e => e };
 
-  /// Tell the user when a bank SMS arrives. Needs [smsImport].
-  bool get liveSms => _v['liveSms'] == 'true';
+  /// Tell the user when a bank SMS arrives or is recorded. Needs [smsImport]. On with [autoSms]
+  /// until the user says no, here or to Android.
+  bool get liveSms => alertsUnasked ? autoSms : _v['liveSms'] == 'true';
+  bool get alertsUnasked => _v['liveSms'] == null;
+  bool get amountsHidden => _v['hideAmounts'] == 'true';
   bool get notificationImport => _v['notificationImport'] == 'true';
 
   /// Names by package of the apps whose notifications are never read.
@@ -138,6 +141,14 @@ class AppSettings {
   /// The payments of zakat for the year that is not closed yet.
   /// Transactions that may be one end of a transfer between the user's accounts: see TransferQuestion.
   Set<int> get askTransfers => {for (final id in (_v['askTransfers'] ?? '').split(',')) ?int.tryParse(id)};
+
+  /// Transactions from bank messages that were put in the likeliest account, by id, with that
+  /// account and what tells the right one: see accountKey.
+  Map<int, ({int account, String key})> get askAccounts => {
+        for (final MapEntry(:key, :value) in (jsonDecode(_v['askAccounts'] ?? '{}') as Map).entries)
+          int.parse(key as String): (account: (value as List)[0] as int, key: value[1] as String),
+      };
+
   /// Repeats the user does not want to be asked about: see [repeatKey].
   Set<String> get notRepeats => {...?(jsonDecode(_v['notRepeats'] ?? 'null') as List?)?.cast<String>()};
 
@@ -176,8 +187,11 @@ class AppSettings {
       };
 }
 
-/// What became of an SMS that just came.
-enum Arrived { added, waiting, nothing }
+/// What became of an SMS that just came. [late] is one that the inbox does not have yet.
+enum Arrived { added, waiting, nothing, late }
+
+/// With the title and text of the notification about what was added.
+typedef Arrival = ({Arrived outcome, String title, String text});
 
 class SettingsRepository {
   SettingsRepository(this.db);
@@ -252,7 +266,8 @@ class SettingsRepository {
   }
 
   /// Records each new message that leaves no doubt, and money sent or received,
-  /// for which Home asks about the other end. The rest wait for the user. Returns how many.
+  /// for which Home asks about the other end. One whose account is not known goes to the
+  /// likeliest, and Home asks that too. The rest wait for the user. Returns how many.
   Future<int> addClear(AppSettings s, int ws, Rates rates) async {
     if (!s.smsImport || !s.autoSms) return 0;
     final since = s.autoSmsSince;
@@ -269,6 +284,7 @@ class SettingsRepository {
       txns: await db.ledgerDao.watchTransactions(ws, TxFilter(from: since.subtract(const Duration(days: 7)))).first,
       senders: s.smsSenders,
       recorded: await db.settingsDao.recordedSms(since.subtract(const Duration(days: 7))),
+      guess: true,
     );
     final categories = await db.ledgerDao.watchCategories(ws).first;
     final oneAccount = accounts.where((a) => !a.archived && a.type != AccountType.cash).length == 1;
@@ -287,51 +303,75 @@ class SettingsRepository {
         try {
           if (ask
               ? await importSms(c.sms, c.parsed, c.side!, categories, rates,
-                  type: c.outOf == null ? TxType.income : TxType.expense, categoryId: c.categoryId, ask: true)
+                  type: c.outOf == null ? TxType.income : TxType.expense, categoryId: c.categoryId, ask: true, askAccount: c.guessed ? accountKey(c) ?? '' : null)
               : await importSms(c.sms, c.parsed, c.account!, categories, rates,
-                  type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms)) {
+                  type: c.type, to: c.to, categoryId: c.categoryId, other: c.other?.sms, askAccount: c.guessed ? accountKey(c) ?? '' : null)) {
             added++;
           }
-        } on RuleException {
-          // Such as a missing exchange rate: it waits with the others.
+        } on Exception {
+          // Such as a missing exchange rate: it waits, and does not hold up the others.
         }
       }
     });
     return added;
   }
 
-  /// Handles the SMS with this [body], which arrived just now. Says whether it was
-  /// recorded, waits for the user, or is nothing to tell about.
-  Future<Arrived> recordArrived(String body, {Duration wait = const Duration(milliseconds: 700)}) async {
+  /// Handles the SMS with this [body], which arrived in the last [minutes]. Says what became of it.
+  Future<Arrival> recordArrived(String body, {int minutes = 1, Duration wait = const Duration(milliseconds: 700)}) async {
+    Arrival only(Arrived outcome) => (outcome: outcome, title: '', text: '');
     final s = AppSettings(await db.settingsDao.readSettings());
-    if (!s.smsImport || !s.autoSms) return Arrived.waiting;
-    if (parseBankSms(body, keyword: CaptureKind.expense) == null) return Arrived.nothing;
+    if (!s.smsImport || !s.autoSms) return only(Arrived.waiting);
+    if (parseBankSms(body, keyword: CaptureKind.expense) == null) return only(Arrived.nothing);
     String plain(String t) => t.replaceAll(RegExp(r'\s+'), ' ').trim();
     // The phone's SMS app may still be saving it. An older one with the same words is another message.
     for (var i = 0; i < 8; i++) {
       if (i > 0) await Future<void>.delayed(wait);
       final now = DateTime.now();
-      final found = (await Native.readSms(now.subtract(const Duration(minutes: 1)))).where((m) => plain(m.body) == plain(body)).lastOrNull;
+      final found = (await Native.readSms(now.subtract(Duration(minutes: minutes)))).where((m) => plain(m.body) == plain(body)).lastOrNull;
       if (found == null) continue;
       await scanSms(s, now);
       final ws = await db.ledgerDao.watchWorkspace().first;
       await addClear(s, ws.id, Rates(s.baseCurrency, await db.settingsDao.watchRates().first));
       final row = await (db.select(db.smsItems)..where((x) => x.key.equals(_key(found)))).getSingleOrNull();
       return switch (row?.status) {
-        SmsStatus.imported => Arrived.added,
-        SmsStatus.pending => Arrived.waiting,
-        _ => Arrived.nothing,
+        SmsStatus.imported => await _told(found.date, parseBankSms(body, keyword: CaptureKind.expense)!.amount),
+        SmsStatus.pending => only(Arrived.waiting),
+        _ => only(Arrived.nothing),
       };
     }
-    return Arrived.waiting;
+    return only(Arrived.late);
+  }
+
+  /// What to say about the transaction of [amount] recorded from the SMS of [date].
+  Future<Arrival> _told(DateTime date, int amount) async {
+    final t = await (db.select(db.transactions)
+          ..where((x) => x.date.equals(date) & x.amount.equals(amount))
+          ..orderBy([(x) => OrderingTerm.desc(x.id)])
+          ..limit(1))
+        .getSingleOrNull();
+    final account = t?.accountId == null ? null : await db.ledgerDao.account(t!.accountId!);
+    // The other message of the same transfer may have been recorded in its place.
+    if (t == null) return (outcome: Arrived.added, title: 'Mint recorded a bank message'.tr(), text: 'Tap to open Mint.'.tr());
+    final s = AppSettings(await db.settingsDao.readSettings());
+    return (
+      outcome: Arrived.added,
+      title: [
+        formatMoney(t.type.isOut ? -t.amount : t.amount, t.currency, sign: true),
+        if (t.title.isNotEmpty) t.title else t.type.label.tr(),
+      ].join(' · '),
+      text: s.askAccounts.containsKey(t.id)
+          ? 'Which account is it? Tap to choose.'.tr()
+          : 'Recorded in {account}.'.tr({'account': account?.name.tr() ?? ''}),
+    );
   }
 
   /// Adds the transaction in a bank message, unless the message was already
   /// imported or ignored. Without a [type] the message decides. [other] is the
   /// message about the receiving end of a transfer. With [ask], Home asks whether
-  /// its other end is another account of the user. False if nothing was added.
+  /// its other end is another account of the user, and with [askAccount] whether [account]
+  /// is the right one. False if nothing was added.
   Future<bool> importSms(SmsItem s, BankSms p, Account account, List<Category> categories, Rates rates,
-      {TxType? type, Account? to, int? categoryId, SmsItem? other, bool ask = false}) {
+      {TxType? type, Account? to, int? categoryId, SmsItem? other, bool ask = false, String? askAccount}) {
     final kind = type ?? (p.isIncome ? TxType.income : TxType.expense);
     final ledger = LedgerRepository(db);
     return db.transaction(() async {
@@ -354,6 +394,7 @@ class SettingsRepository {
         rates: rates,
       );
       await PlanningRepository(db, ledger).settleBill(id);
+      if (askAccount != null) await db.settingsDao.changeAskAccounts((asked) => asked['$id'] = [account.id, askAccount]);
       if (ask) await db.settingsDao.changeAskTransfers((ids) => ids..add(id));
       return true;
     });

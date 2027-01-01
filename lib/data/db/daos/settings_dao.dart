@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../services/text_parser.dart';
@@ -23,6 +25,14 @@ class SettingsDao extends DatabaseAccessor<MintDatabase> with _$SettingsDaoMixin
         final row = await (select(settings)..where((s) => s.key.equals('askTransfers'))).getSingleOrNull();
         final ids = {for (final id in (row?.value ?? '').split(',')) ?int.tryParse(id)};
         await put('askTransfers', change(ids).join(','));
+      });
+
+  /// The same for `askAccounts`: see AppSettings.askAccounts.
+  Future<void> changeAskAccounts(void Function(Map<String, dynamic>) change) => transaction(() async {
+        final row = await (select(settings)..where((s) => s.key.equals('askAccounts'))).getSingleOrNull();
+        final asked = jsonDecode(row?.value ?? '{}') as Map<String, dynamic>;
+        change(asked);
+        await put('askAccounts', jsonEncode(asked));
       });
 
   Stream<Map<String, double>> watchRates() =>

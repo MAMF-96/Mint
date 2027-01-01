@@ -90,7 +90,8 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
               for (final d in {
                 for (final c in captures)
                   for (final x in [c, ?c.other])
-                    if (x.parsed.cardDigits case final d? when matchAccount(_accounts, d) == null) d,
+                    if (accountKey(x) case final k? when k.startsWith('#') && matchAccount(_accounts, k.substring(1)) == null)
+                      k.substring(1),
               })
                 Notice(
                     icon: Icons.credit_card,

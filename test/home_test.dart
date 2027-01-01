@@ -310,7 +310,7 @@ void main() {
       has('Goals', ['Trip', '0%']);
       has('Subscriptions', ['EGP 8.33', 'EGP 100']);
       has('This month at a glance', ['EGP 40', 'EGP 600', 'You saved 60% of your income.']);
-      has('Next income', ['Pay', '25 Mar 2027 · 15 days left', 'EGP 900']);
+      has('Next income', ['Pay', '${shortDate(DateTime(2027, 3, 25))} · 15 days left', 'EGP 900']);
       has('What you own', ['EGP 0', 'EGP 70,000']);
       await tap(tester, inSection('Next income', find.text('Pay')));
       expect(find.text('Your income'), findsOneWidget);

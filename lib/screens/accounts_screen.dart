@@ -12,6 +12,7 @@ import '../models/money.dart';
 import '../models/reports.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
+import '../services/capture.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
@@ -764,8 +765,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
       throw RuleException('The interest is between 0 and 100 percent a year.'.tr());
     }
     if (statementDay != null && day == null) throw RuleException('Enter the due day too.'.tr());
-    final digits = RegExp(r'\d{4}').allMatches(asciiDigits(_digits.text)).map((m) => m[0]!).join(',');
-    if (digits.isEmpty && _digits.text.trim().isNotEmpty) throw RuleException('Enter the last 4 digits of each card.'.tr());
+    final digits = lastFours(_digits.text)?.join(',');
+    if (digits == null || digits.isEmpty && _digits.text.trim().isNotEmpty) throw RuleException('Enter the last 4 digits of each card.'.tr());
     final bill = a == null && statementDay != null && _bill.text.trim().isNotEmpty
         ? readMoney(_bill, _currency, allowZero: true)
         : null;
@@ -872,8 +873,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
               ],
           ],
           if (_type != AccountType.cash) ...[
-            TextInput(_digits, 'Card or account last 4 digits'.tr(), hint: '1234, 5678', keyboard: TextInputType.text),
-            Text('Optional. They tell Mint which account a bank message is about.'.tr(), style: Theme.of(context).textTheme.bodySmall),
+            TextInput(_digits, 'Last 4 digits of the card and the account'.tr(), hint: '1234, 5678', keyboard: TextInputType.text),
+            Text('They tell Mint which account a bank message is about. Banks write the card number in some messages and the account number in others, so add both.'.tr(), style: Theme.of(context).textTheme.bodySmall),
           ],
           MoreOptions(open: a != null && _excluded, children: [
             SwitchListTile(

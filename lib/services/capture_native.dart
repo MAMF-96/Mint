@@ -25,14 +25,20 @@ abstract final class CaptureNative {
         'channel': 'Bank messages'.tr(),
       });
 
-  /// Calls [arrived] with the text of a bank SMS that comes while the app is alive, and
+  /// Calls [arrived] with the text of a bank SMS that came within some minutes while the app is alive, and
   /// [changed] after one was recorded while it was not.
-  static void listen({required Future<Arrived> Function(String body) arrived, required void Function() changed}) =>
+  static void listen({required Future<Arrival> Function(String body, int minutes) arrived, required void Function() changed}) =>
       _channel.setMethodCallHandler((call) async {
-        if (call.method == 'arrived') return (await arrived(call.arguments as String)).name;
+        if (call.method == 'arrived') return await answer(call.arguments as Map, arrived);
         if (call.method == 'changed') changed();
         return null;
       });
+
+  /// What [arrived] made of a message from Capture.kt, in the form it reads.
+  static Future<Map<String, String>> answer(Map message, Future<Arrival> Function(String body, int minutes) arrived) async {
+    final a = await arrived(message['text'] as String, message['minutes'] as int);
+    return {'outcome': a.outcome.name, 'title': a.title, 'text': a.text};
+  }
 
   /// Asks to be told when an SMS arrives. False when the user refuses.
   static Future<bool> requestLiveSms() async => await _channel.invokeMethod<bool>('requestLiveSms') ?? false;

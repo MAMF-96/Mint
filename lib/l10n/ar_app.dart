@@ -348,4 +348,19 @@ const arApp = <String, String>{
       'جاءت هذه من إجاباتك، أو من قبل أن يكون للكلمات حساب. اضغط على كلمة لتحدد حسابها.',
   'Only in messages about': 'فقط في رسائل حساب',
   'Every account': 'كل الحسابات',
+  'Last 4 digits of the card and the account': 'آخر 4 أرقام من البطاقة ومن الحساب',
+  'They tell Mint which account a bank message is about. Banks write the card number in some messages and the account number in others, so add both.':
+      'تعرف بها Mint الحساب الذي تخصه رسالة البنك. تكتب البنوك رقم البطاقة في بعض الرسائل ورقم الحساب في غيرها، فأضف الاثنين.',
+  'Which account is number {digits}?': 'رقم {digits} يخص أي حساب؟',
+  'Which account is this from?': 'هذه الرسالة تخص أي حساب؟',
+  'Which account is it?': 'أي حساب هو؟',
+  'Another one': 'حساب آخر',
+  'It is {account}': 'هو {account}',
+  'Done. The next ones go to {account}.': 'تم. الرسائل القادمة تذهب إلى {account}.',
+  '{n} payments are recorded in {account} for now. Choose once and Mint remembers.':
+      'سُجّلت في {account} مؤقتًا. اختر مرة واحدة وسيتذكرها Mint.|سُجّلت معاملتان في {account} مؤقتًا. اختر مرة واحدة وسيتذكرها Mint.|سُجّلت {n} معاملات في {account} مؤقتًا. اختر مرة واحدة وسيتذكرها Mint.|سُجّلت {n} معاملة في {account} مؤقتًا. اختر مرة واحدة وسيتذكرها Mint.',
+  'With the amount, the shop and the account. A locked phone that hides private notifications shows none of them.':
+      'بالمبلغ والمتجر والحساب. وإذا كان هاتفك يخفي الإشعارات الخاصة وهو مقفل، فلن يظهر شيء منها.',
+  'Recorded in {account}.': 'سُجّلت في {account}.',
+  'Which account is it? Tap to choose.': 'تخص أي حساب؟ اضغط للاختيار.',
 };

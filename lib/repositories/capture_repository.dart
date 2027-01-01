@@ -6,7 +6,6 @@ import 'package:drift/drift.dart';
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
-import '../models/brands.dart';
 import '../models/money.dart';
 import '../services/capture.dart';
 import '../services/capture_native.dart';
@@ -80,25 +79,42 @@ class CaptureRepository {
   /// card number in it, else by its sender. Returns what was learned, or null.
   Future<String?> learnAccount(Capture c, Account account) async {
     if (c.sms.app != null || c.matched != null || c.kindFromRule || account.type == AccountType.cash) return null;
-    if (isPhoneService(c.sms.sender, c.sms.body)) return null;
-    final digits = c.parsed.cardDigits;
-    if (digits != null) {
-      // A transfer can name the account of who got the money, so there it has to say "your account".
-      if (saysTransfer(c.sms.body) &&
-          !RegExp('(?:your|حساب(?:ك|كم)|بطاقت(?:ك|كم)|محفظت(?:ك|كم))(?:(?!\\bto\\b|إلى|الى)[^.\n]){0,40}$digits', caseSensitive: false)
-              .hasMatch(asciiDigits(c.sms.body))) {
-        return null;
-      }
-      await LedgerRepository(db).addDigits(await db.ledgerDao.account(account.id), digits);
-      return digits;
-    }
-    final senders = AppSettings(await db.settingsDao.readSettings()).smsSenders;
-    final key = senderKey(c.sms);
-    if (senders[key] == account.id) return null;
-    // One that writes about two accounts tells nothing: 0 is no account.
-    await db.settingsDao.put('smsSenders', jsonEncode({...senders, key: senders.containsKey(key) ? 0 : account.id}));
-    return senders.containsKey(key) ? null : c.sms.sender.trim();
+    return switch (accountKey(c)) {
+      null => null,
+      final key => await _learn(key, account) ? (c.parsed.cardDigits ?? c.sms.sender.trim()) : null,
+    };
   }
+
+  /// Remembers that an [accountKey] is about [account]. False if that told nothing new.
+  Future<bool> _learn(String key, Account account) async {
+    final name = key.substring(1);
+    if (key.startsWith('#')) {
+      await LedgerRepository(db).addDigits(await db.ledgerDao.account(account.id), name);
+      return true;
+    }
+    final row = await (db.select(db.settings)..where((s) => s.key.equals('smsSenders'))).getSingleOrNull();
+    final senders = AppSettings({'smsSenders': ?row?.value}).smsSenders;
+    if (senders[name] == account.id) return false;
+    // One that writes about two accounts tells nothing: 0 is no account.
+    await db.settingsDao.put('smsSenders', jsonEncode({...senders, name: senders.containsKey(name) ? 0 : account.id}));
+    return !senders.containsKey(name);
+  }
+
+  /// Says that [txns], which Mint put in the likeliest account, are about [account].
+  /// Messages like them go there from now on.
+  Future<void> answerAccount(Iterable<int> txns, String key, Account account, Rates rates) => db.transaction(() async {
+        final ledger = LedgerRepository(db);
+        for (final id in txns) {
+          final t = await (db.select(db.transactions)..where((x) => x.id.equals(id))).getSingleOrNull();
+          if (t == null || t.accountId == account.id) continue;
+          await ledger.saveTxn(
+              id: id, workspaceId: t.workspaceId, type: t.type, amount: t.amount, currency: t.currency, account: account,
+              toAccount: t.toAccountId == null ? null : await db.ledgerDao.account(t.toAccountId!), toAmount: t.toAmount,
+              categoryId: t.categoryId, date: t.date, title: t.title, note: t.note, rates: rates);
+        }
+        if (key.isNotEmpty) await _learn(key, account);
+        await db.settingsDao.changeAskAccounts((asked) => asked.removeWhere((id, _) => txns.contains(int.parse(id))));
+      });
 
   // Transfers
 

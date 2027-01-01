@@ -325,7 +325,6 @@ const arMoney = <String, String>{
   'Credit card': 'بطاقة ائتمان',
   'Credit limit': 'الحد الائتماني',
   'Due day': 'يوم السداد',
-  'Card or account last 4 digits': 'آخر 4 أرقام من البطاقة أو الحساب',
   'The due day is between 1 and 31.': 'يوم السداد بين 1 و31.',
   'Enter the last 4 digits of each card.': 'اكتب آخر 4 أرقام من كل بطاقة.',
   'This account has transactions, so its currency cannot change.': 'هذا الحساب به معاملات، فلا يمكن تغيير عملته.',

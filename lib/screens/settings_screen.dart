@@ -230,6 +230,7 @@ class SettingsScreen extends ConsumerWidget {
             }
             if (on) await ref.read(lockProvider.notifier).whileAway(CaptureNative.requestLiveSms);
             await ref.read(captureProvider).setSmsImport(on);
+            if (on) await askForAlerts(ref);
             if (on) {
               final n = await ref.read(settingsRepoProvider).scanSms(ref.read(settingsProvider), DateTime.now());
               if (!context.mounted) return;
@@ -252,7 +253,7 @@ class SettingsScreen extends ConsumerWidget {
           SwitchListTile(
             secondary: const Icon(Icons.mark_chat_unread_outlined),
             title: Text('Tell me when a bank SMS arrives'.tr()),
-            subtitle: _SwitchNote('A notification without the amount or any name.'.tr(),
+            subtitle: _SwitchNote('With the amount, the shop and the account. A locked phone that hides private notifications shows none of them.'.tr(),
                 on: s.liveSms,
                 allowed: () async =>
                     await CaptureNative.hasLiveSms() && await ref.read(reminderProvider).hasPermission()),

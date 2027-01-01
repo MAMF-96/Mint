@@ -139,6 +139,10 @@
             </intent-filter>
         </receiver>
         <service
+            android:name=".RecordJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
             android:name=".PaymentListener"
             android:enabled="false"
             android:exported="false"

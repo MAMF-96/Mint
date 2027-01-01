@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/db/database.dart';
 import 'l10n/tr.dart';
+import 'models/money.dart';
 import 'providers/glance_provider.dart';
 import 'providers/lock_provider.dart';
 import 'providers/providers.dart';
@@ -31,13 +32,18 @@ Future<void> smsArrived() async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
   const channel = MethodChannel('mint/arrived');
-  var result = Arrived.waiting;
+  Map<String, String>? result;
   final db = MintDatabase();
   try {
-    result = await SettingsRepository(db).recordArrived((await channel.invokeMethod<String>('text'))!);
+    // For the text of the notification. The app does this in providers.dart.
+    final s = AppSettings(await db.settingsDao.readSettings());
+    useArabic = s.arabic;
+    hideAmounts = s.amountsHidden;
+    result = await CaptureNative.answer((await channel.invokeMethod<Map>('message'))!,
+        (body, minutes) => SettingsRepository(db).recordArrived(body, minutes: minutes));
   } finally {
     await db.close();
-    await channel.invokeMethod('done', result.name);
+    await channel.invokeMethod('done', result);
   }
 }
 
@@ -52,7 +58,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    CaptureNative.listen(arrived: (body) => ref.read(settingsRepoProvider).recordArrived(body), changed: () {
+    CaptureNative.listen(arrived: (body, minutes) => ref.read(settingsRepoProvider).recordArrived(body, minutes: minutes), changed: () {
       final db = ref.read(dbProvider);
       db.markTablesUpdated(db.allTables);
     });
@@ -107,6 +113,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
       });
       final settings = ref.read(settingsProvider);
       if (settings.smsImport) {
+        await _step('alerts', () => askForAlerts(ref));
         // With SMS allowed already, Android grants this without a question. It lets Mint record while closed.
         await _step('live messages', () async {
           if (_askedLive || !settings.autoSms || !await Native.hasSmsPermission() || await CaptureNative.hasLiveSms()) return;

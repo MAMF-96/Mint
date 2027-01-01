@@ -228,7 +228,7 @@ void main() {
       await message('Your salary of EGP 9000 was credited to account 1122');
       await message('EGP 700 withdrawn from your account 1122'); // Home asks what it was.
       await message(body.replaceAll('1000', '300'), app: 'com.bank'); // Any app can post one.
-      await message('EGP 80 purchase at KFC with card 9999'); // No such account.
+      await message('EGP 80 purchase at KFC with card 9999'); // No such account: in the likeliest, and Home asks.
       // Recorded, and Home asks about the other end.
       await message('InstaPay: You have sent EGP 500 to AHMED ALI from your account 1122');
       await message('EGP 600 was credited to your account 3344');
@@ -241,10 +241,12 @@ void main() {
       await db.settingsDao.put('autoSmsSince', '');
       expect(await run(), 0, reason: 'turned off');
       await db.settingsDao.put('autoSmsSince', '${_day.subtract(const Duration(hours: 1)).millisecondsSinceEpoch}');
-      expect(await run(), 6);
+      expect(await run(), 7);
       expect(await run(), 0);
-      expect((await db.balance(bank), await db.balance(cash)), (900000 - 100000 - 25000 - 70000 - 50000, 100000));
-      expect(await db.settingsDao.watchPendingSms().first, hasLength(6));
+      final guessed = AppSettings(await db.settingsDao.readSettings()).askAccounts.values.single;
+      expect(guessed.key, '#9999');
+      expect((await db.balance(bank), await db.balance(cash)), (900000 - 100000 - 25000 - 70000 - 50000 - (guessed.account == bank.id ? 8000 : 0), 100000));
+      expect(await db.settingsDao.watchPendingSms().first, hasLength(5));
       final asked = AppSettings(await db.settingsDao.readSettings()).askTransfers;
       expect({for (final t in await db.ledgerDao.watchTransactions(ws).first) if (asked.contains(t.id)) t.amount}, {50000, 60000, 70000});
       expect(AppSettings({'autoCashSince': ''}).autoSms, isFalse, reason: 'it was off for withdrawals');
@@ -272,6 +274,16 @@ void main() {
           (TxType.expense, nbe.id, 50000, 'Omar H* S****', false));
     });
 
+    test('the last 4 digits of what was typed', () {
+      for (final (typed, kept) in [
+        ('1000123457563', ['7563']), ('1234 5678 9012 3456', ['3456']), ('1234, 5678', ['1234', '5678']), ('1234 5678', ['1234', '5678']), //
+        ('****7563', ['7563']), ('١٢٣٤', ['1234']), ('EG38 0019 0005 0000 0000 2631 8000 2', ['0002']), ('100-012-3457563، 9001', ['7563', '9001']),
+        ('', <String>[]), ('123', null), ('1234, 56', null),
+      ]) {
+        expect(lastFours(typed), kept, reason: typed);
+      }
+    });
+
     group('without the card number in Mint', () {
       const buy = 'EGP 80 purchase at KFC with card 9999';
       setUp(() async {
@@ -283,9 +295,9 @@ void main() {
 
       test('the bank that sent it says which account', () async {
         await message(buy, sender: 'CIB');
-        expect(await run(), 0, reason: 'the account has another number, so it may be another card');
         await noDigits(bank);
         expect(await run(), 1);
+        expect(AppSettings(await db.settingsDao.readSettings()).askAccounts, isEmpty);
         await message('تم خصم 390 EGP من بطاقة الخصم المباشر عند BIM المتاح 5000 EGP', sender: 'BanK-AlAhly');
         expect(await run(), 1);
         expect((await db.balance(bank), await db.balance(nbe)), (-8000, -39000));
@@ -300,7 +312,65 @@ void main() {
         await message('EGP 70 paid at SHOP ref 123456', sender: 'SomeShop');
         await message('تم دفع فاتورة 300 جنيه رقم العملية 12345678', sender: 'Vodafone');
         await account('Vodafone', AccountType.wallet, '');
+        expect(await run(), 1, reason: 'the credit card, for which Home asks');
+        expect(AppSettings(await db.settingsDao.readSettings()).askAccounts.values.single, (account: visa.id, key: '#9999'));
+      });
+
+      const real = [
+        ('CIB', 'Your credit card #5679 was charged for EGP 1099.99 at Some Shop b on 29/12/26  at 08:00. Available limit is  7000.50 and the available international limit to use is EGP 150000'),
+        ('CIB', 'Your account ending with ********7563 is debited with amount EGP 17,000.06DR On 27 DEC 2026 with transfer to  another account.  For more information, please contact 19666. '),
+        ('CIB', 'يرجى العلم انه تم تنفيذ تحويل لحظي بمبلغ 2000.00 جم إلى حسابك المنتهي بـ ********7563 من ***************** برقم مرجعي 12ab3456c7 بتاريخ 24-12-2026 20:12 للمزيد، برجاء الاتصال بـ 19666'),
+        ('BanK-AlAhly', 'تم خصم 390 EGP  من بطاقة الخصم المباشر رقم 3345  عند GEIDEAE*CORNER HUB  يوم 25/12/26  الساعه 13:00  المتاح 5000.25EGP  للمزيد إتصل ب ١٩٦٢٣'),
+        ('BanK-AlAhly', 'تم تنفيذ تحويل لحظي من حسابكم رقم 0300 بمبلغ 500.00 جم إلى Omar H* S**** رقم مرجعي 123456789012 يوم 12-25 الساعة 13:33 للمزيد اتصل بـ 19623'),
+      ];
+      for (final MapEntry(key: how, value: accounts) in <String, List<(String, AccountType, String)>>{
+        'without numbers': [('CIB', AccountType.bank, ''), ('NBE', AccountType.bank, '')],
+        'with the numbers of the cards only': [('CIB', AccountType.bank, '9001'), ('CIB Credit', AccountType.card, '5679'), ('NBE', AccountType.bank, '3345')],
+        'under names of the user': [('Salary', AccountType.bank, ''), ('My card', AccountType.card, ''), ('Savings', AccountType.bank, '')],
+        'two at each bank': [('CIB', AccountType.bank, ''), ('CIB Savings', AccountType.bank, ''), ('NBE', AccountType.bank, ''), ('NBE 2', AccountType.bank, '')],
+      }.entries) {
+        test('every real message is recorded at once: accounts $how', () async {
+          await db.delete(db.accounts).go();
+          for (final (name, type, digits) in accounts) {
+            await account(name, type, digits);
+          }
+          for (final (sender, body) in real) {
+            await message(body, sender: sender);
+          }
+          expect(await run(), real.length);
+          expect(await db.settingsDao.pendingSms(), isEmpty);
+        });
+      }
+
+      test('one answer moves what was recorded in the likeliest account, and the next ones need none', () async {
+        final other = await account('CIB Savings', AccountType.bank, '');
+        for (final (sender, body) in real.sublist(1, 3)) {
+          await message(body, sender: sender);
+        }
+        expect(await run(), 2);
+        Future<Map<int, ({int account, String key})>> asked() async => AppSettings(await db.settingsDao.readSettings()).askAccounts;
+        final asks = await asked();
+        expect({for (final a in asks.values) a.key}, {'#7563'});
+        await CaptureRepository(db).answerAccount(asks.keys, '#7563', bank, egp);
+        expect(await asked(), isEmpty);
+        expect((await db.balance(bank), await db.balance(other)), (200000 - 1700006, 0));
+        await message('Your account ending with ********7563 is debited with amount EGP 10.00 with transfer to another account', sender: 'CIB');
+        expect(await run(), 1);
+        expect(((await asked()).length, await db.balance(bank)), (0, 200000 - 1700006 - 1000));
+      });
+
+      test('not twice when it was already entered in another account', () async {
+        await spend(8000, from: nbe);
+        await message(buy, sender: 'CIB');
         expect(await run(), 0);
+      });
+
+      test('the end of a number that was cut before tells the likeliest account', () async {
+        await account('CIB Savings', AccountType.bank, '');
+        final cut = await account('CIB Current', AccountType.bank, '1000,1234,5756');
+        await message(real[1].$2, sender: 'CIB');
+        expect(await run(), 1);
+        expect(AppSettings(await db.settingsDao.readSettings()).askAccounts.values.single.account, cut.id);
       });
 
       test('the choice of the user is learned, by number or by sender', () async {
@@ -465,21 +535,28 @@ void main() {
       var reads = 0;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           const MethodChannel('mint/native'), (call) async => call.method == 'readSms' && ++reads > 1 ? inbox : const []);
-      Future<Arrived> arrive(String body) {
+      late Arrival told;
+      Future<Arrived> arrive(String body) async {
         reads = 0;
         inbox.add({'sender': 'CIB', 'body': body, 'date': now.millisecondsSinceEpoch + inbox.length});
-        return repo.recordArrived(body, wait: Duration.zero);
+        told = await repo.recordArrived(body, wait: Duration.zero);
+        return told.outcome;
       }
 
       const kfc = 'EGP 250 purchase at KFC with card 1122';
+      expect(AppSettings(const {}).liveSms, isTrue, reason: 'told of until the user says no');
+      expect(AppSettings(const {'liveSms': 'false'}).liveSms, isFalse);
       expect(await arrive(kfc), Arrived.waiting, reason: 'not turned on');
       await db.settingsDao.put('smsImport', 'true');
       await db.settingsDao.put('autoSmsSince', '${now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch}');
       expect(await arrive('EGP 90 purchase at Cilantro with card 1122'), Arrived.added);
-      expect(await arrive('EGP 80 purchase at KFC with card 9999'), Arrived.waiting);
+      expect((told.title, told.text), ('−EGP 90 · Cilantro', 'Recorded in CIB.'));
+      expect(await arrive('EGP 80 purchase at KFC with card 9999'), Arrived.added);
+      expect((told.title, told.text), ('−EGP 80 · KFC', 'Which account is it? Tap to choose.'));
+      expect(await arrive('EGP 500 paid at our new branch'), Arrived.waiting);
       expect(await arrive('Your OTP is 1234 for EGP 50'), Arrived.nothing);
-      expect(await db.balance(bank), -25000 - 9000);
-      expect(await repo.recordArrived('EGP 10 purchase at KFC with card 1122', wait: Duration.zero), Arrived.waiting,
+      expect(await db.balance(bank), -25000 - 9000 - 8000);
+      expect((await repo.recordArrived('EGP 10 purchase at KFC with card 1122', wait: Duration.zero)).outcome, Arrived.late,
           reason: 'never reached the inbox');
     });
 
@@ -878,6 +955,36 @@ void main() {
     });
 
     for (final arabic in [false, true]) {
+      testWidgets('Home asks once which account a number is${arabic ? ' in Arabic' : ''}', (tester) async {
+        late Account savings;
+        await tester.runAsync(() async {
+          await open();
+          savings = await account('CIB Savings', AccountType.bank, '');
+          await db.settingsDao.put('language', arabic ? 'ar' : 'en');
+          await db.settingsDao.put('smsImport', 'true');
+          await db.settingsDao.put('autoSmsSince', '0');
+          for (final amount in [40, 50]) {
+            await message('InstaPay: You have sent EGP $amount to AHMED ALI from your account 7563', sender: 'CIB', at: DateTime.now());
+          }
+          expect(await SettingsRepository(db).addClear(AppSettings(await db.settingsDao.readSettings()), ws, egp), 2);
+        });
+        addTearDown(() => useArabic = false);
+        await start(tester, const Scaffold(body: SingleChildScrollView(child: Column(children: [AccountQuestionCard(), TransferQuestion()]))),
+            direction: arabic ? TextDirection.rtl : TextDirection.ltr);
+        expect(find.textContaining('••7563'), findsOneWidget);
+        expect(find.text('It is {account}'.tr({'account': 'CIB Savings'})), findsOneWidget);
+        expect(find.text('Was this between your accounts?'.tr()), findsNothing, reason: 'its account first');
+        await tester.tap(find.text('Another one'.tr()));
+        await settle(tester);
+        await tester.tap(find.text('CIB'));
+        await settle(tester);
+        expect(find.textContaining('••7563'), findsNothing);
+        expect(find.text('Was this between your accounts?'.tr()), findsOneWidget);
+        expect({for (final t in await txns(tester)) t.accountId}, {bank.id});
+        expect(savings.id, isNot(bank.id));
+        await tester.pumpWidget(const SizedBox());
+      });
+
       testWidgets('Home asks whether money sent stayed with the user${arabic ? ' in Arabic' : ''}', (tester) async {
         await tester.runAsync(() async {
           await open();

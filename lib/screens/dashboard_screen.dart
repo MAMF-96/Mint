@@ -114,6 +114,7 @@ class DashboardScreen extends ConsumerWidget {
         note: worth.owed == 0 || account != null ? null : 'You owe {amount} on cards'.tr({'amount': formatMoney(worth.owed, base)}),
       ),
       children: [
+        const AccountQuestionCard(),
         const TransferQuestion(),
         if (ref.watch(updateProvider).value case final update?)
           Notice(

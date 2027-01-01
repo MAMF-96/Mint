@@ -143,6 +143,8 @@ final transferQuestionsProvider = Provider<List<({Txn txn, Account? likely})>>((
   final ids = ref.watch(settingsProvider.select((s) => s.askTransfers.join(',')));
   if (ids.isEmpty) return const [];
   final asked = {for (final id in ids.split(',')) int.parse(id)};
+  // One question at a time about each: its account first.
+  final unsure = {for (final q in ref.watch(accountQuestionsProvider)) for (final t in q.txns) t.id};
   final waiting = readCaptures(
       items: ref.watch(pendingSmsProvider).value ?? const [],
       accounts: ref.watch(accountsProvider).value ?? const [],
@@ -152,7 +154,7 @@ final transferQuestionsProvider = Provider<List<({Txn txn, Account? likely})>>((
   final accounts = {for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) a.id: a};
   final open = [
     for (final t in ref.watch(historyProvider).value ?? const <Txn>[])
-      if (asked.contains(t.id) && (t.type == TxType.expense || t.type == TxType.income) && t.accountId != null) t,
+      if (asked.contains(t.id) && !unsure.contains(t.id) && (t.type == TxType.expense || t.type == TxType.income) && t.accountId != null) t,
   ]..sort((a, b) => b.date.compareTo(a.date));
   final result = <({Txn txn, Account? likely})>[], told = <int>{};
   for (final t in open) {
@@ -162,6 +164,27 @@ final transferQuestionsProvider = Provider<List<({Txn txn, Account? likely})>>((
     result.add((txn: t, likely: end == null ? otherEnd(t, waiting)?.side : accounts[end.accountId]));
   }
   return result;
+});
+
+/// Bank messages recorded in the likeliest account, newest first: those that one answer settles together.
+typedef AccountQuestion = ({List<Txn> txns, String key, Account likely});
+final accountQuestionsProvider = Provider<List<AccountQuestion>>((ref) {
+  final asked = ref.watch(settingsProvider).askAccounts;
+  if (asked.isEmpty) return const [];
+  final accounts = [for (final a in ref.watch(accountsProvider).value ?? const <Account>[]) if (!a.archived) a];
+  final groups = <String, List<Txn>>{};
+  for (final t in ref.watch(historyProvider).value ?? const <Txn>[]) {
+    final q = asked[t.id];
+    // Moved by hand since: that was the answer.
+    if (q == null || t.accountId != q.account) continue;
+    groups.putIfAbsent(q.key.isEmpty ? '${t.id}' : q.key, () => []).add(t);
+  }
+  return [
+    for (final txns in groups.values)
+      if (asked[txns.first.id]!.key case final key)
+        if ((key.startsWith('#') ? matchAccount(accounts, key.substring(1)) : null) ?? accounts.where((a) => a.id == txns.first.accountId).firstOrNull case final likely?)
+          (txns: txns..sort((a, b) => b.date.compareTo(a.date)), key: key, likely: likely),
+  ]..sort((a, b) => b.txns.first.date.compareTo(a.txns.first.date));
 });
 final captureRulesProvider = StreamProvider((ref) => ref.watch(captureProvider).watchRules());
 

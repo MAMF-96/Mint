@@ -5,6 +5,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -15,6 +19,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.PersistableBundle
 import android.provider.Settings
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
@@ -62,7 +67,7 @@ object Capture {
         // The app is open and shows what is waiting.
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.cancel(ALERT)
-        manager.cancel(ADDED)
+        manager.activeNotifications.filter { it.id == ADDED }.forEach { manager.cancel(it.tag, ADDED) }
     }
 
     /** True if this switched the component on. */
@@ -113,8 +118,12 @@ object Capture {
     private fun hasKeyword(context: Context, text: String) =
         prefs(context).getStringSet("keywords", null).orEmpty().any { text.contains(it, ignoreCase = true) }
 
-    /** Says only that a bank message came. No amount and no name: it can show on the lock screen. */
-    fun alert(context: Context, added: Boolean = false) {
+    /**
+     * Says that a bank message came, or what was [recorded]: its title and text. A locked phone that
+     * hides private notifications shows neither amount nor name.
+     */
+    fun alert(context: Context, recorded: Pair<String, String>? = null) {
+        val added = recorded != null
         if (!prefs(context).getBoolean("alerts", true)) return
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return
@@ -135,16 +144,22 @@ object Capture {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        fun build(title: String, text: String) = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+        val plain = build(
+            words.getString(if (added) "addedTitle" else "title", null) ?: "New bank message",
+            words.getString(if (added) "addedText" else "text", null) ?: "Tap to open Mint.",
+        ).build()
+        if (recorded == null) return manager.notify(ALERT, plain)
+        // Each of its own, so one payment does not hide another.
         manager.notify(
-            // Apart, so it never hides that another message is waiting.
-            if (added) ADDED else ALERT,
-            Notification.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(words.getString(if (added) "addedTitle" else "title", null) ?: "New bank message")
-                .setContentText(words.getString(if (added) "addedText" else "text", null) ?: "Tap to open Mint.")
-                .setContentIntent(open)
-                .setAutoCancel(true)
-                .build(),
+            "${System.nanoTime()}",
+            ADDED,
+            build(recorded.first, recorded.second).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(plain).build(),
         )
     }
 
@@ -222,45 +237,58 @@ object Capture {
 object Arrivals {
     /** Of the open app, or null. */
     var app: MethodChannel? = null
-    private val waiting = ArrayDeque<Triple<Context, String, BroadcastReceiver.PendingResult>>()
+    /** [again] is the second try, by [RecordJob]. */
+    private class Message(val context: Context, val text: String, val again: Boolean, val done: () -> Unit)
+
+    private val waiting = ArrayDeque<Message>()
     private var busy = false
 
-    /** Android gives a receiver 10 seconds. */
+    /** Android gives a receiver 10 seconds, and a job minutes. */
     private const val LIMIT = 8500L
+    private const val LIMIT_AGAIN = 60_000L
 
-    fun add(context: Context, text: String, pending: BroadcastReceiver.PendingResult) {
-        waiting.add(Triple(context, text, pending))
+    fun add(context: Context, text: String, again: Boolean, done: () -> Unit) {
+        waiting.add(Message(context, text, again, done))
         next()
     }
 
     private fun next() {
         if (busy) return
-        val (context, text, pending) = waiting.removeFirstOrNull() ?: return
+        val message = waiting.removeFirstOrNull() ?: return
+        val context = message.context
+        val question = mapOf("text" to message.text, "minutes" to if (message.again) 15 else 1)
         busy = true
         val main = Handler(Looper.getMainLooper())
         var engine: FlutterEngine? = null
         var over = false
         // Whatever goes wrong, the user hears of the message and finds it in the app.
-        fun finish(outcome: String?) {
+        fun finish(answer: Any?) {
             if (over) return
             over = true
             main.removeCallbacksAndMessages(null)
-            if (outcome != "nothing") Capture.alert(context, added = outcome == "added")
+            val told = answer as? Map<*, *>
+            when (told?.get("outcome")) {
+                "nothing" -> {}
+                "added" -> Capture.alert(context, "${told["title"]}" to "${told["text"]}")
+                "waiting" -> Capture.alert(context)
+                // A slow phone, or its SMS app has not saved the message yet.
+                else -> if (message.again || !RecordJob.schedule(context, message.text)) Capture.alert(context)
+            }
             if (engine != null) app?.invokeMethod("changed", null)
             // Not inside a call from the engine itself.
             main.post {
                 engine?.destroy()
-                pending.finish()
+                message.done()
                 busy = false
                 next()
             }
         }
-        main.postDelayed({ finish(null) }, LIMIT)
+        main.postDelayed({ finish(null) }, if (message.again) LIMIT_AGAIN else LIMIT)
         try {
             val open = app
             if (open != null) {
-                open.invokeMethod("arrived", text, object : MethodChannel.Result {
-                    override fun success(result: Any?) = finish(result as? String)
+                open.invokeMethod("arrived", question, object : MethodChannel.Result {
+                    override fun success(result: Any?) = finish(result)
                     override fun error(code: String, message: String?, details: Any?) = finish(null)
                     override fun notImplemented() = finish(null)
                 })
@@ -280,11 +308,11 @@ object Arrivals {
                 }
             }
             MethodChannel(messenger, "mint/arrived").setMethodCallHandler { call, result ->
-                if (call.method == "text") {
-                    result.success(text)
+                if (call.method == "message") {
+                    result.success(question)
                 } else {
                     result.success(null)
-                    finish(call.arguments as? String)
+                    finish(call.arguments)
                 }
             }
             made.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint(loader.findAppBundlePath(), "smsArrived"))
@@ -302,7 +330,30 @@ class SmsReceiver : BroadcastReceiver() {
         val text = parts.joinToString("") { it.displayMessageBody.orEmpty() }
         if (!Capture.looksLikePayment(context, text, parts.firstOrNull()?.displayOriginatingAddress.orEmpty())) return
         if (!Capture.prefs(context).getBoolean("auto", false) || !Capture.canReadSms(context)) return Capture.alert(context)
-        Arrivals.add(context.applicationContext, text, goAsync())
+        val pending = goAsync()
+        Arrivals.add(context.applicationContext, text, again = false) { pending.finish() }
+    }
+}
+
+/** Tries once more, seconds later, what could not be recorded as it arrived. */
+class RecordJob : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        val text = params.extras.getString("text") ?: return false
+        Arrivals.add(applicationContext, text, again = true) { jobFinished(params, false) }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters) = false
+
+    companion object {
+        fun schedule(context: Context, text: String): Boolean = runCatching {
+            val job = JobInfo.Builder(text.hashCode(), ComponentName(context, RecordJob::class.java))
+                .setMinimumLatency(3_000)
+                .setOverrideDeadline(15_000)
+                .setExtras(PersistableBundle().apply { putString("text", text) })
+                .build()
+            context.getSystemService(JobScheduler::class.java).schedule(job) == JobScheduler.RESULT_SUCCESS
+        }.getOrDefault(false)
     }
 }
 

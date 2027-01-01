@@ -149,7 +149,7 @@ final _own = RegExp(
 
 final _balance = RegExp(r'(?:balance|available|avl|limit|رصيد\S*|الرصيد|المتاح|الحد)[^\d]{0,30}$', caseSensitive: false);
 final _card = RegExp(
-    r'(?:card|account|acct?|a/c|ending|بطاق\S*|كارت|حساب\S*|المنتهي\S*|رقم)[^\d\n]{0,25}(?:\d{4}[ *xX.\-]+)?(\d{4})(?![\d,.]*\d)|[*xX]{2,}\s?(\d{4})(?!\d)',
+    r'(?:card|account|acct?|a/c|ending|بطاق\S*|كارت|حساب\S*|المنتهي\S*|رقم(?!\s*(?:ال)?(?:مرجع|عملي|معامل|هاتف|تليفون|موبايل|محمول)))[^\d\n]{0,25}(?:\d{4}[ *xX.\-]+)?(\d{4})(?![\d,.]*\d)|[*xX]{2,}\s?(\d{4})(?!\d)',
     caseSensitive: false);
 final _merchant = RegExp(
     r"(?:\bat\b|@|\bfrom\b(?! your)|(?<![\u0621-\u064A])(?:عند|لدى|من)(?![\u0621-\u064A])(?! حساب| بطاق| رصيد| محفظ| كارت| رقم))(?!\s+(?:an? |the )?(?:account|acct|a/c|card)\b)\s*([A-Za-z\u0621-\u064A][A-Za-z0-9\u0621-\u064A &'*.\-_]{1,40}?)(?=\s+(?:on|using|with|via|in|dated|بتاريخ|في|يوم|باستخدام|بمبلغ|ببطاق\S*|(?:و?ال)?رصيد\S*|available|avl|balance)(?:[\s.:,]|$)|[,;:\n]|\.(?:\s|$)|\s+\d|$)",

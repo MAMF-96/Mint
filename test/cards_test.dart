@@ -402,7 +402,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('EGP 5,600 left to spend of EGP 8,000.'), findsOneWidget);
     expect(find.text('All accounts'), findsNothing, reason: 'a debt on a card does not change the money');
-    await tester.enterText(find.widgetWithText(TextField, 'Card or account last 4 digits'), '1234');
+    await tester.enterText(find.widgetWithText(TextField, 'Last 4 digits of the card and the account'), '1234');
     await tap(tester, find.text('Save'));
     await tap(tester, find.text('go'));
     await tap(tester, find.text('E-wallet'));

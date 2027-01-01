@@ -144,7 +144,6 @@ const arHome = <String, String>{
   'Search or type a name': 'ابحث أو اكتب الاسم',
   'Not in the list': 'غير موجود في القائمة',
   'Use "{name}"': 'استخدم «{name}»',
-  'Optional. They tell Mint which account a bank message is about.': 'اختياري. تعرف بها Mint الحساب الذي تخصه رسالة البنك.',
   'NBE': 'البنك الأهلي المصري',
   'Banque Misr': 'بنك مصر',
   'Banque du Caire': 'بنك القاهرة',

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/auth_service.dart';
 import '../services/native.dart';
+import 'providers.dart';
 
 final authProvider = Provider((ref) => AuthService());
 
@@ -113,4 +114,13 @@ class LockNotifier extends Notifier<AppLock> {
     await ref.read(authProvider).setBiometrics(on);
     state = AppLock(state.status, hasPin: state.hasPin, biometrics: on);
   }
+}
+
+/// Asks Android once to let Mint tell of each bank message it records. A no is kept.
+Future<void> askForAlerts(WidgetRef ref) async {
+  final s = ref.read(settingsProvider);
+  if (!s.smsImport || !s.autoSms || !s.alertsUnasked) return;
+  final allowed = await ref.read(lockProvider.notifier).whileAway(ref.read(reminderProvider).requestPermission);
+  await ref.read(dbProvider).settingsDao.put('liveSms', '$allowed');
+  await ref.read(captureProvider).applySettings();
 }
