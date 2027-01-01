@@ -8,6 +8,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -76,11 +78,25 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
         views.setInt(R.id.glance, "setLayoutDirection", if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR)
         views.setTextViewText(R.id.glance_title, title)
         views.setTextViewText(R.id.glance_big, big)
-        views.setTextColor(R.id.glance_big, context.getColor(if (data?.optBoolean("warning") == true) R.color.glance_warm else R.color.glance_ink))
+        // By name, so that it changes with the phone's dark mode. Before Android 12 only a warning stays as it was drawn.
+        val ink = if (data?.optBoolean("warning") == true) R.color.glance_warm else R.color.glance_ink
+        if (Build.VERSION.SDK_INT >= 31) {
+            views.setColor(R.id.glance_big, "setTextColor", ink)
+        } else if (ink != R.color.glance_ink) {
+            views.setTextColor(R.id.glance_big, context.getColor(ink))
+        }
         val bar = data?.optInt("bar", -1) ?: -1
         if (dial) {
             val side = minOf(width - 28, height - 44)
-            views.setImageViewBitmap(R.id.glance_dial, GlanceArt.dial(context, side, bar, data!!.optInt("bills"), data.optInt("mark"), rtl))
+            fun drawn(mode: Context) = GlanceArt.dial(mode, side, bar, data!!.optInt("bills"), data.optInt("mark"), rtl)
+            if (Build.VERSION.SDK_INT >= 31) {
+                fun icon(night: Int) = Icon.createWithBitmap(drawn(context.createConfigurationContext(Configuration(context.resources.configuration).apply {
+                    uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or night
+                })))
+                views.setIcon(R.id.glance_dial, "setImageIcon", icon(Configuration.UI_MODE_NIGHT_NO), icon(Configuration.UI_MODE_NIGHT_YES))
+            } else {
+                views.setImageViewBitmap(R.id.glance_dial, drawn(context))
+            }
         } else {
             val scale = context.resources.configuration.fontScale
             // What is left for lines under the title, the headline and the bar.
@@ -179,8 +195,15 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
             refreshAll(context)
         }
 
+        private fun all() = listOf(SafeWidget(), BillsWidget(), BalanceWidget(), AccountsWidget(), GoalWidget())
+
+        /** Whether any is on a home screen. */
+        fun placed(context: Context) = AppWidgetManager.getInstance(context).let { manager ->
+            all().any { manager.getAppWidgetIds(ComponentName(context, it.javaClass)).isNotEmpty() }
+        }
+
         fun refreshAll(context: Context) =
-            listOf(SafeWidget(), BillsWidget(), BalanceWidget(), AccountsWidget(), GoalWidget()).forEach { it.refresh(context, ask = false) }
+            all().forEach { it.refresh(context, ask = false) }
     }
 }
 

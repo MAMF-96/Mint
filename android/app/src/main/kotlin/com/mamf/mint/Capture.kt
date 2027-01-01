@@ -273,17 +273,22 @@ object Arrivals {
     private val waiting = ArrayDeque<Message>()
     private var busy = false
 
+    /** Stops the work on the widgets, when that is what runs: a message has seconds, they can wait. */
+    private var makeWay: (() -> Unit)? = null
+
     /** Android gives a receiver 10 seconds, and a job minutes. */
     private const val LIMIT = 8500L
     private const val LIMIT_AGAIN = 60_000L
 
     fun add(context: Context, text: String, again: Boolean, done: () -> Unit) {
         waiting.add(Message(context, mapOf("text" to text, "minutes" to if (again) 15 else 1), again, done))
+        makeWay?.invoke()
         next()
     }
 
     fun answer(context: Context, txn: Int, answer: String, tag: String, done: () -> Unit) {
         waiting.add(Message(context, mapOf("txn" to txn, "answer" to answer), false, done, tag))
+        makeWay?.invoke()
         next()
     }
 
@@ -306,6 +311,7 @@ object Arrivals {
         fun finish(answer: Any?) {
             if (over) return
             over = true
+            makeWay = null
             main.removeCallbacksAndMessages(null)
             val told = answer as? Map<*, *>
             if ("widgets" in question) {
@@ -330,6 +336,12 @@ object Arrivals {
                 message.done()
                 busy = false
                 next()
+            }
+        }
+        if ("widgets" in question) {
+            makeWay = {
+                finish(null)
+                WidgetJob.schedule(context)
             }
         }
         main.postDelayed({ finish(null) }, if (message.again) LIMIT_AGAIN else LIMIT)
@@ -382,7 +394,7 @@ class WidgetJob : JobService() {
 
     companion object {
         fun schedule(context: Context) {
-            if (!GlanceWidget.showsAmounts(context)) return
+            if (!GlanceWidget.showsAmounts(context) || !GlanceWidget.placed(context)) return
             runCatching {
                 val job = JobInfo.Builder(ID, ComponentName(context, WidgetJob::class.java))
                     .setMinimumLatency(1_000)

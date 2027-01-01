@@ -127,10 +127,15 @@ Map<String, Object?> _widgets(Ref ref) {
         .where((b) => b.budget.categoryId == null && b.budget.name == null)
         .firstOrNull;
     final bills = billsBefore(period.end, upcoming, rates);
+    final unrated = {
+      ...month.missingRates,
+      for (final u in upcoming)
+        if (u.isSpending && u.amount > 0 && u.date.isBefore(period.end) && rates.rateOf(u.currency) == null) u.currency,
+    };
     if (overall == null) {
       // As the dial on Home does without a budget.
       final income = dialIncome(month.income, ref.watch(summaryProvider(period.shift(-1))).income);
-      final money = moneyIn(accounts, balances, rates).money;
+      final cash = moneyIn(accounts, balances, rates), money = cash.money;
       final whole = income.amount > 0 ? income.amount : month.expense + (money > 0 ? money : 0);
       final left = income.amount > 0 ? leftOf(income, month.expense, bills) : (amount: money, title: 'Money you can use');
       final spent = whole == 0 ? 0 : (month.expense * 100 / whole).round();
@@ -140,7 +145,7 @@ Map<String, Object?> _widgets(Ref ref) {
           bills: income.amount > 0 ? (bills * 100 / whole).round().clamp(0, 100) : 0,
           mark: elapsed,
           warning: left.amount < 0,
-          note: _missing(month.missingRates) ??
+          note: _missing({...unrated, if (income.amount == 0) ...cash.missing}) ??
               trCount(daysBetween(today, period.end), '{p}% spent, 1 day left', '{p}% spent, {n} days left', {'p': spent}));
     }
     final free = overall.remaining - bills;
@@ -163,11 +168,7 @@ Map<String, Object?> _widgets(Ref ref) {
         bills: overall.limit == 0 ? 0 : (bills * 100 / overall.limit).round().clamp(0, 100),
         mark: elapsed,
         warning: free < 0,
-        note: _missing({
-              ...month.missingRates,
-              for (final u in upcoming)
-                if (u.isSpending && u.amount > 0 && u.date.isBefore(period.end) && rates.rateOf(u.currency) == null) u.currency,
-            }) ??
+        note: _missing(unrated) ??
             trCount(daysLeft, '{p}% spent, 1 day left', '{p}% spent, {n} days left', {'p': spent}));
   }
 
