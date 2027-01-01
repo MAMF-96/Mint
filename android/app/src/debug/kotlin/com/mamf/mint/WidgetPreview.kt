@@ -12,6 +12,8 @@ import org.json.JSONObject
 class WidgetPreview : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        // As the app does when a PIN is turned on or off.
+        if (intent.hasExtra("off")) GlanceWidget.store(this, JSONObject().put("off", intent.getBooleanExtra("off", false)).toString())
         val rtl = intent.getBooleanExtra("rtl", false)
         val grid = GridLayout(this).apply { columnCount = 2 }
         fun show(widget: GlanceWidget, data: JSONObject?, width: Int, height: Int, message: String? = null) {
@@ -45,7 +47,7 @@ class WidgetPreview : Activity() {
         show(SafeWidget(), safe, 180, 186)
         show(BalanceWidget(), balance, 192, 140)
         show(BillsWidget(), bills, 180, 89)
-        show(AccountsWidget(), null, 192, 89, "Tap to show your amounts here")
+        show(AccountsWidget(), null, 192, 89, "Hidden. Tap to open Mint.")
         show(SafeWidget(), safe, 126, 110, "As of 1 Jan. Open Mint to update")
         setContentView(ScrollView(this).apply { addView(grid); setBackgroundColor(0xFF5B6B7B.toInt()); setPadding(0, 90, 0, 0) })
     }

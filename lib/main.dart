@@ -146,16 +146,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
       await _step('shortcut', () async {
         if (await Native.takeAddRequest()) _addRequested = true;
       });
-      await _step('tab', () async {
-        final tab = await GlanceNative.takeTab();
-        // A widget whose amounts are hidden was tapped.
-        if (tab == 'Amounts') {
-          _amountsAsked = true;
-        } else {
-          tabRequest.value = tab ?? tabRequest.value;
-        }
-      });
-      await _askAmounts();
+      await _step('tab', () async => tabRequest.value = await GlanceNative.takeTab() ?? tabRequest.value);
       _openAdd();
       await _step('backup', () => ref.read(autoBackupProvider).run(DateTime.now()));
     } finally {
@@ -195,18 +186,6 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     if (t.type.isExpense || t.type.isIncome || t.type == TxType.transfer) showSheet(context, QuickEntrySheet(edit: t));
   }
 
-  bool _amountsAsked = false;
-  Future<void> _askAmounts() async {
-    final context = navigatorKey.currentContext;
-    if (!_amountsAsked || context == null || ref.read(workspaceProvider) == null) return;
-    if (ref.read(lockProvider).status != LockStatus.unlocked) return;
-    _amountsAsked = false;
-    if (ref.read(settingsProvider).widgetAmounts || !ref.read(lockProvider).hasPin) return;
-    final show = await confirm(context, 'Show amounts on widgets'.tr(),
-        'Anyone holding this phone can see them on the home screen without the PIN.'.tr(), action: 'Show');
-    if (show) await ref.read(dbProvider).settingsDao.put('widgetAmounts', 'true');
-  }
-
   bool _addRequested = false;
   void _openAdd() {
     final context = navigatorKey.currentContext;
@@ -221,10 +200,7 @@ class _MintAppState extends ConsumerState<MintApp> with WidgetsBindingObserver {
     final locked = ref.watch(lockProvider.select((s) => s.status)) != LockStatus.unlocked;
     ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openAdd()));
     ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openReview()));
-    ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) {
-          _openTracked();
-          _askAmounts();
-        }));
+    ref.listen(lockProvider, (_, _) => WidgetsBinding.instance.addPostFrameCallback((_) => _openTracked()));
     // Keep reminders in step with every change to bills and debts.
     ref.listen(
         reminderPlanProvider,

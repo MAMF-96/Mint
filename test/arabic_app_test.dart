@@ -229,6 +229,14 @@ void main() {
     await back();
     await tapRow('Security');
     await tapRow('PIN lock');
+    expect(find.textContaining('ستتوقف أدوات Mint المصغّرة'), findsOneWidget);
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+    expect(find.text('حفظ الرقم السري'), findsNothing);
+    await tapRow('PIN lock');
+    expectArabic(tester);
+    await tester.tap(find.text('متابعة'));
+    await tester.pumpAndSettle();
     expect(find.text('حفظ الرقم السري'), findsOneWidget);
     expectArabic(tester);
     await tester.tap(find.text('حفظ الرقم السري'));

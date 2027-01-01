@@ -239,61 +239,29 @@ void main() {
       expect(jsonDecode((await glanceNow(db))!), contains('widgets'));
       await AuthService().setPin('1234');
       expect(jsonDecode((await glanceNow(db))!), isNot(contains('widgets')));
+    });
+
+    test('a PIN takes them away at once, and turning it off brings them back', () async {
+      // Said yes to in an older Mint.
       await db.settingsDao.put('widgetAmounts', 'true');
-      expect(jsonDecode((await glanceNow(db))!), contains('widgets'));
-    });
-
-    testWidgets('a tap on a hidden one offers to show the amounts', (tester) async {
-      messenger.setMockMethodCallHandler(const MethodChannel('mint/capture'), (_) async => null);
-      addTearDown(() => messenger.setMockMethodCallHandler(const MethodChannel('mint/capture'), null));
-      messenger.setMockMethodCallHandler(
-          const MethodChannel('mint/glance'), (c) async => c.method == 'takeTab' ? 'Amounts' : fake(c));
-      await tester.pumpWidget(ProviderScope(overrides: [
-        dbProvider.overrideWithValue(db),
-        lockProvider.overrideWith(() => _FakeLock(const AppLock(LockStatus.unlocked, hasPin: true))),
-        reminderProvider.overrideWithValue(_FakeReminders()),
-      ], child: const MintApp()));
-      for (var i = 0; i < 20 && find.text('Show').evaluate().isEmpty; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Show'));
-      await tester.pumpAndSettle();
-      expect(AppSettings((await tester.runAsync(db.settingsDao.readSettings))!).widgetAmounts, isTrue);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    test('a PIN keeps amounts off the phone until the user allows them', () async {
       final (_, lock) = await start(_open);
-      expect(last()['widgets'], isNotNull);
+      expect((last().containsKey('widgets'), last()['off']), (true, false));
 
-      // At once: long before the delay that groups other changes.
+      // Long before the delay that groups other changes.
       lock.change(_pin);
       await pumpEventQueue();
-      expect(last().containsKey('widgets'), isFalse);
+      expect((last().containsKey('widgets'), last()['off']), (false, true));
       expect(pushed.last, isNot(contains('EGP')));
 
-      await db.settingsDao.put('widgetAmounts', 'true');
+      lock.change(_open);
       await Future<void>.delayed(const Duration(milliseconds: 1200));
-      expect(last()['widgets'], isNotNull);
-      await db.settingsDao.put('widgetAmounts', 'false');
-      await pumpEventQueue();
-      expect(last().containsKey('widgets'), isFalse);
+      expect((last().containsKey('widgets'), last()['off']), (true, false));
     });
 
-    test('a new PIN withdraws an old permission to show amounts', () async {
-      await db.settingsDao.put('widgetAmounts', 'true');
-      final (_, lock) = await start(_open);
-      lock.change(_pin);
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
-      expect(last().containsKey('widgets'), isFalse);
-      expect(AppSettings(await db.settingsDao.readSettings()).widgetAmounts, isFalse);
-    });
-
-    test('an unreadable PIN counts as a PIN', () async {
+    test('an unreadable PIN hides the amounts and leaves the widgets', () async {
       await start(const AppLock(LockStatus.storageError));
       expect(last().containsKey('widgets'), isFalse);
+      expect(last()['off'], isFalse, reason: 'it may be readable next time, and widgets do not come back by themselves');
     });
 
     test('a passed budget alerts once', () async {

@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -59,11 +60,9 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
             data != null -> all.optString("stale")
             else -> all.optString("hidden", context.getString(R.string.widget_open))
         }
-        // Only a PIN hides them. Without any data yet the app just opens.
-        val tab = if (all.has("hidden")) "Amounts" else "Home"
         for (id in ids) {
             val (width, height) = size(context, manager, id)
-            manager.updateAppWidget(id, views(context, all.optBoolean("rtl"), data, message, data?.optString("tab") ?: tab, width, height))
+            manager.updateAppWidget(id, views(context, all.optBoolean("rtl"), data, message, data?.optString("tab") ?: "Home", width, height))
         }
     }
 
@@ -192,7 +191,19 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
         fun store(context: Context, data: String) {
             // commit: what was hidden must be off the disk before the app goes on.
             prefs(context).edit().putString(DATA, data).commit()
+            allow(context, !JSONObject(data).optBoolean("off"))
             refreshAll(context)
+        }
+
+        /** With a PIN there are no widgets. Android takes those of a receiver that is off from the home screen and the list. */
+        private fun allow(context: Context, on: Boolean) {
+            val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            for (widget in all() + AddWidget()) {
+                val name = ComponentName(context, widget.javaClass)
+                if (context.packageManager.getComponentEnabledSetting(name) != state) {
+                    context.packageManager.setComponentEnabledSetting(name, state, PackageManager.DONT_KILL_APP)
+                }
+            }
         }
 
         private fun all() = listOf(SafeWidget(), BillsWidget(), BalanceWidget(), AccountsWidget(), GoalWidget())

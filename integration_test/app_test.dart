@@ -227,6 +227,7 @@ void main() {
     await tap(tester, find.byIcon(Icons.settings_outlined));
     await tap(tester, find.text('Security'));
     await tap(tester, find.text('PIN lock'));
+    await tap(tester, find.text('Continue'));
     await tester.enterText(find.widgetWithText(TextField, 'New PIN (4 to 12 digits)'), '2468');
     await tester.enterText(find.widgetWithText(TextField, 'New PIN again'), '2468');
     await tap(tester, find.text('Save PIN'));

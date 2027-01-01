@@ -28,6 +28,14 @@ for look in "no false light" "yes true dark"; do
   "$adb" exec-out screencap -p > "$out/widgets-$name.png"
 done
 "$adb" shell cmd uimode night no > /dev/null
+# With a PIN no widget can be added, and without one all can again.
+for try in "true 0" "false 6"; do
+  read -r off want <<< "$try"
+  "$adb" shell am start -S -W -n com.mamf.mint/.WidgetPreview --ez off "$off" > /dev/null; sleep 3
+  have=$("$adb" shell cmd package query-receivers --components -a android.appwidget.action.APPWIDGET_UPDATE | grep -c com.mamf.mint || true)
+  echo "Widgets to add when the PIN is on ($off): $have"
+  [ "$have" = "$want" ] || { echo "Wrong number of widgets"; fail=1; }
+done
 
 # Random taps on the app as people get it, apart from the kind of processor.
 MINT_EMULATOR=1 flutter build apk --release --target-platform android-x64

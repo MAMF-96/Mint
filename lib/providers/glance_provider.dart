@@ -32,15 +32,15 @@ final autoBackupProvider =
 final glanceProvider = Provider<String?>((ref) {
   final lock = ref.watch(lockProvider);
   if (lock.status == LockStatus.loading || !ref.watch(loadedProvider)) return null;
-  // An unreadable PIN counts as a PIN.
-  final hidden = (lock.hasPin || lock.status == LockStatus.storageError) &&
-      !ref.watch(settingsProvider.select((s) => s.widgetAmounts));
+  // An unreadable PIN hides the amounts. Only a real one takes the widgets off the home screen.
+  final hidden = lock.hasPin || lock.status == LockStatus.storageError;
   ref.watch(arabicProvider);
   ref.watch(hideAmountsProvider);
   return jsonEncode({
     'rtl': useArabic,
     'stale': 'As of {d}. Open Mint to update'.tr({'d': shortDate(ref.watch(todayProvider))}),
-    'hidden': 'Tap to show your amounts here'.tr(),
+    'hidden': 'Hidden. Tap to open Mint.'.tr(),
+    'off': lock.hasPin,
     if (!hidden) 'widgets': _widgets(ref),
   });
 });
@@ -349,12 +349,6 @@ final glanceSyncProvider = Provider<void>((ref) {
   ref.listen(settingsProvider.select((s) => (s.budgetAlerts, s.runOutAlerts, s.cardAlerts)), (_, _) => soon());
   ref.listen(forecastProvider, (_, _) => soon());
   ref.listen(alertBudgetsProvider, (_, _) => soon());
-
-  // A new PIN hides the widgets even if amounts were allowed under an earlier one.
-  ref.listen(lockProvider, (old, next) {
-    if (old == null || old.status == LockStatus.loading || old.hasPin || !next.hasPin) return;
-    attempt(() => ref.read(dbProvider).settingsDao.put('widgetAmounts', 'false'));
-  });
 
   ref.listen(settingsProvider.select((s) => s.flipToHide), fireImmediately: true, (old, on) {
     if (old == null && !on) return;

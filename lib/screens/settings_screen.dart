@@ -172,9 +172,20 @@ class SettingsScreen extends ConsumerWidget {
         SwitchListTile(
             secondary: const Icon(Icons.pin_outlined),
             title: Text('PIN lock'.tr()),
-            subtitle: Text('Locks when you leave the app and hides it from screenshots'.tr()),
+            subtitle: Text([
+              'Locks when you leave the app and hides it from screenshots'.tr(),
+              if (lock.hasPin) 'Widgets are off while you use a PIN.'.tr(),
+            ].join('\n')),
             value: lock.hasPin,
-            onChanged: (on) => showSheet(context, PinSheet(remove: !on))),
+            onChanged: (on) async {
+              if (on &&
+                  !await confirm(context, 'A PIN turns widgets off'.tr(),
+                      'Mint widgets will stop working and disappear from your home screen. You cannot add them again until you turn the PIN off.'.tr(),
+                      action: 'Continue')) {
+                return;
+              }
+              if (context.mounted) showSheet<void>(context, PinSheet(remove: !on));
+            }),
         if (lock.hasPin) ...[
           ListTile(leading: const Icon(Icons.password), title: Text('Change PIN'.tr()), onTap: () => showSheet(context, const PinSheet())),
           SwitchListTile(
@@ -193,12 +204,6 @@ class SettingsScreen extends ConsumerWidget {
               await notifier.setBiometrics(on);
             }),
           ),
-          SwitchListTile(
-              secondary: const Icon(Icons.widgets_outlined),
-              title: Text('Show amounts on widgets'.tr()),
-              subtitle: Text('Anyone holding this phone can see them on the home screen without the PIN.'.tr()),
-              value: s.widgetAmounts,
-              onChanged: (on) => guarded(context, () => dao.put('widgetAmounts', '$on'))),
         ],
         SwitchListTile(
             secondary: const Icon(Icons.visibility_off_outlined),

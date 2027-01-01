@@ -77,9 +77,6 @@ class AppSettings {
 
   bool get flipToHide => _v['flipToHide'] == 'true';
 
-  /// Whether home-screen widgets may show amounts although a PIN is set.
-  bool get widgetAmounts => _v['widgetAmounts'] == 'true';
-
   /// When reminders arrive, in minutes after midnight.
   int get reminderMinutes => (int.tryParse(_v['reminderMinutes'] ?? '') ?? 9 * 60).clamp(0, 24 * 60 - 1);
 

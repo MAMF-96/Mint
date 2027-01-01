@@ -2,8 +2,11 @@ const arGlance = <String, String>{
   // Widgets
   'As of {d}. Open Mint to update': 'حتى {d}. افتح Mint للتحديث',
   'Spent this month: {amount}': 'مصروفات الشهر: {amount}',
-  'Tap to show your amounts here': 'اضغط لإظهار مبالغك هنا',
-  'Show': 'إظهار',
+  'Hidden. Tap to open Mint.': 'مخفي. اضغط لفتح Mint.',
+  'A PIN turns widgets off': 'الرقم السري يوقف الأدوات المصغّرة',
+  'Mint widgets will stop working and disappear from your home screen. You cannot add them again until you turn the PIN off.':
+      'ستتوقف أدوات Mint المصغّرة وتختفي من شاشة هاتفك الرئيسية. ولا يمكنك إضافتها مرة أخرى إلا بعد إيقاف الرقم السري.',
+  'Widgets are off while you use a PIN.': 'الأدوات المصغّرة متوقفة طالما تستخدم الرقم السري.',
   '{c} not included. Set the exchange rate.': '{c} غير محسوبة. حدد سعر الصرف.',
   'Safe to spend today': 'المتاح للصرف اليوم',
   'Over your plan by': 'تجاوزت خطتك بمبلغ',
@@ -80,9 +83,6 @@ const arGlance = <String, String>{
   // Hiding amounts
   'Show amounts': 'إظهار المبالغ',
   'Hide amounts': 'إخفاء المبالغ',
-  'Show amounts on widgets': 'إظهار المبالغ في الأدوات',
-  'Anyone holding this phone can see them on the home screen without the PIN.':
-      'أي شخص يمسك الهاتف يمكنه رؤيتها على الشاشة الرئيسية بدون الرقم السري.',
   'Hide amounts when face down': 'إخفاء المبالغ عند قلب الهاتف',
   'Lay the phone on its face while Mint is open. The eye on Home shows them again.':
       'ضع الهاتف على وجهه وMint مفتوح. زر العين في الرئيسية يُظهرها من جديد.',
