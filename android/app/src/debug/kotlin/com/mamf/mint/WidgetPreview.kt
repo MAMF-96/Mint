@@ -66,10 +66,10 @@ class WidgetPreview : Activity() {
 
 /** Made-up numbers, in the form glance_provider.dart sends them. */
 object Samples {
-    class One(val kind: String, val width: Int, val height: Int, val look: Look = Look(), val stale: Boolean = false, val hidden: Boolean = false) {
+    class One(val kind: String, val width: Int, val height: Int, val look: Look = Look(), val stale: Boolean = false, val hidden: Boolean = false, val over: Boolean = false) {
         fun view(context: Context, rtl: Boolean): View {
             val message = if (hidden) say(rtl, "Hidden. Tap to open Mint.", "مخفي. اضغط لفتح Mint.") else if (stale) say(rtl, "As of 1 Jan. Open Mint to update", "حتى 1 يناير. افتح Mint للتحديث") else null
-            val data = if (hidden) null else all(rtl).getJSONObject("widgets").getJSONObject(kind)
+            val data = if (hidden) null else all(rtl).getJSONObject("widgets").getJSONObject(kind).let { if (over) it.put("warning", true).put("big", "EGP 1,213,895").put("note", "USD not included") else it }
             val widget = listOf(SafeWidget(), BillsWidget(), BalanceWidget(), AccountsWidget(), GoalWidget()).first { it.kind == kind }
             return widget.views(context, rtl, data, message, "Home", width, height, look).apply(context.applicationContext, FrameLayout(context))
         }
@@ -95,7 +95,7 @@ object Samples {
         listOf(One("safe", 345, 186, Look(textSize = 2), stale = true)),
         listOf(One("safe", 80, 89, hidden = true), One("bills", 250, 186, Look("green"), stale = true)),
         listOf(One("accounts", 345, 186, Look("glass", details = false, accounts = setOf(1, 3)))),
-        listOf(One("goal", 250, 186, Look(goal = 2))),
+        listOf(One("goal", 250, 186, Look(goal = 2)), One("safe", 80, 89, over = true)),
     )
 
     private fun say(rtl: Boolean, english: String, arabic: String) = if (rtl) arabic else english

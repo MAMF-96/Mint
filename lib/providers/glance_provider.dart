@@ -222,16 +222,15 @@ Map<String, Object?> _widgets(Ref ref) {
         ]);
   }
 
-  /// All of them, by date, the late ones last. Which one a widget shows is chosen in its settings.
+  /// All of them: by date, those without one, the late ones. Which one a widget shows is chosen in its settings.
   Map<String, Object?> goal() {
     final contributions = ref.watch(contributionsProvider).value ?? const <GoalContribution>[];
     final all = [for (final g in ref.watch(goalsProvider).value ?? const <Goal>[]) if (g.target > 0) g]
-      ..sort((a, b) => switch ((a.deadline, b.deadline)) {
-            (null, null) => 0,
-            (null, _) => 1,
-            (_, null) => -1,
-            (final a?, final b?) => a.isBefore(today) == b.isBefore(today) ? a.compareTo(b) : (a.isBefore(today) ? 1 : -1),
-          });
+      ..sort((a, b) {
+        int rank(Goal g) => switch (g.deadline) { null => 1, final d => d.isBefore(today) ? 2 : 0 };
+        final by = rank(a).compareTo(rank(b));
+        return by != 0 || a.deadline == null ? by : a.deadline!.compareTo(b.deadline!);
+      });
     Map<String, Object?> one(Goal g) {
       final saved = goalSaved(g,
           contributions: contributions,

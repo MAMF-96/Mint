@@ -202,6 +202,7 @@ void main() {
             workspaceId: ws, name: name, target: 200000, currency: 'EGP',
             deadline: Value(DateTime(today.year, today.month, today.day + days))));
       }
+      await db.into(db.goals).insert(GoalsCompanion.insert(workspaceId: ws, name: 'Someday', target: 200000, currency: 'EGP'));
       final trip = (await db.planningDao.watchGoals(ws).first)[1];
       await db.into(db.goalContributions).insert(GoalContributionsCompanion.insert(goalId: trip.id, amount: 50000, date: now));
       await start(_open);
@@ -225,7 +226,7 @@ void main() {
       expect(w['accounts']['rows'], hasLength(5));
       expect((w['accounts']['rows'] as List).first, containsAllInOrder(<Object>['💵', cash.id, 0]));
       final goals = w['goal']['goals'] as List;
-      expect([for (final g in goals) g['title']], ['Trip', 'House', 'Late goal']);
+      expect([for (final g in goals) g['title']], ['Trip', 'House', 'Someday', 'Late goal']);
       expect((goals.first['id'], goals.first['bar'], (goals.first['rows'] as List).length), (trip.id, 25, 3));
     });
 

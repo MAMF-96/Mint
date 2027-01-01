@@ -26,6 +26,8 @@ class GardenPlan(private val kind: String, all: JSONObject?, private val message
     private val title = (monthly ?: data)?.optString("title") ?: name
     private val big = text("big", monthly ?: data)
     private val note = text("note")
+    /** Where there is no room to say that something is missing. */
+    private val about = if (note.isEmpty()) "" else "≈"
     private val warning = (monthly ?: data)?.optBoolean("warning") == true
     private val percent = data?.optInt("bar") ?: 0
     private val rows: List<Row> = data?.optJSONArray("rows").let { rows -> (0 until (rows?.length() ?: 0)).map { Row(rows!!.getJSONArray(it), look.hide) } }
@@ -91,8 +93,9 @@ class GardenPlan(private val kind: String, all: JSONObject?, private val message
             val x = (g.width - s) / 2
             val y = (h - s) / 2
             g.leaf(x, y, s, level, p.fill, p.empty)
-            val number = NUMBER.find(big)?.value ?: big
-            return g.stack(listOf(Line(number, 17f, if (warning) p.warning else p.ink, bold = true)), x + s * .08f, y, s * .84f, s, Side.MIDDLE)
+            val minus = if (warning || "−" in big) "−" else ""
+            val number = about + minus + (NUMBER.find(big)?.value ?: big)
+            return g.stack(listOf(Line(number, 17f, if (warning) p.warning else p.ink, bold = true, money = true)), x + s * .08f, y, s * .84f, s, Side.MIDDLE)
         }
         if (h < LOW) {
             val s = minOf(54f, h - 22)
@@ -138,7 +141,7 @@ class GardenPlan(private val kind: String, all: JSONObject?, private val message
         if (g.width < 120) {
             val tall = minOf(h - 16, 90f)
             g.sprout(4f, (h - tall) / 2, tall, percent)
-            return g.stack(listOf(Line(share, 17f, p.ink, bold = true)), 4 + tall * .47f, 0f, g.width - tall * .47f - 10, h)
+            return g.stack(listOf(Line(about + share, 17f, p.ink, bold = true)), 4 + tall * .47f, 0f, g.width - tall * .47f - 10, h)
         }
         if (h < LOW) {
             val tall = minOf(h - 18, 90f)

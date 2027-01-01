@@ -63,7 +63,7 @@ class WidgetShots {
     }
 
     /** The page that opens when a widget is added. */
-    private fun settings(kind: String, rtl: Boolean, name: String, look: Look) {
+    private fun settings(kind: String, rtl: Boolean, name: String, look: Look, width: Int = 411, height: Int = 891) {
         val context = RuntimeEnvironment.getApplication()
         GlanceWidget.prefs(context).edit().putString(GlanceWidget.DATA, Samples.all(rtl).toString()).commit()
         look.save(context, 1)
@@ -72,7 +72,7 @@ class WidgetShots {
         shadowOf(activity.get().getSystemService(AppWidgetManager::class.java)).addBoundWidget(1, info)
         val page = activity.setup().get()
         check(!page.isFinishing)
-        save(page.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), 411 * 2, 891 * 2, name)
+        save(page.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), width * 2, height * 2, name)
     }
 
     @Test
@@ -81,6 +81,10 @@ class WidgetShots {
         settings("SafeWidget", false, "settings-safe.png", Look())
         settings("AccountsWidget", true, "settings-accounts.png", Look("glass"))
     }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun settingsOnItsSide() = settings("GoalWidget", false, "settings-side.png", Look(), 891, 411)
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-night-xhdpi")

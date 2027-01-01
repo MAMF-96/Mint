@@ -80,7 +80,10 @@ class GlanceSettings : Activity() {
             layoutDirection = if (GlanceWidget.stored(context).optBoolean("rtl", resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
             setBackgroundColor(palette.card)
         }
-        page.addView(text(getString(widget.label), 21f, bold = true).apply {
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // On a phone on its side they would leave no room for the rest.
+        val top = if (resources.configuration.screenHeightDp < 480) body else page
+        top.addView(text(getString(widget.label), 21f, bold = true).apply {
             setPadding(dp(20), dp(18), dp(20), dp(14))
             if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
         })
@@ -88,7 +91,7 @@ class GlanceSettings : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFFBFD8E6.toInt(), 0xFF8FB3B9.toInt(), 0xFF5E8C86.toInt()))
             setPadding(dp(16), dp(20), dp(16), dp(20))
         }
-        page.addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        top.addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -104,7 +107,8 @@ class GlanceSettings : Activity() {
                 val ids = listOf(null) + goals.map { it.getInt("id") }
                 list.section(R.string.look_goal, choices(names, maxOf(ids.indexOf(look.goal), 0)) { change(look.copy(goal = ids[it])) })
             }
-            "accounts" -> data?.optJSONArray("rows")?.let { rows ->
+            // An older Mint wrote them without an id.
+            "accounts" -> data?.optJSONArray("rows")?.takeIf { it.length() > 0 && it.getJSONArray(0).length() > 6 }?.let { rows ->
                 list.section(R.string.look_accounts, accounts((0 until rows.length()).map { rows.getJSONArray(it) }))
             }
         }
@@ -117,7 +121,8 @@ class GlanceSettings : Activity() {
         list.section(R.string.look_text_size, pills(listOf(R.string.look_small, R.string.look_normal, R.string.look_large), look.textSize) { change(look.copy(textSize = it)) })
         list.addView(switch(R.string.look_details, look.details) { change(look.copy(details = it)) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
         list.addView(switch(R.string.look_hide, look.hide) { change(look.copy(hide = it)) })
-        page.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        body.addView(list)
+        page.addView(ScrollView(this).apply { addView(body) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
 
         save = Button(this).apply {
             text = getString(R.string.look_save)
@@ -180,6 +185,8 @@ class GlanceSettings : Activity() {
             val one = RadioButton(context).apply {
                 styled(label, 14f)
                 id = i + 1
+                // The groups use the same ids, and [look] is kept anyway.
+                isSaveEnabled = false
                 buttonDrawable = null
                 gravity = Gravity.CENTER
                 minHeight = dp(48)
@@ -244,7 +251,7 @@ class GlanceSettings : Activity() {
 
     private fun choices(names: List<String>, chosen: Int, pick: (Int) -> Unit) = RadioGroup(this).apply {
         for ((i, name) in names.withIndex()) {
-            addView(tinted(RadioButton(context).apply { styled(name, 15f); id = i + 1 }), RadioGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(tinted(RadioButton(context).apply { styled(name, 15f); id = i + 1; isSaveEnabled = false }), RadioGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         check(chosen + 1)
         setOnCheckedChangeListener { _, to -> pick(to - 1) }
