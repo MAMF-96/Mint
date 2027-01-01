@@ -12,6 +12,7 @@ import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
@@ -85,6 +86,7 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
             views.setTextColor(R.id.glance_big, context.getColor(ink))
         }
         val bar = data?.optInt("bar", -1) ?: -1
+        var lines = 2
         if (dial) {
             val side = minOf(width - 28, height - 44)
             fun drawn(mode: Context) = GlanceArt.dial(mode, side, bar, data!!.optInt("bills"), data.optInt("mark"), rtl)
@@ -102,7 +104,8 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
             var left = height - 16 - 20 * scale
             if (big.isNotEmpty()) left -= 32
             views.setViewVisibility(R.id.glance_big, if (big.isEmpty()) View.GONE else View.VISIBLE)
-            val barred = bar >= 0 && left >= 14
+            // From when the numbers are matters more than the bar.
+            val barred = bar >= 0 && left >= 14 + (if (message == null) 0f else 30 * scale)
             if (barred) left -= 14
             views.setViewVisibility(R.id.glance_bar, if (barred) View.VISIBLE else View.GONE)
             views.setInt(R.id.glance_bar, "setProgress", maxOf(bar, 0))
@@ -117,6 +120,12 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
             // A headline with no room for its lines says the first of them in short. A list shows one whatever happens.
             val shown = if (fit == 0 && big.isEmpty() && count > 0) 1 else fit
             if (shown == 0 && note.isEmpty()) note = data?.optString("brief").orEmpty()
+            // Whole lines only: the widget cuts off what is too low. One that stands alone is smaller, to say more.
+            if (message != null && count > 0 && shown == 0) left += 18 * scale
+            val small = shown == 0 && left < 36 * scale
+            lines = if (shown > 0) 1 else minOf(2, (left / ((if (small) 15 else 18) * scale)).toInt())
+            views.setTextViewTextSize(R.id.glance_note, TypedValue.COMPLEX_UNIT_SP, if (small) 11f else 13f)
+            views.setInt(R.id.glance_note, "setMaxLines", maxOf(lines, 1))
             views.removeAllViews(R.id.glance_rows)
             for (i in 0 until shown) {
                 val cells = rows!!.getJSONArray(i)
@@ -127,7 +136,7 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
         }
         spoken.add(note)
         views.setTextViewText(R.id.glance_note, note)
-        views.setViewVisibility(R.id.glance_note, if (note.isEmpty()) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.glance_note, if (note.isEmpty() || lines == 0) View.GONE else View.VISIBLE)
         views.setContentDescription(R.id.glance, spoken.filter { it.isNotEmpty() }.joinToString(", "))
         views.setOnClickPendingIntent(R.id.glance, open(context, tab))
         return views
