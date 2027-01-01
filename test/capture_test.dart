@@ -545,6 +545,7 @@ void main() {
 
       test('is added to transfers out of a bank account only', () async {
         final wallet = await account('Vodafone Cash', AccountType.wallet, '4455'), savings = await account('CIB Savings', AccountType.bank, '6677');
+        expect(instapayCharges(bank, await account('HSBC', AccountType.bank, '', currency: 'USD')), isFalse);
         for (final (body, fee) in [
           (sent, 500),
           ('EGP 30,000 was debited from your account 1122 by IPN transfer', 2000),
@@ -581,6 +582,20 @@ void main() {
         expect(await fees(), [(nbe.id, 1000)]);
         await LedgerRepository(db).deleteTxn(await transfer());
         expect(await all(), isEmpty);
+      });
+
+      test('is not another payment, nor part of a loan of the same moment', () async {
+        await message(sent);
+        await run();
+        await message('EGP 5 purchase at KFC with card 1122', at: _day.add(const Duration(hours: 1)));
+        await run();
+        expect({for (final t in await all()) t.amount: t.title}.length, 2, reason: 'the fee and the purchase are both 5 pounds');
+        expect(await all(), hasLength(3));
+        await message('EGP 5 InstaPay fee was debited from your account 1122', at: _day.add(const Duration(minutes: 1)));
+        expect((await read()).single.isDuplicate, isTrue);
+        final lent = await spend(100000, type: TxType.debtOut);
+        await LedgerRepository(db).deleteTxns([lent]);
+        expect(await fees(), [(bank.id, 500)]);
       });
 
       test('goes when the money stayed in one bank', () async {

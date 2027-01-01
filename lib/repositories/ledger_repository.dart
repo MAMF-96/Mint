@@ -275,7 +275,7 @@ class LedgerRepository {
   }
 
   /// What InstaPay took for [t], if that was added.
-  Future<Txn?> instapayFeeWith(Txn t) async => t.accountId == null || !t.type.isOut || t.title == instapayFeeTitle
+  Future<Txn?> instapayFeeWith(Txn t) async => t.accountId == null || t.type != TxType.expense && t.type != TxType.transfer || t.title == instapayFeeTitle
       ? null
       : (db.select(db.transactions)
             ..where((x) => x.title.equals(instapayFeeTitle) & x.accountId.equals(t.accountId!) & x.date.equals(t.date)))

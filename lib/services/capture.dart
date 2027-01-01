@@ -4,7 +4,7 @@ import '../data/db/database.dart';
 import '../models/brands.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
-import '../models/reports.dart' show isAdjustment;
+import '../models/reports.dart' show instapayFeeTitle, isAdjustment;
 import 'text_parser.dart';
 
 /// What Mint proposes to add for a bank message, or for two messages that are
@@ -106,10 +106,10 @@ final _instant = RegExp(r'instapay|[إا]نستا ?باي|\bIPN\b|instant (?:\w+
 final _namesFee = RegExp(r'\b(?:fees?|charges?|commission)\b|رسوم|عمول[ةه]|مصاريف', caseSensitive: false);
 
 /// Whether InstaPay can charge for money sent from [from], to [to] or to someone else when that
-/// is null. Between two accounts at one bank it is free, and cash and cards are not sent this way.
+/// is null. Between two accounts at one bank it is free, and it sends no cash, no other currency and nothing to cards.
 bool instapayCharges(Account from, Account? to) =>
     from.currency == 'EGP' && from.type != AccountType.cash && from.type != AccountType.card &&
-    to?.type != AccountType.cash && to?.type != AccountType.card &&
+    (to == null || to.currency == 'EGP' && to.type != AccountType.cash && to.type != AccountType.card) &&
     (to == null || brandOf(from.name) == null || brandOf(from.name) != brandOf(to.name));
 
 /// What InstaPay took for the transfer out of [from] that [s] tells of, 0 when it is not one.
@@ -508,6 +508,8 @@ bool _isAnother(Capture c, Txn t, Set<DateTime> recorded) =>
 
 bool _isSame(Capture c, Txn t) {
   if (daysBetween(c.sms.date, t.date).abs() > _duplicateDays) return false;
+  // A payment of as much as the fee, unless the bank tells of the fee itself.
+  if (t.title == instapayFeeTitle && !_namesFee.hasMatch(c.sms.body)) return false;
   bool amount(Account? a, int? moved) =>
       (t.amount == c.parsed.amount && t.currency == c.parsed.currency) ||
       (a?.currency == c.parsed.currency && moved == c.parsed.amount);
