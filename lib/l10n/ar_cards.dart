@@ -9,7 +9,7 @@ const arCards = <String, String>{
   'Paid back': 'المبلغ الراجع',
   'InstaPay fee': 'رسوم إنستاباي',
   'Add InstaPay fees to transfers': 'إضافة رسوم إنستاباي إلى التحويلات',
-  'For bank messages about money you sent that say “تحويل لحظي” or IPN. 0.1%, from EGP 0.50 to EGP 20, as spending of its own.': 'لرسائل البنك عن مال أرسلته وفيها «تحويل لحظي» أو IPN. 0.1%، من 0.50 إلى 20 جنيهًا، كمصروف منفصل.',
+  'For bank messages about money you sent that say “تحويل لحظي” or “IPN outward”. 0.1%, from EGP 0.50 to EGP 20, as spending of its own.': 'لرسائل البنك عن مال أرسلته وفيها كلمات إنستاباي، مثل «تحويل لحظي». 0.1%، من 0.50 إلى 20 جنيهًا، كمصروف منفصل.',
   'Sent with InstaPay': 'تم التحويل بإنستاباي',
   'Adds its fee as separate spending': 'يضيف الرسوم كمصروف منفصل',
   'Fee': 'الرسوم',

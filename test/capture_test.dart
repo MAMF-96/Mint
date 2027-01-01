@@ -121,6 +121,21 @@ void main() {
       check('تم رد مبلغ 100 جم قيمة شراء إلى بطاقتك 1234', SmsShape.purchase, income: true, amount: 10000, card: '1234');
     });
 
+    test('InstaPay by the words of the banks', () {
+      for (final (body, income, shape) in [
+        ('IPN outward EGP 500 from your account 1122 to AHMED', false, SmsShape.other),
+        ('Your account 1122 is debited with IPN Outward transfer of EGP 500', false, SmsShape.other),
+        ('IPN inward EGP 500 to your account 1122 from AHMED', true, SmsShape.other),
+        ('Your account 1122 is credited with IPN Inward transfer of EGP 500', true, SmsShape.other),
+        ('IPN inward transfer: EGP 500 sent by AHMED to account 1122', true, SmsShape.other),
+        ('IPN purchase EGP 500 from your account 1122', false, SmsShape.purchase),
+      ]) {
+        final p = parseBankSms(body);
+        expect((p?.amount, p?.isIncome, p?.shape, p?.cardDigits), (50000, income, shape, '1122'), reason: body);
+        expect(saysTransfer(body), shape == SmsShape.other, reason: body);
+      }
+    });
+
     test('ordinary purchases and money in from several banks', () {
       check('Dear Customer, EGP 250.00 has been deducted from your QNB card ending 1234 at CARREFOUR on 12/11', SmsShape.other,
           income: false, card: '1234', merchant: 'CARREFOUR');
@@ -550,7 +565,11 @@ void main() {
           (sent, 500),
           ('تم تنفيذ تحويل لحظي من حسابكم رقم 1122 بمبلغ 30000.00 جم إلى Omar H* S****', 2000),
           ('InstaPay: You have sent EGP 5000 to AHMED ALI from your account 1122', 0),
-          ('EGP 750 was debited from your account 1122 by IPN', 75),
+          ('EGP 750 was debited from your account 1122 by IPN', 0),
+          ('IPN outward transfer of EGP 750 from your account 1122', 75),
+          ('Your account 1122 was debited with EGP 750 for IPN Outward', 75),
+          ('IPN inward transfer of EGP 750 to your account 1122', 0),
+          ('IPN purchase of EGP 750 at Vodafone from your account 1122', 0),
           ('Your account ending with ********1122 is debited with amount EGP 100.00DR On 27 DEC 2026 with transfer to  another account.', 0),
           ('تم تنفيذ تحويل لحظي من حسابكم رقم 3344 بمبلغ 2000.00 جم إلى Omar H* S**** رقم مرجعي 123456789012', 200),
           ('تم تنفيذ تحويل لحظي بمبلغ 2000.00 جم إلى حسابك المنتهي بـ ********1122 من ***** برقم مرجعي 12ab', 0),
@@ -734,7 +753,7 @@ void main() {
       expect(shape(c), (CaptureKind.transfer, bank.id, nbe.id, false), reason: 'chance is possible, so it is only offered');
       expect(await read(apart: {c.sms.key}), hasLength(2));
       expect(await add(c), isTrue);
-      expect((await db.balance(bank), await db.balance(nbe)), (-75000 - 75, 75000));
+      expect((await db.balance(bank), await db.balance(nbe)), (-75000, 75000));
       expect(await db.settingsDao.watchPendingSms().first, isEmpty);
     });
 

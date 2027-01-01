@@ -93,7 +93,7 @@ object Capture {
     private const val DIGIT = "[0-9٠-٩]"
     private val money = Regex("(?:$CURRENCY)\\s*$DIGIT|$DIGIT\\s*(?:$CURRENCY)", RegexOption.IGNORE_CASE)
     private val moved = Regex(
-        "purchase|spent|debited|deducted|withdraw|paid|payment|charged|transfer|sent|credited|deposit|received|refund|salary|cashback" +
+        "purchase|IPN|spent|debited|deducted|withdraw|paid|payment|charged|transfer|sent|credited|deposit|received|refund|salary|cashback" +
             "|خصم|شراء|سحب|دفع|سداد|استخدام|مشتريات|تحويل|[إا]رسال|[إا]يداع|[إا]ضاف|[أا]ضيف|استلام|استلمت|استرداد|مرتب|راتب",
         RegexOption.IGNORE_CASE,
     )

@@ -99,10 +99,10 @@ final _code = RegExp(
 final _numbered = RegExp(r'\bcode\b[^\d\n]{0,20}\d{4,8}(?!\d)|رمز[^\d\n]{0,20}\d{4,8}(?!\d)', caseSensitive: false);
 final _ask = RegExp(r'\b(?:enter|confirm)\b|(?<![\u0621-\u064A])[أا]دخل|لتأكيد|ل[إا]تمام', caseSensitive: false);
 final _debit = RegExp(
-    r'purchase|spent|debited|deducted|withdraw|\bpaid\b|payment|charged|used (?:at|for)|transferred (?:to(?! your)|from your)|\bsent\b|خصم|شراء|سحب|دفع|سداد|استخدام|مشتريات|[إا]رسال|تحويل مبلغ|تم تحويل',
+    r'purchase|IPN[ -]+outward|spent|debited|deducted|withdraw|\bpaid\b|payment|charged|used (?:at|for)|transferred (?:to(?! your)|from your)|\bsent\b|خصم|شراء|سحب|دفع|سداد|استخدام|مشتريات|[إا]رسال|تحويل مبلغ|تم تحويل',
     caseSensitive: false);
 final _credit = RegExp(
-    r'credited|deposit|received|refund|\bsalary\b|added to your|transferred (?:in)?to your|cashback|[إا]يداع|[إا]ضاف[ةه]|[أا]ضيف|استلام|استلمت|استرداد|مرتب|راتب',
+    r'credited|IPN[ -]+inward|deposit|received|refund|\bsalary\b|added to your|transferred (?:in)?to your|cashback|[إا]يداع|[إا]ضاف[ةه]|[أا]ضيف|استلام|استلمت|استرداد|مرتب|راتب',
     caseSensitive: false);
 
 /// A transfer that came in, although it says "تم تحويل".
@@ -114,7 +114,9 @@ final _incoming = RegExp(
 final _taken = RegExp('خصم|${_purchase.pattern}', caseSensitive: false);
 final _givenBack = RegExp(r'refund|revers|(?<![\u0621-\u064A])(?:رد|عكس|استرجاع|استرداد|إلغاء|الغاء)(?![\u0621-\u064A])', caseSensitive: false);
 final _outgoing = RegExp(r'من (?:حساب|محفظ|بطاق)\S*|from your', caseSensitive: false);
-final _transfer = RegExp(r'\btransfer|تحويل|حوالة', caseSensitive: false);
+/// How banks name a transfer by InstaPay, out and in.
+final _ipnOut = RegExp(r'\bIPN[ -]+outward', caseSensitive: false), _ipnIn = RegExp(r'\bIPN[ -]+inward', caseSensitive: false);
+final _transfer = RegExp(r'\bIPN[ -]+(?:out|in)ward|\btransfer|تحويل|حوالة', caseSensitive: false);
 final _sent = RegExp(r'\bsent\b|instapay|[إا]رسال|انستا ?باي', caseSensitive: false);
 final _earned = RegExp(r'\bsalary\b|refund|cashback|مرتب|راتب|استرداد', caseSensitive: false);
 
@@ -187,8 +189,9 @@ BankSms? parseBankSms(String body, {CaptureKind? keyword}) {
   if (!known && keyword == null) return null;
   // When both appear ("refund for your purchase"), the first word decides.
   final cameIn = _incoming.hasMatch(text) && !_outgoing.hasMatch(text) && (!_taken.hasMatch(text) || _givenBack.hasMatch(text));
-  final isIncome = cameIn || !known && keyword == CaptureKind.income ||
-      (credit != null && (debit == null || credit.start < debit.start));
+  final isIncome = !_ipnOut.hasMatch(text) &&
+      (_ipnIn.hasMatch(text) || cameIn || !known && keyword == CaptureKind.income ||
+          (credit != null && (debit == null || credit.start < debit.start)));
   final merchant = ((isIncome ? _payer : _payee).firstMatch(text)?[1] ?? _merchant.firstMatch(text)?[1] ?? '').trim().replaceFirst(_machine, '');
   // "Card payment received: EGP 5000" has no card number.
   final card = _card.allMatches(text).where((m) => !amounts.any((a) => m.end > a.start && m.end <= a.end && m.start < a.start)).firstOrNull;
