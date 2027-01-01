@@ -200,7 +200,16 @@ Tap **Add** to add any of them.
 
 Light and dark, English and Arabic. Mint follows your phone, or you choose in **Settings**.
 
-**Widgets** put your balance, accounts, next bills, goal and what is left to spend on your phone's home screen. They update by themselves after a bank message and every new day. Make one larger to see more. These widgets do not work with a PIN: they disappear when you turn it on, and you can add them again after you turn it off.
+**Widgets** put your balance, accounts, next bills, goal and what is left to spend on your phone's home screen. A leaf empties as you spend, and a plant grows with your goal. They update by themselves after a bank message and every new day.
+
+<p align="center"><img src="docs/images/en-widgets.png" width="320" alt="Widgets: what is left to spend, a goal, the next bills, the balance and the accounts"></p>
+
+- **Size:** hold a widget and drag its edges. A larger one shows more.
+- **Look:** when you add a widget, choose its colour (as your phone, light, dark, glass or green) and its text size. You can also hide the amounts or the details.
+- **Content:** choose which accounts or which goal to show, and what you can spend today or for the rest of the month.
+- **Change it later:** hold the widget and tap its edit button. Before Android 12, remove the widget and add it again.
+
+These widgets do not work with a PIN: they disappear when you turn it on, and you can add them again after you turn it off.
 
 **Add to Mint** is a small button for your home screen, the Mint leaf with a plus, and another for the quick settings you pull down from the top of the screen. It opens the add form over what you are doing, without opening Mint. It works with a PIN too. Then it shows nothing of your data and adds only to your cash account, and a notice on Home asks you to confirm what you added.
 

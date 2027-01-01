@@ -65,6 +65,18 @@
                 android:name="io.flutter.Entrypoint"
                 android:value="quickAdd" />
         </activity>
+        <!-- Android opens it for the home screen, which may not start it itself. -->
+        <activity
+            android:name=".GlanceSettings"
+            android:exported="false"
+            android:label="@string/widget_settings"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/SettingsTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <receiver
             android:name=".SafeWidget"
             android:exported="false"
@@ -76,7 +88,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/glance_info" />
+                android:resource="@xml/glance_safe" />
         </receiver>
         <receiver
             android:name=".BillsWidget"
@@ -89,7 +101,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/glance_list_info" />
+                android:resource="@xml/glance_bills" />
         </receiver>
         <receiver
             android:name=".BalanceWidget"
@@ -102,7 +114,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/glance_info" />
+                android:resource="@xml/glance_balance" />
         </receiver>
         <receiver
             android:name=".AccountsWidget"
@@ -115,7 +127,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/glance_list_info" />
+                android:resource="@xml/glance_accounts" />
         </receiver>
         <receiver
             android:name=".GoalWidget"
@@ -128,7 +140,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/glance_info" />
+                android:resource="@xml/glance_goal" />
         </receiver>
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"

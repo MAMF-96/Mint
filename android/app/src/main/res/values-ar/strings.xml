@@ -9,4 +9,25 @@
     <string name="widget_goal">تقدم الهدف</string>
     <string name="widget_open">افتح Mint</string>
     <string name="update_refused">لم يقبل Android التحديث. وفّر بعض المساحة، أو ثبّته من GitHub.</string>
+    <string name="widget_settings">الأداة المصغّرة</string>
+    <string name="look_show">اعرض</string>
+    <string name="look_today">اليوم</string>
+    <string name="look_month">باقي الشهر</string>
+    <string name="look_goal">الهدف</string>
+    <string name="look_nearest">الأقرب موعدًا</string>
+    <string name="look_accounts">الحسابات المعروضة</string>
+    <string name="look_colour">اللون</string>
+    <string name="look_phone">الهاتف</string>
+    <string name="look_light">فاتح</string>
+    <string name="look_dark">داكن</string>
+    <string name="look_glass">زجاجي</string>
+    <string name="look_green">أخضر</string>
+    <string name="look_see_through">الشفافية</string>
+    <string name="look_text_size">حجم الخط</string>
+    <string name="look_small">صغير</string>
+    <string name="look_normal">عادي</string>
+    <string name="look_large">كبير</string>
+    <string name="look_details">إظهار التفاصيل</string>
+    <string name="look_hide">إخفاء المبالغ</string>
+    <string name="look_save">حفظ</string>
 </resources>

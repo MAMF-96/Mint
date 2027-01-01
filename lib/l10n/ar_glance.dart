@@ -1,7 +1,6 @@
 const arGlance = <String, String>{
   // Widgets
   'As of {d}. Open Mint to update': 'حتى {d}. افتح Mint للتحديث',
-  'Spent this month: {amount}': 'مصروفات الشهر: {amount}',
   'Hidden. Tap to open Mint.': 'مخفي. اضغط لفتح Mint.',
   'A PIN turns widgets off': 'الرقم السري يوقف الأدوات المصغّرة',
   'Mint widgets will stop working and disappear from your home screen. You cannot add them again until you turn the PIN off.':
@@ -29,8 +28,9 @@ const arGlance = <String, String>{
   'Safe to spend today': 'المتاح للصرف اليوم',
   'Over your plan by': 'تجاوزت خطتك بمبلغ',
   'Bills will put you over by': 'الفواتير ستجعلك تتجاوز بمبلغ',
-  '{p}% spent, {n} days left':
-      'صرفت {p}%، باقي يوم واحد|صرفت {p}%، باقي يومان|صرفت {p}%، باقي {n} أيام|صرفت {p}%، باقي {n} يومًا',
+  'For bills': 'للفواتير',
+  'Free': 'متاح',
+  'Left this month': 'الباقي هذا الشهر',
   'Next bills': 'الفواتير القادمة',
   'No bills coming up': 'لا توجد فواتير قادمة',
   'Late, {d}': 'متأخرة، {d}',
@@ -38,8 +38,10 @@ const arGlance = <String, String>{
   'Spent this month': 'مصروفات هذا الشهر',
   'Accounts': 'الحسابات',
   'Goal': 'الهدف',
-  'Set a goal with a date in Mint': 'حدد هدفًا له تاريخ في Mint',
-  '{p}% of {t}, by {d}': '{p}% من {t} قبل {d}',
+  'Set a goal in Mint': 'حدد هدفًا في Mint',
+  'of {t}': 'من {t}',
+  'Left': 'الباقي',
+  'By': 'حتى',
 
   // Notifications
   'Ends today': 'ينتهي اليوم',

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- not_keyguard: never on the lock screen. GlanceWidget.kt decides when to redraw, so no update period.
+     targetCell* is read from Android 12 on, minWidth before. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:configure="com.mamf.mint.GlanceSettings"
+    android:initialLayout="@layout/glance_widget"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:previewImage="@drawable/preview_bills"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen|not_keyguard"
+    android:widgetFeatures="reconfigurable"
+    tools:targetApi="31" />

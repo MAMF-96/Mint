@@ -28,6 +28,26 @@ for look in "no false light" "yes true dark"; do
   "$adb" exec-out screencap -p > "$out/widgets-$name.png"
 done
 "$adb" shell cmd uimode night no > /dev/null
+# The middle of what carries this text, or nothing.
+spot_of() {
+  "$adb" shell uiautomator dump /sdcard/shade.xml > /dev/null; "$adb" pull /sdcard/shade.xml "$out/shade.xml" > /dev/null
+  python3 -c '
+import re, sys
+m = re.search(r"(?:text|content-desc)=\"[^\"]*" + re.escape(sys.argv[2]) + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", open(sys.argv[1]).read(), re.I)
+print(*((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else "")' "$out/shade.xml" "$1"
+}
+# A widget is added: its settings open, and what is chosen there is on the home screen after Save.
+"$adb" shell appwidget grantbind --package com.mamf.mint
+"$adb" shell am start -S -W -n com.mamf.mint/.WidgetPreview --es host SafeWidget > /dev/null; sleep 4
+"$adb" exec-out screencap -p > "$out/widget-settings.png"
+for choice in "Rest of month" Green Save; do
+  spot=$(spot_of "$choice")
+  if [ -n "$spot" ]; then "$adb" shell input tap $spot; sleep 2; else echo "No $choice in the widget settings"; fail=1; fi
+done
+sleep 2; "$adb" exec-out screencap -p > "$out/widget-added.png"
+spot_of any > /dev/null
+grep -q "Left this month, " "$out/shade.xml" || { echo "The widget does not show what was chosen"; fail=1; }
+
 # With a PIN only the Add button can be added, and without one all can again.
 for try in "true 1" "false 6"; do
   read -r off want <<< "$try"
@@ -82,14 +102,6 @@ grep -q "EGP 222 · KFC" "$out/notifications.txt" || { echo "No notification abo
 "$adb" exec-out screencap -p > "$out/sms.png"
 # A button of the notification, while the app is closed.
 "$adb" shell 'kill -9 $(pidof com.mamf.mint)'; sleep 2
-# The middle of what carries this text, or nothing.
-spot_of() {
-  "$adb" shell uiautomator dump /sdcard/shade.xml > /dev/null; "$adb" pull /sdcard/shade.xml "$out/shade.xml" > /dev/null
-  python3 -c '
-import re, sys
-m = re.search(r"(?:text|content-desc)=\"[^\"]*" + re.escape(sys.argv[2]) + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", open(sys.argv[1]).read(), re.I)
-print(*((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else "")' "$out/shade.xml" "$1"
-}
 spot=$(spot_of "not an expense")
 if [ -z "$spot" ]; then # Folded: pulled open by its title.
   read -r x y <<< "$(spot_of "EGP 222 · KFC")"

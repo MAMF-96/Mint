@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/painting.dart' show Color;
@@ -83,22 +84,23 @@ class _KnownLock extends LockNotifier {
   AppLock build() => _lock;
 }
 
-/// [from] and [until] bound the time a widget is true for: after that it says so instead.
+/// What GardenPlan.kt draws. [from] and [until] bound the time a widget is true for: after that it says so instead.
 Map<String, Object?> _widget(String tab, String title, DateTime from, DateTime until,
-        {String? big, String? note, String? brief, int? bar, int? bills, int? mark, bool warning = false, List<List<Object>> rows = const []}) =>
+        {String? big, String? note, int? bar, bool warning = false, List<List<Object>> rows = const [], Map<String, Object?> more = const {}}) =>
     {
       'tab': tab, 'title': title, 'from': from.millisecondsSinceEpoch, 'until': until.millisecondsSinceEpoch, //
-      'big': ?big, 'note': ?note, 'brief': ?brief, 'bar': ?bar, 'bills': ?bills, 'mark': ?mark, 'warning': warning, 'rows': rows,
+      'big': ?big, 'note': ?note, 'bar': ?bar, 'warning': warning, 'rows': rows, ...more,
     };
 
-/// A line of a widget: its name, date and amount, then its picture as an emoji, a colour and a logo.
-List<Object> _row(Map<String, Uint8List> own, String name, String date, String amount, (String, Color) look) => [
+/// A line of a widget: its name, date and amount, its picture as an emoji, a colour and a logo, then its [id] and [weight].
+List<Object> _row(Map<String, Uint8List> own, String name, String date, String amount, (String, Color) look, {int id = 0, required int weight}) => [
       name, date, amount, look.$1, look.$2.toARGB32(), //
       switch ((ownLogoKey(name, own), brandOf(name))) {
         (final key?, _) => 'data:${base64Encode(own[key]!)}',
         (_, final brand?) => 'assets/logos/$brand.webp',
         _ => '',
       },
+      id, weight,
     ];
 
 /// Keeps an amount in one piece inside Arabic text.
@@ -118,8 +120,18 @@ Map<String, Object?> _widgets(Ref ref) {
   final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
   final own = ref.watch(_chosenLogos);
   final icons = {for (final c in ref.watch(categoriesProvider).value ?? const <Category>[]) c.id: c.icon};
-  final elapsed = (100 * (1 - daysBetween(today, period.end) / daysBetween(period.start, period.end))).round();
   DateTime dayAfter(DateTime d) => DateTime(d.year, d.month, d.day + 1);
+
+  final daysLeft = daysBetween(today, period.end);
+
+  /// What stands next to the leaf.
+  Map<String, Object?> beside({int bills = 0}) =>
+      {'bills': bills.clamp(0, 100), 'days': trCount(daysLeft, '{n} day left', '{n} days left'), 'side': 'This month'.tr()};
+  List<List<Object>> split(int spent, int bills, int free) => [
+        ['Spent'.tr(), '', _money(spent, base)],
+        ['For bills'.tr(), '', _money(bills, base)],
+        if (free >= 0) ['Free'.tr(), '', _money(free, base)],
+      ];
 
   Map<String, Object?> safe() {
     final overall = ref
@@ -142,14 +154,12 @@ Map<String, Object?> _widgets(Ref ref) {
       return _widget('Home', left.title.tr(), today, dayAfter(today),
           big: _money(income.amount > 0 ? left.amount.abs() : left.amount, base),
           bar: spent.clamp(0, 100),
-          bills: income.amount > 0 ? (bills * 100 / whole).round().clamp(0, 100) : 0,
-          mark: elapsed,
           warning: left.amount < 0,
-          note: _missing({...unrated, if (income.amount == 0) ...cash.missing}) ??
-              trCount(daysBetween(today, period.end), '{p}% spent, 1 day left', '{p}% spent, {n} days left', {'p': spent}));
+          note: _missing({...unrated, if (income.amount == 0) ...cash.missing}),
+          rows: split(month.expense, bills, income.amount > 0 ? left.amount : money - bills),
+          more: beside(bills: income.amount > 0 ? (bills * 100 / whole).round() : 0));
     }
     final free = overall.remaining - bills;
-    final daysLeft = daysBetween(today, period.end);
     final spent = (overall.ratio * 100).round();
     return _widget(
         'Home',
@@ -165,25 +175,40 @@ Map<String, Object?> _widgets(Ref ref) {
             free < 0 ? -free : safeToSpend(overall: overall, upcoming: upcoming, rates: rates, today: today, end: period.end),
             base),
         bar: spent.clamp(0, 100),
-        bills: overall.limit == 0 ? 0 : (bills * 100 / overall.limit).round().clamp(0, 100),
-        mark: elapsed,
         warning: free < 0,
-        note: _missing(unrated) ??
-            trCount(daysLeft, '{p}% spent, 1 day left', '{p}% spent, {n} days left', {'p': spent}));
+        note: _missing(unrated),
+        rows: split(overall.spent, bills, free),
+        more: {
+          ...beside(bills: overall.limit == 0 ? 0 : (bills * 100 / overall.limit).round()),
+          if (free >= 0) ...{
+            'short': 'Today'.tr(),
+            'month': {'title': 'Left this month'.tr(), 'big': _money(free, base)},
+          },
+        });
   }
 
   Map<String, Object?> bills() {
     final next = [for (final u in upcoming) if (!u.incoming && u.kind != UpcomingKind.warranty) u].take(6).toList();
-    final ahead = next.where((u) => !u.date.isBefore(today)).firstOrNull;
-    return _widget('Plan', 'Next bills'.tr(), today,
-        // Whether the next one was paid is not known after its day.
-        ahead == null || next.first.date.isBefore(today) ? dayAfter(today) : dayAfter(ahead.date),
+    // Of the first one, the first two and so on: how many a widget shows is up to its size.
+    String total(int n) {
+      final sum = sumInBase([for (final u in next.take(n)) (u.amount, u.currency)], rates);
+      // None when it would leave some out.
+      return sum.missing.isEmpty && next.take(n).every((u) => u.amount > 0) ? _money(sum.total, base) : '';
+    }
+
+    final days = next.isEmpty ? 0 : daysBetween(today, next.first.date);
+    return _widget('Plan', 'Next bills'.tr(), today, dayAfter(today),
         note: next.isEmpty ? 'No bills coming up'.tr() : null,
         rows: [
           for (final u in next)
             _row(own, u.title.tr(), u.date.isBefore(today) ? 'Late, {d}'.tr({'d': shortDate(u.date)}) : shortDate(u.date),
-                u.amount > 0 ? _money(u.amount, u.currency) : '', upcomingMark(u, icon: icons[u.categoryId]).look),
-        ]);
+                u.amount > 0 ? _money(u.amount, u.currency) : '', upcomingMark(u, icon: icons[u.categoryId]).look,
+                weight: daysBetween(today, u.date)),
+        ],
+        more: {
+          'totals': [for (var n = 1; n <= next.length; n++) total(n)],
+          'brief': days < 0 ? 'Late'.tr() : days == 0 ? 'Today'.tr() : days == 1 ? 'Tomorrow'.tr() : trCount(days, 'In {n} days', 'In {n} days'),
+        });
   }
 
   Map<String, Object?> balance() {
@@ -191,49 +216,59 @@ Map<String, Object?> _widgets(Ref ref) {
     return _widget('Home', 'Balance'.tr(), today, period.end,
         big: _money(cash.money, base),
         note: _missing({...cash.missing, ...month.missingRates}),
-        brief: 'Spent this month: {amount}'.tr({'amount': _money(month.expense, base)}),
         rows: [
-          ['Spent this month'.tr(), '', _money(month.expense, base)],
-          if (cash.owed > 0) ['You owe on cards'.tr(), '', _money(cash.owed, base)],
+          ['Spent'.tr(), '', _money(month.expense, base)],
+          if (cash.owed > 0) ['Cards'.tr(), '', _money(cash.owed, base)],
         ]);
   }
 
+  /// All of them, by date, the late ones last. Which one a widget shows is chosen in its settings.
   Map<String, Object?> goal() {
     final contributions = ref.watch(contributionsProvider).value ?? const <GoalContribution>[];
-    final open = <(Goal, int, String?)>[];
-    for (final g in ref.watch(goalsProvider).value ?? const <Goal>[]) {
-      if (g.deadline == null || g.deadline!.isBefore(today)) continue;
+    final all = [for (final g in ref.watch(goalsProvider).value ?? const <Goal>[]) if (g.target > 0) g]
+      ..sort((a, b) => switch ((a.deadline, b.deadline)) {
+            (null, null) => 0,
+            (null, _) => 1,
+            (_, null) => -1,
+            (final a?, final b?) => a.isBefore(today) == b.isBefore(today) ? a.compareTo(b) : (a.isBefore(today) ? 1 : -1),
+          });
+    Map<String, Object?> one(Goal g) {
       final saved = goalSaved(g,
           contributions: contributions,
           sources: ref.watch(goalSourcesProvider).value ?? const [],
           assets: ref.watch(assetsProvider).value ?? const [],
           circles: ref.watch(circlesProvider),
           rates: rates);
-      if (saved.total < g.target) open.add((g, saved.total, _missing(saved.missing)));
+      final left = g.target - saved.total;
+      return {
+        'id': g.id, 'title': g.name, 'big': _money(saved.total, g.currency), //
+        'bar': (saved.total * 100 / g.target).floor().clamp(0, 100),
+        'note': ?_missing(saved.missing),
+        'of': 'of {t}'.tr({'t': _money(g.target, g.currency)}),
+        'rows': [
+          ['Saved'.tr(), '', _money(saved.total, g.currency)],
+          if (left > 0) ['Left'.tr(), '', _money(left, g.currency)],
+          if (g.deadline case final day?) ['By'.tr(), shortDate(day), ''],
+        ],
+      };
     }
-    if (open.isEmpty) {
-      return _widget('Plan', 'Goal'.tr(), today, period.end, note: 'Set a goal with a date in Mint'.tr());
-    }
-    final (g, saved, missing) = open.reduce((a, b) => a.$1.deadline!.isAfter(b.$1.deadline!) ? b : a);
-    final percent = (saved * 100 / g.target).floor().clamp(0, 100);
-    final until = dayAfter(g.deadline!);
-    return _widget('Plan', g.name, today, until.isBefore(period.end) ? until : period.end,
-        big: _money(saved, g.currency),
-        bar: percent,
-        note: missing ??
-            '{p}% of {t}, by {d}'.tr({'p': percent, 't': _money(g.target, g.currency), 'd': shortDate(g.deadline!)}));
+
+    return _widget('Plan', 'Goal'.tr(), today, period.end,
+        note: all.isEmpty ? 'Set a goal in Mint'.tr() : null, more: {'goals': [for (final g in all) one(g)]});
   }
 
-  return {
-    'safe': safe(),
-    'bills': bills(),
-    'balance': balance(),
-    'accounts': _widget('Wealth', 'Accounts'.tr(), today, period.end, rows: [
-      for (final a in accounts.where((a) => !a.archived).take(8))
-        _row(own, a.name.tr(), '', _money(balances[a.id] ?? 0, a.currency), accountEmoji[a.type]!),
-    ]),
-    'goal': goal(),
-  };
+  Map<String, Object?> wealth() {
+    final open = [for (final a in accounts) if (!a.archived) a];
+    final worth = {for (final a in open) a.id: max(rates.toBase(balances[a.id] ?? 0, a.currency) ?? 0, 0)};
+    final whole = max(worth.values.fold(0, (a, b) => a + b), 1);
+    return _widget('Wealth', 'Accounts'.tr(), today, period.end, rows: [
+      for (final a in open)
+        _row(own, a.name.tr(), '', _money(balances[a.id] ?? 0, a.currency), accountEmoji[a.type]!,
+            id: a.id, weight: (worth[a.id]! * 1000 / whole).round()),
+    ]);
+  }
+
+  return {'safe': safe(), 'bills': bills(), 'balance': balance(), 'accounts': wealth(), 'goal': goal()};
 }
 
 /// An alert, and the [key] that keeps it from coming twice.

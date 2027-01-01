@@ -1,68 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/glance"
+<!-- Garden.kt draws the rest. This id and clipToOutline tell Android 12 that the corners are our own. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/glance_background"
-    android:gravity="center_vertical"
-    android:orientation="vertical"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="8dp">
+    android:clipToOutline="true"
+    tools:targetApi="31">
 
-    <TextView
-        android:id="@+id/glance_title"
+    <ImageView
+        android:id="@+id/glance_card"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:drawableStart="@drawable/ic_mark"
-        android:drawablePadding="6dp"
-        android:ellipsize="end"
-        android:gravity="center_vertical"
-        android:maxLines="1"
-        android:text="@string/app_name"
-        android:textAlignment="viewStart"
-        android:textColor="@color/glance_soft"
-        android:textSize="13sp" />
-
-    <TextView
-        android:id="@+id/glance_big"
-        android:layout_width="match_parent"
-        android:layout_height="32dp"
-        android:autoSizeMaxTextSize="26sp"
-        android:autoSizeMinTextSize="12sp"
-        android:autoSizeTextType="uniform"
-        android:gravity="start|center_vertical"
-        android:maxLines="1"
-        android:textAlignment="viewStart"
-        android:textColor="@color/glance_ink"
-        android:textStyle="bold"
-        android:visibility="gone" />
-
-    <ProgressBar
-        android:id="@+id/glance_bar"
-        style="@android:style/Widget.ProgressBar.Horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="8dp"
-        android:layout_marginVertical="3dp"
+        android:layout_height="match_parent"
         android:importantForAccessibility="no"
-        android:max="100"
-        android:mirrorForRtl="true"
-        android:progressDrawable="@drawable/glance_bar"
-        android:visibility="gone" />
+        android:scaleType="fitXY"
+        android:src="@drawable/glance_card" />
 
-    <TextView
-        android:id="@+id/glance_note"
+    <ImageView
+        android:id="@+id/glance_art"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:text="@string/widget_open"
-        android:textAlignment="viewStart"
-        android:textColor="@color/glance_soft"
-        android:textSize="13sp" />
-
-    <LinearLayout
-        android:id="@+id/glance_rows"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical" />
-</LinearLayout>
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+</FrameLayout>

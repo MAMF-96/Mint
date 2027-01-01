@@ -1,0 +1,19 @@
+// Adds the drawing test to the app for one run of draw.sh, so the app itself does not depend on Robolectric.
+def here = new File(System.getProperty("widgets"))
+allprojects { p ->
+    if (p.name == "app") p.afterEvaluate {
+        p.android.testOptions.unitTests.includeAndroidResources = true
+        p.android.sourceSets.test.kotlin.srcDirs(here)
+        p.android.sourceSets.debug.assets.srcDirs("$here/../../build/widgets/assets")
+        p.dependencies.add("testImplementation", "org.robolectric:robolectric:4.16.1")
+        p.dependencies.add("testImplementation", "junit:junit:4.13.2")
+        p.tasks.withType(Test).configureEach {
+            systemProperty("shots", new File(here, "../../build/widgets").canonicalPath)
+            // A folder that already has Robolectric's Android, where Maven cannot be reached.
+            def offline = System.getenv("ROBOLECTRIC_DEPS")
+            if (offline) { systemProperty("robolectric.offline", "true"); systemProperty("robolectric.dependency.dir", offline) }
+            outputs.upToDateWhen { false }
+            testLogging { exceptionFormat = "full" }
+        }
+    }
+}

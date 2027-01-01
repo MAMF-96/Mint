@@ -211,16 +211,22 @@ void main() {
       expect((w['safe']['from'], w['safe']['until']), (today.millisecondsSinceEpoch, tomorrow));
       final daily = 3000000 ~/ daysBetween(today, period.end);
       expect(w['safe']['big'], contains(formatMoney(daily, 'EGP')));
-      expect(w['safe']['bar'], 3);
+      expect((w['safe']['bar'], w['safe']['short']), (3, 'Today'));
+      expect(w['safe']['month']['big'], contains('EGP 30,000'));
+      expect([for (final r in w['safe']['rows'] as List) (r as List)[0]], ['Spent', 'For bills', 'Free']);
       expect([for (final r in w['bills']['rows'] as List) r[0]], ['Bill 0', 'Bill 1', 'Bill 2', 'Bill 3']);
-      expect(w['bills']['until'], DateTime(today.year, today.month, today.day + 33).millisecondsSinceEpoch);
+      // It counts the days.
+      expect((w['bills']['brief'], w['bills']['until']), ('In 32 days', tomorrow));
+      expect(w['bills']['totals'], [for (final n in [50, 100, 150, 200]) contains('EGP $n')]);
       // No rate for the dollar, so it is named instead of counted.
       expect(w['balance']['big'], contains('−EGP 1,000'));
       expect(w['balance']['note'], contains('USD'));
       expect(w['balance']['until'], period.end.millisecondsSinceEpoch);
       expect(w['accounts']['rows'], hasLength(5));
-      expect((w['accounts']['rows'] as List).first[3], '💵');
-      expect((w['goal']['title'], w['goal']['bar']), ('Trip', 25));
+      expect((w['accounts']['rows'] as List).first, containsAllInOrder(<Object>['💵', cash.id, 0]));
+      final goals = w['goal']['goals'] as List;
+      expect([for (final g in goals) g['title']], ['Trip', 'House', 'Late goal']);
+      expect((goals.first['id'], goals.first['bar'], (goals.first['rows'] as List).length), (trip.id, 25, 3));
     });
 
     test('without a budget the dial is about the income, as on Home', () async {
@@ -233,6 +239,8 @@ void main() {
       final safe = (last()['widgets'] as Map)['safe'] as Map;
       expect((safe['title'], safe['bar']), ('Left from your income', 25));
       expect(safe['big'], contains('EGP 750'));
+      // A daily amount needs a budget.
+      expect(safe.containsKey('month'), isFalse);
     });
 
     test('are worked out without the app, and stay hidden behind a PIN', () async {
