@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:drift/drift.dart' show Value;
@@ -21,6 +22,8 @@ import '../widgets/theme.dart';
 import 'add_menu.dart';
 import 'dashboard_screen.dart';
 import 'home_shell.dart';
+import 'plan_sheets.dart';
+import 'subscription_sheet.dart';
 import 'asset_sheets.dart';
 import 'quick_entry_sheet.dart';
 import 'settings_screen.dart';
@@ -600,6 +603,8 @@ class _PayCardSheetState extends ConsumerState<PayCardSheet> {
           AccountField(
               label: 'Paid from'.tr(),
               accounts: _from,
+              // Only accounts that can pay this card are here.
+              mayAdd: false,
               selected: _account,
               onChanged: (v) => setState(() => _account = v)),
           DateField(_date, (d) => setState(() => _date = d)),
@@ -650,7 +655,10 @@ class _BillSheetState extends ConsumerState<_BillSheet> {
 }
 
 class AccountSheet extends ConsumerStatefulWidget {
-  const AccountSheet({super.key, this.edit, this.digits = '', this.type = AccountType.bank, this.name = '', this.credit = false});
+  const AccountSheet({super.key, this.edit, this.digits = '', this.type = AccountType.bank, this.name = '', this.credit = false, this.onAdded});
+
+  /// Told of the new account, for the form it was made from.
+  final ValueChanged<int>? onAdded;
 
   /// Filled in for a new account.
   final String digits, name;
@@ -795,7 +803,46 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
       if (a == null) created = id;
       if (a != null && target != _current) await ledger.correctBalance(a!, current: _current, target: target);
     });
-    if (created != null && widget.digits.isEmpty) ref.read(homeAccountIdProvider.notifier).select(created);
+    if (created == null) return;
+    _created = created;
+    if (widget.onAdded case final added?) {
+      // The form shows its name from the list, so that has it first.
+      final listed = Completer<void>();
+      final wait = ref.listenManual(accountsProvider, (_, now) {
+        if (!listed.isCompleted && (now.value ?? const []).any((x) => x.id == created)) listed.complete();
+      }, fireImmediately: true);
+      await listed.future.timeout(const Duration(seconds: 2), onTimeout: () {});
+      wait.close();
+      added(created!);
+    } else if (widget.digits.isEmpty) {
+      ref.read(homeAccountIdProvider.notifier).select(created);
+    }
+  }
+
+  int? _created;
+
+  /// What usually comes with an account like this one.
+  Widget? _next() {
+    final id = _created, name = _name.text.trim();
+    if (id == null || widget.onAdded != null || widget.digits.isNotEmpty || _type == AccountType.cash) return null;
+    final bill = (const ('🧾', Color(0xFF06B6D4)), 'A bill paid from it', 'Rent, electricity, internet',
+        QuickEntrySheet(type: TxType.expense, repeat: Frequency.monthly, account: id));
+    return NextSheet(name, [
+      if (_owing) ...[
+        (const ('📅', Color(0xFF6366F1)), 'Installments on this card', 'What you pay back in parts', DebtSheet(installment: true, card: id)),
+        (const ('📺', Color(0xFF8B5CF6)), 'A subscription paid with it', 'Paid again and again until you stop it', SubscriptionSheet(account: id)),
+      ] else ...[
+        (const ('💰', Color(0xFF10B981)), 'Salary or income that comes to it', 'Money that comes again and again',
+            QuickEntrySheet(type: TxType.income, repeat: Frequency.monthly, account: id)),
+        if (_type == AccountType.bank) ...[
+          (assetEmoji[AssetKind.certificate]!, 'A certificate at this bank', 'Pays you interest on fixed dates',
+              AssetSheet(kind: AssetKind.certificate, name: '{bank} certificate'.tr({'bank': name}), into: id)),
+          (accountEmoji[AccountType.card]!, 'A credit card of this bank', 'The bank lends you the money and sends a bill',
+              AccountSheet(type: AccountType.card, name: '{bank} card'.tr({'bank': name}), credit: true)),
+        ],
+        bill,
+      ],
+    ]);
   }
 
   @override
@@ -804,6 +851,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
         title: a == null ? 'New account'.tr() : a!.archived ? 'Restore account'.tr() : 'Edit account'.tr(),
         saveLabel: a?.archived ?? false ? 'Restore'.tr() : 'Save'.tr(),
         onSave: _save,
+        next: a == null ? _next : null,
         onDelete: a == null
             ? null
             : () async {

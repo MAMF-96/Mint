@@ -141,7 +141,11 @@ class _Payment {
 }
 
 class DebtSheet extends ConsumerStatefulWidget {
-  const DebtSheet({super.key, this.edit, this.installment = false});
+  const DebtSheet({super.key, this.edit, this.installment = false, this.title = '', this.card});
+
+  /// Filled in for a new one.
+  final String title;
+  final int? card;
 
   /// Whether a new one starts as paid in parts.
   final bool installment;
@@ -152,7 +156,7 @@ class DebtSheet extends ConsumerStatefulWidget {
 
 class _DebtSheetState extends ConsumerState<DebtSheet> {
   late final d = widget.edit;
-  late final _title = TextEditingController(text: d?.title);
+  late final _title = TextEditingController(text: d?.title ?? widget.title);
   late final _amount = TextEditingController(text: d == null ? '' : moneyToInput(d!.principal, d!.currency));
   late final _count = TextEditingController(text: '${d?.installments ?? 12}');
   late final _note = TextEditingController(text: d?.note);
@@ -174,7 +178,7 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
   int? _account;
   DateTime _date = DateTime.now();
   late DateTime? _due = d?.firstDue;
-  late int? _card = d?.cardId;
+  late int? _card = d?.cardId ?? widget.card;
 
   /// Whether to delete the purchase itself, which the installments stand for.
   bool _replace = true;
@@ -468,10 +472,11 @@ class _DebtSheetState extends ConsumerState<DebtSheet> {
         if (sameEach || _kind == PlanKind.smaller)
           DateField(_due, (d) => setState(() => _due = dayOf(d)),
             label: _installment ? 'First due date'.tr() : 'Due date (optional)'.tr(), onClear: () => setState(() => _due = null)),
-        if (_installment && !toMe && cards.isNotEmpty) ...[
+        if (_installment && !toMe) ...[
           AccountField(
               label: 'Installments are charged to'.tr(),
               accounts: cards,
+              newType: AccountType.card,
               selected: _card,
               none: 'No card, I pay them myself'.tr(),
               onChanged: (v) => setState(() => _card = v)),

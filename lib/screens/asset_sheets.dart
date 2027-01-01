@@ -18,6 +18,9 @@ import '../widgets/fields.dart';
 import '../widgets/outcome.dart';
 import '../widgets/theme.dart';
 import 'asset_page.dart';
+import 'add_menu.dart';
+import 'plan_sheets.dart';
+import 'warranty_sheet.dart';
 import 'company_sheet.dart';
 import 'online_prices.dart';
 
@@ -44,7 +47,11 @@ String? tradeLabel(Asset a) => a.kind == AssetKind.item || a.kind.isSingle && a.
         .tr();
 
 class AssetSheet extends ConsumerStatefulWidget {
-  const AssetSheet({super.key, this.edit, this.kind = AssetKind.gold, this.again});
+  const AssetSheet({super.key, this.edit, this.kind = AssetKind.gold, this.again, this.name = '', this.into});
+
+  /// Filled in for a new one: what it is called, and where its interest goes.
+  final String name;
+  final int? into;
   final Asset? edit;
   final AssetKind kind;
 
@@ -61,7 +68,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
   late final _from = a ?? widget.again;
   late AssetKind _kind = _from?.kind ?? widget.kind;
   late String _currency = _from?.currency ?? ref.read(settingsProvider).baseCurrency;
-  late final _name = TextEditingController(text: _from?.name);
+  late final _name = TextEditingController(text: _from?.name ?? widget.name);
   late final _quantity = TextEditingController(text: a == null || _kind.isSingle ? '' : unitCount(a!.quantity));
   late final _price = TextEditingController(
       text: _from == null
@@ -72,7 +79,7 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
   late Frequency _payout = _from?.payout ?? Frequency.monthly;
   late DateTime? _start = a == null ? ref.read(todayProvider) : a!.start;
   late DateTime? _maturity = a?.maturity;
-  late int? _into = _from?.accountId;
+  late int? _into = _from?.accountId ?? widget.into;
   int? _paidFrom;
   DateTime _paidOn = DateTime.now();
   late int? _karat = a == null ? null : karatOf(a!, ref.read(settingsProvider));
@@ -213,6 +220,15 @@ class _AssetSheetState extends ConsumerState<AssetSheet> {
       ]),
       title: a == null ? 'New: {name}'.tr({'name': _kind.label}) : 'Edit {name}'.tr({'name': a!.name}),
       onSave: _save,
+      // Something big is often still being paid for.
+      next: a != null || !const {AssetKind.property, AssetKind.vehicle, AssetKind.item}.contains(_kind) ? null : () {
+        final name = _name.text.trim().isEmpty ? _kind.label : _name.text.trim();
+        return NextSheet(name, [
+          (const ('📅', Color(0xFF6366F1)), 'Still paying for it?', 'Add what is left as installments', DebtSheet(installment: true, title: name)),
+          if (_kind != AssetKind.property)
+            (warrantyLook, 'Its warranty', 'When the warranty of something you bought ends', WarrantySheet(name: name)),
+        ]);
+      },
       onDelete: a == null
           ? null
           : () async {

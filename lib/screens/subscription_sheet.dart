@@ -54,7 +54,8 @@ List<String> findSubscriptions(String query) {
 
 /// Picks the service, then asks for its price.
 class SubscriptionSheet extends StatefulWidget {
-  const SubscriptionSheet({super.key});
+  const SubscriptionSheet({super.key, this.account});
+  final int? account;
   @override
   State<SubscriptionSheet> createState() => _SubscriptionSheetState();
 }
@@ -70,7 +71,7 @@ class _SubscriptionSheetState extends State<SubscriptionSheet> {
 
   void _choose(String name) {
     Navigator.pop(context);
-    showSheet(context, QuickEntrySheet(type: TxType.expense, repeat: Frequency.monthly, title: name, subscription: true));
+    showSheet(context, QuickEntrySheet(type: TxType.expense, repeat: Frequency.monthly, title: name, subscription: true, account: widget.account));
   }
 
   @override

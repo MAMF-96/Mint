@@ -268,9 +268,9 @@ void main() {
       }
       await tester.tap(find.byTooltip('Add transaction'.tr()));
       await shot(tester, '$label-20-add');
-      await tester.ensureVisible(find.text('An account, subscription or something else'.tr()));
+      await tester.ensureVisible(find.text('More'.tr()));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('An account, subscription or something else'.tr()));
+      await tester.tap(find.text('More'.tr()));
       await shot(tester, '$label-21-menu');
       await tester.tap(find.text('What you own'.tr()).last);
       await shot(tester, '$label-21-own');
@@ -293,14 +293,17 @@ void main() {
       await fill('Credit limit', '8000');
       await fill('What you owe now', '2400');
       await shot(tester, '$label-22-card-filled');
+      await tester.tap(find.text('Save'.tr()).last);
+      await shot(tester, '$label-22-next');
+      expect(find.text('Installments on this card'.tr()), findsOneWidget);
       Future<void> plan(String item) async {
         await tester.tap(find.byTooltip('Close'.tr()).last);
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Add transaction'.tr()));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('An account, subscription or something else'.tr()));
+        await tester.ensureVisible(find.text('More'.tr()));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('An account, subscription or something else'.tr()));
+        await tester.tap(find.text('More'.tr()));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Plan'.tr()).last);
         await tester.pumpAndSettle();
@@ -325,6 +328,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Do not change any balance'.tr()));
       await shot(tester, '$label-24-accounts');
+      await tester.ensureVisible(find.textContaining('CIB').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.textContaining('CIB').last);
       await shot(tester, '$label-24-debt');
       await plan('Bill that repeats');

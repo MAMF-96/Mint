@@ -21,7 +21,10 @@ Future<void> openWarranty(BuildContext context, WidgetRef ref, Warranty w) async
 }
 
 class WarrantySheet extends ConsumerStatefulWidget {
-  const WarrantySheet({super.key, this.edit, this.photo});
+  const WarrantySheet({super.key, this.edit, this.photo, this.name = ''});
+
+  /// Filled in for a new one.
+  final String name;
   final Warranty? edit;
   final String? photo;
   @override
@@ -30,7 +33,7 @@ class WarrantySheet extends ConsumerStatefulWidget {
 
 class _WarrantySheetState extends ConsumerState<WarrantySheet> {
   late final w = widget.edit;
-  late final _name = TextEditingController(text: w?.name), _store = TextEditingController(text: w?.store);
+  late final _name = TextEditingController(text: w?.name ?? widget.name), _store = TextEditingController(text: w?.store);
   late DateTime _bought = w?.bought ?? dayOf(DateTime.now());
   late DateTime _expires = w?.expires ?? addMonths(_bought, 12);
 

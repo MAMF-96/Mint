@@ -22,6 +22,7 @@ import 'package:mint/screens/refund_sheets.dart';
 import 'package:mint/screens/sms_review_screen.dart';
 import 'package:mint/services/backup/backup_service.dart';
 import 'package:mint/widgets/common.dart';
+import 'package:mint/widgets/fields.dart';
 import 'package:mint/widgets/theme.dart';
 import 'package:mint/widgets/txn_tile.dart';
 
@@ -377,7 +378,7 @@ void main() {
         onPressed: () => showSheet<void>(context, const QuickEntrySheet()), child: const Text('go'))));
     for (final (tab, item, form) in [('Accounts', 'Cash', AccountSheet), ('Plan', "Gam'eya", CircleSheet), ('What you own', 'Property', AssetSheet)]) {
       await tap(tester, find.text('go'));
-      await tap(tester, find.text('An account, subscription or something else'));
+      await tap(tester, find.text('More'));
       await tap(tester, find.text(tab));
       await tap(tester, find.text(item).last);
       expect(find.byType(form), findsOneWidget);
@@ -404,6 +405,10 @@ void main() {
     expect(find.text('All accounts'), findsNothing, reason: 'a debt on a card does not change the money');
     await tester.enterText(find.widgetWithText(TextField, 'Last 4 digits of the card and the account'), '1234');
     await tap(tester, find.text('Save'));
+    expect(find.text('Banque Misr is added'), findsOneWidget);
+    await tap(tester, find.text('Installments on this card'));
+    expect(tester.widget<AccountField>(find.byWidgetPredicate((w) => w is AccountField && w.label == 'Installments are charged to')).selected, isNotNull);
+    await tap(tester, find.byTooltip('Close'));
     await tap(tester, find.text('go'));
     await tap(tester, find.text('E-wallet'));
     await tester.enterText(find.widgetWithText(TextField, 'Search or type a name'), 'My pocket');
@@ -416,6 +421,49 @@ void main() {
       expect((all['Banque Misr']!.type, all['Banque Misr']!.creditLimit, all['Banque Misr']!.cardDigits), (AccountType.card, 800000, '1234'));
       expect((all['My pocket']!.type, all['My pocket']!.openingBalance), (AccountType.wallet, 5000));
     });
+    await close(tester);
+  });
+
+  testWidgets('a bank leads to its certificate, and a home to its installments', (tester) async {
+    await open(tester, Builder(builder: (context) => TextButton(onPressed: () => showAddMenu(context), child: const Text('go'))));
+    await tap(tester, find.text('go'));
+    await tap(tester, find.text('Bank account or debit card'));
+    await tap(tester, find.text('NBE'));
+    await tester.enterText(find.widgetWithText(TextField, 'Balance now'), '900');
+    await tap(tester, find.text('Save'));
+    await tap(tester, find.text('A certificate at this bank'));
+    expect(find.widgetWithText(TextField, 'NBE certificate'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Amount'), '1000');
+    await tap(tester, find.text('Save'));
+    await tap(tester, find.text('go'));
+    await tap(tester, find.text('What you own'));
+    await tap(tester, find.text('Property').last);
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Flat');
+    await tester.enterText(find.widgetWithText(TextField, 'Worth today'), '70000');
+    await tap(tester, find.text('Save'));
+    await tap(tester, find.text('Still paying for it?'));
+    expect(find.byType(DebtSheet), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Flat'), findsOneWidget);
+    await tester.runAsync(() async {
+      final bank = (await db.ledgerDao.watchAccounts(ws).first).singleWhere((a) => a.name == 'NBE');
+      final certificate = (await db.select(db.assets).get()).singleWhere((a) => a.kind == AssetKind.certificate);
+      expect((certificate.name, certificate.accountId), ('NBE certificate', bank.id));
+    });
+    await close(tester);
+  });
+
+  testWidgets('an account is made from the form that needs it, which keeps what was typed', (tester) async {
+    await open(tester, const QuickEntrySheet());
+    await tester.enterText(find.byType(TextField).first, '75');
+    await tap(tester, find.byType(AccountField));
+    await tap(tester, find.text('New account'));
+    await tap(tester, find.text('Cash').last);
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Drawer');
+    await tap(tester, find.text('Save').last);
+    expect(find.byType(AccountSheet), findsNothing);
+    expect(find.text('Drawer is added'), findsNothing);
+    expect(find.descendant(of: find.byType(AccountField), matching: find.text('Drawer (EGP)')), findsOneWidget);
+    expect(find.text('75'), findsOneWidget);
     await close(tester);
   });
 

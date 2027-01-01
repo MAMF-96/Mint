@@ -156,6 +156,7 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
         AccountField(
             label: 'Only in messages about'.tr(),
             accounts: accounts,
+            mayAdd: false,
             selected: _only,
             // Only one that has no account yet can stay without.
             none: r != null && r!.onlyAccountId == null ? 'Every account'.tr() : null,

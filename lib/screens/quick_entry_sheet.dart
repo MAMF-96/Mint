@@ -28,7 +28,10 @@ import 'shortcuts.dart';
 
 /// Adds or edits a transaction. [capture] pre-fills from a bank message.
 class QuickEntrySheet extends ConsumerStatefulWidget {
-  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat, this.title = '', this.subscription = false, this.template});
+  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat, this.title = '', this.subscription = false, this.template, this.account});
+
+  /// Chosen for a new one.
+  final int? account;
   final Txn? edit;
   final Capture? capture;
 
@@ -192,7 +195,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
   void initState() {
     super.initState();
     final e = widget.edit;
-    final first = _accounts.where((a) => !a.archived).firstOrNull;
+    final first = _account(widget.account) ?? _accounts.where((a) => !a.archived).firstOrNull;
     (_knowsParts, _knowsTags, _parts, _tags);
     _type = e?.type ?? widget.type ?? TxType.expense;
     _date = e?.date ?? DateTime.now();
@@ -678,13 +681,18 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (isNew && widget.repeat == null && widget.title.isEmpty && widget.template == null &&
             (ref.watch(templatesProvider).value?.isNotEmpty ?? false))
           const ShortcutStrip(closing: true),
-        PillTabs<TxType>(
-            items: {for (final t in const [TxType.expense, TxType.income, TxType.transfer]) t: t.label},
+        PillTabs<TxType?>(
+            items: {
+              for (final t in const [TxType.expense, TxType.income, TxType.transfer]) t: t.label,
+              if (isNew && widget.type == null && widget.repeat == null && widget.title.isEmpty && widget.template == null) null: 'More'.tr(),
+            },
             value: _type,
-            onChanged: (t) => setState(() {
-                  if (widget.capture != null) _moveSides(t);
-                  _setType(t);
-                })),
+            onChanged: (t) => t == null
+                ? showAddMenu(context, closing: true)
+                : setState(() {
+                    if (widget.capture != null) _moveSides(t);
+                    _setType(t);
+                  })),
         if (_reading || _receipt != null) _receiptAnswer(context),
         if (widget.sms != null) Text(hideDigits(widget.sms!.body), style: Theme.of(context).textTheme.bodySmall),
         if (widget.capture?.other case final other? when _type == TxType.transfer)
@@ -802,11 +810,6 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
             if (widget.repeat == null && picture != 'subscription') ...repeats,
           ],
         ),
-        if (isNew && widget.type == null && widget.repeat == null && widget.title.isEmpty && widget.template == null)
-          TextButton.icon(
-              onPressed: () => showAddMenu(context, closing: true),
-              icon: const Icon(Icons.add),
-              label: Text('An account, subscription or something else'.tr())),
       ],
     );
   }

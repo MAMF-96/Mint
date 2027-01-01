@@ -103,7 +103,6 @@ const arHome = <String, String>{
   'Counts as spending': 'يُحسب مصروفًا',
   'What do you want to add?': 'ماذا تريد أن تضيف؟',
   'Add an account or card': 'إضافة حساب أو بطاقة',
-  'An account, subscription or something else': 'حساب أو اشتراك أو جمعية أو شيء آخر',
   'Save, then choose what it paid back. It is taken off that spending and is not income.':
       'احفظ، ثم اختر المصروف الذي رجعت منه الفلوس. يُخصم المبلغ منه ولا يُحسب دخلًا.',
   'You received': 'وصل لك',

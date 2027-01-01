@@ -166,6 +166,9 @@ enum AssetKind {
 
   /// One thing with one value, not a number of units with a price each.
   bool get isSingle => const {certificate, property, vehicle, business}.contains(this);
+
+  /// For a list made before the language is known.
+  String get english => _label;
   String get label => _label.tr();
   String get unit => _unit.tr();
 }

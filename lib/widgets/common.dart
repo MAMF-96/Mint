@@ -372,8 +372,11 @@ Future<T?> showSheet<T>(BuildContext context, Widget child) => showModalBottomSh
 /// A form in a bottom sheet. [onSave] closes it on success; a [RuleException]
 /// is shown above the button instead.
 class FormSheet extends StatefulWidget {
-  const FormSheet({super.key, required this.title, required this.children, this.onSave, this.saveLabel = 'Save', this.onDelete, this.outcome, this.danger = false, this.lazy = false});
+  const FormSheet({super.key, required this.title, required this.children, this.onSave, this.saveLabel = 'Save', this.onDelete, this.outcome, this.next, this.danger = false, this.lazy = false});
   final String title, saveLabel;
+
+  /// What to open once it is saved, if anything.
+  final Widget? Function()? next;
 
   /// Builds only what is near the screen: for long lists of pictures. A field
   /// that scrolls away loses what it keeps to itself.
@@ -399,10 +402,15 @@ class _FormSheetState extends State<FormSheet> {
   String? _error;
   bool _busy = false;
 
-  Future<void> _run(Future<bool> Function() action) async {
+  Future<void> _run(Future<bool> Function() action, {Widget? Function()? next}) async {
     setState(() => (_busy = true, _error = null));
     try {
-      if (await action() && mounted) return Navigator.of(context).pop();
+      if (await action() && mounted) {
+        final navigator = Navigator.of(context), sheet = next?.call();
+        navigator.pop();
+        if (sheet != null) showSheet<void>(navigator.context, sheet);
+        return;
+      }
     } on RuleException catch (e) {
       _error = e.message;
     } catch (e) {
@@ -466,7 +474,7 @@ class _FormSheetState extends State<FormSheet> {
                 : () => _run(() async {
                       await save();
                       return true;
-                    }),
+                    }, next: widget.next),
             child: Text(widget.saveLabel.tr()),
           ),
         ]),

@@ -27,6 +27,73 @@ Future<void> showAddMenu(BuildContext context, {bool closing = false, AddTab tab
 
 typedef _Item = ((String, Color) look, String title, String about, List<String> logos, Widget form);
 
+List<_Item> _accountItems([ValueChanged<int>? onAdded]) => [
+      (accountEmoji[AccountType.bank]!, 'Bank account or debit card', 'Your own money in a bank', const ['NBE', 'Banque Misr', 'CIB'],
+          CompanySheet(AccountType.bank, onAdded: onAdded)),
+      (accountEmoji[AccountType.card]!, 'Credit card', 'The bank lends you the money and sends a bill', const [],
+          CompanySheet(AccountType.card, onAdded: onAdded)),
+      (accountEmoji[AccountType.wallet]!, 'E-wallet', 'Money on your phone', const ['Vodafone Cash', 'Orange Cash', 'e& Cash'],
+          CompanySheet(AccountType.wallet, onAdded: onAdded)),
+      (accountEmoji[AccountType.cash]!, 'Cash', 'In your pocket or at home', const [], AccountSheet(type: AccountType.cash, onAdded: onAdded)),
+    ];
+
+/// Makes an account without leaving the form that needs it.
+Future<void> newAccount(BuildContext context, ValueChanged<int> onAdded, {AccountType? only}) async {
+  if (only != null) return showSheet<void>(context, CompanySheet(only, onAdded: onAdded));
+  final form = await showSheet<Widget>(
+      context,
+      Builder(
+          builder: (context) => FormSheet(title: 'New account'.tr(), children: [
+                _ItemCard(_accountItems(onAdded), (form) => Navigator.pop(context, form)),
+              ])));
+  if (form != null && context.mounted) await showSheet<void>(context, form);
+}
+
+/// Offers what usually goes with something just added, with the two already tied.
+class NextSheet extends StatelessWidget {
+  const NextSheet(this.name, this.items, {super.key});
+  final String name;
+  final List<((String, Color) look, String title, String about, Widget form)> items;
+
+  @override
+  Widget build(BuildContext context) => FormSheet(
+        title: '{name} is added'.tr({'name': name}),
+        saveLabel: 'Done',
+        onSave: () async {},
+        children: [
+          Text('Add what goes with it, or finish here.'.tr()),
+          _ItemCard([for (final (look, title, about, form) in items) (look, title, about, const [], form)], (form) {
+            final navigator = Navigator.of(context)..pop();
+            showSheet<void>(navigator.context, form);
+          }),
+        ],
+      );
+}
+
+class _ItemCard extends StatelessWidget {
+  const _ItemCard(this.items, this.onTap);
+  final List<_Item> items;
+  final ValueChanged<Widget> onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: divided([
+          for (final (look, title, about, logos, form) in items)
+            ListTile(
+              leading: Mark(look),
+              title: Text(title.tr()),
+              subtitle: Text(about.tr()),
+              trailing: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+                for (final n in logos) Mark(look, name: n, size: 22),
+                const Icon(Icons.chevron_right),
+              ]),
+              onTap: () => onTap(form),
+            ),
+        ])),
+      );
+}
+
 class _AddMenu extends StatefulWidget {
   const _AddMenu(this.tab);
   final AddTab tab;
@@ -39,15 +106,7 @@ class _AddMenuState extends State<_AddMenu> {
   late var _tab = widget.tab;
 
   static final _items = <AddTab, List<_Item>>{
-    AddTab.accounts: [
-      (accountEmoji[AccountType.bank]!, 'Bank account or debit card', 'Your own money in a bank', const ['NBE', 'Banque Misr', 'CIB'],
-          const CompanySheet(AccountType.bank)),
-      (accountEmoji[AccountType.card]!, 'Credit card', 'The bank lends you the money and sends a bill', const [],
-          const CompanySheet(AccountType.card)),
-      (accountEmoji[AccountType.wallet]!, 'E-wallet', 'Money on your phone', const ['Vodafone Cash', 'Orange Cash', 'e& Cash'],
-          const CompanySheet(AccountType.wallet)),
-      (accountEmoji[AccountType.cash]!, 'Cash', 'In your pocket or at home', const [], const AccountSheet(type: AccountType.cash)),
-    ],
+    AddTab.accounts: _accountItems(),
     AddTab.own: [
       for (final (kind, about) in const [
         (AssetKind.certificate, 'Pays you interest on fixed dates'),
@@ -59,7 +118,7 @@ class _AddMenuState extends State<_AddMenu> {
         (AssetKind.business, 'Your share in a business'),
         (AssetKind.item, 'Anything else worth money'),
       ])
-        (assetEmoji[kind]!, kind.name, about, kind == AssetKind.certificate ? const ['NBE', 'Banque Misr', 'CIB'] : const [], AssetSheet(kind: kind)),
+        (assetEmoji[kind]!, kind.english, about, kind == AssetKind.certificate ? const ['NBE', 'Banque Misr', 'CIB'] : const [], AssetSheet(kind: kind)),
     ],
     AddTab.plan: [
       (const ('📺', Color(0xFF8B5CF6)), 'Subscription', 'Paid again and again until you stop it',
@@ -100,22 +159,7 @@ class _AddMenuState extends State<_AddMenu> {
               key: ValueKey(_tab),
               padding: const EdgeInsets.only(bottom: 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
-                Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(children: divided([
-                    for (final (look, title, about, logos, form) in _items[_tab]!)
-                      ListTile(
-                        leading: Mark(look),
-                        title: Text(form is AssetSheet ? form.kind.label : title.tr()),
-                        subtitle: Text(about.tr()),
-                        trailing: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
-                          for (final n in logos) Mark(look, name: n, size: 22),
-                          const Icon(Icons.chevron_right),
-                        ]),
-                        onTap: () => Navigator.pop(context, form),
-                      ),
-                  ])),
-                ),
+                _ItemCard(_items[_tab]!, (form) => Navigator.pop(context, form)),
                 if (_tab == AddTab.own)
                   TextButton(
                       onPressed: () => Navigator.pop(context, const DebtSheet(installment: true)),

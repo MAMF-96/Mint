@@ -6,6 +6,7 @@ import '../l10n/tr.dart';
 import '../models/dates.dart';
 import '../models/money.dart';
 import '../repositories/ledger_repository.dart';
+import '../screens/add_menu.dart';
 import 'common.dart';
 import 'theme.dart';
 
@@ -325,8 +326,12 @@ class _CategorySheetState extends State<CategorySheet> {
 /// An account, chosen on a sheet that shows its bank's logo.
 class AccountField extends StatelessWidget {
   const AccountField(
-      {super.key, required this.label, required this.accounts, required this.selected, required this.onChanged, this.none, this.archived = false});
+      {super.key, required this.label, required this.accounts, required this.selected, required this.onChanged, this.none, this.archived = false, this.newType, this.mayAdd = true});
   final String label;
+
+  /// The only type of account that fits, when a new one is made from here.
+  final AccountType? newType;
+  final bool mayAdd;
   final List<Account> accounts;
   final int? selected;
   final ValueChanged<int?> onChanged;
@@ -375,6 +380,16 @@ class AccountField extends StatelessWidget {
                               selected: id == selected,
                               trailing: id == selected ? const Icon(Icons.check) : null,
                               onTap: () => Navigator.pop(c, (id,)))),
+                    // A filter only offers what there is.
+                    if (mayAdd && !archived)
+                      Builder(
+                          builder: (c) => ListTile(
+                              leading: const SizedBox(width: 40, child: Icon(Icons.add)),
+                              title: Text(newType == AccountType.card ? 'New credit card'.tr() : 'New account'.tr()),
+                              onTap: () {
+                                Navigator.pop(c);
+                                newAccount(context, onChanged, only: newType);
+                              })),
                   ])),
                 ),
               ]),

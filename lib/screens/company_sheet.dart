@@ -26,12 +26,16 @@ Map<String, List<String>> companiesFor(AccountType type) => switch (type) {
 
 /// Picks the bank or app, then asks for the rest of the account.
 class CompanySheet extends StatefulWidget {
-  const CompanySheet(this.type, {super.key}) : pick = false;
+  const CompanySheet(this.type, {super.key, this.onAdded}) : pick = false;
 
   /// Only gives back the name of the bank of a certificate.
   const CompanySheet.pick({super.key})
       : type = AccountType.card,
+        onAdded = null,
         pick = true;
+
+  /// As in [AccountSheet].
+  final ValueChanged<int>? onAdded;
   final AccountType type;
   final bool pick;
 
@@ -51,7 +55,7 @@ class _CompanySheetState extends State<CompanySheet> {
   void _choose(String name) {
     Navigator.pop(context, widget.pick ? name : null);
     if (widget.pick) return;
-    showSheet<void>(context, AccountSheet(type: widget.type, name: name, credit: widget.type == AccountType.card));
+    showSheet<void>(context, AccountSheet(type: widget.type, name: name, credit: widget.type == AccountType.card, onAdded: widget.onAdded));
   }
 
   @override

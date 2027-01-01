@@ -31,7 +31,9 @@ Everything stays on your phone. No account, no ads, no tracking, and it works wi
 
 Now tap the big **+** whenever you spend something.
 
-To add anything else, tap the big **+**, then **An account, subscription or something else** at the bottom. The list has three parts: **Accounts**, **What you own** (gold, certificates, your home or car) and **Plan** (subscriptions, bills, salary, installments, gam'eya, goals). The **Add** button in **Plan** and **Wealth** shows the same list.
+To add anything else, tap the big **+**, then **More**. The list has three parts: **Accounts**, **What you own** (gold, certificates, your home or car) and **Plan** (subscriptions, bills, salary, installments, gam'eya, goals). The **Add** button in **Plan** and **Wealth** shows the same list.
+
+Things that belong together are added together. After you save a bank account, Mint offers the salary that comes to it, a certificate or a credit card at the same bank, and a bill paid from it. After a car or a home, it offers the installments you still pay. And if a form needs an account you have not added yet, choose **New account** in its list. Your form stays as you left it.
 
 <p align="center">
 <img src="docs/images/en-menu.png" width="210" alt="The list of everything you can add">
