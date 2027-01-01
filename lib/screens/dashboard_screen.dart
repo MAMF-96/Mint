@@ -107,6 +107,12 @@ class DashboardScreen extends ConsumerWidget {
               icon: Icons.system_update_outlined,
               text: 'Mint {version} is ready to install'.tr({'version': update.version}),
               onTap: () => offerUpdate(context, ref, update)),
+        for (final u in ref.watch(homeRemindersProvider))
+          Notice(
+              icon: u.kind == UpcomingKind.zakat ? Icons.mosque_outlined : Icons.verified_user_outlined,
+              warning: u.date.isBefore(today),
+              text: [u.title, if (u.amount > 0) formatMoney(u.amount, u.currency), relativeDay(u.date, today)].join(' · '),
+              onTap: () => openUpcoming(context, ref, u)),
         if (ref.watch(settingsProvider).askPrices)
           Notice(
               icon: Icons.cloud_download_outlined,

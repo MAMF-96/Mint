@@ -273,6 +273,22 @@ final dateBudgetsProvider = Provider<List<BudgetStatus>>((ref) {
 
 final upcomingProvider = Provider((ref) => ref.watch(upcomingUntilProvider(ref.watch(todayProvider).add(upcomingWindow))));
 
+/// What is easy to forget, told at the top of Home: zakat from a month before until it is
+/// paid, and a warranty in its last two weeks, when the phone reminds of it too.
+final homeRemindersProvider = Provider((ref) {
+  final today = ref.watch(todayProvider), zakat = ref.watch(zakatProvider);
+  return [
+    for (final u in ref.watch(upcomingProvider))
+      if (switch (u.kind) {
+        // Without a gold price nobody knows yet whether it is due.
+        UpcomingKind.zakat => daysBetween(today, u.date) <= 30 && (zakat.nisab == null || zakat.due > 0),
+        UpcomingKind.warranty => daysBetween(today, u.date) <= 14,
+        _ => false,
+      })
+        u,
+  ];
+});
+
 final upcomingUntilProvider = Provider.autoDispose.family<List<Upcoming>, DateTime>((ref, until) {
   final now = ref.watch(todayProvider);
   return upcomingItems(

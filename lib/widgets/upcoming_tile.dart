@@ -33,6 +33,20 @@ Mark upcomingMark(Upcoming u, {double size = 44, String? icon}) => Mark(
     name: u.title,
     size: size);
 
+/// Opens what [item] comes from.
+void openUpcoming(BuildContext context, WidgetRef ref, Upcoming item) => switch (item.kind) {
+  UpcomingKind.debt => showSheet(context, DebtDetailSheet(item.id)),
+  UpcomingKind.recurring => showSheet(
+      context, RuleSheet((ref.read(rulesProvider).value ?? const []).firstWhere((r) => r.id == item.id))),
+  UpcomingKind.circle => showSheet(context, CircleDetailSheet(item.id)),
+  UpcomingKind.zakat => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ZakatPage())),
+  UpcomingKind.warranty => openWarranty(context, ref,
+      (ref.read(warrantiesProvider).value ?? const []).firstWhere((w) => w.id == item.id)),
+  UpcomingKind.card => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AccountPage(item.id))),
+  UpcomingKind.maturity => openAsset(
+      context, ref, (ref.read(assetsProvider).value ?? const []).firstWhere((a) => a.id == item.id)),
+  };
+
 class UpcomingTile extends ConsumerWidget {
   const UpcomingTile(this.item, {super.key});
   final Upcoming item;
@@ -67,23 +81,7 @@ class UpcomingTile extends ConsumerWidget {
           ? null
           : RowMoney(formatMoney(item.incoming ? item.amount : -item.amount, item.currency, sign: true),
           color: item.incoming ? context.gain : null),
-      onTap: switch (item.kind) {
-        UpcomingKind.debt => () {
-            final d = ref.read(debtsProvider).firstWhere((d) => d.debt.id == item.id);
-            showSheet(context, DebtDetailSheet(d.debt.id));
-          },
-        UpcomingKind.recurring => () => showSheet(
-            context, RuleSheet((ref.read(rulesProvider).value ?? const []).firstWhere((r) => r.id == item.id))),
-        UpcomingKind.circle => () => showSheet(context, CircleDetailSheet(item.id)),
-        UpcomingKind.zakat => () =>
-            Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ZakatPage())),
-        UpcomingKind.warranty => () => openWarranty(context, ref,
-            (ref.read(warrantiesProvider).value ?? const []).firstWhere((w) => w.id == item.id)),
-        UpcomingKind.card => () =>
-            Navigator.push(context, MaterialPageRoute<void>(builder: (_) => AccountPage(item.id))),
-        UpcomingKind.maturity => () => openAsset(
-            context, ref, (ref.read(assetsProvider).value ?? const []).firstWhere((a) => a.id == item.id)),
-      },
+      onTap: () => openUpcoming(context, ref, item),
     );
   }
 }

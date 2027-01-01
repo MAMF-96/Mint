@@ -114,6 +114,36 @@ void main() {
   Finder inSection(String title, Finder f) =>
       find.descendant(of: find.byWidgetPredicate((w) => w is Section && w.title == title), matching: f);
 
+  testWidgets('zakat and a warranty near their dates are told at the top', (tester) async {
+    Future<void> warranty(String name, int days) => db.planningDao.saveWarranty(
+        WarrantiesCompanion.insert(workspaceId: ws, name: name, bought: DateTime(2026, 3, 1), expires: DateUtils.addDaysToDate(_day, days)), null);
+    Finder told(String text) => find.descendant(of: find.byType(Notice), matching: find.textContaining(text));
+    await tester.runAsync(() async {
+      await add(1000000, type: TxType.income, title: 'Pay');
+      await warranty('Fridge', 5);
+      await warranty('Oven', 20);
+      await db.settingsDao.put('goldPrice', '10000');
+      await db.settingsDao.put('zakatDue', DateUtils.addDaysToDate(_day, 31).toIso8601String());
+    });
+    await start(tester);
+    expect(told('Fridge warranty ends · In 5 days'), findsOneWidget);
+    expect(told('Oven'), findsNothing);
+    expect(told('Zakat'), findsNothing);
+
+    await tester.runAsync(() => db.settingsDao.put('zakatDue', DateUtils.addDaysToDate(_day, -2).toIso8601String()));
+    await tester.pumpAndSettle();
+    expect(told('Zakat · EGP 250 · 2 days late'), findsOneWidget);
+    await tap(tester, told('Zakat'));
+    expect(find.text('Record a payment'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.runAsync(() => db.settingsDao.put('goldPrice', '600000'));
+    await tester.pumpAndSettle();
+    expect(told('Zakat'), findsNothing, reason: 'below nisab');
+    await end(tester);
+  });
+
   group('dial', () {
     testWidgets('is there without a budget, changes with a swipe, and stays as it was left', (tester) async {
       await tester.runAsync(() async {
