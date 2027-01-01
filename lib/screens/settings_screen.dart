@@ -174,13 +174,13 @@ class SettingsScreen extends ConsumerWidget {
             title: Text('PIN lock'.tr()),
             subtitle: Text([
               'Locks when you leave the app and hides it from screenshots'.tr(),
-              if (lock.hasPin) 'Widgets are off while you use a PIN.'.tr(),
+              if (lock.hasPin) 'Widgets are off while you use a PIN, apart from “Add to Mint”.'.tr(),
             ].join('\n')),
             value: lock.hasPin,
             onChanged: (on) async {
               if (on &&
                   !await confirm(context, 'A PIN turns widgets off'.tr(),
-                      'Mint widgets will stop working and disappear from your home screen. You cannot add them again until you turn the PIN off.'.tr(),
+                      'Mint widgets will stop working and disappear from your home screen. You cannot add them again until you turn the PIN off.\n\nOnly “Add to Mint” stays. What you add with it goes to your cash account, after you confirm it in Mint.'.tr(),
                       action: 'Continue')) {
                 return;
               }

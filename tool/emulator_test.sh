@@ -28,8 +28,8 @@ for look in "no false light" "yes true dark"; do
   "$adb" exec-out screencap -p > "$out/widgets-$name.png"
 done
 "$adb" shell cmd uimode night no > /dev/null
-# With a PIN no widget can be added, and without one all can again.
-for try in "true 0" "false 6"; do
+# With a PIN only the Add button can be added, and without one all can again.
+for try in "true 1" "false 6"; do
   read -r off want <<< "$try"
   "$adb" shell am start -S -W -n com.mamf.mint/.WidgetPreview --ez off "$off" > /dev/null; sleep 3
   have=$("$adb" shell cmd package query-receivers --components -a android.appwidget.action.APPWIDGET_UPDATE | grep -c com.mamf.mint || true)
@@ -87,7 +87,7 @@ spot_of() {
   "$adb" shell uiautomator dump /sdcard/shade.xml > /dev/null; "$adb" pull /sdcard/shade.xml "$out/shade.xml" > /dev/null
   python3 -c '
 import re, sys
-m = re.search(r"text=\"[^\"]*" + re.escape(sys.argv[2]) + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", open(sys.argv[1]).read(), re.I)
+m = re.search(r"(?:text|content-desc)=\"[^\"]*" + re.escape(sys.argv[2]) + r"\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", open(sys.argv[1]).read(), re.I)
 print(*((int(m[1]) + int(m[3])) // 2, (int(m[2]) + int(m[4])) // 2) if m else "")' "$out/shade.xml" "$1"
 }
 spot=$(spot_of "not an expense")
@@ -103,6 +103,18 @@ left_out=$(python3 -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).e
 echo "Left out by the notification button: $left_out"
 [ "$left_out" = 1 ] || { echo "No notification answer"; fail=1; }
 "$adb" shell cmd statusbar collapse
+
+# The Add panel over the home screen, from the quick settings tile, while the app is closed.
+"$adb" shell 'kill -9 $(pidof com.mamf.mint)' || true; sleep 2
+"$adb" shell cmd statusbar add-tile com.mamf.mint/.AddTile; sleep 3
+"$adb" shell cmd statusbar click-tile com.mamf.mint/.AddTile; sleep 12
+"$adb" exec-out screencap -p > "$out/panel.png"
+"$adb" shell input text 888; sleep 2
+spot_of Save > /dev/null; sleep 2 # Flutter describes its screen only once something asks.
+spot=$(spot_of Save)
+if [ -n "$spot" ]; then "$adb" shell input tap $spot; sleep 8; else echo "No Add panel"; fail=1; fi
+"$adb" exec-out screencap -p > "$out/panel-saved.png"
+recorded 111 222 333 444 555 777 888
 "$adb" shell content query --uri content://sms/inbox --projection address:body:date > "$out/sms.txt" || true
 
 "$adb" shell am start -n com.mamf.mint/.MainActivity

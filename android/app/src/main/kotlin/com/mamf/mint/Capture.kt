@@ -292,6 +292,11 @@ object Arrivals {
         next()
     }
 
+    /** The Add panel wrote to the data. An open app shows it and keeps the widgets right. */
+    fun changed(context: Context) {
+        app?.invokeMethod("changed", null) ?: WidgetJob.schedule(context)
+    }
+
     /** Has the widgets' numbers worked out again. */
     fun refreshWidgets(context: Context, done: () -> Unit) {
         waiting.add(Message(context, mapOf("widgets" to true), true, done))
@@ -318,7 +323,7 @@ object Arrivals {
                 // The open app may have hidden the amounts meanwhile.
                 if (app == null) (told?.get("glance") as? String)?.let { GlanceWidget.store(context, it) }
             } else if (message.tag != null) {
-            // A button that could not do its work leaves its notification, to be tapped again.
+                // A button that could not do its work leaves its notification, to be tapped again.
                 if (told?.get("outcome") == "added") Capture.alert(context, told, message.tag)
                 if (told?.get("outcome") == "nothing") Capture.clear(context, message.tag)
             } else when (told?.get("outcome")) {

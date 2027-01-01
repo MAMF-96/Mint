@@ -195,10 +195,10 @@ abstract class GlanceWidget(private val kind: String, private val label: Int) : 
             refreshAll(context)
         }
 
-        /** With a PIN there are no widgets. Android takes those of a receiver that is off from the home screen and the list. */
+        /** With a PIN there are no widgets but AddWidget. Android takes those of a receiver that is off from the home screen and the list. */
         private fun allow(context: Context, on: Boolean) {
             val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            for (widget in all() + AddWidget()) {
+            for (widget in all()) {
                 val name = ComponentName(context, widget.javaClass)
                 if (context.packageManager.getComponentEnabledSetting(name) != state) {
                     context.packageManager.setComponentEnabledSetting(name, state, PackageManager.DONT_KILL_APP)

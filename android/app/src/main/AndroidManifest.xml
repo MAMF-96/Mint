@@ -40,6 +40,31 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/add_widget_info" />
         </receiver>
+        <service
+            android:name=".AddTile"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <!-- A task of its own, so what is behind it stays what the user was looking at. -->
+        <activity
+            android:name=".AddActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.mamf.mint.add"
+            android:excludeFromRecents="true"
+            android:theme="@style/AddTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+                android:name="io.flutter.Entrypoint"
+                android:value="quickAdd" />
+        </activity>
         <receiver
             android:name=".SafeWidget"
             android:exported="false"

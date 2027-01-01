@@ -22,6 +22,7 @@ import 'bills_calendar.dart';
 import 'asset_sheets.dart';
 import 'backup_screens.dart';
 import 'budgets_screen.dart';
+import 'draft_sheets.dart';
 import 'home_cards.dart';
 import 'home_dial.dart';
 import 'home_shell.dart';
@@ -98,6 +99,7 @@ class DashboardScreen extends ConsumerWidget {
         note: worth.owed == 0 || account != null ? null : 'You owe {amount} on cards'.tr({'amount': formatMoney(worth.owed, base)}),
       ),
       children: [
+        const DraftsCard(),
         const AccountQuestionCard(),
         const TransferQuestion(),
         if (ref.watch(updateProvider).value case final update?)

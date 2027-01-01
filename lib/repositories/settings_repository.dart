@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart' show WidgetsBinding;
 import '../data/db/daos/ledger_dao.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/draft.dart';
 import '../models/dial.dart';
 import '../models/home_card.dart';
 import '../models/money.dart';
@@ -22,6 +23,11 @@ import 'planning_repository.dart';
 class AppSettings {
   AppSettings(this._v);
   final Map<String, String> _v;
+
+  /// What waits to be confirmed, oldest first.
+  List<Draft> get drafts => [
+        for (final k in _v.keys.where((k) => k.startsWith(Draft.prefix)).toList()..sort()) ?Draft.read(k, _v[k]!),
+      ];
 
   String get baseCurrency => _v['baseCurrency'] ?? 'EGP';
 

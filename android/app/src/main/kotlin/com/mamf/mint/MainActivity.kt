@@ -15,10 +15,13 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 
 // FlutterFragmentActivity is required by local_auth.
-class MainActivity : FlutterFragmentActivity() {
+open class MainActivity : FlutterFragmentActivity() {
     private var smsResult: MethodChannel.Result? = null
     private var addRequested = false
     private val capture = CaptureChannel(this)
+
+    /** Only the Add panel: bank messages go to the app itself. */
+    protected open val isPanel = false
 
     /** Null when Android only brings the app back, from Recents or after it was killed: that must not repeat the action. */
     var launchIntent: Intent? = null
@@ -49,7 +52,7 @@ class MainActivity : FlutterFragmentActivity() {
         Updater(this, flutterEngine.dartExecutor.binaryMessenger)
         Prices(this, flutterEngine.dartExecutor.binaryMessenger)
         Logos(this, flutterEngine.dartExecutor.binaryMessenger)
-        capture.attach(flutterEngine.dartExecutor.binaryMessenger, launchIntent)
+        if (!isPanel) capture.attach(flutterEngine.dartExecutor.binaryMessenger, launchIntent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mint/native").setMethodCallHandler { call, result ->
             when (call.method) {
                 "requestSms" -> requestSms(result)

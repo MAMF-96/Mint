@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
 import '../models/dates.dart';
+import '../models/draft.dart';
 import '../models/money.dart';
 import '../providers/providers.dart';
 import '../repositories/ledger_repository.dart';
@@ -29,7 +30,10 @@ import 'shortcuts.dart';
 
 /// Adds or edits a transaction. [capture] pre-fills from a bank message.
 class QuickEntrySheet extends ConsumerStatefulWidget {
-  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat, this.title = '', this.subscription = false, this.template, this.account});
+  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat, this.title = '', this.subscription = false, this.template, this.account, this.draft});
+
+  /// Added from the home screen, to be recorded once this is saved.
+  final Draft? draft;
 
   /// Chosen for a new one.
   final int? account;
@@ -210,6 +214,20 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
       _categoryId = e.categoryId;
       _categoryTouched = true;
       _loadPhoto(e.id);
+    }
+    if (widget.draft case final d?) {
+      _type = d.type;
+      _date = d.date;
+      _repeat = d.repeat;
+      _subscription = d.subscription;
+      _accountId = _accounts.where((a) => a.id == d.account && !a.archived).firstOrNull?.id;
+      _categoryId = d.category;
+      _categoryTouched = d.category != null;
+      _currency = d.currency;
+      _amount.text = moneyToInput(d.amount, d.currency);
+      _title.text = d.title;
+      _note.text = d.note;
+      _suggest();
     }
     if (widget.template case final t?) {
       Account? open(int? id) => _accounts.where((a) => a.id == id && !a.archived).firstOrNull;
@@ -438,7 +456,14 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     _adding = false;
   }
 
-  Future<void> _save() async {
+  Future<void> _save() => widget.draft == null
+      ? _store()
+      : ref.read(dbProvider).transaction(() async {
+          if (!await ref.read(draftsRepoProvider).remove(widget.draft!)) throw RuleException('This was already confirmed or removed.'.tr());
+          await _store();
+        });
+
+  Future<void> _store() async {
     final amount = readMoney(_amount, _currency);
     final account = _account(_accountId);
     final rates = ref.read(ratesProvider);
@@ -602,7 +627,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isNew = widget.edit == null && widget.sms == null;
+    final isNew = widget.edit == null && widget.sms == null, fresh = isNew && widget.draft == null;
     final account = _account(_accountId);
     final parsed = parseMoney(_amount.text, _currency);
     final converted = account == null || parsed == null || account.currency == _currency
@@ -648,6 +673,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
     final sentFee = _instapay && _mayHaveFee ? parseMoney(_fee.text, 'EGP') ?? 0 : 0;
     final owed = !_canShare || adds == null ? 0 : _people.fold(0, (s, p) => s + (parseMoney(p.amount.text, _currency) ?? 0));
     return FormSheet(
+      saveLabel: widget.draft == null ? 'Save' : 'Confirm',
       outcome: adds == null || _repeat == null
           ? Outcome(changes: [
               if (adds != null) ...[
@@ -660,7 +686,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
                     .tr({'share': formatMoney(adds - owed, _currency), 'owed': formatMoney(owed, _currency)}),
             ])
           : Outcome(lines: _schedule(adds, _repeat!)),
-      title: widget.edit != null ? 'Edit transaction'.tr() : widget.sms != null ? 'Add from SMS'.tr() : widget.repeat != null ? 'Add something that repeats'.tr() : 'Add transaction'.tr(),
+      title: widget.edit != null ? 'Edit transaction'.tr() : widget.sms != null ? 'Add from SMS'.tr() : widget.draft != null ? 'Confirm what you added'.tr() : widget.repeat != null ? 'Add something that repeats'.tr() : 'Add transaction'.tr(),
       onSave: _save,
       onDelete: widget.edit == null
           ? null
@@ -679,13 +705,13 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               return true;
             },
       children: [
-        if (isNew && widget.repeat == null && widget.title.isEmpty && widget.template == null &&
+        if (fresh && widget.repeat == null && widget.title.isEmpty && widget.template == null &&
             (ref.watch(templatesProvider).value?.isNotEmpty ?? false))
           const ShortcutStrip(closing: true),
         PillTabs<TxType?>(
             items: {
               for (final t in const [TxType.expense, TxType.income, TxType.transfer]) t: t.label,
-              if (isNew && widget.type == null && widget.repeat == null && widget.title.isEmpty && widget.template == null) null: 'More'.tr(),
+              if (fresh && widget.type == null && widget.repeat == null && widget.title.isEmpty && widget.template == null) null: 'More'.tr(),
             },
             value: _type,
             onChanged: (t) => t == null
@@ -699,7 +725,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
         if (widget.capture?.other case final other? when _type == TxType.transfer)
           Text(hideDigits(other.sms.body), style: Theme.of(context).textTheme.bodySmall),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(_amountChanged), large: true, autofocus: isNew, showCurrency: false,
+          Expanded(child: MoneyField(_amount, _currency, onChanged: (_) => setState(_amountChanged), large: true, autofocus: fresh, showCurrency: false,
               // A repeat keeps no photo.
               suffix: isNew && _type == TxType.expense && _repeat == null
                   ? IconButton(

@@ -180,7 +180,7 @@ Tap **Add** to add any of them.
 
 <img align="right" src="docs/images/en-lock.png" width="210" alt="Lock screen">
 
-- Lock Mint with a **PIN**, then add your **fingerprint** or **face** if you like. A PIN turns the widgets off.
+- Lock Mint with a **PIN**, then add your **fingerprint** or **face** if you like. A PIN turns the widgets off, apart from **Add to Mint**.
 - Turn on **Hide amounts when face down** in **Settings**, **Security**. Then lay the phone on its face while Mint is open, and the amounts are hidden.
 - **Backup:** save a copy of your data yourself, or let Mint save one every week. Mint asks for a password to protect it. Mint reminds you in **Settings** when it is time for a new one.
 - **Export** your transactions for Excel or as a report to print, and **import** them from a CSV file.
@@ -197,7 +197,9 @@ Tap **Add** to add any of them.
 
 Light and dark, English and Arabic. Mint follows your phone, or you choose in **Settings**.
 
-**Widgets** put your balance, accounts, next bills, goal and what is left to spend on your phone's home screen. They update by themselves after a bank message and every new day. Make one larger to see more. Widgets do not work with a PIN: they disappear when you turn it on, and you can add them again after you turn it off.
+**Widgets** put your balance, accounts, next bills, goal and what is left to spend on your phone's home screen. They update by themselves after a bank message and every new day. Make one larger to see more. These widgets do not work with a PIN: they disappear when you turn it on, and you can add them again after you turn it off.
+
+**Add to Mint** is a button for your home screen, and another for the quick settings you pull down from the top of the screen. It opens the add form over what you are doing, without opening Mint. It works with a PIN too. Then it shows nothing of your data and adds only to your cash account, and Mint asks you to confirm each one when you open it.
 
 ## Updates
 

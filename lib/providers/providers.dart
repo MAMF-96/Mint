@@ -11,6 +11,7 @@ import '../models/dates.dart';
 import '../models/money.dart';
 import '../models/reports.dart';
 import '../repositories/capture_repository.dart';
+import '../repositories/draft_repository.dart';
 import '../repositories/ledger_repository.dart';
 import '../repositories/planning_repository.dart';
 import '../repositories/settings_repository.dart';
@@ -30,6 +31,8 @@ final dbProvider = Provider<MintDatabase>((ref) {
 
 final ledgerProvider = Provider((ref) => LedgerRepository(ref.watch(dbProvider)));
 final planningProvider = Provider((ref) => PlanningRepository(ref.watch(dbProvider), ref.watch(ledgerProvider)));
+final draftsRepoProvider =
+    Provider((ref) => DraftRepository(ref.watch(dbProvider), ref.watch(ledgerProvider), ref.watch(planningProvider)));
 final logoServiceProvider = Provider((ref) => LogoService(ref.watch(dbProvider)));
 
 /// The logos the user found, as they are kept.
