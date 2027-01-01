@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/db/database.dart';
 import '../l10n/tr.dart';
+import '../models/category_pictures.dart';
 import '../models/dates.dart';
 import '../models/draft.dart';
 import '../models/money.dart';
@@ -791,8 +792,11 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
           TextInput(_title, 'Title (optional)'.tr(), onChanged: (_) => _suggest())
         else
           LogoField(_title, 'Title or merchant'.tr(), categoryEmoji[_picture] ?? categoryEmoji['other']!,
-              // In words only for what stays: a coffee needs no logo.
-              offer: _repeat != null, onChanged: (_) => _suggest()),
+              // Money sent is mostly to a person, whose name stays here.
+              offer: _repeat != null || _picture != 'transfer',
+              plain: (name) =>
+                  _repeat == null && (isPlainName(name, isIncome: _type.isIncome) || picturesFor(name, isIncome: false).contains('transfer')),
+              onChanged: (_) => _suggest()),
         DateField(_date, (d) => setState(() => (_date = d, _dateTouched = true))),
         if (widget.edit case final e? when e.type.isExpense || e.type.isIncome) _refund(e),
         if (widget.edit case final e? when _mayAddAgain)

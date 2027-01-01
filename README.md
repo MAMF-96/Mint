@@ -175,7 +175,7 @@ Tap **Add** to add any of them.
 - **Zakat:** Mint works it out from what you choose to count, and reminds you when it is due.
 - **Warranties:** keep the receipt photo and get a reminder before the warranty ends.
 - **Prices from the internet:** Mint brings the world prices of currencies, gold and silver by itself, up to twice a day. Shops and banks in Egypt may differ, so you can type your own price and Mint keeps it. You can turn this off in **Settings**.
-- **Any logo you like:** if Mint does not know a bank, car, insurance company, subscription or shop, type its name and wait a second. Mint finds its logo on the internet and puts it beside the name. Not the right one? Tap the small bubble under it, or the picture itself, to see every logo Mint found, and choose.
+- **Any logo you like:** if Mint does not know a bank, car, insurance company, subscription or shop, type its name, even as the title of a payment, and wait a second. Mint finds its logo on the internet and puts it beside the name. Not the right one? Tap the small bubble under it, or the picture itself, to see every logo Mint found, and choose.
 
 <br clear="right">
 
@@ -220,7 +220,7 @@ When there is a new version, Home shows a notice. Tap it, tap **Update**, and An
 ## Questions
 
 **Does Mint need internet?**
-No. It goes online for three things only. Two of them only download: new versions of Mint, and the prices of currencies, gold and silver. The third is the search for a logo, when you add a company Mint does not know. It sends only the name you type, without long numbers, to Wikipedia's picture library and Apple's app list. For a payment you add by hand, or money between you and a person, Mint searches only if you tap **Search**. You can turn off each of the three in **Settings**. Your transactions, amounts and balances never leave the phone.
+No. It goes online for three things only. Two of them only download: new versions of Mint, and the prices of currencies, gold and silver. The third is the search for a logo, when you add a company Mint does not know. It sends only the name you type, without long numbers, to Wikipedia's picture library and Apple's app list. That includes the title you type for a payment, if it is not a plain word such as "Coffee". For a payment in the category **Transfer**, or a debt between you and a person, Mint searches only if you tap **Search**. You can turn off each of the three in **Settings**. Your transactions, amounts and balances never leave the phone.
 
 **Can anyone see my data?**
 Only someone who can open your phone and Mint. Turn on the PIN lock to be safer.

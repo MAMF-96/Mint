@@ -26,6 +26,12 @@ void main() {
     expect((of('Gifts'), of('Gifts', income: true), of('Qwerty')), ('gift', 'present', null));
   });
 
+  test('a plain word says what was paid for, a name says to whom', () {
+    bool plain(String name) => isPlainName(name, isIncome: false);
+    expect([for (final n in ['Coffee', 'Water bill', 'قهوة', 'فاتورة مياه']) plain(n)], everyElement(isTrue));
+    expect([for (final n in ['Acme', 'Acme Coffee', 'مطعم أكمي', '']) plain(n)], everyElement(isFalse));
+  });
+
   test('a new app has a picture for each category, and shared ones are separated', () async {
     final db = MintDatabase(NativeDatabase.memory());
     addTearDown(db.close);

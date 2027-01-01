@@ -36,10 +36,13 @@ class LogoService {
       });
 
   /// Keeps the logo Mint found by itself for exactly [name], or forgets it when null.
+  /// shortcut: only the last 150 are kept, move to a table when people miss older ones.
   Future<void> suggest(String name, Uint8List? image) => db.transaction(() async {
         final all = readLogos((await db.settingsDao.readSettings())['logos']);
         final key = '=${foldName(name)}';
         image == null ? all.remove(key) : all[key] = image;
+        final guesses = all.keys.where((k) => k.startsWith('=')).toList();
+        guesses.take(guesses.length > 150 ? guesses.length - 150 : 0).forEach(all.remove);
         await _save(all);
       });
 

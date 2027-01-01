@@ -14,16 +14,19 @@ import 'theme.dart';
 /// A name with its picture beside it. Mint looks for a logo by itself once a name it does not
 /// know is typed, and the picture, or the bubble under it, opens the others.
 class LogoField extends ConsumerStatefulWidget {
-  const LogoField(this.controller, this.label, this.look, {super.key, this.hint, this.onChanged, this.offer = true});
+  const LogoField(this.controller, this.label, this.look, {super.key, this.hint, this.onChanged, this.offer = true, this.plain});
   final TextEditingController controller;
   final String label;
   final String? hint;
   final (String, Color) look;
   final ValueChanged<String>? onChanged;
 
-  /// Whether this is the name of a company, to search for by itself. Never for what may be a
-  /// person or a single payment: those are searched for only when the user taps Search.
+  /// Whether this may be the name of a company, to search for by itself. Never for what is
+  /// a person: those are searched for only when the user taps Search.
   final bool offer;
+
+  /// Names that are only a word, such as Coffee: not searched for by itself.
+  final bool Function(String name)? plain;
 
   @override
   ConsumerState<LogoField> createState() => _LogoFieldState();
@@ -57,8 +60,8 @@ class _LogoFieldState extends ConsumerState<LogoField> {
       _given = null;
       unawaited(ref.read(logoServiceProvider).suggest(given, null));
     }
-    if (_auto && logoWords(name).length > 2 && brandOf(name) == null && ownLogoKey(name, ownLogos.value) == null && _found?.name != name) {
-      _pause = Timer(const Duration(milliseconds: 900), () => _search(name));
+    if (_auto && !(widget.plain?.call(name) ?? false) && logoWords(name).length > 2 && brandOf(name) == null && ownLogoKey(name, ownLogos.value) == null && _found?.name != name) {
+      _pause = Timer(const Duration(milliseconds: 900), () => _auto ? _search(name) : null);
     }
   }
 

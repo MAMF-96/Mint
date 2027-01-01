@@ -328,7 +328,7 @@ class SettingsScreen extends ConsumerWidget {
         SwitchListTile(
             secondary: const Icon(Icons.image_search_outlined),
             title: Text('Find logos by itself'.tr()),
-            subtitle: Text('While you add a company Mint does not know, it sends the name you type and nothing else.'.tr()),
+            subtitle: Text('For a company or a title Mint does not know, it sends the name you type and nothing else.'.tr()),
             value: s.findLogos,
             onChanged: (on) => guarded(context, () => dao.put('findLogos', '$on'))),
       ],

@@ -414,6 +414,29 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('the title of a payment finds its logo by itself, but not a plain word or a person', (tester) async {
+    final sent = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('mint/logos'), (call) async {
+      sent.add((call.arguments as Map)['words']);
+      return const <Object>[];
+    });
+    await open(tester, const QuickEntrySheet());
+    Future<void> type(String title) async {
+      await tester.enterText(find.widgetWithText(TextField, 'Title or merchant'), title);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+
+    await type('Coffee');
+    expect(sent, isEmpty);
+    await type('Acme');
+    expect(sent, ['Acme']);
+    await type('Transfer Sara');
+    expect(sent, ['Acme']);
+    await close(tester);
+  });
+
   testWidgets('a new account starts from its bank, or from a name typed', (tester) async {
     await open(tester, Builder(builder: (context) => TextButton(onPressed: () => showAddMenu(context), child: const Text('go'))));
     await tap(tester, find.text('go'));

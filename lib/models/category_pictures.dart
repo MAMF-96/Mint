@@ -118,6 +118,10 @@ List<String> picturesFor(String name, {required bool isIncome}) {
   ];
 }
 
+/// Whether [name] only says what was paid for, such as "Coffee" or "Water bill", and not to whom.
+bool isPlainName(String name, {required bool isIncome}) =>
+    name.trim().split(RegExp(r'\s+')).every((w) => picturesFor(w, isIncome: isIncome).isNotEmpty);
+
 /// A picture for [name] that no other category has: [used] are theirs.
 String freePicture(String name, Set<String> used, {required bool isIncome}) =>
     [...picturesFor(name, isIncome: isIncome), ...sparePictures].where((p) => !used.contains(p)).firstOrNull ?? 'other';

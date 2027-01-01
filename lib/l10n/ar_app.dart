@@ -472,7 +472,7 @@ const arApp = <String, String>{
   'Wrong logo?': 'شعار خطأ؟',
   'Choose a logo': 'اختر الشعار',
   'Find logos by itself': 'البحث عن الشعارات تلقائيًا',
-  'While you add a company Mint does not know, it sends the name you type and nothing else.': 'عندما تضيف شركة لا يعرفها Mint، يرسل الاسم الذي تكتبه ولا شيء غيره.',
+  'For a company or a title Mint does not know, it sends the name you type and nothing else.': 'عندما تكتب اسم شركة أو عنوان معاملة لا يعرفه Mint، يرسل الاسم الذي تكتبه ولا شيء غيره.',
   'Each category has a picture of its own. Those in use are not shown.': 'لكل تصنيف صورة خاصة به. الصور المستخدمة لا تظهر.',
 
   // The dial on Home.
