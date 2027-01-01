@@ -228,7 +228,7 @@ class _HomeDialState extends ConsumerState<HomeDial> {
           value: _money(ref.watch(netWorthProvider).money),
           hint: 'After two weeks of spending, Mint shows here how long your money lasts.'.tr());
     }
-    final lasts = moneyLasts(plan.line), income = nextIncome(upcoming, today);
+    final lasts = moneyLasts(plan.line), income = nextIncome(upcoming, today, ref.watch(ratesProvider));
     final until = daysBetween(today, income?.date ?? period.end), enough = lasts.more || lasts.days >= until;
     final share = enough ? 1.0 : shareOf(lasts.days, until);
     final days = trCount(lasts.days, '{n} day', '{n} days');

@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mint/models/dates.dart';
 import 'package:mint/models/dial.dart';
+import 'package:mint/models/money.dart';
+import 'package:mint/models/reports.dart';
 
 void main() {
   test('a gift before the salary is not taken for the salary', () {
@@ -26,6 +28,15 @@ void main() {
     expect(moneyLasts([(d, 50), (d, 0), (d, -5)]), (days: 2, more: false));
     expect(moneyLasts([(d, -1)]), (days: 0, more: false));
     expect(moneyLasts([(d, 50), (d, 1)]), (days: 2, more: true));
+  });
+
+  test('the money has to last until the salary, not some interest before it', () {
+    final today = DateTime(2027, 3, 10);
+    income(int day, int amount, {bool incoming = true}) =>
+        Upcoming(UpcomingKind.recurring, day, '$day', DateTime(2027, 3, day), amount, 'EGP', incoming: incoming);
+    final rates = Rates('EGP', const {});
+    expect(nextIncome([income(9, 9000), income(12, 50), income(25, 8000), income(26, 8000), income(27, 9999, incoming: false)], today, rates)?.id, 25);
+    expect(nextIncome(const [], today, rates), isNull);
   });
 
   test('a share stays between nothing and all', () {

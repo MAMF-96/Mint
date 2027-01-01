@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'dates.dart';
+import 'money.dart';
 import 'reports.dart';
 
 /// What the dial on Home can be about, in the order they are swiped through.
@@ -43,9 +44,17 @@ enum DialView { budget, income, usual, lasts, spending }
   return out < 0 ? (days: line.length, more: true) : (days: out, more: false);
 }
 
-/// The next income that is not late, which the money has to last until.
-Upcoming? nextIncome(Iterable<Upcoming> upcoming, DateTime today) =>
-    upcoming.where((u) => u.incoming && u.amount > 0 && u.date.isAfter(today)).firstOrNull;
+/// The income the money has to last until: the largest one coming, which is the
+/// salary and not some interest before it. The soonest of equal ones.
+Upcoming? nextIncome(Iterable<Upcoming> upcoming, DateTime today, Rates rates) {
+  Upcoming? best;
+  var most = 0;
+  for (final u in upcoming) {
+    final value = rates.toBase(u.amount, u.currency) ?? 0;
+    if (u.incoming && u.date.isAfter(today) && value > most) (best, most) = (u, value);
+  }
+  return best;
+}
 
 /// [part] of [whole], from 0 to 1.
 double shareOf(int part, int whole) => whole <= 0 ? (part > 0 ? 1 : 0) : max(0, min(1, part / whole));
