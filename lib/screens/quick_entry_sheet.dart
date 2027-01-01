@@ -30,7 +30,10 @@ import 'shortcuts.dart';
 
 /// Adds or edits a transaction. [capture] pre-fills from a bank message.
 class QuickEntrySheet extends ConsumerStatefulWidget {
-  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat, this.title = '', this.subscription = false, this.template, this.account, this.draft});
+  const QuickEntrySheet({super.key, this.edit, this.capture, this.onCaptured, this.type, this.repeat, this.title = '', this.subscription = false, this.template, this.account, this.draft, this.shortcuts = true});
+
+  /// Off in the Add panel: it closes before an accidental tap could be undone.
+  final bool shortcuts;
 
   /// Added from the home screen, to be recorded once this is saved.
   final Draft? draft;
@@ -705,7 +708,7 @@ class _QuickEntrySheetState extends ConsumerState<QuickEntrySheet> {
               return true;
             },
       children: [
-        if (fresh && widget.repeat == null && widget.title.isEmpty && widget.template == null &&
+        if (fresh && widget.shortcuts && widget.repeat == null && widget.title.isEmpty && widget.template == null &&
             (ref.watch(templatesProvider).value?.isNotEmpty ?? false))
           const ShortcutStrip(closing: true),
         PillTabs<TxType?>(

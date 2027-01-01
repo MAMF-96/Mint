@@ -144,6 +144,7 @@ void main() {
     await tester.runAsync(bank);
     await panel(tester);
     expect(find.byType(QuickEntrySheet), findsOneWidget);
+    expect(find.textContaining('Secret shortcut'), findsNothing);
     await tester.tap(find.byTooltip('Close'));
     await settle(tester);
     expect(closed.single, {'text': null, 'changed': false, 'open': false});

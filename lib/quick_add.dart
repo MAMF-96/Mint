@@ -119,7 +119,7 @@ class _PanelState extends ConsumerState<_Panel> with WidgetsBindingObserver {
       });
       final pin = _pin = await _hasPin();
       if (!mounted) return;
-      showSheet<void>(context, pin ? DraftSheet(onOpenApp: () => _close(open: true)) : const QuickEntrySheet());
+      showSheet<void>(context, pin ? DraftSheet(onOpenApp: () => _close(open: true)) : const QuickEntrySheet(shortcuts: false));
     } catch (_) {
       // The app says what is wrong with the data.
       await _close(open: true);

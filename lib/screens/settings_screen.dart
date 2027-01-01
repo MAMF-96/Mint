@@ -180,7 +180,7 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: (on) async {
               if (on &&
                   !await confirm(context, 'A PIN turns widgets off'.tr(),
-                      'Mint widgets will stop working and disappear from your home screen. You cannot add them again until you turn the PIN off.\n\nOnly “Add to Mint” stays. What you add with it goes to your cash account, after you confirm it in Mint.'.tr(),
+                      '${'Mint widgets will stop working and disappear from your home screen. You cannot add them again until you turn the PIN off.'.tr()}\n\n${'Only “Add to Mint” stays. What you add with it goes to your cash account, after you confirm it in Mint.'.tr()}',
                       action: 'Continue')) {
                 return;
               }

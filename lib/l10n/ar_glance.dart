@@ -4,8 +4,10 @@ const arGlance = <String, String>{
   'Spent this month: {amount}': 'مصروفات الشهر: {amount}',
   'Hidden. Tap to open Mint.': 'مخفي. اضغط لفتح Mint.',
   'A PIN turns widgets off': 'الرقم السري يوقف الأدوات المصغّرة',
-  'Mint widgets will stop working and disappear from your home screen. You cannot add them again until you turn the PIN off.\n\nOnly “Add to Mint” stays. What you add with it goes to your cash account, after you confirm it in Mint.':
-      'ستتوقف أدوات Mint المصغّرة وتختفي من شاشة هاتفك الرئيسية. ولا يمكنك إضافتها مرة أخرى إلا بعد إيقاف الرقم السري.\n\nتبقى أداة «أضف إلى Mint» وحدها. وما تضيفه بها يُسجَّل في حساب النقد بعد أن تؤكده في Mint.',
+  'Mint widgets will stop working and disappear from your home screen. You cannot add them again until you turn the PIN off.':
+      'ستتوقف أدوات Mint المصغّرة وتختفي من شاشة هاتفك الرئيسية. ولا يمكنك إضافتها مرة أخرى إلا بعد إيقاف الرقم السري.',
+  'Only “Add to Mint” stays. What you add with it goes to your cash account, after you confirm it in Mint.':
+      'تبقى أداة «أضف إلى Mint» وحدها. وما تضيفه بها يُسجَّل في حساب النقد بعد أن تؤكده في Mint.',
   'Widgets are off while you use a PIN, apart from “Add to Mint”.': 'الأدوات المصغّرة متوقفة طالما تستخدم الرقم السري، ما عدا «أضف إلى Mint».',
   'Add to Mint': 'أضف إلى Mint',
   'Add something else in Mint': 'أضف شيئًا آخر في Mint',

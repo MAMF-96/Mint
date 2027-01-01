@@ -33,7 +33,9 @@ class AddActivity : MainActivity() {
     }
 
     companion object {
-        fun intent(context: Context): Intent = Intent(context, AddActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        /** CLEAR_TASK: one left open before could have an old date, old accounts, or be from before there was a PIN. */
+        fun intent(context: Context): Intent = Intent(context, AddActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
         fun pending(context: Context): PendingIntent = PendingIntent.getActivity(
             context, 0, intent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
